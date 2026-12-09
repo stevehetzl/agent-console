@@ -349,9 +349,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   project with no run in the chosen range (All's 30 days, the overview's and time to signal's
   7/30/90) shows that range up to the end of its last run's UTC day instead of now, and says
   so ("No agent runs since Dec 23; showing the 30 days before then."); All marks the row
-  quiet; a project with a run in the range, or the range "All" (every run), is unchanged. `/evals/<project>` (overview,
+  quiet; a project with a run in the range, or the range "All" (every run), is unchanged. `/evals/<project>` (overview, range All by default, `?days=7|30|90`;
   with the project's description), `/evals/<project>/runs`, `/evals/<project>/runs/<run_id>`,
-  `/evals/<project>/signal` (time to signal; CI and the review run
+  `/evals/<project>/signal` (time to signal, range All by default, `?days=7|30|90`; CI and the review run
   side by side from the PR's opening, so both are timed from it and the merge from the later;
   below it the escape rate per day or week of the merge, and the escapes with their evidence),
   `/evals/<project>/judges` (#5, the Judges tab since #158, `/evals/<project>/evals` redirecting to it: each judge's pass rate, pass rates by week of the merge, every judgment with its reasoning, filtered by outcome and judge, #168), `/evals/replay`

@@ -49,7 +49,7 @@ async function Signal({ params, searchParams }: Props) {
     const p = await get_project(slug);
     if (!p) notFound();
     const query = await searchParams;
-    const days = RANGES.some(r => String(r.days) === query.days) ? Number(query.days) : 30;
+    const days = RANGES.some(r => String(r.days) === query.days) ? Number(query.days) : 0;
     const base = project_path(p.project, '/signal');
     const repo = repo_url(p.repo);
 
@@ -78,7 +78,7 @@ async function Signal({ params, searchParams }: Props) {
                     {RANGES.map(r => (
                         <Link
                             key={r.days}
-                            href={r.days === 30 ? base : `${base}?days=${r.days}`}
+                            href={r.days === 0 ? base : `${base}?days=${r.days}`}
                             aria-current={r.days === days ? 'true' : undefined}
                         >
                             {r.label}
