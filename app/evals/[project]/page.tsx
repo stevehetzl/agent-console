@@ -43,7 +43,7 @@ async function Overview({ params, searchParams }: Props) {
     const p = await get_project(slug);
     if (!p) notFound();
     const query = await searchParams;
-    const days = RANGES.some(r => String(r.days) === query.days) ? Number(query.days) : 30;
+    const days = RANGES.some(r => String(r.days) === query.days) ? Number(query.days) : 0;
     const runs = await all_runs(p.project);
     // A quiet project shows the range up to its last run (#166)
     const w = activity_window(runs, { days });
@@ -68,7 +68,7 @@ async function Overview({ params, searchParams }: Props) {
                     {RANGES.map(r => (
                         <Link
                             key={r.days}
-                            href={r.days === 30 ? base : `${base}?days=${r.days}`}
+                            href={r.days === 0 ? base : `${base}?days=${r.days}`}
                             aria-current={r.days === days ? 'true' : undefined}
                         >
                             {r.label}
