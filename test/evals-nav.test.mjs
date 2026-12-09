@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import {
     current_project,
     current_tab,
+    evals_href,
+    parse_days,
     parse_sort,
     picker_href,
     sort_href,
@@ -89,4 +91,21 @@ test('sort_projects sorts numbers and text, missing values last, ties in order',
         'agent-console'
     ]);
     assert.notEqual(sort_projects(rows, { key: null, dir: 'asc' }), rows);
+});
+
+test('the range: parse_days, and links that keep the range and the sort (#185)', () => {
+    assert.equal(parse_days('30'), 30);
+    assert.equal(parse_days('0'), 0);
+    assert.equal(parse_days('12'), 0);
+    assert.equal(parse_days(undefined), 0);
+    assert.equal(evals_href({}), '/evals');
+    assert.equal(evals_href({ days: 7 }), '/evals?days=7');
+    assert.equal(
+        evals_href({ days: 90, sort: { key: 'cost', dir: 'asc' } }),
+        '/evals?sort=cost&dir=asc&days=90'
+    );
+    assert.equal(
+        sort_href(parse_sort(undefined, undefined), 'runs', 30),
+        '/evals?sort=runs&dir=desc&days=30'
+    );
 });

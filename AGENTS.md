@@ -315,7 +315,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
-  `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `pipeline-stage.mjs`,
+  `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
   `agent-chat.mjs`, `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
@@ -343,11 +343,24 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   Mac mini, #63 (its title bar shows whether the bridge answers):
   `components/agent-panel.tsx`, its geometry `lib/agent-panel.mjs`, the chat
   `components/agent-chat.tsx` (its rules `lib/agent-chat.mjs`, #80); the browser streams from the bridge at `NEXT_PUBLIC_BRIDGE_URL`,
-  never the server; see `bridge/README.md`. `/evals` is Evals' All (every project in one table: runs, cost,
-  success, last run over 30 days, sortable by `?sort=&dir=`). **Quiet projects** (#166,
+  never the server; see `bridge/README.md`. `/evals` is Evals' All, the console's front page across every
+  project (#185, its combining in `lib/cross-project.mjs` `cross_project`, pure and tested,
+  over `overview`, `activity_window`, `time_to_signal` and `escape_rate`): one range for the
+  whole page (`RANGES`, `parse_days`, `evals_href` in `lib/evals-nav.mjs`: All by default,
+  `?days=7|30|90`, kept by the sort links), six tiles (runs, cost, success, agent PRs merged,
+  median time to signal, escape rate), runs and cost per day or week (weeks past 28 days)
+  stacked by project (`project_color`: a slot by the project's place in the list), the success
+  rate per bucket (a bucket with nothing to rate shows –) and time to signal (median and p90
+  of labelled → E2E over the work items of every project with an agent PR label), then the
+  table (runs, cost, success, last run over the range, sortable by `?sort=&dir=`). The charts
+  and tiles cover the real range up to now (a quiet project adds nothing); the table's rows
+  follow #166's quiet rule. The replay project is never in any of it. **Every chart names the
+  dates it covers** (`span_label` in `lib/stats.mjs`: "Mar 2026 – Dec 2026", or "Nov 10 – Dec 9,
+  2026" for two months or less, in a `.chart-span` by its title), on `/evals`, a project's
+  overview and its time to signal. **Quiet projects** (#166,
   `activity_window` and `quiet_note` in `lib/stats.mjs`, the one place for the rule): a
-  project with no run in the chosen range (All's 30 days, the overview's and time to signal's
-  7/30/90) shows that range up to the end of its last run's UTC day instead of now, and says
+  project with no run in the chosen range (7/30/90 on All's table, the overview and time to
+  signal) shows that range up to the end of its last run's UTC day instead of now, and says
   so ("No agent runs since Dec 23; showing the 30 days before then."); All marks the row
   quiet; a project with a run in the range, or the range "All" (every run), is unchanged. `/evals/<project>` (overview, range All by default, `?days=7|30|90`;
   with the project's description), `/evals/<project>/runs`, `/evals/<project>/runs/<run_id>`,

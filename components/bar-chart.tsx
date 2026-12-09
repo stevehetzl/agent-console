@@ -14,6 +14,8 @@ export interface BarDay {
     day: string;
     label: string;
     values: Record<string, number>;
+    /** Nothing to show for this day or week (a rate with nothing to rate): '–', not 0 */
+    empty?: boolean;
 }
 
 const W = 640;
@@ -30,7 +32,8 @@ function nice_max(v: number): number {
 
 const FORMATS = {
     count: (v: number) => String(Math.round(v)),
-    money: (v: number) => `$${v < 10 && v !== 0 ? v.toFixed(2) : Math.round(v)}`
+    money: (v: number) => `$${v < 10 && v !== 0 ? v.toFixed(2) : Math.round(v)}`,
+    percent: (v: number) => `${Math.round(v * 100)}%`
 };
 
 export function BarChart({
@@ -126,7 +129,7 @@ export function BarChart({
                                 onFocus={() => setHover(i)}
                                 onBlur={() => setHover(null)}
                                 tabIndex={0}
-                                aria-label={`${d.label}: ${format(totals[i])}`}
+                                aria-label={`${d.label}: ${d.empty ? 'none' : format(totals[i])}`}
                             />
                         </g>
                     );
@@ -155,7 +158,9 @@ export function BarChart({
                             ))}
                     <div className="tooltip-row">
                         <span>Total</span>
-                        <span className="num">{format(totals[hover])}</span>
+                        <span className="num">
+                            {days[hover].empty ? '–' : format(totals[hover])}
+                        </span>
                     </div>
                 </div>
             )}
@@ -180,11 +185,13 @@ export function BarChart({
                                     <td>{d.label}</td>
                                     {series.map(s => (
                                         <td key={s.key} className="r num">
-                                            {format(d.values[s.key] || 0)}
+                                            {d.empty ? '–' : format(d.values[s.key] || 0)}
                                         </td>
                                     ))}
                                     {series.length > 1 && (
-                                        <td className="r num">{format(totals[i])}</td>
+                                        <td className="r num">
+                                            {d.empty ? '–' : format(totals[i])}
+                                        </td>
                                     )}
                                 </tr>
                             ))}

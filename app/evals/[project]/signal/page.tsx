@@ -8,17 +8,11 @@ import { Outcome } from '@/components/outcome';
 import { Term } from '@/components/term';
 import { GLOSSARY, type TermKey } from '@/lib/glossary';
 import { all_runs, project as get_project, work_items, type WorkItem } from '@/lib/data';
-import { activity_window, quiet_note } from '@/lib/stats.mjs';
+import { activity_window, quiet_note, span_label } from '@/lib/stats.mjs';
 import { escape_rate, REDECIDE_PER_RUN } from '@/lib/escapes.mjs';
 import { day_label, percent, project_path, repo_url, short_duration, when } from '@/lib/format';
 import { GAPS, time_to_signal } from '@/lib/time-to-signal.mjs';
-
-const RANGES = [
-    { days: 7, label: '7 days' },
-    { days: 30, label: '30 days' },
-    { days: 90, label: '90 days' },
-    { days: 0, label: 'All' }
-];
+import { RANGES } from '@/lib/evals-nav.mjs';
 
 type Props = PageProps<'/evals/[project]/signal'>;
 
@@ -70,6 +64,8 @@ async function Signal({ params, searchParams }: Props) {
     const bucket_label = (start: string) =>
         t.size === 'week' ? `Week of ${day_label(start)}` : day_label(start);
     const grew = GAPS.find(g => g.key === t.growth.grew);
+    // The dates the charts cover (#185)
+    const span = t.buckets.length ? span_label(Date.parse(t.buckets[0].start), w.end) : '';
 
     return (
         <>
@@ -191,7 +187,9 @@ async function Signal({ params, searchParams }: Props) {
                     </section>
 
                     <section className="card">
-                        <h2>Over time, per {per}</h2>
+                        <h2>
+                            Over time, per {per} <span className="chart-span">{span}</span>
+                        </h2>
                         <div className="legend">
                             <span>
                                 <span className="swatch" style={{ background: MEDIAN_COLOR }} />
@@ -219,7 +217,7 @@ async function Signal({ params, searchParams }: Props) {
                                             {g.from} → {g.to}
                                         </div>
                                         <GapChart
-                                            title={`${g.label}: median and p90 per ${per}`}
+                                            title={`${g.label}: median and p90 per ${per}, ${span}`}
                                             points={points}
                                         />
                                     </div>
@@ -346,6 +344,8 @@ function Escapes({
 }) {
     const e = escape_rate(items, { days, now, end });
     const per = e.size === 'week' ? 'week' : 'day';
+    // The dates the chart covers (#185)
+    const span = e.buckets.length ? span_label(Date.parse(e.buckets[0].start), end) : '';
     const bars: BarDay[] = e.buckets.map(b => ({
         day: b.start,
         label: day_label(b.start),
@@ -401,8 +401,11 @@ function Escapes({
                 </p>
             ) : (
                 <>
+                    <h3>
+                        Per {per} of the merge <span className="chart-span">{span}</span>
+                    </h3>
                     <BarChart
-                        title={`Decided merged items per ${per}: escaped and not`}
+                        title={`Decided merged items per ${per}: escaped and not, ${span}`}
                         days={bars}
                         series={[
                             { key: 'escaped', label: 'Escaped', color: 'var(--critical)' },

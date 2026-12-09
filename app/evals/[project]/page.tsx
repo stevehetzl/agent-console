@@ -13,14 +13,8 @@ import {
     percent,
     project_path
 } from '@/lib/format';
-import { activity_window, overview, quiet_note } from '@/lib/stats.mjs';
-
-const RANGES = [
-    { days: 7, label: '7 days' },
-    { days: 30, label: '30 days' },
-    { days: 90, label: '90 days' },
-    { days: 0, label: 'All' }
-];
+import { RANGES } from '@/lib/evals-nav.mjs';
+import { activity_window, overview, quiet_note, span_label } from '@/lib/stats.mjs';
 
 type Props = PageProps<'/evals/[project]'>;
 
@@ -51,6 +45,8 @@ async function Overview({ params, searchParams }: Props) {
     const o = overview(runs, { days, now: w.end, order: p.agent_workflows });
     const color = (a: string) => agent_color(a, p.agent_workflows);
     const base = project_path(p.project);
+    // The dates the charts cover (#185)
+    const span = o.per_day.length ? span_label(Date.parse(o.per_day[0].day), w.end) : '';
 
     const series: Series[] = o.agents.map(a => ({ key: a, label: a, color: color(a) }));
     const run_days = o.per_day.map(d => ({ day: d.day, label: day_label(d.day), values: d.runs }));
@@ -104,13 +100,21 @@ async function Overview({ params, searchParams }: Props) {
                 <>
                     <div className="grid-2">
                         <section className="card">
-                            <h2>Runs per day, by agent</h2>
-                            <BarChart title="Runs per day, by agent" days={run_days} series={series} />
+                            <h2>
+                                Runs per day, by agent <span className="chart-span">{span}</span>
+                            </h2>
+                            <BarChart
+                                title={`Runs per day, by agent, ${span}`}
+                                days={run_days}
+                                series={series}
+                            />
                         </section>
                         <section className="card">
-                            <h2>Cost per day</h2>
+                            <h2>
+                                Cost per day <span className="chart-span">{span}</span>
+                            </h2>
                             <BarChart
-                                title="Cost per day in US dollars"
+                                title={`Cost per day in US dollars, ${span}`}
                                 days={cost_days}
                                 series={[{ key: 'cost', label: 'Cost', color: 'var(--series-1)' }]}
                                 unit="money"
