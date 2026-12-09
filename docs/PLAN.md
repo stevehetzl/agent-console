@@ -85,7 +85,11 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 
 - Server side only talks to InvokeDB (API key in env, never in the browser).
 - Nav (#49): Work (the home page, `/`) · Evals (`/evals`) · How to read this.
-- Evals pages, under `/evals`: All (every project in one sortable table) and, per project
+- Evals pages, under `/evals`: All, the front page across every project (#185: over All, 7,
+  30 or 90 days, tiles for runs, cost, success, agent PRs merged, median time to signal and
+  escape rate; runs and cost per day or week stacked by project, the success rate and time to
+  signal over time; then every project in one sortable table over the same range; never the
+  replay project; `lib/cross-project.mjs`) and, per project
   (`/evals/<project>`), its overview (runs, cost, pass rate), runs list and a run's trace
   (waterfall of spans), time to signal, and judges (scores by judge over time, worst cases). A
   Project menu on each switches project and keeps the tab. `/evals/replay` (#107) compares two
@@ -94,7 +98,9 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 - **Quiet projects stay full** (#166, `activity_window` in `lib/stats.mjs`): a project with no
   run in the chosen range (7, 30 or 90 days) shows the same range up to its last run, with a
   note ("No agent runs since Dec 23; showing the 30 days before then."), on its overview and
-  time to signal; Evals' All uses each project's own window and marks it quiet. Work's Done
+  time to signal; Evals' All table uses each project's own window and marks it quiet (its
+  charts and tiles keep the real range). Every chart names the dates it covers (#185,
+  `span_label`: "Mar 2026 – Dec 2026"). Work's Done
   shows a quiet board's last 10 done items, marked older.
 - Readable without the jargon (#27): each project page opens with one line on what it answers,
   terms carry a tooltip with their definition, and `/about` (How to read this) explains the

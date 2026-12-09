@@ -346,10 +346,22 @@ h2 {
     gap: 16px;
     margin-bottom: 16px;
 }
+.tiles.tiles-3 {
+    grid-template-columns: repeat(3, 1fr);
+}
 @media (max-width: 700px) {
-    .tiles {
+    .tiles,
+    .tiles.tiles-3 {
         grid-template-columns: 1fr 1fr;
     }
+}
+/* The dates a chart covers (#185), beside its title */
+.chart-span {
+    color: var(--ink-2);
+    font-size: 13px;
+    font-weight: 400;
+    margin-left: 6px;
+    white-space: nowrap;
 }
 .tile {
     background: var(--surface);

@@ -34,6 +34,9 @@ test.describe('after a deploy', () => {
         const res = await page.goto('/evals');
         expect(res?.ok()).toBe(true);
         await expect(page.locator(`.projects-table a[href="/evals/${PROJECT}"]`)).toBeVisible();
+        // #185: the tiles and the charts across projects, each naming its dates
+        await expect(page.locator('.tiles .tile').first()).toBeVisible();
+        await expect(page.locator('.chart-span').first()).not.toBeEmpty();
     });
 
     test("the project's overview shows its runs", async ({ page }) => {
