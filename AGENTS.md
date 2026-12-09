@@ -12,7 +12,7 @@ an observability dashboard. Its own project slug is `agent-console` (`/p/agent-e
 and `/evals/agent-evals/*` redirect). Names that stay `agent-evals` belong to other services: the old
 `agent-evals-app.vercel.app` domain (still attached), the read-only key `agent-evals-vercel`,
 and the Anthropic Console workspace. The data lives in **InvokeDB** (https://invokedb.com, the owner's own product, repo
-`stevehetzl/invoke-db`, checked out at `~/dev/invokedb`) in the owner's personal account.
+`stevehetzl/invoke-db`, checked out at `~/dev/invoke-db`) in the owner's personal account.
 
 **Projects** (#11, shown under Evals since #49): each project is a GitHub repo whose agents are Claude Code in GitHub Actions
 (a row of the `projects` table: slug, repo, which workflows are agents, the agent PR label, and
@@ -489,7 +489,7 @@ The workflows in `.github/workflows/` other than `ci.yml` and `collect.yml` are 
   job logs if the workflow token can't read them). It's the only workflow with an InvokeDB key;
   the agent workflows have none. Without the secrets it leaves a notice and stops.
 - Rows: `POST /api/v1/query`, `/count`, `/create`, `PUT /api/v1/update`, `POST /api/v1/delete`
-  (bearer key). See `~/dev/invokedb/AGENTS.md` ("Richer queries", "MCP server") and the per-table
+  (bearer key). See `~/dev/invoke-db/AGENTS.md` ("Richer queries", "MCP server") and the per-table
   API docs in the app.
 - Schema: the MCP server `POST https://api.invokedb.com/mcp` (JSON-RPC, same bearer key):
   `create_table`, `add_columns` (string, number and date columns only), `list_tables`,
