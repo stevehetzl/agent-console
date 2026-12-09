@@ -1,8 +1,9 @@
 'use client';
 
-// A term from lib/glossary.ts, marked with a dotted underline; its definition shows on hover,
-// on keyboard focus and on a tap (tap it again, tap elsewhere or press Escape to close). The tooltip is
-// fixed to the viewport, so a scrolling table can't clip it, and kept on screen at phone width.
+// A term from lib/glossary.ts, marked with a dotted underline (Term), or a small "?" (Hint, #190);
+// its text shows on hover, on keyboard focus and on a tap (tap it again, tap elsewhere or press
+// Escape to close). The tooltip is fixed to the viewport, so a scrolling table can't clip it, and
+// kept on screen at phone width.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { GLOSSARY, type TermKey } from '@/lib/glossary';
 
@@ -10,6 +11,33 @@ const MARGIN = 8;
 
 export function Term({ id, children }: { id: TermKey; children?: ReactNode }) {
     const entry = GLOSSARY[id];
+    return (
+        <Tip className="term" text={entry.definition}>
+            {children ?? entry.term}
+        </Tip>
+    );
+}
+
+/** A "?" whose tooltip explains what it sits next to, e.g. a tile's title. */
+export function Hint({ text, label = 'What is this?' }: { text: ReactNode; label?: string }) {
+    return (
+        <Tip className="hint" text={text} label={label}>
+            ?
+        </Tip>
+    );
+}
+
+function Tip({
+    className,
+    text,
+    label,
+    children,
+}: {
+    className: string;
+    text: ReactNode;
+    label?: string;
+    children: ReactNode;
+}) {
     const tip_id = useId();
     const trigger = useRef<HTMLButtonElement>(null);
     const tip = useRef<HTMLSpanElement>(null);
@@ -64,7 +92,8 @@ export function Term({ id, children }: { id: TermKey; children?: ReactNode }) {
             <button
                 ref={trigger}
                 type="button"
-                className="term"
+                className={className}
+                aria-label={label}
                 aria-describedby={open ? tip_id : undefined}
                 aria-expanded={open}
                 onPointerEnter={e => {
@@ -84,7 +113,7 @@ export function Term({ id, children }: { id: TermKey; children?: ReactNode }) {
                     tap_closes.current = false;
                 }}
             >
-                {children ?? entry.term}
+                {children}
             </button>
             {open && (
                 <span
@@ -94,7 +123,7 @@ export function Term({ id, children }: { id: TermKey; children?: ReactNode }) {
                     className="term-tip"
                     style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }}
                 >
-                    {entry.definition}
+                    {text}
                 </span>
             )}
         </>

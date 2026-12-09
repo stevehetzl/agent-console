@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
-import { Term } from '@/components/term';
+import { Hint, Term } from '@/components/term';
 import { eval_results, project as get_project, work_items } from '@/lib/data';
 import {
     OUTCOMES,
@@ -83,9 +83,10 @@ async function Judges({ params, searchParams }: Pick<Props, 'params' | 'searchPa
                 <>
                     <div className="tiles">
                         {judges.map(j => (
-                            <div className="tile" key={j.judge} title={j.question}>
+                            <div className="tile" key={j.judge}>
                                 <div className="tile-label">
-                                    {j.label} <span className="muted">v{j.version}</span>
+                                    {j.label} <span className="muted">v{j.version}</span>{' '}
+                                    <Hint text={j.question} label={`What the ${j.label} judge asks`} />
                                 </div>
                                 <div className="tile-value num">{percent(j.pass_rate)}</div>
                                 <div className="tile-note">
