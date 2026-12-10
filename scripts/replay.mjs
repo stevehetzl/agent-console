@@ -353,6 +353,7 @@ async function replay(c) {
         console.log(`  issue     "${issue.title}" in ${SANDBOX_REPO}, labelled agent (${issue.body.length} characters, ending \`${replay_marker(label, c.case_id)}\`)`);
         console.log(`  dispatch  implement.yml on ${branch} with issue=<the new issue>`);
         console.log(`  wait      for implement, then the review of its PR, up to ${args.timeout_min} min`);
+        console.log('  close     its PR once reviewed, with a comment, so the judges score it');
         console.log('');
         return { case_id: c.case_id, skipped: null };
     }
