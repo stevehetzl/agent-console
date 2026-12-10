@@ -237,12 +237,28 @@ async function wait_for(/** @type {() => any} */ check, /** @type {number} */ de
     }
 }
 
-/** The runs of a workflow on a branch, newest first */
-const runs_on = (/** @type {string} */ workflow, /** @type {string} */ branch) =>
+/**
+ * The runs of a workflow on a branch created since `since` (ms; a minute's slack for clocks),
+ * newest first. A branch name can have older runs from an earlier attempt (#198).
+ */
+const runs_on = (/** @type {string} */ workflow, /** @type {string} */ branch, /** @type {number} */ since) =>
     gh_json([
         'run', 'list', '-R', SANDBOX_REPO, '--workflow', workflow, '--branch', branch,
         '--json', 'databaseId,status,conclusion,createdAt', '--limit', '10'
-    ]);
+    ]).filter((/** @type {any} */ r) => Date.parse(r.createdAt) >= since - 60_000);
+
+/** `gh` that retries a few times on an error (GitHub's API sometimes answers 500) */
+async function gh_retry(/** @type {string[]} */ argv) {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            return gh(argv);
+        } catch (e) {
+            if (attempt >= 4) throw e;
+            console.log(`  (gh ${argv.slice(0, 2).join(' ')} failed, retrying: ${error_text(e)})`);
+            await sleep(15_000 * attempt);
+        }
+    }
+}
 
 /** @param {import('../lib/replay.mjs').ReplayCase} c */
 async function replay(c) {
@@ -280,10 +296,10 @@ async function replay(c) {
     );
     const number = Number(url.split('/').pop());
     if (!Number.isInteger(number)) throw new Error(`no issue number in ${url}`);
-    gh(['workflow', 'run', 'implement.yml', '-R', SANDBOX_REPO, '--ref', branch, '-f', `issue=${number}`]);
+    await gh_retry(['workflow', 'run', 'implement.yml', '-R', SANDBOX_REPO, '--ref', branch, '-f', `issue=${number}`]);
 
     const implement = await wait_for(() => {
-        const done = runs_on('implement.yml', branch).find((/** @type {any} */ r) => r.status === 'completed');
+        const done = runs_on('implement.yml', branch, started).find((/** @type {any} */ r) => r.status === 'completed');
         return done ?? null;
     }, deadline);
     const minutes = () => (Date.now() - started) / 60_000;
@@ -296,7 +312,7 @@ async function replay(c) {
     if (!pr) return { case_id: c.case_id, issue: number, implement: implement.conclusion, minutes: minutes() };
 
     const reviewed = await wait_for(() => {
-        const list = runs_on('review.yml', pr.headRefName);
+        const list = runs_on('review.yml', pr.headRefName, started);
         return list.length && list.every((/** @type {any} */ r) => r.status === 'completed') ? list : null;
     }, deadline);
     const labels = gh_json(['pr', 'view', String(pr.number), '-R', SANDBOX_REPO, '--json', 'labels']).labels;
