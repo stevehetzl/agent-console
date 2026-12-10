@@ -253,15 +253,28 @@ const runs_on = (/** @type {string} */ workflow, /** @type {string} */ branch, /
         '--json', 'databaseId,status,conclusion,createdAt', '--limit', '10'
     ]).filter((/** @type {any} */ r) => Date.parse(r.createdAt) >= since - 60_000);
 
-/** `gh` that retries a few times on an error (GitHub's API sometimes answers 500) */
-async function gh_retry(/** @type {string[]} */ argv) {
+/**
+ * Dispatches implement on the case's branch, retrying when GitHub answers with an error (it
+ * sometimes answers 500). An error doesn't mean the dispatch was refused, so before each retry
+ * it waits and looks for a run the earlier attempt started: never two agents on one case.
+ */
+async function dispatch_implement(/** @type {string} */ branch, /** @type {number} */ issue, /** @type {number} */ since) {
+    const argv = ['workflow', 'run', 'implement.yml', '-R', SANDBOX_REPO, '--ref', branch, '-f', `issue=${issue}`];
     for (let attempt = 1; ; attempt++) {
         try {
-            return gh(argv);
+            gh(argv);
+            return;
         } catch (e) {
             if (attempt >= 4) throw e;
-            console.log(`  (gh ${argv.slice(0, 2).join(' ')} failed, retrying: ${error_text(e)})`);
+            console.log(`  (dispatch failed: ${error_text(e)}; checking whether it started anyway)`);
             await sleep(15_000 * attempt);
+            try {
+                if (runs_on('implement.yml', branch, since).length) return;
+            } catch {
+                // can't tell: wait once more rather than risk a second run
+                await sleep(30_000);
+                if (runs_on('implement.yml', branch, since).length) return;
+            }
         }
     }
 }
@@ -302,7 +315,7 @@ async function replay(c) {
     );
     const number = Number(url.split('/').pop());
     if (!Number.isInteger(number)) throw new Error(`no issue number in ${url}`);
-    await gh_retry(['workflow', 'run', 'implement.yml', '-R', SANDBOX_REPO, '--ref', branch, '-f', `issue=${number}`]);
+    await dispatch_implement(branch, number, started);
 
     const implement = await wait_for(() => {
         const done = runs_on('implement.yml', branch, started).find((/** @type {any} */ r) => r.status === 'completed');
