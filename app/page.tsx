@@ -239,11 +239,7 @@ async function boards_view(read: BoardsRead, query: Awaited<Props['searchParams'
                     }
                     summary={
                         <h2>
-                            {g.key === 'needs_you' || g.key === 'backlog' ? (
-                                <Term id={g.key}>{g.title}</Term>
-                            ) : (
-                                g.title
-                            )}{' '}
+                            {g.title}{' '}
                             <span className="muted num">{g.count}</span>
                         </h2>
                     }
