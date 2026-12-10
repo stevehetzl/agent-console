@@ -151,6 +151,28 @@ try {
     }
 }
 
+// A case's issue is labelled `agent` (implement refuses one without it), so the sandbox's own
+// queue must be off, or it would start the issue again from `main` (#196).
+{
+    let state = '';
+    try {
+        state = gh(['workflow', 'view', 'agent-queue.yml', '-R', SANDBOX_REPO, '--json', 'state', '-q', '.state']);
+    } catch (e) {
+        if (!String(error_text(e)).includes('could not find')) state = `unknown (${error_text(e)})`;
+    }
+    if (state === 'active') {
+        const fix = `gh workflow disable agent-queue.yml -R ${SANDBOX_REPO}`;
+        if (!args.dry_run) {
+            console.error(`${SANDBOX_REPO}'s agent queue is on, so it would start each replay issue too. Turn it off: ${fix}`);
+            process.exit(1);
+        }
+        console.log(`Warning: ${SANDBOX_REPO}'s agent queue is on; a real run refuses until it's off (${fix})`);
+    } else if (state.startsWith('unknown') && !args.dry_run) {
+        console.error(`Can't tell whether ${SANDBOX_REPO}'s agent queue is off: ${state}`);
+        process.exit(1);
+    }
+}
+
 console.log(
     `${args.dry_run ? 'Dry run: would replay' : 'Replaying'} ${rows.length} case(s) of ${args.dataset} ` +
         `as ${label}: ${PIPELINE_REPO}@${ref}${args.model ? `, model ${args.model}` : ''}, in ${SANDBOX_REPO}`
@@ -242,7 +264,7 @@ async function replay(c) {
             `  tree      ${c.repo} at ${c.base_sha} as one fresh commit (no history), without its ` +
                 '.github/workflows/ and .env* files, with the sandbox\'s workflows above'
         );
-        console.log(`  issue     "${issue.title}" in ${SANDBOX_REPO} (${issue.body.length} characters, ending \`${replay_marker(label, c.case_id)}\`)`);
+        console.log(`  issue     "${issue.title}" in ${SANDBOX_REPO}, labelled agent (${issue.body.length} characters, ending \`${replay_marker(label, c.case_id)}\`)`);
         console.log(`  dispatch  implement.yml on ${branch} with issue=<the new issue>`);
         console.log(`  wait      for implement, then the review of its PR, up to ${args.timeout_min} min`);
         console.log('');
@@ -252,7 +274,10 @@ async function replay(c) {
     if (branch_exists(branch))
         return { case_id: c.case_id, skipped: `${branch} exists (replayed before: use a new --label)` };
     push_tree(c, branch);
-    const url = gh(['issue', 'create', '-R', SANDBOX_REPO, '--title', issue.title, '--body-file', '-'], issue.body);
+    const url = gh(
+        ['issue', 'create', '-R', SANDBOX_REPO, '--title', issue.title, '--label', 'agent', '--body-file', '-'],
+        issue.body
+    );
     const number = Number(url.split('/').pop());
     if (!Number.isInteger(number)) throw new Error(`no issue number in ${url}`);
     gh(['workflow', 'run', 'implement.yml', '-R', SANDBOX_REPO, '--ref', branch, '-f', `issue=${number}`]);

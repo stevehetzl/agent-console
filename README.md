@@ -142,7 +142,7 @@ npm run replay -- --dataset replay-v1 --label <name> --ref <ref>       # then re
 
 Each case, one at a time, gets a branch `replay/<label>/<case>` in the sandbox (the source repo's
 tree at the case's base commit as one fresh commit, without its workflows or `.env*` files, with
-the sandbox's workflows calling agent-pipeline at `--ref`), an issue there with a
+the sandbox's workflows calling agent-pipeline at `--ref`), an issue there labelled `agent` with a
 `replay:<label>:<case>` marker line, and `implement.yml` dispatched on that branch; the runner
 waits for implement and the review, and prints a line per case. Nothing is pushed to or opened
 in the source repos. Pushing workflow files needs a token with the **`workflow` scope**: run it
