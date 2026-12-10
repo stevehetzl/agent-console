@@ -42,6 +42,7 @@ import {
     replay_marker,
     review_verdict,
     rewrite_callers,
+    remove_caller_input,
     set_caller_input
 } from '../lib/replay.mjs';
 import { TABLE } from '../lib/schema.mjs';
@@ -156,7 +157,13 @@ try {
             });
             return {
                 path: f.path,
-                text: set_caller_input(text, 'default_branch', `'${RUN_BRANCH}'`, takes_run_branch),
+                text: set_caller_input(
+                    // no `--model`: the workflow's own default, not a model an earlier replay left on main
+                    args.model ? text : remove_caller_input(text, 'model'),
+                    'default_branch',
+                    `'${RUN_BRANCH}'`,
+                    takes_run_branch
+                ),
                 before,
                 callers
             };
