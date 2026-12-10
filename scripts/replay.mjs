@@ -41,7 +41,8 @@ import {
     replay_issue,
     replay_marker,
     review_verdict,
-    rewrite_callers
+    rewrite_callers,
+    set_caller_input
 } from '../lib/replay.mjs';
 import { TABLE } from '../lib/schema.mjs';
 
@@ -110,23 +111,26 @@ if (rows.length === 0) {
     process.exit(1);
 }
 
-/** Whether `path` in agent-pipeline at the ref declares a `model` input (read once each) */
+/** Whether `path` in agent-pipeline at the ref declares the input `name` (read once each) */
 const takes = new Map();
-function takes_model(/** @type {string} */ path) {
-    if (!takes.has(path)) {
+function takes_input(/** @type {string} */ path, /** @type {string} */ name) {
+    const key = `${path}\0${name}`;
+    if (!takes.has(key)) {
         let yes = false;
         if (/\.ya?ml$/.test(path)) {
             try {
-                yes = declares_input(content_of(PIPELINE_REPO, path, ref), 'model');
+                yes = declares_input(content_of(PIPELINE_REPO, path, ref), name);
             } catch (e) {
                 if (!args.dry_run) throw new Error(`can't read ${PIPELINE_REPO}/${path}@${ref}: ${error_text(e)}`);
-                console.log(`  (can't read ${PIPELINE_REPO}/${path}@${ref}, so its model input is unknown)`);
+                console.log(`  (can't read ${PIPELINE_REPO}/${path}@${ref}, so its ${name} input is unknown)`);
             }
         }
-        takes.set(path, yes);
+        takes.set(key, yes);
     }
-    return takes.get(path);
+    return takes.get(key);
 }
+const takes_model = (/** @type {string} */ path) => takes_input(path, 'model');
+const takes_default_branch = (/** @type {string} */ path) => takes_input(path, 'default_branch');
 
 /** @type {Array<{ path: string, text: string, callers: import('../lib/replay.mjs').CallerChange[] }> | null} */
 let workflows = null;
@@ -215,7 +219,9 @@ function push_tree(/** @type {import('../lib/replay.mjs').ReplayCase} */ c, /** 
         if (drop.length)
             git(dir, ['update-index', '--force-remove', '-z', '--stdin'], drop.join('\0') + '\0');
         for (const w of /** @type {NonNullable<typeof workflows>} */ (workflows)) {
-            const blob = git(dir, ['hash-object', '-w', '--stdin'], w.text);
+            // implement checks out `default_branch` and opens its PR against it (#198)
+            const text = set_caller_input(w.text, 'default_branch', `'${branch}'`, takes_default_branch);
+            const blob = git(dir, ['hash-object', '-w', '--stdin'], text);
             git(dir, ['update-index', '--add', '--cacheinfo', `100644,${blob},${w.path}`]);
         }
         const tree = git(dir, ['write-tree']);
@@ -237,12 +243,41 @@ async function wait_for(/** @type {() => any} */ check, /** @type {number} */ de
     }
 }
 
-/** The runs of a workflow on a branch, newest first */
-const runs_on = (/** @type {string} */ workflow, /** @type {string} */ branch) =>
+/**
+ * The runs of a workflow on a branch created since `since` (ms; a minute's slack for clocks),
+ * newest first. A branch name can have older runs from an earlier attempt (#198).
+ */
+const runs_on = (/** @type {string} */ workflow, /** @type {string} */ branch, /** @type {number} */ since) =>
     gh_json([
         'run', 'list', '-R', SANDBOX_REPO, '--workflow', workflow, '--branch', branch,
         '--json', 'databaseId,status,conclusion,createdAt', '--limit', '10'
-    ]);
+    ]).filter((/** @type {any} */ r) => Date.parse(r.createdAt) >= since - 60_000);
+
+/**
+ * Dispatches implement on the case's branch, retrying when GitHub answers with an error (it
+ * sometimes answers 500). An error doesn't mean the dispatch was refused, so before each retry
+ * it waits and looks for a run the earlier attempt started: never two agents on one case.
+ */
+async function dispatch_implement(/** @type {string} */ branch, /** @type {number} */ issue, /** @type {number} */ since) {
+    const argv = ['workflow', 'run', 'implement.yml', '-R', SANDBOX_REPO, '--ref', branch, '-f', `issue=${issue}`];
+    for (let attempt = 1; ; attempt++) {
+        try {
+            gh(argv);
+            return;
+        } catch (e) {
+            if (attempt >= 4) throw e;
+            console.log(`  (dispatch failed: ${error_text(e)}; checking whether it started anyway)`);
+            await sleep(15_000 * attempt);
+            try {
+                if (runs_on('implement.yml', branch, since).length) return;
+            } catch {
+                // can't tell: wait once more rather than risk a second run
+                await sleep(30_000);
+                if (runs_on('implement.yml', branch, since).length) return;
+            }
+        }
+    }
+}
 
 /** @param {import('../lib/replay.mjs').ReplayCase} c */
 async function replay(c) {
@@ -262,7 +297,7 @@ async function replay(c) {
         console.log(`  branch    ${branch} in ${SANDBOX_REPO}${exists}`);
         console.log(
             `  tree      ${c.repo} at ${c.base_sha} as one fresh commit (no history), without its ` +
-                '.github/workflows/ and .env* files, with the sandbox\'s workflows above'
+                '.github/workflows/ and .env* files, with the sandbox\'s workflows above, their default_branch inputs set to the branch'
         );
         console.log(`  issue     "${issue.title}" in ${SANDBOX_REPO}, labelled agent (${issue.body.length} characters, ending \`${replay_marker(label, c.case_id)}\`)`);
         console.log(`  dispatch  implement.yml on ${branch} with issue=<the new issue>`);
@@ -280,10 +315,10 @@ async function replay(c) {
     );
     const number = Number(url.split('/').pop());
     if (!Number.isInteger(number)) throw new Error(`no issue number in ${url}`);
-    gh(['workflow', 'run', 'implement.yml', '-R', SANDBOX_REPO, '--ref', branch, '-f', `issue=${number}`]);
+    await dispatch_implement(branch, number, started);
 
     const implement = await wait_for(() => {
-        const done = runs_on('implement.yml', branch).find((/** @type {any} */ r) => r.status === 'completed');
+        const done = runs_on('implement.yml', branch, started).find((/** @type {any} */ r) => r.status === 'completed');
         return done ?? null;
     }, deadline);
     const minutes = () => (Date.now() - started) / 60_000;
@@ -296,7 +331,7 @@ async function replay(c) {
     if (!pr) return { case_id: c.case_id, issue: number, implement: implement.conclusion, minutes: minutes() };
 
     const reviewed = await wait_for(() => {
-        const list = runs_on('review.yml', pr.headRefName);
+        const list = runs_on('review.yml', pr.headRefName, started);
         return list.length && list.every((/** @type {any} */ r) => r.status === 'completed') ? list : null;
     }, deadline);
     const labels = gh_json(['pr', 'view', String(pr.number), '-R', SANDBOX_REPO, '--json', 'labels']).labels;
