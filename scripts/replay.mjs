@@ -41,7 +41,8 @@ import {
     replay_issue,
     replay_marker,
     review_verdict,
-    rewrite_callers
+    rewrite_callers,
+    set_caller_input
 } from '../lib/replay.mjs';
 import { TABLE } from '../lib/schema.mjs';
 
@@ -110,23 +111,26 @@ if (rows.length === 0) {
     process.exit(1);
 }
 
-/** Whether `path` in agent-pipeline at the ref declares a `model` input (read once each) */
+/** Whether `path` in agent-pipeline at the ref declares the input `name` (read once each) */
 const takes = new Map();
-function takes_model(/** @type {string} */ path) {
-    if (!takes.has(path)) {
+function takes_input(/** @type {string} */ path, /** @type {string} */ name) {
+    const key = `${path}\0${name}`;
+    if (!takes.has(key)) {
         let yes = false;
         if (/\.ya?ml$/.test(path)) {
             try {
-                yes = declares_input(content_of(PIPELINE_REPO, path, ref), 'model');
+                yes = declares_input(content_of(PIPELINE_REPO, path, ref), name);
             } catch (e) {
                 if (!args.dry_run) throw new Error(`can't read ${PIPELINE_REPO}/${path}@${ref}: ${error_text(e)}`);
-                console.log(`  (can't read ${PIPELINE_REPO}/${path}@${ref}, so its model input is unknown)`);
+                console.log(`  (can't read ${PIPELINE_REPO}/${path}@${ref}, so its ${name} input is unknown)`);
             }
         }
-        takes.set(path, yes);
+        takes.set(key, yes);
     }
-    return takes.get(path);
+    return takes.get(key);
 }
+const takes_model = (/** @type {string} */ path) => takes_input(path, 'model');
+const takes_default_branch = (/** @type {string} */ path) => takes_input(path, 'default_branch');
 
 /** @type {Array<{ path: string, text: string, callers: import('../lib/replay.mjs').CallerChange[] }> | null} */
 let workflows = null;
@@ -215,7 +219,9 @@ function push_tree(/** @type {import('../lib/replay.mjs').ReplayCase} */ c, /** 
         if (drop.length)
             git(dir, ['update-index', '--force-remove', '-z', '--stdin'], drop.join('\0') + '\0');
         for (const w of /** @type {NonNullable<typeof workflows>} */ (workflows)) {
-            const blob = git(dir, ['hash-object', '-w', '--stdin'], w.text);
+            // implement checks out `default_branch` and opens its PR against it (#198)
+            const text = set_caller_input(w.text, 'default_branch', `'${branch}'`, takes_default_branch);
+            const blob = git(dir, ['hash-object', '-w', '--stdin'], text);
             git(dir, ['update-index', '--add', '--cacheinfo', `100644,${blob},${w.path}`]);
         }
         const tree = git(dir, ['write-tree']);
@@ -278,7 +284,7 @@ async function replay(c) {
         console.log(`  branch    ${branch} in ${SANDBOX_REPO}${exists}`);
         console.log(
             `  tree      ${c.repo} at ${c.base_sha} as one fresh commit (no history), without its ` +
-                '.github/workflows/ and .env* files, with the sandbox\'s workflows above'
+                '.github/workflows/ and .env* files, with the sandbox\'s workflows above, their default_branch inputs set to the branch'
         );
         console.log(`  issue     "${issue.title}" in ${SANDBOX_REPO}, labelled agent (${issue.body.length} characters, ending \`${replay_marker(label, c.case_id)}\`)`);
         console.log(`  dispatch  implement.yml on ${branch} with issue=<the new issue>`);

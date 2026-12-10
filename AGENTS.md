@@ -103,7 +103,10 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `stevehetzl/pipeline-sandbox` (`SANDBOX_REPO`, private), leaving out the source's workflows
   and every `.env*` file (`dropped_paths`) and putting in the sandbox's own workflows with each
   `stevehetzl/agent-pipeline/...@v1` on `--ref` and, where the reusable workflow at that ref
-  declares a `model` input (`declares_input`), `model:` set (`rewrite_callers`); opens the
+  declares a `model` input (`declares_input`), `model:` set (`rewrite_callers`), and, per case,
+  `default_branch:` set to the case's branch where a workflow declares it (`set_caller_input`:
+  implement checks out `default_branch` and opens its PR against it, so without it the agent
+  gets the sandbox's empty `main`, #198); only runs created since the case started count. Opens the
   case's issue there (`replay_issue`, ending with the `replay:<label>:<case>` marker in a code
   span, so the case id doesn't mention the source issue), labelled `agent` (implement refuses an
   issue without it, #196; so the sandbox's `agent-queue.yml` stays disabled, or it would start

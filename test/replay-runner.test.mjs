@@ -15,6 +15,7 @@ import {
   replay_marker,
   review_verdict,
   rewrite_callers,
+  set_caller_input,
 } from "../lib/replay.mjs";
 
 const ID = "replay-v1:stevehetzl/agent-console#45";
@@ -422,5 +423,39 @@ test("case_line prints one line per case", () => {
   assert.equal(
     case_line({ case_id: ID, skipped: "exists" }),
     `${ID}  skipped: exists`,
+  );
+});
+
+test("set_caller_input sets default_branch on callers that take it (#198)", () => {
+  const out = set_caller_input(CALLER, "default_branch", "'replay/x/y'");
+  assert.equal(
+    out,
+    CALLER.replace(
+      "    with:\n",
+      "    with:\n      default_branch: 'replay/x/y'\n",
+    ),
+  );
+  assert.equal(set_caller_input(CALLER, "default_branch", "'b'", () => false), CALLER);
+});
+
+test("set_caller_input replaces a value and adds with: where missing", () => {
+  const src = CALLER.replace(
+    "      project_number: 2\n",
+    "      default_branch: main\n      project_number: 2\n",
+  );
+  assert.equal(
+    set_caller_input(src, "default_branch", "'b'"),
+    CALLER.replace("      project_number: 2\n", "      default_branch: 'b'\n      project_number: 2\n"),
+  );
+  const bare = [
+    "jobs:",
+    "  automerge:",
+    "    uses: stevehetzl/agent-pipeline/.github/workflows/automerge.yml@v1",
+    "    secrets: inherit",
+    "",
+  ].join("\n");
+  assert.equal(
+    set_caller_input(bare, "default_branch", "'b'"),
+    bare.replace("    secrets: inherit\n", "    secrets: inherit\n    with:\n      default_branch: 'b'\n"),
   );
 });
