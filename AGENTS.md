@@ -105,7 +105,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `stevehetzl/agent-pipeline/...@v1` on `--ref` and, where the reusable workflow at that ref
   declares a `model` input (`declares_input`), `model:` set (`rewrite_callers`); opens the
   case's issue there (`replay_issue`, ending with the `replay:<label>:<case>` marker in a code
-  span, so the case id doesn't mention the source issue); dispatches `implement.yml` on the
+  span, so the case id doesn't mention the source issue), labelled `agent` (implement refuses an
+  issue without it, #196; so the sandbox's `agent-queue.yml` stays disabled, or it would start
+  the issue from `main` too, and a real run refuses while it's on); dispatches `implement.yml` on the
   branch (a dispatched workflow runs the branch's own workflow files); waits for it, finds its
   PR (`pr_for_issue`) and waits for its review (`review_verdict`); prints a line per case
   (`case_line`). A case whose branch exists is skipped (a label is used once). It never pushes
