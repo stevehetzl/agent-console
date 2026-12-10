@@ -353,6 +353,7 @@ async function replay(c) {
         console.log(`  issue     "${issue.title}" in ${SANDBOX_REPO}, labelled agent (${issue.body.length} characters, ending \`${replay_marker(label, c.case_id)}\`)`);
         console.log(`  dispatch  implement.yml on ${branch} with issue=<the new issue>`);
         console.log(`  wait      for implement, then the review of its PR, up to ${args.timeout_min} min`);
+        console.log('  close     its PR once reviewed, with a comment, so the judges score it');
         console.log('');
         return { case_id: c.case_id, skipped: null };
     }
@@ -386,6 +387,18 @@ async function replay(c) {
         return list.length && list.every((/** @type {any} */ r) => r.status === 'completed') ? list : null;
     }, deadline);
     const labels = gh_json(['pr', 'view', String(pr.number), '-R', SANDBOX_REPO, '--json', 'labels']).labels;
+    // The case is finished once reviewed: close its PR, since the judges score a replay PR only
+    // once it's closed (or merged, stuck or held), and nobody works a sandbox PR further (#205)
+    if (reviewed) {
+        try {
+            gh([
+                'pr', 'close', String(pr.number), '-R', SANDBOX_REPO, '--comment',
+                `Replay ${label}: this case is finished (reviewed), so its PR is closed for the judges.`
+            ]);
+        } catch (e) {
+            console.log(`  (couldn't close PR #${pr.number}: ${error_text(e)}; close it by hand)`);
+        }
+    }
     return {
         case_id: c.case_id,
         issue: number,
