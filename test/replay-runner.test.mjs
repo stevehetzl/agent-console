@@ -16,6 +16,7 @@ import {
   review_verdict,
   rewrite_callers,
   set_caller_input,
+  remove_caller_input,
 } from "../lib/replay.mjs";
 
 const ID = "replay-v1:stevehetzl/agent-console#45";
@@ -457,5 +458,27 @@ test("set_caller_input replaces a value and adds with: where missing", () => {
   assert.equal(
     set_caller_input(bare, "default_branch", "'b'"),
     bare.replace("    secrets: inherit\n", "    secrets: inherit\n    with:\n      default_branch: 'b'\n"),
+  );
+});
+
+test("remove_caller_input takes a model an earlier replay left out of with: (#200)", () => {
+  const src = CALLER.replace(
+    "      project_number: 2\n",
+    "      model: 'claude-x'\n      project_number: 2\n",
+  );
+  assert.equal(remove_caller_input(src, "model"), CALLER);
+  assert.equal(remove_caller_input(CALLER, "model"), CALLER);
+  const only = [
+    "jobs:",
+    "  review:",
+    "    uses: stevehetzl/agent-pipeline/.github/workflows/review.yml@v1",
+    "    with:",
+    "      model: 'claude-x'",
+    "    secrets: inherit",
+    "",
+  ].join("\n");
+  assert.equal(
+    remove_caller_input(only, "model"),
+    only.replace("    with:\n      model: 'claude-x'\n", ""),
   );
 });

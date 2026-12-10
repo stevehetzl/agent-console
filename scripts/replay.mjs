@@ -42,6 +42,7 @@ import {
     replay_marker,
     review_verdict,
     rewrite_callers,
+    remove_caller_input,
     set_caller_input
 } from '../lib/replay.mjs';
 import { TABLE } from '../lib/schema.mjs';
@@ -132,7 +133,15 @@ function takes_input(/** @type {string} */ path, /** @type {string} */ name) {
 const takes_model = (/** @type {string} */ path) => takes_input(path, 'model');
 const takes_default_branch = (/** @type {string} */ path) => takes_input(path, 'default_branch');
 
-/** @type {Array<{ path: string, text: string, callers: import('../lib/replay.mjs').CallerChange[] }> | null} */
+// The sandbox's workflows, rewritten for the candidate. The Claude app only runs a workflow
+// identical to the one on the default branch (#200), so these go on the sandbox's `main` and,
+// unchanged, on every case branch. implement checks out its `default_branch` and opens its PR
+// against it, so its caller passes the branch it was dispatched on (#198).
+const RUN_BRANCH = '${{ github.ref_name }}';
+const takes_run_branch = (/** @type {string} */ path) =>
+    /\/implement\.ya?ml$/.test(path) && takes_default_branch(path);
+
+/** @type {Array<{ path: string, text: string, before: string, callers: import('../lib/replay.mjs').CallerChange[] }> | null} */
 let workflows = null;
 let workflows_error = '';
 try {
@@ -140,12 +149,24 @@ try {
     workflows = listing
         .filter((/** @type {any} */ f) => f.type === 'file' && /\.ya?ml$/.test(f.name))
         .map((/** @type {any} */ f) => {
-            const { text, callers } = rewrite_callers(content_of(SANDBOX_REPO, f.path, ''), {
+            const before = content_of(SANDBOX_REPO, f.path, '');
+            const { text, callers } = rewrite_callers(before, {
                 ref,
                 model: args.model,
                 takes_model
             });
-            return { path: f.path, text, callers };
+            return {
+                path: f.path,
+                text: set_caller_input(
+                    // no `--model`: the workflow's own default, not a model an earlier replay left on main
+                    args.model ? text : remove_caller_input(text, 'model'),
+                    'default_branch',
+                    `'${RUN_BRANCH}'`,
+                    takes_run_branch
+                ),
+                before,
+                callers
+            };
         });
 } catch (e) {
     workflows_error = error_text(e);
@@ -174,6 +195,38 @@ try {
     } else if (state.startsWith('unknown') && !args.dry_run) {
         console.error(`Can't tell whether ${SANDBOX_REPO}'s agent queue is off: ${state}`);
         process.exit(1);
+    }
+}
+
+// The rewritten workflows go on the sandbox's `main` first (one commit, only when they differ),
+// since the Claude app refuses a workflow that isn't identical there (#200).
+if (workflows) {
+    const changed = workflows.filter(w => w.text !== w.before);
+    if (changed.length === 0) {
+        console.log(`${SANDBOX_REPO}'s main already has these workflows`);
+    } else if (args.dry_run) {
+        console.log(`Would commit to ${SANDBOX_REPO}'s main: ${changed.map(w => w.path).join(', ')}`);
+    } else {
+        const dir = mkdtempSync(join(tmpdir(), 'replay-main-'));
+        try {
+            git(dir, ['init', '-q']);
+            git(dir, ['fetch', '-q', '--depth=1', '--no-tags', SANDBOX_URL, 'main']);
+            git(dir, ['read-tree', 'FETCH_HEAD']);
+            for (const w of changed) {
+                const blob = git(dir, ['hash-object', '-w', '--stdin'], w.text);
+                git(dir, ['update-index', '--add', '--cacheinfo', `100644,${blob},${w.path}`]);
+            }
+            const tree = git(dir, ['write-tree']);
+            const commit = git(
+                dir,
+                ['commit-tree', tree, '-p', 'FETCH_HEAD', '-F', '-'],
+                `Replay ${label}: workflows on ${PIPELINE_REPO}@${ref}${args.model ? `, model ${args.model}` : ''}`
+            );
+            git(dir, ['push', '-q', SANDBOX_URL, `${commit}:refs/heads/main`]);
+            console.log(`Committed to ${SANDBOX_REPO}'s main: ${changed.map(w => w.path).join(', ')}`);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
     }
 }
 
@@ -219,9 +272,7 @@ function push_tree(/** @type {import('../lib/replay.mjs').ReplayCase} */ c, /** 
         if (drop.length)
             git(dir, ['update-index', '--force-remove', '-z', '--stdin'], drop.join('\0') + '\0');
         for (const w of /** @type {NonNullable<typeof workflows>} */ (workflows)) {
-            // implement checks out `default_branch` and opens its PR against it (#198)
-            const text = set_caller_input(w.text, 'default_branch', `'${branch}'`, takes_default_branch);
-            const blob = git(dir, ['hash-object', '-w', '--stdin'], text);
+            const blob = git(dir, ['hash-object', '-w', '--stdin'], w.text);
             git(dir, ['update-index', '--add', '--cacheinfo', `100644,${blob},${w.path}`]);
         }
         const tree = git(dir, ['write-tree']);
@@ -297,7 +348,7 @@ async function replay(c) {
         console.log(`  branch    ${branch} in ${SANDBOX_REPO}${exists}`);
         console.log(
             `  tree      ${c.repo} at ${c.base_sha} as one fresh commit (no history), without its ` +
-                '.github/workflows/ and .env* files, with the sandbox\'s workflows above, their default_branch inputs set to the branch'
+                '.github/workflows/ and .env* files, with the sandbox\'s workflows above (the same as its main)'
         );
         console.log(`  issue     "${issue.title}" in ${SANDBOX_REPO}, labelled agent (${issue.body.length} characters, ending \`${replay_marker(label, c.case_id)}\`)`);
         console.log(`  dispatch  implement.yml on ${branch} with issue=<the new issue>`);
