@@ -194,6 +194,12 @@ export const GLOSSARY = {
         definition:
             'The share of judged PRs a judge passed, over those it could score. A PR with a “Done when” item only partly met passes (listed under Partly met); one not met fails.'
     },
+    replay: {
+        term: 'Replay',
+        group: 'Evals',
+        definition:
+            'A past issue of a project (a case) given again to the pipeline in a private sandbox, under a chosen agent-pipeline ref or model, and judged like a real PR, so two setups can be compared on the same work.'
+    },
     replay_label: {
         term: 'Replay label',
         group: 'Evals',

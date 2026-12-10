@@ -338,7 +338,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
   `agent-chat.mjs`, `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
-  `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown),
+  `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
   job and its log → `runs`/`spans`; a PR → a `work_items` row; runs → the overview and a
@@ -388,7 +388,11 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `/evals/<project>/signal` (time to signal, range All by default, `?days=7|30|90`; CI and the review run
   side by side from the PR's opening, so both are timed from it and the merge from the later;
   below it the escape rate per day or week of the merge, and the escapes with their evidence),
-  `/evals/<project>/judges` (#5, the Judges tab since #158, `/evals/<project>/evals` redirecting to it: each judge's pass rate, pass rates by week of the merge, every judgment with its reasoning, filtered by outcome and judge, #168), `/evals/replay`
+  `/evals/<project>/judges` (#5, the Judges tab since #158, `/evals/<project>/evals` redirecting to it: each judge's pass rate, pass rates by week of the merge, every judgment with its reasoning, filtered by outcome and judge, #168), `/evals/<project>/replays` (#206, the Replays tab, next
+  to Judges; `project_replays` and `replay_href` in `lib/replay.mjs`: the labels that replayed
+  a case whose source is the project's repo, from `eval_cases` (`case_refs`, else the case
+  id), newest first, each with its cases and a link to the comparison, or how to seed and run
+  one; for the `replay` project itself it redirects to `/evals/replay`), `/evals/replay`
   (#107, two replay labels compared, above), `/auth/login`,
   `/auth/callback` and `/auth/logout` (#38, sign in, below; the callback returns to `/`;
   `/plan`, the Agent panel's first home, redirects to `/`), `/admin` (#79, owner only, below)

@@ -164,7 +164,7 @@ export interface EvalCase {
     project: string;
 }
 
-/** Every replay case (#104), for the replay comparison's reference PRs (#107). */
+/** Every replay case (#104), for the replay comparison's reference PRs (#107) and a project's Replays tab (#206). */
 export async function eval_cases(): Promise<EvalCase[]> {
     'use cache';
     cacheLife('minutes');
