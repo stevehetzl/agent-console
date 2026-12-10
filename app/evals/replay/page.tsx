@@ -12,6 +12,7 @@ import {
     case_refs,
     compare_labels,
     default_labels,
+    lost_word,
     replay_labels,
     replay_prs,
     SANDBOX_REPO
@@ -255,7 +256,7 @@ async function Replay({ searchParams }: Pick<Props, 'searchParams'>) {
                                             </div>
                                             {c.worse ? (
                                                 <span className="badge fail">
-                                                    Worse: {c.lost.map(lost_word).join(', ')}
+                                                    Worse: {c.lost.map(k => lost_word(k)).join(', ')}
                                                 </span>
                                             ) : null}
                                         </td>
@@ -289,11 +290,6 @@ async function Replay({ searchParams }: Pick<Props, 'searchParams'>) {
             </section>
         </>
     );
-}
-
-function lost_word(key: string): string {
-    if (key === 'checks') return 'checks';
-    return JUDGES.find(j => j.judge === key)?.label ?? key;
 }
 
 const VERDICT = (v: 0 | 1 | null | undefined) =>

@@ -149,6 +149,21 @@ in the source repos. Pushing workflow files needs a token with the **`workflow` 
 with the owner's `gh` (`gh auth refresh -s workflow`). A label is used once: a case whose branch
 exists is skipped.
 
+Once the hourly collect and `npm run judge` have the results, compare two labels (the same
+comparison as `/evals/replay`; the read-only key is enough):
+
+```sh
+npm run replay:report                              # the newest label against the newest v1 baseline
+npm run replay:report -- --a <label> --b <label>   # or any two
+npm run replay:report -- --json                    # the same as JSON
+```
+
+It prints Markdown: the two labels and how many cases got worse, each judge's pass rate, checks
+passed and the median cost, duration and turns, each case that got worse (what it lost, with
+links to its reference PR and both sandbox PRs), and the dataset's cases a label is missing (not
+replayed, or not collected yet), so a half-finished replay isn't read as a pass. With only one
+label it prints that label's numbers.
+
 `.github/workflows/collect.yml` collects and judges every hour; the Mac mini also starts it
 each hour, since GitHub's schedule skips runs. The board pinger runs on the Mac mini too:
 

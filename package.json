@@ -18,6 +18,7 @@
         "judge": "node scripts/judge.mjs",
         "status": "node scripts/status.mjs",
         "replay": "node scripts/replay.mjs",
+        "replay:report": "node scripts/replay-report.mjs",
         "bridge": "node bridge/server.mjs",
         "e2e": "playwright test"
     },

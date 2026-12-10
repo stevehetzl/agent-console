@@ -148,6 +148,16 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   **baseline**, a label named `v1` or `v1<sep>…` (`is_baseline`: the rows don't keep the
   runner's `--ref`, so name baseline replays `v1-<date>`), else the next newest. With no
   replays it says how to run one.
+- **The replay report** (#203, for #202's Claude step; `scripts/replay-report.mjs`, its rules
+  in `lib/replay.mjs`): `npm run replay:report -- [--a <label>] [--b <label>] [--json]` reads
+  the `replay` project's `work_items` and `eval_results` and every `eval_cases` row (the
+  read-only key is enough) and prints the page's comparison as Markdown (`report_markdown`) or
+  JSON (`replay_report`, the same data): A vs B with their cases and how many got worse, the
+  measures table, each worse case with what it lost (`lost_word`, shared with the page) and
+  links to its reference PR and both sandbox PRs, and the cases of the labels' datasets a label
+  is missing (so a half-finished replay isn't read as a pass). The same labels as the page
+  (`default_labels`; an unknown `--a`/`--b` is named and the default used); with one label it
+  says there's nothing to compare and prints its numbers.
 - **Work** (#30, `lib/boards.mjs`, the one place for its rules) shows **a copy of the boards
   kept in InvokeDB** (#77, owner's call 2026-11-29: reading GitHub on each load took ~6 s,
   and Vercel's cache isn't shared between instances). `lib/boards-fetch.mjs`
@@ -328,7 +338,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
   `agent-chat.mjs`, `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
-  `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links),
+  `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
   job and its log → `runs`/`spans`; a PR → a `work_items` row; runs → the overview and a
