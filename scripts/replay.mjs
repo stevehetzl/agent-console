@@ -156,9 +156,9 @@ try {
 {
     let state = '';
     try {
-        state = gh(['workflow', 'view', 'agent-queue.yml', '-R', SANDBOX_REPO, '--json', 'state', '-q', '.state']);
+        state = gh(['api', `repos/${SANDBOX_REPO}/actions/workflows/agent-queue.yml`, '-q', '.state']);
     } catch (e) {
-        if (!String(error_text(e)).includes('could not find')) state = `unknown (${error_text(e)})`;
+        if (!error_text(e).includes('404')) state = `unknown (${error_text(e)})`;
     }
     if (state === 'active') {
         const fix = `gh workflow disable agent-queue.yml -R ${SANDBOX_REPO}`;
