@@ -28,6 +28,7 @@ test('current_tab keeps Runs for a run page and nothing for an overview', () => 
     assert.equal(current_tab('/evals/invokedb/runs/42'), '/runs');
     assert.equal(current_tab('/evals/invokedb/signal'), '/signal');
     assert.equal(current_tab('/evals/invokedb/judges'), '/judges');
+    assert.equal(current_tab('/evals/invokedb/replays'), '/replays');
     assert.equal(current_tab('/evals/invokedb/other'), '');
 });
 

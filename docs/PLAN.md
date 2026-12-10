@@ -94,7 +94,9 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   (waterfall of spans), time to signal, and judges (scores by judge over time, worst cases). A
   Project menu on each switches project and keeps the tab. `/evals/replay` (#107) compares two
   replay labels (#86): per judge pass rate, checks, median cost, duration and turns, and per
-  case both outcomes with what got worse.
+  case both outcomes with what got worse. Each project's Replays tab
+  (`/evals/<project>/replays`, #206) lists the labels that replayed its cases, each linking
+  there, or says how to seed and run one.
 - **Quiet projects stay full** (#166, `activity_window` in `lib/stats.mjs`): a project with no
   run in the chosen range (7, 30 or 90 days) shows the same range up to its last run, with a
   note ("No agent runs since Dec 23; showing the 30 days before then."), on its overview and

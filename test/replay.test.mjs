@@ -14,8 +14,10 @@ import {
   kind_of,
   parse_marker,
   pick_cases,
+  project_replays,
   replay_candidates,
   replay_fields,
+  replay_href,
   replay_issue,
   replay_labels,
   replay_marker,
@@ -574,4 +576,41 @@ test("replay_prs: each label's newest PR per case", () => {
   ]);
   assert.deepEqual([...got.get("a")], [["c1", 7]]);
   assert.deepEqual([...got.get("b")], [["c1", 8]]);
+});
+
+test("project_replays: a project's cases, datasets and the labels that replayed them (#206)", () => {
+  const AC = "replay-v1:stevehetzl/agent-console#45";
+  const AC2 = "replay-v1:stevehetzl/agent-console#46";
+  const IDB = "replay-v1:stevehetzl/invoke-db#7";
+  const cases = [
+    { case_id: AC, dataset: "replay-v1", input: "{}", expected: JSON.stringify({ repo: "stevehetzl/agent-console", pr: 50 }) },
+    // no repo in the row: read from the id
+    { case_id: AC2, dataset: "replay-v1", input: "nope", expected: "" },
+    { case_id: IDB, dataset: "replay-v1", input: "{}", expected: JSON.stringify({ repo: "stevehetzl/invoke-db", pr: 8 }) },
+  ];
+  const items = [
+    replay_item("v1-a", AC, 1, "2026-11-01T10:00:00.000Z"),
+    replay_item("v1-a", IDB, 2, "2026-11-01T11:00:00.000Z"),
+    replay_item("try", AC, 3, "2026-11-03T10:00:00.000Z"),
+    replay_item("try", AC2, 4, "2026-11-03T11:00:00.000Z"),
+    replay_item("other", IDB, 5, "2026-11-04T10:00:00.000Z"),
+  ];
+  const r = project_replays(items, cases, "SteveHetzl/Agent-Console");
+  assert.equal(r.cases, 2);
+  assert.deepEqual(r.datasets, [{ dataset: "replay-v1", cases: 2 }]);
+  assert.deepEqual(r.labels, [
+    { label: "try", cases: 2, total: 2, baseline: false },
+    { label: "v1-a", cases: 1, total: 2, baseline: true },
+  ]);
+  assert.deepEqual(r.compare, { a: "v1-a", b: "try" });
+
+  const none = project_replays(items, cases, "stevehetzl/elsewhere");
+  assert.deepEqual(none, { cases: 0, datasets: [], labels: [], compare: null });
+  assert.equal(project_replays(items, cases, "").cases, 0);
+});
+
+test("replay_href: the comparison page with the labels asked for (#206)", () => {
+  assert.equal(replay_href(), "/evals/replay");
+  assert.equal(replay_href({ a: null, b: "try" }), "/evals/replay?b=try");
+  assert.equal(replay_href({ a: "v1 a", b: "t&y" }), "/evals/replay?a=v1%20a&b=t%26y");
 });
