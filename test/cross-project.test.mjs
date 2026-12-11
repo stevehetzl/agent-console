@@ -155,3 +155,16 @@ test('span_label names the dates a chart covers', () => {
     assert.equal(span_label(NOW, NOW), 'Dec 9, 2026');
     assert.equal(span_label(NaN, NOW), '');
 });
+
+test('cross_project: a project on the sandbox repo never counts, whatever its slug (#209)', () => {
+    const sandbox = {
+        ...project('bench', [run('2026-12-09T09:00:00Z', 'success', 100)], [item('2026-12-09T08:00:00Z')]),
+        repo: 'stevehetzl/pipeline-sandbox'
+    };
+    const c = cross_project([other, sandbox], { days: 7, now: NOW });
+    assert.equal(c.totals.runs, 1);
+    assert.equal(c.totals.cost, 3);
+    assert.equal(c.totals.merged, 1);
+    assert.deepEqual(c.buckets[6].runs, { other: 1 });
+    assert.deepEqual(c.rows.map(r => r.project), ['other']);
+});

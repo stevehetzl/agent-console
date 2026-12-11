@@ -135,8 +135,12 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   with the same prompts; a result's id is `replay:<label>:<case id>:<judge>:v<n>`
   (`replay_result_id`, `item_result_id`) and it carries `replay_label` and `case_id`.
   `case_outcomes` turns the project's rows into `compare_labels`' input. Replays stay apart:
-  their rows are all under project `replay`, the Evals All table leaves it out, Work leaves out
-  the sandbox's items and PRs (`is_sandbox_row`).
+  their rows are all under project `replay`. The sandbox is a test bench, not a project (#209,
+  `is_sandbox_project` in `lib/projects.mjs`: the `replay` slug or a project on `SANDBOX_REPO`):
+  it's not in the Project menu (`/evals/replay` and its tabs still name it), and no tile, chart
+  or row of Evals' All counts it; Work and `npm run status` leave out the sandbox's items and
+  PRs (`is_sandbox_row`). Its replays show only on `/evals/replay` and the Replays tabs; the
+  collect and the judges still work on it.
 - **The comparison page** (#107, `app/evals/replay/page.tsx`, linked from Evals; its rules in
   `lib/replay.mjs`): `/evals/replay?a=<label>&b=<label>` (a static segment, so it takes the
   `replay` project's overview; its other tabs stay) compares two labels: a column each with
