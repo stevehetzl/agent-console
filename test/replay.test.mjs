@@ -530,6 +530,32 @@ test("default_labels: the newest against the last v1 baseline, or as asked", () 
   assert.deepEqual(default_labels([]), { a: null, b: null });
 });
 
+test("default_labels: the newest baseline against the newest other label, whichever ran last (#212)", () => {
+  const day = (first, second) => [
+    { label: first, baseline: is_baseline(first) },
+    { label: second, baseline: is_baseline(second) },
+    { label: "v1-2026-12-10", baseline: true },
+    { label: "main-2026-12-10", baseline: false },
+  ];
+  const want = { a: "v1-2026-12-11", b: "main-2026-12-11" };
+  // the baseline replayed last that day, or first: the same pair
+  assert.deepEqual(default_labels(day("v1-2026-12-11", "main-2026-12-11")), want);
+  assert.deepEqual(default_labels(day("main-2026-12-11", "v1-2026-12-11")), want);
+  // a baseline newer than every candidate is still the baseline
+  assert.deepEqual(
+    default_labels([
+      { label: "v1-2026-12-11", baseline: true },
+      { label: "main-2026-12-10", baseline: false },
+    ]),
+    { a: "v1-2026-12-11", b: "main-2026-12-10" },
+  );
+  // a baseline asked for as the candidate: against the newest other baseline
+  assert.deepEqual(
+    default_labels(day("v1-2026-12-11", "main-2026-12-11"), { b: "v1-2026-12-11" }),
+    { a: "v1-2026-12-10", b: "v1-2026-12-11" },
+  );
+});
+
 test("case_refs reads each case's reference PR and title", () => {
   const row = case_row(
     {
@@ -613,4 +639,10 @@ test("replay_href: the comparison page with the labels asked for (#206)", () => 
   assert.equal(replay_href(), "/evals/replay");
   assert.equal(replay_href({ a: null, b: "try" }), "/evals/replay?b=try");
   assert.equal(replay_href({ a: "v1 a", b: "t&y" }), "/evals/replay?a=v1%20a&b=t%26y");
+  // under a project (#212), so the page keeps it
+  assert.equal(replay_href({}, "invoke-db"), "/evals/invoke-db/replays/compare");
+  assert.equal(
+    replay_href({ a: "v1-x", b: "main-x" }, "invoke-db"),
+    "/evals/invoke-db/replays/compare?a=v1-x&b=main-x",
+  );
 });

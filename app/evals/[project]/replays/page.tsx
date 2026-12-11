@@ -11,7 +11,8 @@ type Props = PageProps<'/evals/[project]/replays'>;
 
 /**
  * A project's Replays tab (#206): the replays whose cases came from this project's repo, each
- * label linking to the comparison page (`/evals/replay`), or how to start one when there are none.
+ * label linking to the comparison page under this project (`/evals/<project>/replays/compare`,
+ * #212, so the Project menu keeps it), or how to start one when there are none.
  */
 export default function ReplaysPage({ params }: Props) {
     return (
@@ -63,7 +64,7 @@ async function Replays({ params }: Pick<Props, 'params'>) {
                     </code>{' '}
                     (a baseline), then again with a new label and the <code>--ref</code> (or{' '}
                     <code>--model</code>) to try. The hourly collect and <code>npm run judge</code>{' '}
-                    bring the results here and to the <Link href="/evals/replay">comparison</Link>.
+                    bring the results here and to the <Link href={replay_href({}, p.project)}>comparison</Link>.
                 </p>
             </div>
         );
@@ -75,11 +76,11 @@ async function Replays({ params }: Pick<Props, 'params'>) {
                 {r.cases} cases from {p.repo} (
                 {r.datasets.map(d => `${d.dataset}: ${d.cases}`).join(', ')}).{' '}
                 {r.compare?.a && r.compare.b ? (
-                    <Link href={replay_href(r.compare)}>
+                    <Link href={replay_href(r.compare, p.project)}>
                         Compare {r.compare.b} with {r.compare.a}
                     </Link>
                 ) : (
-                    <Link href={replay_href({ b: r.compare?.b })}>See the replay</Link>
+                    <Link href={replay_href({ b: r.compare?.b }, p.project)}>See the replay</Link>
                 )}
                 .
             </p>
@@ -113,7 +114,7 @@ async function Replays({ params }: Pick<Props, 'params'>) {
                                         <td className="r num">{l.cases}</td>
                                         <td className="r num">{l.total}</td>
                                         <td>
-                                            <Link href={replay_href({ a: base?.label ?? null, b: l.label })}>
+                                            <Link href={replay_href({ a: base?.label ?? null, b: l.label }, p.project)}>
                                                 {base ? `against ${base.label}` : 'open'}
                                             </Link>
                                         </td>
