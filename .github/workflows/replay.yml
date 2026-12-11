@@ -1,0 +1,201 @@
+# Replays a dataset's cases in stevehetzl/pipeline-sandbox under a candidate agent-pipeline ref
+# (#202): the job `npm run replay` does from a Mac, on an Actions runner instead. Then it
+# collects and judges the replay, compares it with the newest baseline (`npm run replay:report`,
+# the same as /evals/replay), and a Claude step reads the comparison and the PRs of any case that
+# got worse and writes a verdict: in the run's summary, and as a comment on an agent-pipeline PR
+# when one is given. That makes agent-pipeline's replay gate runnable without anyone at a Mac.
+#
+# Start it from the Actions tab (Replay → Run workflow), or:
+#   gh workflow run replay.yml -f label=main-2026-12-12 -f ref=main -f pr=30
+#
+# Secrets: SANDBOX_TOKEN (a fine-grained token for pipeline-sandbox and agent-pipeline:
+# Contents, Workflows, Issues, Pull requests and Actions read and write; the runner's git and
+# `gh` use it, and it posts the comment), INVOKEDB_API_KEY and INVOKEDB_BASE (as for Collect),
+# ANTHROPIC_API_KEY (the judges) and CLAUDE_CODE_OAUTH_TOKEN (the verdict).
+name: Replay
+
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: Names this replay (branches replay/<label>/<case>), e.g. main-2026-12-12. Used once
+        required: true
+      ref:
+        description: The agent-pipeline ref to replay under (a branch, tag or commit)
+        required: true
+        default: main
+      dataset:
+        description: The eval_cases dataset
+        required: true
+        default: replay-v1
+      model:
+        description: The model input, where the reusable workflow at ref takes one (empty to keep its default)
+        required: false
+      case:
+        description: One case only (its case_id; empty for every case)
+        required: false
+      baseline:
+        description: The label to compare with (empty for the newest v1… baseline)
+        required: false
+      pr:
+        description: An agent-pipeline PR number to post the verdict on (empty for none)
+        required: false
+
+permissions:
+  contents: read
+  id-token: write
+
+# One replay at a time: the runner writes the sandbox's main (#200)
+concurrency:
+  group: replay
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      LABEL: ${{ inputs.label }}
+      REF: ${{ inputs.ref }}
+      DATASET: ${{ inputs.dataset }}
+      MODEL: ${{ inputs.model }}
+      CASE: ${{ inputs.case }}
+      BASELINE: ${{ inputs.baseline }}
+      PR: ${{ inputs.pr }}
+    steps:
+      - name: Check the secrets and inputs
+        env:
+          SANDBOX_TOKEN: ${{ secrets.SANDBOX_TOKEN }}
+          INVOKEDB_API_KEY: ${{ secrets.INVOKEDB_API_KEY }}
+        run: |
+          missing=""
+          [ -n "$SANDBOX_TOKEN" ] || missing="$missing SANDBOX_TOKEN"
+          [ -n "$INVOKEDB_API_KEY" ] || missing="$missing INVOKEDB_API_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing secrets:$missing. See the comment at the top of replay.yml."
+            exit 1
+          fi
+          if [ -n "$PR" ] && ! [[ "$PR" =~ ^[0-9]+$ ]]; then
+            echo "::error::pr is an agent-pipeline PR number, like 30"
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # The runner's commits (`git commit-tree`) need an identity; its pushes and `gh` calls go
+      # through GH_TOKEN (git's credential helper is `gh auth git-credential`).
+      - name: Replay
+        env:
+          GH_TOKEN: ${{ secrets.SANDBOX_TOKEN }}
+          INVOKEDB_API_KEY: ${{ secrets.INVOKEDB_API_KEY }}
+          INVOKEDB_BASE: ${{ secrets.INVOKEDB_BASE }}
+        run: |
+          set -euo pipefail
+          git config --global user.name "agent-console replay"
+          git config --global user.email "replay@users.noreply.github.com"
+          args=(--dataset "$DATASET" --label "$LABEL" --ref "$REF")
+          [ -z "$MODEL" ] || args+=(--model "$MODEL")
+          [ -z "$CASE" ] || args+=(--case "$CASE")
+          # The case lines reach the summary even when the runner fails
+          status=0
+          npm run -s replay -- "${args[@]}" 2>&1 | tee replay.log || status=$?
+          { echo "### Replay \`$LABEL\` (agent-pipeline@\`$REF\`)"; echo '```'; tail -n 40 replay.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then
+            echo "::error::The replay runner exited with $status."
+            exit "$status"
+          fi
+      # The runner closes each case's PR after its review, so the collect and the judges can
+      # take them now instead of waiting for the hourly Collect.
+      - name: Collect and judge the replay
+        env:
+          GITHUB_TOKEN: ${{ secrets.SANDBOX_TOKEN }}
+          INVOKEDB_API_KEY: ${{ secrets.INVOKEDB_API_KEY }}
+          INVOKEDB_BASE: ${{ secrets.INVOKEDB_BASE }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -euo pipefail
+          npm run -s collect -- --project replay | tail -n 20
+          if [ -n "$ANTHROPIC_API_KEY" ]; then
+            npm run -s judge -- --limit 40 --project replay | tail -n 20
+          else
+            echo "::warning::ANTHROPIC_API_KEY isn't set, so the replay isn't judged and the comparison has no judge results."
+          fi
+      - name: Compare
+        env:
+          INVOKEDB_API_KEY: ${{ secrets.INVOKEDB_API_KEY }}
+          INVOKEDB_BASE: ${{ secrets.INVOKEDB_BASE }}
+        run: |
+          set -euo pipefail
+          args=(--b "$LABEL")
+          [ -z "$BASELINE" ] || args+=(--a "$BASELINE")
+          mkdir -p replay-out
+          npm run -s replay:report -- "${args[@]}" > replay-out/report.md
+          cat replay-out/report.md >> "$GITHUB_STEP_SUMMARY"
+      # The sandbox is private and the action gives Claude's `gh` its own token for this repo,
+      # so every sandbox PR the comparison links is fetched here, with SANDBOX_TOKEN, into
+      # replay-out/prs/<n>.md (the PR, its comments and its diff) for Claude to read.
+      - name: Fetch the sandbox PRs
+        env:
+          GH_TOKEN: ${{ secrets.SANDBOX_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p replay-out/prs
+          for n in $(grep -oE 'github\.com/stevehetzl/pipeline-sandbox/pull/[0-9]+' replay-out/report.md | grep -oE '[0-9]+$' | sort -un); do
+            {
+              gh pr view "$n" -R stevehetzl/pipeline-sandbox --comments
+              echo; echo '--- diff ---'
+              gh pr diff "$n" -R stevehetzl/pipeline-sandbox | head -c 200000
+            } > "replay-out/prs/$n.md" || echo "::warning::Couldn't fetch pipeline-sandbox#$n"
+          done
+          ls replay-out/prs
+      # Claude reads the comparison and those PRs, and writes its verdict to verdict.md. It gets
+      # only file tools and no GitHub access; the comment is posted after it.
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            A replay ran agent-pipeline@${{ inputs.ref }} (label `${{ inputs.label }}`) on past
+            issues in stevehetzl/pipeline-sandbox. Its comparison with the baseline is in
+            replay-out/report.md: each judge's pass rate, checks, cost, duration and
+            turns under both labels, the cases that got worse with links to both sandbox PRs,
+            and the cases a label is missing. Read AGENTS.md and README's "Replaying cases" for
+            what a replay is.
+
+            Decide whether agent-pipeline@${{ inputs.ref }} is safe to become `v1`. For each case
+            that got worse, read both sandbox PRs (pipeline-sandbox PR n is in
+            replay-out/prs/n.md: the PR, its review comments and its diff) and say whether it got
+            worse because of the pipeline change or by chance (the agents aren't deterministic: one
+            case flipping on its own is weak evidence; the same failure in several is strong).
+            Missing cases mean the replay is incomplete: say so, and don't call it safe.
+
+            Write the verdict to verdict.md in the working directory, in Markdown, under 300
+            words: a first line that is either "**Safe to move `v1`.**" or "**Don't move `v1` yet.**",
+            then the evidence, one bullet per case that got worse, with links to its PRs. Write
+            nothing else and change no other file.
+          claude_args: |
+            --max-turns 40
+            --allowedTools "Read,Glob,Grep,Write"
+      - name: Post the verdict
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.SANDBOX_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ ! -s verdict.md ]; then
+            echo "::warning::No verdict was written."
+            exit 0
+          fi
+          { echo '### Verdict'; cat verdict.md; } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$PR" ]; then
+            {
+              echo "### Replay \`$LABEL\` (agent-pipeline@\`$REF\`)"
+              echo
+              cat verdict.md
+              echo
+              echo "[The run, with the full comparison]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) · [/evals/replay](https://console.stevehetzel.com/evals/replay)"
+            } > comment.md
+            gh pr comment "$PR" -R stevehetzl/agent-pipeline --body-file comment.md
+          fi

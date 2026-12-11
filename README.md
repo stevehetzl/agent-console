@@ -149,6 +149,15 @@ in the source repos. Pushing workflow files needs a token with the **`workflow` 
 with the owner's `gh` (`gh auth refresh -s workflow`). A label is used once: a case whose branch
 exists is skipped.
 
+**Or in the cloud** (#202): Actions → **Replay** → Run workflow (or
+`gh workflow run replay.yml -f label=<name> -f ref=<ref> [-f pr=<agent-pipeline PR number>]`)
+does the same on a runner, one replay at a time. Then it collects and judges the replay, compares
+it with the newest baseline (or the `baseline` input), and a Claude step reads the comparison and
+the PRs of any case that got worse and writes a verdict ("Safe to move `v1`" or what regressed)
+to the run's summary, and as a comment on the agent-pipeline PR when `pr` is given. It needs the
+secret `SANDBOX_TOKEN`: a fine-grained token for `pipeline-sandbox` and `agent-pipeline` with
+Contents, Workflows, Issues, Pull requests and Actions read and write.
+
 Once the hourly collect and `npm run judge` have the results, compare two labels (the same
 comparison as `/evals/replay`; the read-only key is enough):
 
