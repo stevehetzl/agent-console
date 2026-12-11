@@ -99,8 +99,14 @@ jobs:
           args=(--dataset "$DATASET" --label "$LABEL" --ref "$REF")
           [ -z "$MODEL" ] || args+=(--model "$MODEL")
           [ -z "$CASE" ] || args+=(--case "$CASE")
-          npm run -s replay -- "${args[@]}" 2>&1 | tee replay.log
+          # The case lines reach the summary even when the runner fails
+          status=0
+          npm run -s replay -- "${args[@]}" 2>&1 | tee replay.log || status=$?
           { echo "### Replay \`$LABEL\` (agent-pipeline@\`$REF\`)"; echo '```'; tail -n 40 replay.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" -ne 0 ]; then
+            echo "::error::The replay runner exited with $status."
+            exit "$status"
+          fi
       # The runner closes each case's PR after its review, so the collect and the judges can
       # take them now instead of waiting for the hourly Collect.
       - name: Collect and judge the replay
@@ -125,26 +131,42 @@ jobs:
           set -euo pipefail
           args=(--b "$LABEL")
           [ -z "$BASELINE" ] || args+=(--a "$BASELINE")
-          npm run -s replay:report -- "${args[@]}" > "$RUNNER_TEMP/report.md"
-          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
-      # Claude reads the comparison and the sandbox PRs of the cases that got worse, and writes
-      # its verdict to verdict.md. It gets read-only tools; the comment is posted after it.
-      - uses: anthropics/claude-code-action@v1
+          mkdir -p replay-out
+          npm run -s replay:report -- "${args[@]}" > replay-out/report.md
+          cat replay-out/report.md >> "$GITHUB_STEP_SUMMARY"
+      # The sandbox is private and the action gives Claude's `gh` its own token for this repo,
+      # so every sandbox PR the comparison links is fetched here, with SANDBOX_TOKEN, into
+      # replay-out/prs/<n>.md (the PR, its comments and its diff) for Claude to read.
+      - name: Fetch the sandbox PRs
         env:
           GH_TOKEN: ${{ secrets.SANDBOX_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p replay-out/prs
+          for n in $(grep -oE 'github\.com/stevehetzl/pipeline-sandbox/pull/[0-9]+' replay-out/report.md | grep -oE '[0-9]+$' | sort -un); do
+            {
+              gh pr view "$n" -R stevehetzl/pipeline-sandbox --comments
+              echo; echo '--- diff ---'
+              gh pr diff "$n" -R stevehetzl/pipeline-sandbox | head -c 200000
+            } > "replay-out/prs/$n.md" || echo "::warning::Couldn't fetch pipeline-sandbox#$n"
+          done
+          ls replay-out/prs
+      # Claude reads the comparison and those PRs, and writes its verdict to verdict.md. It gets
+      # only file tools and no GitHub access; the comment is posted after it.
+      - uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
             A replay ran agent-pipeline@${{ inputs.ref }} (label `${{ inputs.label }}`) on past
             issues in stevehetzl/pipeline-sandbox. Its comparison with the baseline is in
-            ${{ runner.temp }}/report.md: each judge's pass rate, checks, cost, duration and
+            replay-out/report.md: each judge's pass rate, checks, cost, duration and
             turns under both labels, the cases that got worse with links to both sandbox PRs,
             and the cases a label is missing. Read AGENTS.md and README's "Replaying cases" for
             what a replay is.
 
             Decide whether agent-pipeline@${{ inputs.ref }} is safe to become `v1`. For each case
-            that got worse, read both sandbox PRs (`gh pr view <n> -R stevehetzl/pipeline-sandbox
-            --comments`, `gh pr diff <n> -R stevehetzl/pipeline-sandbox`) and say whether it got
+            that got worse, read both sandbox PRs (pipeline-sandbox PR n is in
+            replay-out/prs/n.md: the PR, its review comments and its diff) and say whether it got
             worse because of the pipeline change or by chance (the agents aren't deterministic: one
             case flipping on its own is weak evidence; the same failure in several is strong).
             Missing cases mean the replay is incomplete: say so, and don't call it safe.
@@ -155,7 +177,7 @@ jobs:
             nothing else and change no other file.
           claude_args: |
             --max-turns 40
-            --allowedTools "Read,Glob,Grep,Write,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh issue view:*)"
+            --allowedTools "Read,Glob,Grep,Write"
       - name: Post the verdict
         if: always()
         env:
