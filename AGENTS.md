@@ -230,6 +230,20 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   #144: Done and Backlog (#160) closed, the rest open, and Done open on its later pages so a pager link lands on it). It's read-only
   (owner's call, 2026-11-29) but for one write, the owner's `agent` toggle (#39, below); this
   app is meant to become the pipeline's console.
+- **Telegram when the agents finish or get stuck** (#213, `lib/notify.mjs`, pure and tested,
+  the one place for the rules): after each call the Mac mini's pinger (`console-pinger`) reads
+  the boards copy (`board_items`, with `live_pipeline` for where a held PR stands) with
+  `INVOKEDB_API_KEY` (or `INVOKEDB_BOARDS_KEY`) from its `.env.local`, compares it
+  (`notify_diff`) with what it saw last (`NOTIFY_STATE`, default `~/.console-notify.json`) and
+  posts one message to dash (`NOTIFY_URL`, default `http://127.0.0.1:3001/api/notify`,
+  `{ text }`; dash sends it to Telegram): ✅ an issue labelled `agent` newly in Done (with its
+  merged PR) or an `agent-pr` PR newly merged; ⚠️ an item newly in Work's Needs you, with its
+  labels and where a PR stands. Each with its link; up to `NOTIFY_SHOWN` (5) a message, then
+  "and N more". The first tick, or one over an hour after the last, only records (a restart
+  doesn't replay); an item is sent again only after it left and came back; an empty read
+  changes nothing; the sandbox never notifies. A failed read or send only logs.
+  `NOTIFY_ENABLED=0` (or `false`, `no`, `off`) turns it off; a change needs
+  `pm2 restart console-pinger` on the mini.
 - **The `agent` toggle** (#39, `lib/label-toggle.mjs`, the one place for its rules; the Server
   Action `app/work-actions.ts`; `components/agent-toggle.tsx`): the app's only write. Signed in
   as the owner, each open issue's Labels cell (not PRs, not drafts, `can_toggle`) has
@@ -354,7 +368,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs`, `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs`, `notify.mjs` (#213), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
