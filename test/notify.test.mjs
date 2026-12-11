@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { agent_done, notify_diff, notify_enabled, NOTIFY_GAP_MS } from '../lib/notify.mjs';
+import {
+    agent_done,
+    merged_pr_rows,
+    merged_prs_query,
+    notify_diff,
+    notify_enabled,
+    NOTIFY_GAP_MS,
+    repo_owners
+} from '../lib/notify.mjs';
 
 const NOW = Date.parse('2026-12-11T12:00:00Z');
 const MIN = 60_000;
@@ -168,4 +176,61 @@ test('notify_enabled: on unless set to 0, false, no or off', () => {
     assert.equal(notify_enabled(undefined), true);
     assert.equal(notify_enabled('1'), true);
     for (const v of ['0', 'false', 'NO', ' off ']) assert.equal(notify_enabled(v), false);
+});
+
+const merged_node = (o = {}) => ({
+    number: 700,
+    title: 'Bump deps',
+    url: 'https://github.com/stevehetzl/invoke-db/pull/700',
+    mergedAt: '2026-12-11T11:59:00Z',
+    repository: { nameWithOwner: 'stevehetzl/invoke-db' },
+    labels: { nodes: [{ name: 'agent-pr' }] },
+    ...o
+});
+
+test('an agent PR merged off the boards, read from GitHub, is sent once', () => {
+    const board = [item({ labels: 'agent' })];
+    const first = notify_diff(null, board, { now: NOW - MIN, merged: [] });
+    const merged = merged_pr_rows([merged_node()]);
+    const out = notify_diff(first.state, board, { now: NOW, merged });
+    assert.deepEqual(out.messages, [
+        '✅ invoke-db#700 Bump deps: merged\nhttps://github.com/stevehetzl/invoke-db/pull/700'
+    ]);
+    assert.deepEqual(notify_diff(out.state, board, { now: NOW + MIN, merged }).messages, []);
+});
+
+test('a failed read of merged PRs keeps what was done, so nothing is sent twice', () => {
+    const board = [item({ labels: 'agent' })];
+    const merged = merged_pr_rows([merged_node()]);
+    const first = notify_diff(null, board, { now: NOW - MIN, merged });
+    const failed = notify_diff(first.state, board, { now: NOW, merged: null });
+    assert.deepEqual(failed.messages, []);
+    assert.ok(failed.state.done.includes('stevehetzl/invoke-db#700'));
+    assert.deepEqual(notify_diff(failed.state, board, { now: NOW + MIN, merged }).messages, []);
+});
+
+test('merged PRs from the sandbox, or without agent-pr, are not sent', () => {
+    const board = [item({ labels: 'agent' })];
+    const first = notify_diff(null, board, { now: NOW - MIN });
+    const merged = merged_pr_rows([
+        merged_node({ repository: { nameWithOwner: 'stevehetzl/pipeline-sandbox' } }),
+        merged_node({ number: 701, labels: { nodes: [{ name: 'bug' }] } })
+    ]);
+    assert.deepEqual(notify_diff(first.state, board, { now: NOW, merged }).messages, []);
+});
+
+test('the merged PRs search: each repo owner, agent-pr merged since the day', () => {
+    assert.deepEqual(
+        repo_owners([{ repo: 'b/x' }, { repo: 'a/y' }, { repo: 'b/z' }, { repo: null }]),
+        ['a', 'b']
+    );
+    assert.equal(
+        merged_prs_query('stevehetzl', NOW - 24 * 60 * MIN),
+        'is:pr is:merged label:agent-pr user:stevehetzl merged:>=2026-12-10 archived:false'
+    );
+    const [row, ...rest] = merged_pr_rows([merged_node(), { number: null }]);
+    assert.equal(rest.length, 0);
+    assert.equal(row.state, 'merged');
+    assert.equal(row.labels, 'agent-pr');
+    assert.equal(agent_done(row), true);
 });

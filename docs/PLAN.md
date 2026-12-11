@@ -124,7 +124,8 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 - **Telegram notices** (#213, `lib/notify.mjs`): after each refresh the pinger compares the
   boards copy with what it saw a minute before and tells the owner through dash (on the Mac
   mini, `POST /api/notify`) when an agent's issue is done or its PR merged, and when an item
-  newly needs them. `NOTIFY_ENABLED=0` turns it off.
+  newly needs them; agent PRs merged off the boards come from a GitHub search of the last day.
+  `NOTIFY_ENABLED=0` turns it off.
 - **Sign in with GitHub** (#38): owner only (`OWNER_LOGIN`), an encrypted session cookie with
   the owner's token, so writes can act as them. Everyone else keeps the read-only view.
 - **The `agent` toggle** (#39, `lib/label-toggle.mjs`, `app/work-actions.ts`,

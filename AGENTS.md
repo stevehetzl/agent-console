@@ -237,7 +237,10 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   (`notify_diff`) with what it saw last (`NOTIFY_STATE`, default `~/.console-notify.json`) and
   posts one message to dash (`NOTIFY_URL`, default `http://127.0.0.1:3001/api/notify`,
   `{ text }`; dash sends it to Telegram): ✅ an issue labelled `agent` newly in Done (with its
-  merged PR) or an `agent-pr` PR newly merged; ⚠️ an item newly in Work's Needs you, with its
+  merged PR) or an `agent-pr` PR newly merged (the copy holds a PR only while it's open and
+  held, so the pinger also searches GitHub for the repos' owners' `agent-pr` PRs merged in the
+  last day, `merged_prs_query`, with `GITHUB_READ_TOKEN`, else `GITHUB_TOKEN` or the `gh`
+  login; without a token it skips them, and a failed search keeps what was sent); ⚠️ an item newly in Work's Needs you, with its
   labels and where a PR stands. Each with its link; up to `NOTIFY_SHOWN` (5) a message, then
   "and N more". The first tick, or one over an hour after the last, only records (a restart
   doesn't replay); an item is sent again only after it left and came back; an empty read
