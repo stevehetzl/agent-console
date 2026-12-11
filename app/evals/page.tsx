@@ -17,7 +17,7 @@ import {
     sort_projects
 } from '@/lib/evals-nav.mjs';
 import { day_label, money, percent, project_path, repo_url, short_duration, when } from '@/lib/format';
-import { is_replay_project } from '@/lib/projects.mjs';
+import { is_sandbox_project } from '@/lib/projects.mjs';
 import { span_label } from '@/lib/stats.mjs';
 
 export const metadata: Metadata = { title: 'Evals · agent-console' };
@@ -56,8 +56,8 @@ async function AllProjects({ searchParams }: Pick<Props, 'searchParams'>) {
     const query = await searchParams;
     const days = parse_days(one(query.days));
     const sort = parse_sort(one(query.sort), one(query.dir));
-    // The replay project's runs (#106) are replays, not work: they don't count among the projects
-    const list = (await projects()).filter(p => !is_replay_project(p.project));
+    // The replay sandbox's runs (#106, #209) are replays, not work: they don't count among the projects
+    const list = (await projects()).filter(p => !is_sandbox_project(p));
     if (!list.length) {
         return <div className="card empty">No projects yet (scripts/projects.mjs add).</div>;
     }

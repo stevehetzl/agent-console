@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     INVOKEDB_PROJECT,
+    SANDBOX_REPO,
+    is_sandbox_project,
     active_projects,
     project_settings,
     workflow_name
@@ -67,4 +69,14 @@ test('active_projects skips off, invalid and repeated rows', () => {
     );
     assert.equal(got[0].name, 'invoke-db', 'the first row wins');
     assert.equal(warnings.length, 2);
+});
+
+test('is_sandbox_project: the replay project or the sandbox repo, nothing else (#209)', () => {
+    assert.equal(is_sandbox_project('replay'), true);
+    assert.equal(is_sandbox_project({ project: 'replay', repo: 'o/x' }), true);
+    assert.equal(is_sandbox_project({ project: 'bench', repo: SANDBOX_REPO }), true);
+    assert.equal(is_sandbox_project({ project: 'bench', repo: ' Stevehetzl/Pipeline-Sandbox ' }), true);
+    assert.equal(is_sandbox_project(INVOKEDB_PROJECT), false);
+    assert.equal(is_sandbox_project('invokedb'), false);
+    assert.equal(is_sandbox_project(null), false);
 });
