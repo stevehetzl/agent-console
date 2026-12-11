@@ -123,6 +123,12 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   to or opens anything in a source repo. Pushing workflow files needs a token with the
   **`workflow` scope** (the owner's `gh`); agents can't reach the sandbox, so they only use
   `--dry-run`, which prints every step and writes nothing.
+- **The Replay workflow** (#202; `.github/workflows/replay.yml`, `workflow_dispatch`): runs the
+  runner on Actions with `GH_TOKEN` = the `SANDBOX_TOKEN` secret (fine-grained: pipeline-sandbox
+  and agent-pipeline), then `collect` and `judge` for `replay`, `replay:report`, and a Claude
+  step with read-only tools that writes `verdict.md`; a plain step posts it to the summary and,
+  with the `pr` input, on that agent-pipeline PR. `concurrency: replay` keeps it to one replay
+  at a time; don't start one from a Mac while it runs.
 - **Replays collected and judged** (#106; `REPLAY_PROJECT` in `lib/projects.mjs`, the rules in
   `lib/replay.mjs`): the sandbox is the project **`replay`** (a `projects` row the owner adds,
   #108, with `agent_pr_label` and `ci_workflow` so it gets work items and checks). The
