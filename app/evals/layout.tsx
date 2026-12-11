@@ -22,13 +22,11 @@ async function Picker() {
     await connection();
     let list: PickerProject[];
     try {
-        // The replay sandbox (#209) is kept only to name the page it's on, never listed
-        list = (await projects()).map(p => ({
-            project: p.project,
-            name: p.name,
-            repo: p.repo,
-            sandbox: is_sandbox_project(p)
-        }));
+        // The replay sandbox (#209) is neither listed nor named (#212): on its pages the menu
+        // says All, since no project is chosen
+        list = (await projects())
+            .filter(p => !is_sandbox_project(p))
+            .map(p => ({ project: p.project, name: p.name, repo: p.repo }));
     } catch {
         // The page below says what went wrong; the picker still offers All
         list = [];

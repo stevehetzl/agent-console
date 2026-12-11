@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JUDGES } from "../lib/judges.mjs";
 import {
+  against_pair,
+  baseline_before,
   case_id,
   case_outcomes,
   case_refs,
@@ -22,6 +24,7 @@ import {
   replay_labels,
   replay_marker,
   replay_prs,
+  rows_of_repo,
   size_of,
   strip_marker,
 } from "../lib/replay.mjs";
@@ -530,6 +533,86 @@ test("default_labels: the newest against the last v1 baseline, or as asked", () 
   assert.deepEqual(default_labels([]), { a: null, b: null });
 });
 
+test("default_labels: the newest label against the newest baseline before it (#212)", () => {
+  const day = (first, second) => [
+    { label: first, baseline: is_baseline(first) },
+    { label: second, baseline: is_baseline(second) },
+    { label: "v1-2026-12-10", baseline: true },
+    { label: "main-2026-12-10", baseline: false },
+  ];
+  // main replayed last: against the baseline of the same day, replayed before it
+  assert.deepEqual(default_labels(day("main-2026-12-11", "v1-2026-12-11")), {
+    a: "v1-2026-12-11",
+    b: "main-2026-12-11",
+  });
+  // the baseline replayed last: against the baseline before it, never a newer one
+  assert.deepEqual(default_labels(day("v1-2026-12-11", "main-2026-12-11")), {
+    a: "v1-2026-12-10",
+    b: "v1-2026-12-11",
+  });
+  // no baseline before the newest: the next older label
+  assert.deepEqual(
+    default_labels([
+      { label: "v1-2026-12-11", baseline: true },
+      { label: "main-2026-12-10", baseline: false },
+    ]),
+    { a: "main-2026-12-10", b: "v1-2026-12-11" },
+  );
+  // an older candidate asked for: against the baseline before it, not the newer one
+  assert.deepEqual(
+    default_labels(day("v1-2026-12-11", "main-2026-12-11"), { b: "main-2026-12-11" }),
+    { a: "v1-2026-12-10", b: "main-2026-12-11" },
+  );
+});
+
+test("baseline_before and against_pair: each label against the newest baseline before it (#212)", () => {
+  const labels = [
+    { label: "main-2026-12-11", baseline: false },
+    { label: "v1-2026-12-11", baseline: true },
+    { label: "main-2026-12-10", baseline: false },
+    { label: "v1-2026-12-10", baseline: true },
+    { label: "try-2026-12-09", baseline: false },
+  ];
+  assert.equal(baseline_before(labels, "main-2026-12-11"), "v1-2026-12-11");
+  assert.equal(baseline_before(labels, "v1-2026-12-11"), "v1-2026-12-10");
+  assert.equal(baseline_before(labels, "main-2026-12-10"), "v1-2026-12-10");
+  assert.equal(baseline_before(labels, "v1-2026-12-10"), null);
+  assert.equal(baseline_before(labels, "nope"), null);
+  assert.deepEqual(against_pair(labels, "main-2026-12-10"), {
+    a: "v1-2026-12-10",
+    b: "main-2026-12-10",
+  });
+  assert.deepEqual(against_pair(labels, "v1-2026-12-11"), {
+    a: "v1-2026-12-10",
+    b: "v1-2026-12-11",
+  });
+  // the oldest baseline: no link
+  assert.equal(against_pair(labels, "v1-2026-12-10"), null);
+  // a label with no baseline before it opens alone
+  assert.deepEqual(against_pair(labels, "try-2026-12-09"), { a: null, b: "try-2026-12-09" });
+  assert.equal(against_pair(labels, "nope"), null);
+});
+
+test("rows_of_repo keeps the rows of one repo's cases (#212)", () => {
+  const cases = [
+    { case_id: "replay-v1:stevehetzl/invoke-db#1", expected: JSON.stringify({ repo: "stevehetzl/invoke-db" }) },
+    { case_id: "replay-v1:x", expected: JSON.stringify({ repo: "stevehetzl/agent-console" }) },
+  ];
+  const rows = [
+    { case_id: "replay-v1:stevehetzl/invoke-db#1", n: 1 },
+    { case_id: "replay-v1:x", n: 2 },
+    { case_id: "replay-v1:stevehetzl/Invoke-DB#7", n: 3 },
+    { case_id: "replay-v1:other/repo#2", n: 4 },
+    { n: 5 },
+  ];
+  assert.deepEqual(
+    rows_of_repo(rows, cases, "stevehetzl/invoke-db").map((r) => r.n),
+    [1, 3],
+  );
+  assert.deepEqual(rows_of_repo(rows, cases, "stevehetzl/agent-console").map((r) => r.n), [2]);
+  assert.deepEqual(rows_of_repo(rows, cases, ""), []);
+});
+
 test("case_refs reads each case's reference PR and title", () => {
   const row = case_row(
     {
@@ -613,4 +696,10 @@ test("replay_href: the comparison page with the labels asked for (#206)", () => 
   assert.equal(replay_href(), "/evals/replay");
   assert.equal(replay_href({ a: null, b: "try" }), "/evals/replay?b=try");
   assert.equal(replay_href({ a: "v1 a", b: "t&y" }), "/evals/replay?a=v1%20a&b=t%26y");
+  // under a project (#212), so the page keeps it
+  assert.equal(replay_href({}, "invoke-db"), "/evals/invoke-db/replays/compare");
+  assert.equal(
+    replay_href({ a: "v1-x", b: "main-x" }, "invoke-db"),
+    "/evals/invoke-db/replays/compare?a=v1-x&b=main-x",
+  );
 });

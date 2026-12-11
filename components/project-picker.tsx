@@ -8,13 +8,12 @@ export interface PickerProject {
     project: string;
     name: string;
     repo: string;
-    /** The replay sandbox (#209): names the page it's on, but isn't in the menu */
-    sandbox?: boolean;
 }
 
 /**
  * The Evals pages' project menu (#49): "Project: All ▾", then All and each project (name and
- * repo; never the replay sandbox, #209, a test bench reached through Replay). A choice keeps
+ * repo; never the replay sandbox, #209, a test bench reached through Replay, which the
+ * caller leaves out, so its pages say All, #212). A choice keeps
  * the current tab (InvokeDB's Runs → dash's Runs); All goes to /evals.
  * A `<details>` of links: it works by keyboard (Enter opens it, Tab walks the links) and
  * without JavaScript. Keyed by the path, so it closes after a choice.
@@ -50,7 +49,7 @@ function Menu({
                         All
                     </Link>
                 </li>
-                {projects.filter(p => !p.sandbox).map(p => (
+                {projects.map(p => (
                     <li key={p.project}>
                         <Link
                             href={picker_href(path, p.project)}

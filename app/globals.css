@@ -480,6 +480,10 @@ td.r {
     gap: 6px;
     font-size: 13px;
 }
+/* (#212) A marker after a label, e.g. "● baseline" on the Replays tab: apart from the label */
+.badge.label-marker {
+    margin-left: 8px;
+}
 .badge::before {
     content: '';
     width: 8px;
