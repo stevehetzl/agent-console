@@ -153,15 +153,17 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `replay` project's overview; its other tabs stay) compares two labels (#212: the same page,
   `components/replay-compare.tsx`, sits under a project at `/evals/<project>/replays/compare`,
   where its Replays tab links, `replay_href(pair, project)`, so the Project menu and the URL
-  keep the project; `/evals/replay?project=<slug>` goes there): a column each with
+  keep the project, and counts only the cases from the project's repo, `rows_of_repo`, as the
+  tab does; `/evals/replay?project=<slug>` goes there): a column each with
   every judge's pass rate, checks passed and the median cost, duration and turns, then per
   case both outcomes with the case's reference PR (`case_refs`, from `eval_cases`, read across
   projects) and each replay PR in the sandbox (`replay_prs`), a case that got worse
   highlighted with what it lost (`compare_labels`). Labels come newest first
-  (`replay_labels`); by default (`default_labels`) A is the newest **baseline**, a label
-  named `v1` or `v1<sep>…` (`is_baseline`: the rows don't keep the runner's `--ref`, so name
-  baseline replays `v1-<date>`), and B the newest label that isn't one (#212: whichever of a
-  day's two replays ran last), each falling back to the newest other label. With no
+  (`replay_labels`); by default (`default_labels`) B is the newest label and A the newest
+  **baseline** before it (#212, `baseline_before`), a label named `v1` or `v1<sep>…`
+  (`is_baseline`: the rows don't keep the runner's `--ref`, so name baseline replays
+  `v1-<date>`), else the next older label. On the Replays tab each label's "against" link
+  (`against_pair`) uses the newest baseline before it; the oldest baseline has none. With no
   replays it says how to run one.
 - **The replay report** (#203, for #202's Claude step; `scripts/replay-report.mjs`, its rules
   in `lib/replay.mjs`): `npm run replay:report -- [--a <label>] [--b <label>] [--json]` reads

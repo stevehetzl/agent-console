@@ -11,6 +11,7 @@ import {
     lost_word,
     replay_labels,
     replay_prs,
+    rows_of_repo,
     SANDBOX_REPO
 } from '@/lib/replay.mjs';
 
@@ -51,16 +52,21 @@ export function ReplayNote() {
  */
 export async function ReplayCompare({
     asked,
-    action
+    action,
+    repo = null
 }: {
     asked: { a?: string; b?: string };
     action: string;
+    /** Under a project, its repo: only the cases from it are counted (#212). */
+    repo?: string | null;
 }) {
-    const [items, results, cases] = await Promise.all([
+    const [all_items, all_results, cases] = await Promise.all([
         work_items(REPLAY_PROJECT),
         eval_results(REPLAY_PROJECT),
         eval_cases()
     ]);
+    const items = repo ? rows_of_repo(all_items, cases, repo) : all_items;
+    const results = repo ? rows_of_repo(all_results, cases, repo) : all_results;
     const labels = replay_labels(items);
     if (!labels.length) {
         return (
@@ -112,8 +118,9 @@ export async function ReplayCompare({
                 </select>
                 <button type="submit">Compare</button>
                 <span className="sub-inline">
-                    By default the newest label against the newest v1 baseline (a label named{' '}
-                    <code>v1…</code>).
+                    By default the newest label against the newest v1 baseline before it (a
+                    label named <code>v1…</code>).
+                    {repo ? ` Only the cases from ${repo}.` : null}
                 </span>
             </form>
 

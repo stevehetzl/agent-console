@@ -5,7 +5,7 @@ import { Suspense } from 'react';
 import { Term } from '@/components/term';
 import { eval_cases, project as get_project, work_items } from '@/lib/data';
 import { REPLAY_PROJECT } from '@/lib/projects.mjs';
-import { project_replays, replay_href } from '@/lib/replay.mjs';
+import { against_pair, project_replays, replay_href } from '@/lib/replay.mjs';
 
 type Props = PageProps<'/evals/[project]/replays'>;
 
@@ -89,8 +89,8 @@ async function Replays({ params }: Pick<Props, 'params'>) {
                     <Term id="replay_label">Labels</Term>
                 </h2>
                 <p className="card-note">
-                    Newest first. Each label against the newest baseline (a label named{' '}
-                    <code>v1…</code>) on the comparison page.
+                    Newest first. Each label against the newest baseline before it (a label named{' '}
+                    <code>v1…</code>) on the comparison page; the oldest baseline has none.
                 </p>
                 <div className="table-wrap">
                     <table>
@@ -104,19 +104,25 @@ async function Replays({ params }: Pick<Props, 'params'>) {
                         </thead>
                         <tbody>
                             {r.labels.map(l => {
-                                const base = r.labels.find(x => x.baseline && x.label !== l.label);
+                                const pair = against_pair(r.labels, l.label);
                                 return (
                                     <tr key={l.label}>
                                         <td>
                                             <code>{l.label}</code>
-                                            {l.baseline ? <span className="badge">baseline</span> : null}
+                                            {l.baseline ? (
+                                                <span className="badge label-marker">baseline</span>
+                                            ) : null}
                                         </td>
                                         <td className="r num">{l.cases}</td>
                                         <td className="r num">{l.total}</td>
                                         <td>
-                                            <Link href={replay_href({ a: base?.label ?? null, b: l.label }, p.project)}>
-                                                {base ? `against ${base.label}` : 'open'}
-                                            </Link>
+                                            {pair ? (
+                                                <Link href={replay_href(pair, p.project)}>
+                                                    {pair.a ? `against ${pair.a}` : 'open'}
+                                                </Link>
+                                            ) : (
+                                                <span className="muted">–</span>
+                                            )}
                                         </td>
                                     </tr>
                                 );

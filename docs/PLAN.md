@@ -97,7 +97,9 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   case both outcomes with what got worse. Each project's Replays tab
   (`/evals/<project>/replays`, #206) lists the labels that replayed its cases, each linking
   to the same comparison under the project (`/evals/<project>/replays/compare`, #212, so the
-  Project menu and URL keep it), or says how to seed and run one. The sandbox is never named
+  Project menu and URL keep it, and only the project's cases count) against the newest
+  baseline before that label, or says how to seed and run one. By default the newest label
+  is compared with the newest baseline before it. The sandbox is never named
   as a project: its pages' menu says All, and it's "where replays run".
 - **Quiet projects stay full** (#166, `activity_window` in `lib/stats.mjs`): a project with no
   run in the chosen range (7, 30 or 90 days) shows the same range up to its last run, with a

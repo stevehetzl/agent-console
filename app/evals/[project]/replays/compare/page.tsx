@@ -39,5 +39,5 @@ async function Compare({ params, searchParams }: Pick<Props, 'params' | 'searchP
     if (!p) notFound();
     // The sandbox isn't a project (#209): its comparison is the one with no project
     if (is_sandbox_project(p)) redirect(replay_href(asked));
-    return <ReplayCompare asked={asked} action={replay_href({}, p.project)} />;
+    return <ReplayCompare asked={asked} action={replay_href({}, p.project)} repo={p.repo} />;
 }
