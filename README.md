@@ -181,6 +181,19 @@ each hour, since GitHub's schedule skips runs. The board pinger runs on the Mac 
 pm2 start scripts/boards-pinger.mjs --name console-pinger && pm2 save
 ```
 
+The pinger also sends a Telegram message through dash (#213) when the cloud agents finish or
+get stuck: ✅ when an issue labelled `agent` moves to Done or an agent PR merges, ⚠️ when an
+item newly needs you (a PR labelled `needs-owner` or `hold`, an issue labelled `you`, stuck
+agent work), each with its link, several in one message (5, then "and N more"). It reads the
+boards copy with `INVOKEDB_API_KEY` (or `INVOKEDB_BOARDS_KEY`) from `.env.local`, remembers
+what it saw in `~/.console-notify.json` (`NOTIFY_STATE`) and posts to dash at
+`http://127.0.0.1:3001/api/notify` (`NOTIFY_URL`). Agent PRs merged off the boards (a held PR
+you merged, security-fix, deps-update) come from a GitHub search with `GITHUB_READ_TOKEN` in
+`.env.local` (or `GITHUB_TOKEN`, or your `gh` login); without a token they're skipped. Its first minute, or one after an hour's
+gap, sends nothing, so a restart doesn't replay old items; the replay sandbox never notifies;
+if dash is down it logs and goes on. To turn it off, put `NOTIFY_ENABLED=0` in `.env.local`
+and `pm2 restart console-pinger`.
+
 ### After each deploy (#18)
 
 `.github/workflows/e2e.yml` runs on every Vercel deploy's status. A successful deploy gets the
