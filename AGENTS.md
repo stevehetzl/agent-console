@@ -280,7 +280,12 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   stored `started_at`.
   A run names its PR by its PR list or its head branch, and its issue by a `<issue>-<slug>`
   branch or, for implement (dispatched on `main`), `#N` in its title. The "Running now" strip
-  above the table lists every such run (hidden when none). It needs **`GITHUB_READ_TOKEN`**
+  above the table lists every such run (hidden when none), then (#216) each repo's CI and
+  deploy runs in progress or queued on its default branch (`is_branch_run`, the one place for
+  the filter: not the pipeline's own workflows, `PIPELINE_WORKFLOWS`, schedules, GitHub's
+  dynamic CodeQL, CodeQL or Dependabot; the default branch read from `/repos/<repo>`), each
+  with its workflow's name, how long it has run and a link, stored as `branch:<repo>:<id>`
+  rows in `live_pipeline` (the workflow's name in `agent`, the branch in `head`). It needs **`GITHUB_READ_TOKEN`**
   (server-only, in Vercel's Production and Preview env vars): a **classic** token with `repo`
   and `read:project` (owner's call: Work's live boards, #52, read the user's Projects with it,
   which a fine-grained token can't), used only to read. Without it Work has no boards (the

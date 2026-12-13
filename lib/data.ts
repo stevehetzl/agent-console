@@ -213,6 +213,18 @@ export interface LiveRun {
     issue: number | null;
 }
 
+/** A CI or deploy run in progress or queued on a repo's default branch (#216). */
+export interface BranchRun {
+    repo: string;
+    id: number;
+    /** The workflow's name, as GitHub shows it ('CI', 'CD') */
+    workflow: string;
+    branch: string;
+    status: string;
+    started_at: string | null;
+    url: string;
+}
+
 export interface LivePr {
     number: number;
     head: string;
@@ -226,6 +238,8 @@ export interface LivePr {
 export interface LivePipeline {
     enabled: boolean;
     runs: LiveRun[];
+    /** CI and deploy runs on each repo's default branch (#216, `is_branch_run`). */
+    branch_runs: BranchRun[];
     /** Open PRs by repo, then number. */
     prs: Record<string, Record<number, LivePr>>;
     /** Repos GitHub wouldn't read (no access, or an error), so their stages come from labels. */

@@ -24,6 +24,7 @@ import {
     board_items,
     type BoardItem,
     type BoardsRead,
+    type BranchRun,
     type LivePipeline,
     type LiveRun
 } from '@/lib/data';
@@ -226,7 +227,7 @@ async function boards_view(read: BoardsRead, query: Awaited<Props['searchParams'
                     from the labels.
                 </p>
             )}
-            <RunningNow runs={live.runs} rows={rows} now={now} />
+            <RunningNow runs={live.runs} branch_runs={live.branch_runs} rows={rows} now={now} />
 
             {groups.map(g => (
                 <WorkGroup
@@ -313,15 +314,28 @@ function owner_states(live: LivePipeline): StageOf {
     };
 }
 
-/** Every agent run in progress or queued, across the repos (#50); hidden when none is. */
-function RunningNow({ runs, rows, now }: { runs: LiveRun[]; rows: BoardItem[]; now: number }) {
-    if (!runs.length) return null;
+/**
+ * Every agent run in progress or queued, across the repos (#50), then the CI and deploy runs on
+ * each repo's default branch (#216); hidden when none is.
+ */
+function RunningNow({
+    runs,
+    branch_runs,
+    rows,
+    now
+}: {
+    runs: LiveRun[];
+    branch_runs: BranchRun[];
+    rows: BoardItem[];
+    now: number;
+}) {
+    if (!runs.length && !branch_runs.length) return null;
     const title = (repo: string, n: number | null) =>
         n ? rows.find(r => r.repo === repo && r.number === n)?.title : undefined;
     return (
         <section className="card running-now" aria-label="Running now">
             <h2>
-                Running now <span className="muted num">{runs.length}</span>
+                Running now <span className="muted num">{runs.length + branch_runs.length}</span>
             </h2>
             <ul>
                 {runs.map(r => {
@@ -348,6 +362,21 @@ function RunningNow({ runs, rows, now }: { runs: LiveRun[]; rows: BoardItem[]; n
                                 <span className="muted">({r.agent}, no issue named)</span>
                             )}
                             {what && <span>{what}</span>}
+                        </li>
+                    );
+                })}
+                {branch_runs.map(r => {
+                    const since = r.status === 'queued' ? 'queued' : elapsed(r.started_at, now);
+                    const tip = r.started_at ? `The run on GitHub, started ${r.started_at}` : 'The run on GitHub';
+                    return (
+                        <li key={`branch-${r.id}`}>
+                            <a href={r.url} className="label tone-running" title={tip}>
+                                <span className="dot" aria-hidden="true" />
+                                {r.workflow}
+                                {since && ` · ${since}`}
+                            </a>
+                            <span className="muted">{r.repo.split('/')[1]}</span>
+                            <code>{r.branch}</code>
                         </li>
                     );
                 })}

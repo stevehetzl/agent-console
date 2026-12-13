@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
     active_agent_runs,
+    active_branch_runs,
     agent_of,
     ci_by_branch,
     elapsed,
+    is_branch_run,
     pipeline_stage,
     run_target,
     runs_for
@@ -179,6 +181,52 @@ test('active_agent_runs keeps the stage agents once each, newest first', () => {
         ]
     );
     assert.equal(out[0].repo, 'o/r');
+});
+
+test('is_branch_run: CI and deploys on the default branch, without the noise (#216)', () => {
+    const on = (path, more = {}) => ({ path, head_branch: 'main', event: 'push', name: 'X', ...more });
+    // CI and a deploy after a merge, or dispatched by hand
+    assert.equal(is_branch_run(on('.github/workflows/ci.yml', { name: 'CI' }), 'main'), true);
+    assert.equal(is_branch_run(on('.github/workflows/cd.yml', { name: 'CD' }), 'main'), true);
+    assert.equal(is_branch_run(on('.github/workflows/deploy.yml', { event: 'workflow_dispatch' }), 'main'), true);
+    // another branch, or no default branch known
+    assert.equal(is_branch_run(on('.github/workflows/ci.yml', { head_branch: '9-x' }), 'main'), false);
+    assert.equal(is_branch_run(on('.github/workflows/ci.yml'), null), false);
+    assert.equal(is_branch_run(on('.github/workflows/ci.yml', { head_branch: 'master' }), 'master'), true);
+    // GitHub's dynamic CodeQL ("Push on main"), and CodeQL by file or by name
+    assert.equal(
+        is_branch_run(on('dynamic/github-code-scanning/codeql', { event: 'dynamic', name: 'CodeQL' }), 'main'),
+        false
+    );
+    assert.equal(is_branch_run(on('.github/workflows/codeql.yml'), 'main'), false);
+    assert.equal(is_branch_run(on('.github/workflows/scan.yml', { name: 'CodeQL Advanced' }), 'main'), false);
+    // Dependabot, by workflow or by actor
+    assert.equal(is_branch_run(on('dynamic/dependabot/dependabot-updates', { event: 'dynamic' }), 'main'), false);
+    assert.equal(is_branch_run(on('.github/workflows/ci.yml', { actor: { login: 'dependabot[bot]' } }), 'main'), false);
+    assert.equal(
+        is_branch_run(on('.github/workflows/ci.yml', { triggering_actor: { login: 'dependabot[bot]' } }), 'main'),
+        false
+    );
+    // scheduled housekeeping
+    assert.equal(is_branch_run(on('.github/workflows/collect.yml', { event: 'schedule' }), 'main'), false);
+    // the pipeline's own workflows (implement is dispatched on main; it shows as an agent run)
+    for (const w of ['implement', 'review', 'agent-queue', 'automerge', 'security-fix', 'deps-update'])
+        assert.equal(is_branch_run(on(`.github/workflows/${w}.yml`, { event: 'workflow_dispatch' }), 'main'), false, w);
+});
+
+test('active_branch_runs keeps the shown runs once each, newest first', () => {
+    const runs = [
+        { id: 1, path: '.github/workflows/ci.yml', name: 'CI', event: 'push', head_branch: 'main', status: 'in_progress', run_started_at: '2026-11-29T10:00:00Z', html_url: 'u1' },
+        { id: 2, path: '.github/workflows/cd.yml', name: 'CD', event: 'push', head_branch: 'main', status: 'queued', created_at: '2026-11-29T10:05:00Z', html_url: 'u2' },
+        { id: 3, path: 'dynamic/github-code-scanning/codeql', name: 'CodeQL', event: 'dynamic', head_branch: 'main', status: 'in_progress' },
+        { id: 4, path: '.github/workflows/ci.yml', name: 'CI', event: 'pull_request', head_branch: '9-x', status: 'in_progress' },
+        { id: 1, path: '.github/workflows/ci.yml', name: 'CI', event: 'push', head_branch: 'main', status: 'in_progress' }
+    ];
+    assert.deepEqual(active_branch_runs('o/r', runs, 'main'), [
+        { repo: 'o/r', id: 2, workflow: 'CD', branch: 'main', status: 'queued', started_at: '2026-11-29T10:05:00Z', url: 'u2' },
+        { repo: 'o/r', id: 1, workflow: 'CI', branch: 'main', status: 'in_progress', started_at: '2026-11-29T10:00:00Z', url: 'u1' }
+    ]);
+    assert.deepEqual(active_branch_runs('o/r', runs, null), []);
 });
 
 test('ci_by_branch: the newest CI run per branch', () => {
