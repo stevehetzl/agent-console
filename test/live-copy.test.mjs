@@ -28,6 +28,18 @@ const live = {
         },
         { repo: 'o/b', id: 2, agent: 'review', status: 'queued', started_at: null, url: '', pr: 3, issue: null }
     ],
+    branch_runs: [
+        {
+            repo: 'o/a',
+            id: 98_765_432_101,
+            workflow: 'CD',
+            branch: 'main',
+            status: 'in_progress',
+            started_at: '2026-11-29T10:09:00Z',
+            url: 'https://github.com/o/a/actions/runs/98765432101'
+        },
+        { repo: 'o/b', id: 7, workflow: 'CI', branch: 'master', status: 'queued', started_at: null, url: '' }
+    ],
     prs: {
         'o/a': {
             4: { number: 4, head: '4-x', labels: ['agent-pr', 'hold'], ci: 'pending', mergeable: 'conflicting' }
@@ -118,6 +130,29 @@ test('fetch_live: reads whether each PR waiting on the owner merges cleanly (#17
     // on the owner (never asked) → unknown
     assert.deepEqual(m, { 1: 'conflicting', 2: 'clean', 3: null, 4: null, 5: null });
     assert.ok(!asked.includes('/repos/o/a/pulls/5'));
+});
+
+test('fetch_live: keeps CI and deploy runs on the repo\'s default branch, not CodeQL (#216)', async () => {
+    const active = [
+        { id: 1, path: '.github/workflows/ci.yml', name: 'CI', event: 'push', head_branch: 'trunk', status: 'in_progress', run_started_at: '2026-11-29T10:00:00Z', html_url: 'u1' },
+        { id: 2, path: 'dynamic/github-code-scanning/codeql', name: 'CodeQL', event: 'dynamic', head_branch: 'trunk', status: 'in_progress' },
+        { id: 3, path: '.github/workflows/ci.yml', name: 'CI', event: 'push', head_branch: 'main', status: 'in_progress' }
+    ];
+    const gh = {
+        json: async path => {
+            if (path.includes('status=in_progress')) return { workflow_runs: active };
+            if (path.includes('/actions/runs')) return { workflow_runs: [] };
+            if (path.includes('/pulls')) return [];
+            if (path === '/repos/o/a') return { default_branch: 'trunk' };
+            throw new Error('HTTP 404');
+        }
+    };
+    const got = await fetch_live(gh, ['o/a', 'o/b']);
+    assert.deepEqual(got.failed, []);
+    assert.deepEqual(got.branch_runs.map(r => [r.repo, r.id, r.workflow, r.branch]), [['o/a', 1, 'CI', 'trunk']]);
+    // a run that finished is no longer read as in progress, so it's gone from the next copy
+    active.length = 0;
+    assert.deepEqual((await fetch_live(gh, ['o/a'])).branch_runs, []);
 });
 
 test('mergeable_of: GitHub\'s mergeable as stored', () => {

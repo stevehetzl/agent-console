@@ -116,7 +116,8 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   `board_items` + `board_sync`, refreshed from GitHub by `lib/boards-sync.mjs` on visits and
   by the Mac mini's pinger every minute; rules in `lib/boards.mjs`), with "Updated <n>s ago",
   a Refresh button and a refresh every 15 s while the tab is visible. Each open row has its pipeline stage (#50, `lib/pipeline-stage.mjs`),
-  and a "Running now" strip lists the agent runs in progress, both from InvokeDB's copy of the
+  and a "Running now" strip lists the agent runs in progress (and, #216, the CI and deploy
+  runs on each repo's default branch, without CodeQL and Dependabot), both from InvokeDB's copy of the
   live pipeline (#81, `live_pipeline`, written by the same refresh as the boards,
   `lib/live-copy.mjs`), else (no copy, or one over 3 minutes old) from the labels alone.
   The start of this app becoming the pipeline's console; the first write back to GitHub is

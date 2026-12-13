@@ -26,7 +26,8 @@ a working showcase of the product it measures. (Called agent-evals until 2026-11
 ![Work: Running now, Needs you and In Progress](docs/screenshots/work.webp)
 
 The home page. **Running now** lists the agent runs going this minute (here, the review of
-#91). Below it, every repo's project board in one table: **Needs you** first (PRs held for the
+#91), then the CI and deploy runs on each repo's default branch, so you can see a merged change
+build and go live. Below it, every repo's project board in one table: **Needs you** first (PRs held for the
 owner, each with its state, such as Ready to merge or Changes requested, and issues labelled
 for a person), then In Progress, Todo, Backlog (collapsed until opened) and Done. Each row shows its **pipeline stage**
 (Queued, Implementing, In review, Waiting on owner…), its labels and its PR. It's read from a
