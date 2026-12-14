@@ -75,6 +75,9 @@ test('cross_project: several projects stack per day, and the replay project neve
     assert.equal(prev.success_rate, 0, 'the cancelled run is left out');
     assert.equal(prev.judged, 1);
     assert.equal(c.buckets[0].success_rate, null, 'a day with no runs has no rate');
+    assert.deepEqual([last.succeeded, last.failed], [2, 0]);
+    assert.deepEqual([prev.succeeded, prev.failed], [0, 1], 'the cancelled run counts in neither');
+    assert.deepEqual([c.buckets[0].succeeded, c.buckets[0].failed], [0, 0]);
     assert.deepEqual(
         c.series.map(s => s.key),
         ['busy', 'other'],

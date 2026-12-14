@@ -37,8 +37,8 @@ copy of the boards kept in InvokeDB and refreshed every minute, so it loads fast
 
 **Evals** opens on every project at once, over all time by default (or 7, 30 or 90 days):
 tiles for runs, cost, success rate, agent PRs merged, median time to signal and escape rate;
-runs and cost per day or week stacked by project; the success rate and time to signal over
-time; then a table with a row per project. Every chart says the dates it covers. Pick a
+runs and cost per day or week stacked by project; the runs that succeeded and failed, and time
+to signal, over time; then a table with a row per project. Every chart says the dates it covers. Pick a
 project for its own pages:
 
 ![A project's overview: agent runs, cost, success rate, median run, runs and cost per day, and a table by agent](docs/screenshots/evals.webp)
