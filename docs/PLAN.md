@@ -87,8 +87,8 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 - Nav (#49): Work (the home page, `/`) · Evals (`/evals`) · How to read this.
 - Evals pages, under `/evals`: All, the front page across every project (#185: over All, 7,
   30 or 90 days, tiles for runs, cost, success, agent PRs merged, median time to signal and
-  escape rate; runs and cost per day or week stacked by project, the success rate and time to
-  signal over time; then every project in one sortable table over the same range; never the
+  escape rate; runs and cost per day or week stacked by project, the runs succeeded and failed
+  (#219) and time to signal over time; then every project in one sortable table over the same range; never the
   replay sandbox, which isn't in the Project menu either, #209; `lib/cross-project.mjs`) and, per project
   (`/evals/<project>`), its overview (runs, cost, pass rate), runs list and a run's trace
   (waterfall of spans), time to signal, and judges (scores by judge over time, worst cases). A

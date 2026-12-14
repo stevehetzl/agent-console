@@ -409,8 +409,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   whole page (`RANGES`, `parse_days`, `evals_href` in `lib/evals-nav.mjs`: All by default,
   `?days=7|30|90`, kept by the sort links), six tiles (runs, cost, success, agent PRs merged,
   median time to signal, escape rate), runs and cost per day or week (weeks past 28 days)
-  stacked by project (`project_color`: a slot by the project's place in the list), the success
-  rate per bucket (a bucket with nothing to rate shows –) and time to signal (median and p90
+  stacked by project (`project_color`: a slot by the project's place in the list), the runs
+  succeeded and failed per bucket (#219, stacked, failed in red on top; cancelled ones in
+  neither; a bucket with nothing to rate shows –) and time to signal (median and p90
   of labelled → E2E over the work items of every project with an agent PR label), then the
   table (runs, cost, success, last run over the range, sortable by `?sort=&dir=`). The charts
   and tiles cover the real range up to now (a quiet project adds nothing); the table's rows

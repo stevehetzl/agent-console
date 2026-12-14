@@ -91,11 +91,11 @@ async function AllProjects({ searchParams }: Pick<Props, 'searchParams'>) {
         label: day_label(b.start),
         values: b.cost
     }));
-    const success_by: BarDay[] = c.buckets.map(b => ({
+    const outcomes_by: BarDay[] = c.buckets.map(b => ({
         day: b.start,
         label: day_label(b.start),
-        values: { rate: b.success_rate ?? 0 },
-        empty: b.success_rate === null
+        values: { succeeded: b.succeeded, failed: b.failed },
+        empty: b.judged === 0
     }));
     const signal_per = c.signal.size === 'week' ? 'week' : 'day';
     const signal_points: GapPoint[] = c.signal.buckets.map(b => ({
@@ -178,14 +178,19 @@ async function AllProjects({ searchParams }: Pick<Props, 'searchParams'>) {
                     <div className="grid-2">
                         <section className="card">
                             <h2>
-                                <Term id="success_rate" /> per {per}{' '}
+                                Runs succeeded and failed per {per}{' '}
                                 <span className="chart-span">{span}</span>
                             </h2>
+                            <p className="card-note">
+                                <Term id="success_rate" /> over the range is in the tile above.
+                            </p>
                             <BarChart
-                                title={`Success rate per ${per} across projects, ${span}`}
-                                days={success_by}
-                                series={[{ key: 'rate', label: 'Success', color: 'var(--series-1)' }]}
-                                unit="percent"
+                                title={`Runs succeeded and failed per ${per} across projects, ${span}`}
+                                days={outcomes_by}
+                                series={[
+                                    { key: 'succeeded', label: 'Succeeded', color: 'var(--series-1)' },
+                                    { key: 'failed', label: 'Failed', color: 'var(--series-8)' }
+                                ]}
                             />
                         </section>
                         <section className="card">
