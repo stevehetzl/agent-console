@@ -20,7 +20,15 @@ export default function AboutPage() {
                 <h2>What’s here</h2>
                 <dl className="glossary">
                     <dt>
-                        <Link href="/">Work</Link>
+                        <Link href="/evals">Evals</Link>
+                    </dt>
+                    <dd>
+                        How the agents do, per project or all together: runs, cost and success
+                        rate, each run’s trace, time to signal, escaped defects and what the LLM
+                        judges make of each PR. Pick a project from the Project menu.
+                    </dd>
+                    <dt>
+                        <Link href="/boards">Work</Link>
                     </dt>
                     <dd>
                         Every Project board in one table, grouped into Needs you, In Progress, Todo,
@@ -29,14 +37,6 @@ export default function AboutPage() {
                         whatever its Status. Needs you is anything waiting on the owner: a PR held for review
                         (<code>needs-owner</code>), an agent that got stuck (<code>agent-stuck</code>)
                         or a task only a person can do (<code>you</code>).
-                    </dd>
-                    <dt>
-                        <Link href="/evals">Evals</Link>
-                    </dt>
-                    <dd>
-                        How the agents do, per project or all together: runs, cost and success
-                        rate, each run’s trace, time to signal, escaped defects and what the LLM
-                        judges make of each PR. Pick a project from the Project menu.
                     </dd>
                 </dl>
             </section>

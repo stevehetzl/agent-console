@@ -25,7 +25,7 @@ a working showcase of the product it measures. (Called agent-evals until 2026-11
 
 ![Work: Running now, Needs you and In Progress](docs/screenshots/work.webp)
 
-The home page. **Running now** lists the agent runs going this minute (here, the review of
+**Running now** lists the agent runs going this minute (here, the review of
 #91), then the CI and deploy runs on each repo's default branch, so you can see a merged change
 build and go live. Below it, every repo's project board in one table: **Needs you** first (PRs held for the
 owner, each with its state, such as Ready to merge or Changes requested, and issues labelled
@@ -35,7 +35,7 @@ copy of the boards kept in InvokeDB and refreshed every minute, so it loads fast
 
 ### Evals: how the agents are doing
 
-**Evals** opens on every project at once, over all time by default (or 7, 30 or 90 days):
+The home page. **Evals** opens on every project at once, over all time by default (or 7, 30 or 90 days):
 tiles for runs, cost, success rate, agent PRs merged, median time to signal and escape rate;
 runs and cost per day or week stacked by project; the runs that succeeded and failed, and time
 to signal, over time; then a table with a row per project. Every chart says the dates it covers. Pick a

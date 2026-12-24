@@ -17,7 +17,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
             <body>
                 <header className="top">
                     <div className="top-inner">
-                        <Link href="/" className="brand">
+                        <Link href="/evals" className="brand">
                             {/* The favicon's >_ mark (app/icon.svg) in the theme's colours, so it shows on either header */}
                             <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
                                 <rect width="32" height="32" rx="7" fill="var(--ink)" />

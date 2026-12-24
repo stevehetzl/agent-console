@@ -28,10 +28,27 @@ const nextConfig: NextConfig = {
                 destination: '/evals/:project/judges',
                 permanent: true
             },
-            // Work became the home page and the project pages moved under /evals (#49)
-            { source: '/work', destination: '/', permanent: true },
+            // Work was at / until Evals became the page the console opens on: links to one of its
+            // boards or Done pages still reach it (the query is passed on)
+            {
+                source: '/',
+                has: [{ type: 'query', key: 'board' }],
+                destination: '/boards',
+                permanent: false
+            },
+            {
+                source: '/',
+                has: [{ type: 'query', key: 'done' }],
+                destination: '/boards',
+                permanent: false
+            },
+            // Temporary, so browsers don't cache which page is the default
+            { source: '/', destination: '/evals', permanent: false },
+            // Work isn't at /work: that was a permanent redirect to /, which browsers cache
+            { source: '/work', destination: '/boards', permanent: false },
             // Plan with Claude became the Agent panel on Work (#63)
-            { source: '/plan', destination: '/', permanent: false },
+            { source: '/plan', destination: '/boards', permanent: false },
+            // The project pages moved under /evals (#49)
             { source: '/p', destination: '/evals', permanent: true },
             { source: '/p/:path*', destination: '/evals/:path*', permanent: true }
         ];

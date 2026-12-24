@@ -21,10 +21,11 @@ export async function GET(request: Request) {
     if (!config) return new Response('Sign in is not set up.', { status: 404 });
     const url = new URL(request.url);
     const expected = (await cookies()).get(STATE_COOKIE)?.value;
-    // Back to Work (the home page), the state cookie spent either way
+    // Back to Work (it shows the notice, and signing in is for its toggles), the state cookie
+    // spent either way
     const back = (signin?: 'denied' | 'failed') => {
         const res = NextResponse.redirect(
-            new URL(signin ? `/?signin=${signin}` : '/', url),
+            new URL(signin ? `/boards?signin=${signin}` : '/boards', url),
             303
         );
         res.cookies.delete({ name: STATE_COOKIE, path: '/auth' });

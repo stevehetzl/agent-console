@@ -84,7 +84,7 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 ## The app (Next.js)
 
 - Server side only talks to InvokeDB (API key in env, never in the browser).
-- Nav (#49): Work (the home page, `/`) · Evals (`/evals`) · How to read this.
+- Nav (#49): Evals (`/evals`, the home page: `/` redirects to it) · Work (`/boards`) · About.
 - Evals pages, under `/evals`: All, the front page across every project (#185: over All, 7,
   30 or 90 days, tiles for runs, cost, success, agent PRs merged, median time to signal and
   escape rate; runs and cost per day or week stacked by project, the runs succeeded and failed
@@ -111,7 +111,7 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 - Readable without the jargon (#27): each project page opens with one line on what it answers,
   terms carry a tooltip with their definition, and `/about` (How to read this) explains the
   data and renders the glossary. Every definition lives in `lib/glossary.ts`.
-- **Work** (`/`, #30, the home page since #49, read-only but for the owner's `agent` toggle, #39): every board of the owner (one per repo) in one table
+- **Work** (`/boards`, #30, read-only but for the owner's `agent` toggle, #39): every board of the owner (one per repo) in one table
   grouped Needs you / In Progress / Todo / Backlog / Done (#36, #160), from a copy in InvokeDB (#77,
   `board_items` + `board_sync`, refreshed from GitHub by `lib/boards-sync.mjs` on visits and
   by the Mac mini's pinger every minute; rules in `lib/boards.mjs`), with "Updated <n>s ago",
