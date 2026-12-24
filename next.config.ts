@@ -33,19 +33,21 @@ const nextConfig: NextConfig = {
             {
                 source: '/',
                 has: [{ type: 'query', key: 'board' }],
-                destination: '/work',
+                destination: '/boards',
                 permanent: false
             },
             {
                 source: '/',
                 has: [{ type: 'query', key: 'done' }],
-                destination: '/work',
+                destination: '/boards',
                 permanent: false
             },
             // Temporary, so browsers don't cache which page is the default
             { source: '/', destination: '/evals', permanent: false },
+            // Work isn't at /work: that was a permanent redirect to /, which browsers cache
+            { source: '/work', destination: '/boards', permanent: false },
             // Plan with Claude became the Agent panel on Work (#63)
-            { source: '/plan', destination: '/work', permanent: false },
+            { source: '/plan', destination: '/boards', permanent: false },
             // The project pages moved under /evals (#49)
             { source: '/p', destination: '/evals', permanent: true },
             { source: '/p/:path*', destination: '/evals/:path*', permanent: true }

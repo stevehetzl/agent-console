@@ -6,7 +6,7 @@ import { Suspense, type ReactNode } from 'react';
 
 /**
  * The top nav (#49): Evals (every project and each one's pages, under /evals; `/` opens it),
- * Work (/work, every board, #30) and About (/about), then `admin`: for the signed-in owner only,
+ * Work (/boards, every board, #30) and About (/about), then `admin`: for the signed-in owner only,
  * the Admin link (#112, from `components/nav-admin.tsx`, a server slot, so this never learns
  * who is signed in). A project's own pages have their tabs in its header
  * (app/evals/[project]/layout.tsx). `Suspense` shows the links unmarked until the path is known.
@@ -33,7 +33,7 @@ function Links({ path }: { path: string }) {
             <Link href="/evals" aria-current={evals ? 'page' : undefined}>
                 Evals
             </Link>
-            <Link href="/work" aria-current={path === '/work' ? 'page' : undefined}>
+            <Link href="/boards" aria-current={path === '/boards' ? 'page' : undefined}>
                 Work
             </Link>
             <Link href="/about" aria-current={path === '/about' ? 'page' : undefined}>

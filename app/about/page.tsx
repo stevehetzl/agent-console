@@ -28,7 +28,7 @@ export default function AboutPage() {
                         judges make of each PR. Pick a project from the Project menu.
                     </dd>
                     <dt>
-                        <Link href="/work">Work</Link>
+                        <Link href="/boards">Work</Link>
                     </dt>
                     <dd>
                         Every Project board in one table, grouped into Needs you, In Progress, Todo,

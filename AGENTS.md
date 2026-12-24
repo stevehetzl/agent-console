@@ -296,7 +296,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   GitHub OAuth flow, scope `public_repo`, with a random `state` in a 10-minute httpOnly cookie.
   Only `OWNER_LOGIN` (default `stevehetzl`) gets a session: a cookie with the login and token,
   AES-GCM-sealed (key: SHA-256 of `AUTH_SECRET`) with its expiry inside, httpOnly, Secure,
-  SameSite=Lax, 7 days; anyone else goes back to `/work?signin=denied`. `session()` →
+  SameSite=Lax, 7 days; anyone else goes back to `/boards?signin=denied`. `session()` →
   `{ login, token } | null` re-checks the login. Env vars (Vercel, Production only):
   `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUTH_SECRET` (32+ characters), `OWNER_LOGIN`;
   without the first three there's no Sign in link and the app is read-only as before. The
@@ -398,7 +398,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `server-only`: the key must never reach the browser, and nothing named `NEXT_PUBLIC_*` holds
   it. Client components (`'use client'`) get plain data only (no functions as props).
 - Routes (#49; nav: Evals · Work · About · Admin for the owner, #112): `/` redirects to `/evals`, the page the
-  console opens on (with `?board=` or `?done=`, Work's old links, to `/work`). `/work` is Work
+  console opens on (with `?board=` or `?done=`, Work's old links, to `/boards`). `/boards` is Work
   (#30: every board of the owner, read-only, below). For the signed-in owner, an **Agent** button in the header (every page,
   left of the login menu, #71) opens a floating, draggable, resizable chat with Claude on the
   Mac mini, #63 (its title bar shows whether the bridge answers):
@@ -435,8 +435,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   id), newest first, each with its cases and a link to the comparison, or how to seed and run
   one; for the `replay` project itself it redirects to `/evals/replay`), `/evals/replay`
   (#107, two replay labels compared, above), `/auth/login`,
-  `/auth/callback` and `/auth/logout` (#38, sign in, below; the callback returns to `/work`;
-  `/plan`, the Agent panel's first home, redirects to `/work`), `/admin` (#79, owner only, below)
+  `/auth/callback` and `/auth/logout` (#38, sign in, below; the callback returns to `/boards`;
+  `/plan`, the Agent panel's first home, redirects to `/boards`), `/admin` (#79, owner only, below)
   and `/about`
   (About: the data's source, the glossary, adding a project). Every Evals page opens with
   the Project menu (`components/project-picker.tsx`, from `app/evals/layout.tsx`; its links and

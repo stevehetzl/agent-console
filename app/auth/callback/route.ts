@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     // spent either way
     const back = (signin?: 'denied' | 'failed') => {
         const res = NextResponse.redirect(
-            new URL(signin ? `/work?signin=${signin}` : '/work', url),
+            new URL(signin ? `/boards?signin=${signin}` : '/boards', url),
             303
         );
         res.cookies.delete({ name: STATE_COOKIE, path: '/auth' });

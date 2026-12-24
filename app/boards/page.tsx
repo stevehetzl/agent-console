@@ -41,7 +41,7 @@ import {
 
 export const metadata: Metadata = { title: 'Work · agent-console' };
 
-type Props = PageProps<'/work'>;
+type Props = PageProps<'/boards'>;
 interface Group {
     key: 'needs_you' | 'in_progress' | 'todo' | 'backlog' | 'done';
     title: string;
@@ -76,7 +76,7 @@ function work_href(board: number | null, done_page = 1): string {
     if (board !== null) params.set('board', String(board));
     if (done_page > 1) params.set('done', String(done_page));
     const q = params.toString();
-    return q ? `/work?${q}` : '/work';
+    return q ? `/boards?${q}` : '/boards';
 }
 
 /**
