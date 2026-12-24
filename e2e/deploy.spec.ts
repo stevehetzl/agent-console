@@ -39,6 +39,13 @@ test.describe('after a deploy', () => {
         await expect(page.locator('.chart-span').first()).not.toBeEmpty();
     });
 
+    test('the console opens on Evals, first in the nav', async ({ page }) => {
+        const res = await page.goto('/');
+        expect(res?.ok()).toBe(true);
+        await expect(page).toHaveURL(/\/evals$/);
+        await expect(page.locator('nav.nav a').first()).toHaveText('Evals');
+    });
+
     test("the project's overview shows its runs", async ({ page }) => {
         const res = await page.goto(`/evals/${PROJECT}`);
         expect(res?.ok()).toBe(true);

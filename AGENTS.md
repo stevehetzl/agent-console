@@ -397,8 +397,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `lib/data.ts` are `'use cache'` + `cacheLife('minutes')`. `lib/data.ts` imports
   `server-only`: the key must never reach the browser, and nothing named `NEXT_PUBLIC_*` holds
   it. Client components (`'use client'`) get plain data only (no functions as props).
-- Routes (#49; nav: Work · Evals · About · Admin for the owner, #112): `/` is Work (#30: every board of the owner,
-  read-only, below). For the signed-in owner, an **Agent** button in the header (every page,
+- Routes (#49; nav: Evals · Work · About · Admin for the owner, #112): `/` redirects to `/evals`, the page the
+  console opens on (with `?board=` or `?done=`, Work's old links, to `/work`). `/work` is Work
+  (#30: every board of the owner, read-only, below). For the signed-in owner, an **Agent** button in the header (every page,
   left of the login menu, #71) opens a floating, draggable, resizable chat with Claude on the
   Mac mini, #63 (its title bar shows whether the bridge answers):
   `components/agent-panel.tsx`, its geometry `lib/agent-panel.mjs`, the chat
@@ -434,15 +435,15 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   id), newest first, each with its cases and a link to the comparison, or how to seed and run
   one; for the `replay` project itself it redirects to `/evals/replay`), `/evals/replay`
   (#107, two replay labels compared, above), `/auth/login`,
-  `/auth/callback` and `/auth/logout` (#38, sign in, below; the callback returns to `/`;
-  `/plan`, the Agent panel's first home, redirects to `/`), `/admin` (#79, owner only, below)
+  `/auth/callback` and `/auth/logout` (#38, sign in, below; the callback returns to `/work`;
+  `/plan`, the Agent panel's first home, redirects to `/work`), `/admin` (#79, owner only, below)
   and `/about`
   (About: the data's source, the glossary, adding a project). Every Evals page opens with
   the Project menu (`components/project-picker.tsx`, from `app/evals/layout.tsx`; its links and
   the All table's sort are `lib/evals-nav.mjs`): a project keeps the current tab, All goes to
   `/evals`. Every read in `lib/data.ts` filters on the project (`board_items()`, every
   board, reads InvokeDB's copy of the boards, not one project's rows), and a run of another project reads as not found. `next.config.ts`
-  redirects the old URLs permanently: `/p/<project>/*` → `/evals/<project>/*`, `/work` → `/`,
+  redirects the old URLs permanently: `/p/<project>/*` → `/evals/<project>/*`
   and the pre-#11 `/runs` URLs to InvokeDB's.
 - Look: colours are tokens in `app/globals.css` (light, and dark from the device or
   `data-theme`), from the dataviz reference palette: each agent has a fixed categorical slot
