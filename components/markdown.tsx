@@ -1,14 +1,21 @@
 // Claude's reply text, and the owner's messages (#98), as Markdown (#84): lib/markdown.mjs reads it into plain data and this
 // renders that as React elements, so no HTML in a reply is ever rendered as HTML (React
 // escapes every string) and links are only http(s) or mailto, opening in a new tab.
+//
+// In the chat (#226) `tickets` links the tickets a message mentions (lib/agent-chat.mjs
+// `link_tickets`): a repo on Work's to its ticket page, in this tab (the Agent panel stays
+// mounted as the page changes, so its reply goes on) or, with `newTab` (the Chat page, where
+// leaving would cut a streaming reply off), in a new one.
+import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { link_tickets } from '@/lib/agent-chat.mjs';
 import { parse_markdown } from '@/lib/markdown.mjs';
 
 type Inline =
     | { type: 'text'; text: string }
     | { type: 'code'; text: string }
     | { type: 'strong' | 'em' | 'del'; children: Inline[] }
-    | { type: 'link'; href: string; children: Inline[] }
+    | { type: 'link'; href: string; children: Inline[]; auto?: boolean; ticket?: boolean }
     | { type: 'br' };
 
 type Block =
@@ -22,7 +29,14 @@ type Block =
 
 type Align = 'left' | 'center' | 'right' | null;
 
-function inlines(list: Inline[]): ReactNode[] {
+export interface TicketLinks {
+    /** The repos on Work: their references link to the ticket page */
+    repos: string[];
+    /** Open a ticket page in a new browser tab */
+    newTab?: boolean;
+}
+
+function inlines(list: Inline[], newTab: boolean): ReactNode[] {
     return list.map((n, i) => {
         switch (n.type) {
             case 'text':
@@ -30,15 +44,28 @@ function inlines(list: Inline[]): ReactNode[] {
             case 'code':
                 return <code key={i}>{n.text}</code>;
             case 'strong':
-                return <strong key={i}>{inlines(n.children)}</strong>;
+                return <strong key={i}>{inlines(n.children, newTab)}</strong>;
             case 'em':
-                return <em key={i}>{inlines(n.children)}</em>;
+                return <em key={i}>{inlines(n.children, newTab)}</em>;
             case 'del':
-                return <del key={i}>{inlines(n.children)}</del>;
+                return <del key={i}>{inlines(n.children, newTab)}</del>;
             case 'link':
+                if (n.ticket && !newTab) {
+                    return (
+                        <Link key={i} href={n.href} className="ticket-link">
+                            {inlines(n.children, newTab)}
+                        </Link>
+                    );
+                }
                 return (
-                    <a key={i} href={n.href} target="_blank" rel="noopener noreferrer">
-                        {inlines(n.children)}
+                    <a
+                        key={i}
+                        href={n.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={n.ticket ? 'ticket-link' : undefined}
+                    >
+                        {inlines(n.children, newTab)}
                     </a>
                 );
             case 'br':
@@ -47,15 +74,15 @@ function inlines(list: Inline[]): ReactNode[] {
     });
 }
 
-function blocks(list: Block[]): ReactNode[] {
+function blocks(list: Block[], newTab: boolean): ReactNode[] {
     return list.map((b, i) => {
         switch (b.type) {
             case 'paragraph':
-                return <p key={i}>{inlines(b.children)}</p>;
+                return <p key={i}>{inlines(b.children, newTab)}</p>;
             case 'heading': {
                 // Headings stay small inside a chat bubble
                 const H = b.level <= 2 ? 'h4' : 'h5';
-                return <H key={i}>{inlines(b.children)}</H>;
+                return <H key={i}>{inlines(b.children, newTab)}</H>;
             }
             case 'code':
                 return (
@@ -64,9 +91,9 @@ function blocks(list: Block[]): ReactNode[] {
                     </pre>
                 );
             case 'quote':
-                return <blockquote key={i}>{blocks(b.children)}</blockquote>;
+                return <blockquote key={i}>{blocks(b.children, newTab)}</blockquote>;
             case 'list': {
-                const items = b.items.map((item, j) => <li key={j}>{blocks(item)}</li>);
+                const items = b.items.map((item, j) => <li key={j}>{blocks(item, newTab)}</li>);
                 return b.ordered ? (
                     <ol key={i} start={b.start === 1 ? undefined : b.start}>
                         {items}
@@ -85,7 +112,7 @@ function blocks(list: Block[]): ReactNode[] {
                                 <tr>
                                     {b.head.map((cell, j) => (
                                         <th key={j} style={style(j)}>
-                                            {inlines(cell)}
+                                            {inlines(cell, newTab)}
                                         </th>
                                     ))}
                                 </tr>
@@ -95,7 +122,7 @@ function blocks(list: Block[]): ReactNode[] {
                                     <tr key={r}>
                                         {row.map((cell, j) => (
                                             <td key={j} style={style(j)}>
-                                                {inlines(cell)}
+                                                {inlines(cell, newTab)}
                                             </td>
                                         ))}
                                     </tr>
@@ -111,6 +138,8 @@ function blocks(list: Block[]): ReactNode[] {
     });
 }
 
-export function Markdown({ text }: { text: string }) {
-    return <div className="plan-text md">{blocks(parse_markdown(text) as Block[])}</div>;
+export function Markdown({ text, tickets }: { text: string; tickets?: TicketLinks }) {
+    const parsed = parse_markdown(text) as Block[];
+    const shown = tickets ? (link_tickets(parsed, tickets.repos) as Block[]) : parsed;
+    return <div className="plan-text md">{blocks(shown, Boolean(tickets?.newTab))}</div>;
 }

@@ -24,7 +24,10 @@ import {
 } from '@/lib/data';
 import { parse_details } from '@/lib/eval-stats.mjs';
 import { agent_color, duration, money, project_path, repo_url, when } from '@/lib/format';
+import { chat_about_href } from '@/lib/chat-tabs.mjs';
 import { ticket_body_read, type TicketBody } from '@/lib/github-live';
+import { bridge_url } from '@/lib/plan-stream.mjs';
+import { session } from '@/lib/session';
 import { elapsed, runs_for } from '@/lib/pipeline-stage.mjs';
 import {
     find_ticket,
@@ -80,6 +83,8 @@ async function Ticket({ params }: Pick<Props, 'params'>) {
     const pr = pr_of(item);
     const github = item.url || `${repo_url(repo)}/${item.kind === 'pr' ? 'pull' : 'issues'}/${item.number}`;
     const live = runs_for(item, copy.live.runs) as LiveRun[];
+    // "Chat about this" (#226): for the signed-in owner, when there's a bridge to chat with
+    const chat = Boolean(bridge_url(process.env.NEXT_PUBLIC_BRIDGE_URL)) && Boolean(await session());
 
     let project: Project | null = null;
     try {
@@ -106,6 +111,11 @@ async function Ticket({ params }: Pick<Props, 'params'>) {
                         </span>
                     )}
                     <a href={github}>Open on GitHub</a>
+                    {chat && (
+                        <Link href={chat_about_href(repo, Number(item.number))} className="ticket-chat">
+                            Chat about this
+                        </Link>
+                    )}
                 </div>
             </header>
 

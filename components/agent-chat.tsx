@@ -26,6 +26,12 @@
 // message sent while another tab or the panel answers waits as pending and goes once that
 // turn ends.
 //
+// Tickets (#226): `#` at the start of a word lists Work's tickets (components/chat-tickets.ts,
+// read when the menu first opens), filtered by number or title and by the "Working with"
+// projects ticked above the conversation (remembered in this browser per conversation); a pick
+// puts `owner/name#123` in the box. A ticket a message mentions links to its page on Work
+// (components/markdown.tsx). The rules are lib/agent-chat.mjs's.
+//
 // Screenshots (#99): images pasted or dropped on the box are attached to the message (at most
 // 4, 5 MB each, checked by check_images) and sent to the bridge as base64 with it; the turn
 // shows them during the session, and a stored conversation only says how many there were.
@@ -38,21 +44,35 @@ import {
     conversation_turns,
     conversation_when,
     data_url_image,
+    hash_query,
     history_entries,
     history_step,
     image_src,
+    insert_ticket,
     MAX_IMAGES,
+    menu_key,
+    no_ticket_note,
     parse_conversation_list,
     parse_slash,
+    parse_working,
     remember,
     screenshots,
     slash_menu,
     SLASH_COMMANDS,
     step_view,
     take_queued,
+    ticket_matches,
+    ticket_ref,
+    toggle_working,
     turn_parts,
-    unqueue
+    unqueue,
+    with_working,
+    working_of,
+    WORKING_KEY
 } from '@/lib/agent-chat.mjs';
+import { short_repo } from '@/lib/boards.mjs';
+import type { ChatTicket } from '@/lib/chat-actions';
+import { load_repos, load_tickets } from '@/components/chat-tickets';
 import { DraftBatch, type Draft } from '@/components/draft-batch';
 import { sse_parser, visible_text } from '@/lib/plan-stream.mjs';
 import { Markdown } from './markdown';
@@ -173,6 +193,20 @@ function save_history(list: string[]) {
     } catch {}
 }
 
+/** Each conversation's "Working with" projects (#226), kept in this browser by conversation. */
+function load_working(): Record<string, string[]> {
+    try {
+        return parse_working(window.localStorage.getItem(WORKING_KEY));
+    } catch {
+        return {};
+    }
+}
+function save_working(id: string, repos: string[]) {
+    try {
+        window.localStorage.setItem(WORKING_KEY, JSON.stringify(with_working(load_working(), id, repos)));
+    } catch {}
+}
+
 // offline: no answer (this device isn't on Tailscale, or the Mac mini or the bridge is down);
 // refused: the bridge answered but turned this device away (another Tailscale user)
 export type BridgeStatus = 'checking' | 'online' | 'offline' | 'refused';
@@ -202,6 +236,12 @@ export interface AgentChatProps {
     /** Given, /new and /resume call these, and the panel's own list and links are left out */
     onNew?: () => void;
     onResume?: () => void;
+    /** Text to start the box with, not sent ("Chat about this", #226) */
+    draft?: string;
+    /** The "Working with" projects a new conversation starts with (#226) */
+    working?: string[];
+    /** Ticket links open in a new browser tab (the Chat page, where leaving cuts a reply off) */
+    ticketsInNewTab?: boolean;
 }
 
 export function AgentChat({
@@ -212,12 +252,30 @@ export function AgentChat({
     onRunning,
     lock,
     onNew,
-    onResume
+    onResume,
+    draft = '',
+    working = [],
+    ticketsInNewTab = false
 }: AgentChatProps) {
     const [status, setStatus] = useState<BridgeStatus>('checking');
     const [why, setWhy] = useState('');
     const [attempt, setAttempt] = useState(0);
-    const [prompt, setPrompt] = useState('');
+    const [prompt, setPrompt] = useState(draft);
+    // Where the caret is in the box, for the `#` menu (#226), and where to put it after a pick
+    const [caret, setCaret] = useState(draft.length);
+    const placeCaret = useRef<number | null>(draft ? draft.length : null);
+    // The repos on Work, the ones ticked in "Working with", and the tickets the `#` menu offers
+    const [repos, setRepos] = useState<string[]>([]);
+    const [ticked, setTickedState] = useState<string[]>(working);
+    const tickedRef = useRef<string[]>(working);
+    const setTicked = (next: string[]) => {
+        tickedRef.current = next;
+        setTickedState(next);
+    };
+    const [tickets, setTickets] = useState<ChatTicket[] | null>(null);
+    const [ticketsError, setTicketsError] = useState('');
+    // The `#` whose menu Esc closed (its place in the box)
+    const [dismissed, setDismissed] = useState<number | null>(null);
     const [turns, setTurns] = useState<Turn[]>([]);
     // The bridge's id for the open conversation; null until a new one's first turn starts
     const [conversationId, setConversationId] = useState<string | null>(initial);
@@ -292,7 +350,25 @@ export function AgentChat({
         const { height, scroll } = composer_height(el.scrollHeight, line, padding);
         el.style.height = `${height}px`;
         el.style.overflowY = scroll ? 'auto' : 'hidden';
+        // A picked ticket (or "Chat about this") leaves the caret after what it put in
+        if (placeCaret.current !== null) {
+            const at = Math.min(placeCaret.current, el.value.length);
+            placeCaret.current = null;
+            el.focus();
+            el.setSelectionRange(at, at);
+        }
     }, [prompt, status, listing]);
+
+    // The repos on Work (#226): the "Working with" choices and which references link a ticket page
+    useEffect(() => {
+        let live = true;
+        void load_repos().then(r => {
+            if (live && r.ok) setRepos(r.repos);
+        });
+        return () => {
+            live = false;
+        };
+    }, []);
 
     // The queue and the open conversation are read when a turn ends, so they're kept in refs too
     const queued = useRef<Queued[]>([]);
@@ -350,6 +426,10 @@ export function AgentChat({
             setTurns(shown);
             setNote('');
             setConversation(id);
+            // The conversation's "Working with" comes back with it; a new one starts with none
+            const saved = working_of(load_working(), id);
+            tickedRef.current = saved;
+            setTickedState(saved);
         },
         [setConversation, let_go]
     );
@@ -449,7 +529,11 @@ export function AgentChat({
                 for (const e of parser.feed(value)) {
                     // Nothing from a turn that was stopped or left
                     if (c.signal.aborted || generation.current !== mine) break;
-                    if (e.type === 'conversation' && typeof e.id === 'string') setConversation(e.id);
+                    if (e.type === 'conversation' && typeof e.id === 'string') {
+                        // A new conversation keeps what was ticked before its first message
+                        if (e.id !== conversation.current) save_working(e.id, tickedRef.current);
+                        setConversation(e.id);
+                    }
                     else update(mine, t => apply_event(t, e) as Turn);
                 }
             }
@@ -553,26 +637,67 @@ export function AgentChat({
         return files ? Array.from(files) : [];
     }
 
+    // Tickets the conversation mentions link to their pages (#226)
+    const links = { repos, newTab: ticketsInNewTab };
     const menu = slash_menu(prompt);
-    const picked = Math.min(pick, Math.max(menu.length - 1, 0));
+    // The `#` menu (#226): a `#` starting the word at the caret, unless Esc closed it
+    const hash = menu.length ? null : hash_query(prompt, caret);
+    const hashOpen = hash !== null && hash.start !== dismissed;
+    const matches = (hashOpen && tickets ? ticket_matches(tickets, hash.query, ticked) : []) as ChatTicket[];
+    const count = menu.length || matches.length;
+    const picked = Math.min(pick, Math.max(count - 1, 0));
+
+    // The tickets are read when the menu first opens (and again once they're a few minutes old)
+    useEffect(() => {
+        if (!hashOpen) return;
+        let live = true;
+        void load_tickets().then(r => {
+            if (!live) return;
+            if (r.ok) {
+                setTickets(r.tickets);
+                setTicketsError('');
+            } else setTicketsError(r.error);
+        });
+        return () => {
+            live = false;
+        };
+    }, [hashOpen]);
+
+    function pick_ticket(t: ChatTicket) {
+        if (!hash) return;
+        const next = insert_ticket(prompt, hash, ticket_ref(t));
+        placeCaret.current = next.caret;
+        setPrompt(next.text);
+        setCaret(next.caret);
+        setPick(0);
+        recalled.current = -1;
+    }
+
+    function tick(repo: string) {
+        const next = toggle_working(tickedRef.current, repo, repos);
+        setTicked(next);
+        setPick(0);
+        if (conversation.current) save_working(conversation.current, next);
+    }
 
     function on_key(e: KeyboardEvent<HTMLTextAreaElement>) {
         if (e.nativeEvent.isComposing) return;
-        if (menu.length) {
-            // The slash menu: ↑ / ↓ pick, Enter or Tab takes it, Esc closes it
-            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        if (menu.length || hashOpen) {
+            // Both menus: ↑ / ↓ pick, Enter or Tab takes it, Esc closes the menu (never the turn)
+            const k = menu_key(e.key, e.shiftKey, picked, count);
+            if (k && 'move' in k) {
                 e.preventDefault();
-                setPick((picked + (e.key === 'ArrowUp' ? menu.length - 1 : 1)) % menu.length);
-                return;
+                return setPick(k.move);
             }
-            if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
+            if (k && 'pick' in k) {
                 e.preventDefault();
-                return command(menu[picked].name);
+                return menu.length ? command(menu[picked].name) : pick_ticket(matches[picked]);
             }
-            if (e.key === 'Escape') {
+            if (k && 'close' in k) {
                 e.preventDefault();
                 e.stopPropagation();
-                setPrompt('');
+                if (menu.length) setPrompt('');
+                else if (hash) setDismissed(hash.start);
                 return;
             }
         }
@@ -582,6 +707,7 @@ export function AgentChat({
                 e.preventDefault();
                 recalled.current = step.index;
                 setPrompt(step.text);
+                setCaret(step.text.length);
             }
             return;
         }
@@ -726,6 +852,19 @@ export function AgentChat({
                 }
             }}
         >
+            {repos.length > 0 && (
+                // Which projects the `#` menu offers (#226); it only narrows the menu
+                <fieldset className="agent-working">
+                    <legend>Working with</legend>
+                    {repos.map(r => (
+                        <label key={r} title={r}>
+                            <input type="checkbox" checked={ticked.includes(r)} onChange={() => tick(r)} />
+                            {short_repo(r)}
+                        </label>
+                    ))}
+                    {!ticked.length && <span className="agent-working-all">all projects</span>}
+                </fieldset>
+            )}
             <ol className="plan-turns" ref={list}>
                 {turns.length === 0 && note && <li className="agent-note-line">{note}</li>}
                 {turns.length === 0 && !note && (
@@ -746,7 +885,7 @@ export function AgentChat({
                                 ) : t.image_count ? (
                                     <div className="plan-shots">{screenshots(t.image_count)}</div>
                                 ) : null}
-                                {t.text && <Markdown text={t.text} />}
+                                {t.text && <Markdown text={t.text} tickets={links} />}
                             </li>
                         );
                     }
@@ -759,7 +898,7 @@ export function AgentChat({
                                 p.kind === 'step' ? (
                                     <Step key={j} text={p.text} />
                                 ) : (
-                                    <Markdown key={j} text={p.text} />
+                                    <Markdown key={j} text={p.text} tickets={links} />
                                 )
                             )}
                             {!t.done && parts[parts.length - 1]?.kind !== 'text' && (
@@ -858,6 +997,42 @@ export function AgentChat({
                         ))}
                     </ul>
                 )}
+                {hashOpen && (
+                    <div className="agent-slash agent-tickets">
+                        {matches.length > 0 && (
+                            <ul id="agent-ticket-menu" role="listbox" aria-label="Tickets">
+                                {matches.map((t, j) => (
+                                    <li
+                                        key={ticket_ref(t)}
+                                        role="option"
+                                        aria-selected={j === picked}
+                                        className={j === picked ? 'current' : undefined}
+                                        title={ticket_ref(t)}
+                                        onMouseDown={e => {
+                                            // Keep the box focused
+                                            e.preventDefault();
+                                            pick_ticket(t);
+                                        }}
+                                    >
+                                        <span className="agent-slash-name">#{t.number}</span>
+                                        <span className="agent-ticket-board">{t.board}</span>
+                                        <span className="agent-slash-about">{t.title}</span>
+                                        {!t.open && <span className="agent-ticket-done">done</span>}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                        {!matches.length && (
+                            <p className="agent-menu-note" role="status">
+                                {ticketsError
+                                    ? ticketsError
+                                    : tickets
+                                      ? no_ticket_note(hash.query, ticked)
+                                      : 'Loading tickets…'}
+                            </p>
+                        )}
+                    </div>
+                )}
                 <div className="agent-composer">
                     <span className="agent-prompt" aria-hidden="true">
                         ❯
@@ -866,9 +1041,14 @@ export function AgentChat({
                         ref={box}
                         value={prompt}
                         onChange={e => {
+                            const at = e.target.selectionStart ?? e.target.value.length;
                             setPrompt(e.target.value);
+                            setCaret(at);
                             setPick(0);
+                            // A `#` menu Esc closed opens again on the next `#`
+                            if (!hash_query(e.target.value, at)) setDismissed(null);
                         }}
+                        onSelect={e => setCaret(e.currentTarget.selectionStart ?? 0)}
                         onKeyDown={on_key}
                         onPaste={e => {
                             // A pasted screenshot is attached; pasted text goes in the box as before
@@ -877,7 +1057,7 @@ export function AgentChat({
                             e.preventDefault();
                             void add_files(files);
                         }}
-                        aria-controls={menu.length ? 'agent-slash-menu' : undefined}
+                        aria-controls={menu.length ? 'agent-slash-menu' : hashOpen ? 'agent-ticket-menu' : undefined}
                         placeholder={
                             running
                                 ? 'Claude is working; what you send goes next'
@@ -947,6 +1127,9 @@ export function AgentChat({
                         </span>
                         <span className="agent-key key-commands">
                             <kbd>/</kbd> commands
+                        </span>
+                        <span className="agent-key key-tickets">
+                            <kbd>#</kbd> tickets
                         </span>
                         {running && (
                             <span className="agent-key key-stop">

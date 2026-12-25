@@ -7,7 +7,8 @@
 // in this browser, and the shown one is in the URL (`?c=<id>`), so a reload or a bookmark opens
 // it. Still one reply at a time: the tabs and the Agent panel share one turn (lib/turn-lock.mjs),
 // a message sent while another tab or the panel answers waits, and the answering tab is marked. Everything here talks to the
-// bridge from the browser; no conversation text reaches this app's server.
+// bridge from the browser; no conversation text reaches this app's server. A ticket page's "Chat
+// about this" (#226) comes as `?ticket=owner/name#123`: a new tab with the reference in its box.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AgentChat, type BridgeStatus, type TurnLock } from '@/components/agent-chat';
 import { conversation_when, parse_conversation_list } from '@/lib/agent-chat.mjs';
@@ -22,13 +23,17 @@ import {
     open_tab,
     save_tabs,
     set_tab_id,
-    tab_title
+    tab_title,
+    ticket_tab
 } from '@/lib/chat-tabs.mjs';
 import { PANEL_KEY, shared_turn } from '@/lib/turn-lock.mjs';
 
 interface Tab {
     key: string;
     id: string | null;
+    /** "Chat about this" (#226): the box's first text and the projects ticked */
+    draft?: string;
+    working?: string[];
 }
 interface Tabs {
     tabs: Tab[];
@@ -97,7 +102,10 @@ export function ChatPage({ bridge }: { bridge: string }) {
 
     useEffect(() => {
         const frame = requestAnimationFrame(() => {
-            setState(initial_tabs(load(), new URLSearchParams(window.location.search).get('c'), make_key) as Tabs);
+            const params = new URLSearchParams(window.location.search);
+            // "Chat about this" (#226, `?ticket=`) opens a new chat with the reference in its box
+            const tabs = initial_tabs(load(), params.get('c'), make_key) as Tabs;
+            setState(ticket_tab(tabs, params.get('ticket'), make_key) as Tabs);
             void load_list();
         });
         return () => cancelAnimationFrame(frame);
@@ -327,6 +335,8 @@ function ChatTab({
     const onConversation = useCallback((id: string | null) => setId(key, id), [setId, key]);
     // The conversation to open is the tab's when it was opened; later ids come from the chat
     const [initial] = useState(tab.id);
+    const [draft] = useState(tab.draft);
+    const [working] = useState(tab.working);
     return (
         <div
             className="chat-panel agent-body"
@@ -336,6 +346,7 @@ function ChatTab({
             data-tab={key}
             hidden={!shown}
         >
+            {/* Leaving /chat would cut a streaming reply off (#225), so ticket links open a new tab */}
             <AgentChat
                 bridge={bridge}
                 initial={initial}
@@ -344,6 +355,9 @@ function ChatTab({
                 onStatus={shown ? onStatus : undefined}
                 onNew={onNew}
                 onResume={onResume}
+                draft={draft}
+                working={working}
+                ticketsInNewTab
             />
         </div>
     );

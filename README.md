@@ -77,6 +77,16 @@ size: the conversations on the left, newest first, with New chat; the open ones 
 one, so it survives a reload or a bookmark. The panel links its conversation there ("Open in
 Chat") and is hidden on that page.
 
+To bring a ticket into the conversation, type **`#`** at the start of a word: a menu lists
+Work's tickets (open first, then the recently finished), filtered as you type by number or
+title, and picking one (↑/↓ and Enter or Tab, or a click) puts its full reference,
+`owner/name#123`, in the box. The **Working with** row above the conversation narrows the
+menu to the projects ticked there (none ticked: every project); the choice is remembered per
+conversation in this browser. A ticket's page has **Chat about this**, which opens Chat on a
+new conversation with that reference in the box, not sent. Any `owner/name#123` or GitHub
+link to an issue or PR in the conversation links to its ticket page when the repo is on Work
+(on the Chat page, in a new browser tab so a reply isn't cut off), else to GitHub.
+
 ## How it works
 
 ```
@@ -112,7 +122,7 @@ Agent panel (browser) ──► bridge on the Mac mini (Tailscale only) ──�
 | **Escaped defects** | Merged agent PRs that needed fixing within 7 days, with the evidence |
 | **LLM as a judge** | Three versioned rubrics, pass rates, pass rates by week, failures with reasoning |
 | **Agent panel** | Plans work with Claude, CLI-style, with saved conversations; files the drafted issues across repos in one click, optionally handed to the agents |
-| **Chat** | The Agent panel's chat full size, for the owner: past conversations on the left, the open ones as tabs, each with its own link |
+| **Chat** | The Agent panel's chat full size, for the owner: past conversations on the left, the open ones as tabs, each with its own link; `#` picks a ticket, mentioned tickets link to their pages, and a ticket page starts a chat about it |
 | **Admin** | Whether the pinger, bridge, boards copy, collect and judges are alive |
 | **In the terminal** | `npm run status`: the Work view for a CLI session |
 | **Deploy checks** | A Playwright test after every Vercel deploy; a failed deploy or test reported with its build log |
