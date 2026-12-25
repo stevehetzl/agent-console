@@ -302,7 +302,6 @@ function RunningNow({
                     return (
                         <li key={r.id}>
                             <a href={r.url} className="label tone-running" title="The run on GitHub">
-                                <span className="dot" aria-hidden="true" />
                                 {stage?.label ?? r.agent}
                                 {since && ` · ${since}`}
                             </a>
@@ -324,7 +323,6 @@ function RunningNow({
                     return (
                         <li key={`branch-${r.id}`}>
                             <a href={r.url} className="label tone-running" title={tip}>
-                                <span className="dot" aria-hidden="true" />
                                 {r.workflow}
                                 {since && ` · ${since}`}
                             </a>

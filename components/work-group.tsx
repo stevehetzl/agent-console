@@ -50,6 +50,7 @@ export function WorkGroup({
         <details
             id={group === 'done' ? 'done' : undefined}
             className="card work-group"
+            data-group={group}
             open={open}
             onToggle={e => {
                 const now = e.currentTarget.open;

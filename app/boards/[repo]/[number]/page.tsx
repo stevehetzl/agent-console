@@ -200,7 +200,6 @@ async function Story({
                         {live.map(r => (
                             <li key={r.id}>
                                 <a href={r.url} className="label tone-running" title="The run on GitHub">
-                                    <span className="dot" aria-hidden="true" />
                                     {r.agent} · {r.status === 'queued' ? 'queued' : (elapsed(r.started_at, now) ?? 'running')}
                                 </a>
                             </li>

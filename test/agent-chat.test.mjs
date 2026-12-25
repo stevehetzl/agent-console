@@ -19,6 +19,7 @@ import {
     remember,
     slash_menu,
     SLASH_COMMANDS,
+    step_view,
     take_queued,
     turn_parts,
     unqueue
@@ -322,4 +323,18 @@ test('the panel checks screenshots by the bridge’s own limits (#99)', async ()
     assert.deepEqual(IMAGE_TYPES, bridge.IMAGE_TYPES);
     assert.equal(MAX_IMAGES, bridge.MAX_IMAGES);
     assert.equal(MAX_IMAGE_BYTES, bridge.MAX_IMAGE_BYTES);
+});
+
+test('step_view shows a step as Claude Code shows a tool call', () => {
+    assert.deepEqual(step_view('Read lib/boards.mjs'), { name: 'Read', detail: 'lib/boards.mjs', note: null });
+    assert.deepEqual(step_view('Bash gh issue list --state open'), {
+        name: 'Bash',
+        detail: 'gh issue list --state open',
+        note: null
+    });
+    assert.deepEqual(step_view('TodoWrite'), { name: 'TodoWrite', detail: null, note: null });
+    assert.deepEqual(step_view('Write: not allowed'), { name: 'Write', detail: null, note: 'not allowed' });
+    // The same text apply_event makes for each event
+    const t = apply_event(empty, { type: 'denied', name: 'Edit' });
+    assert.equal(step_view(t.tools[0]).note, 'not allowed');
 });
