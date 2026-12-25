@@ -169,14 +169,16 @@ test('request_state: offered, or why not', () => {
     assert.match(request_state({ ...base, workflow: { state: 'disabled_manually' } }).reason, /turned off/);
 });
 
-test('run_refusal: this PR or issue, or a Revise run tied to no PR', () => {
+test('run_refusal: this PR or issue, or a Revise, Repair or Resolve run tied to no PR', () => {
     const at = { pr: 40, issue: 39 };
     assert.equal(run_refusal([], at), null);
     assert.ok(run_refusal([{ agent: 'repair', pr: 40, issue: null }], at));
     assert.ok(run_refusal([{ agent: 'implement', pr: null, issue: 39 }], at));
-    assert.ok(run_refusal([{ agent: 'revise', pr: null, issue: null }], at));
-    assert.equal(run_refusal([{ agent: 'revise', pr: 12, issue: null }], at), null);
-    assert.equal(run_refusal([{ agent: 'resolve', pr: null, issue: null }], at), null);
+    for (const [agent, name] of [['revise', 'Revise'], ['repair', 'Repair'], ['resolve', 'Resolve']]) {
+        assert.match(run_refusal([{ agent, pr: null, issue: null }], at), new RegExp(`^A ${name} run is going`));
+        assert.equal(run_refusal([{ agent, pr: 12, issue: null }], at), null);
+    }
+    assert.equal(run_refusal([{ agent: 'implement', pr: null, issue: null }], at), null);
 });
 
 test('send_request: labels first, then the comment, then Revise on the default branch', async () => {
@@ -218,7 +220,9 @@ test('send_request: nothing is written for a PR that isn’t an open agent PR, o
         { pr: pull({ labels: [{ name: 'agent-pr' }, { name: 'agent-stuck' }] }) },
         { comments: [round, round] },
         { workflow: null },
-        { runs: [{ id: 2, path: '.github/workflows/revise.yml', head_branch: 'main', status: 'pending' }] }
+        { runs: [{ id: 2, path: '.github/workflows/revise.yml', head_branch: 'main', status: 'pending' }] },
+        { runs: [{ id: 3, path: '.github/workflows/repair.yml', head_branch: 'main', status: 'in_progress' }] },
+        { runs: [{ id: 4, path: '.github/workflows/resolve.yml', head_branch: 'main', status: 'queued' }] }
     ];
     for (const world of worlds) {
         const gh = github(world);

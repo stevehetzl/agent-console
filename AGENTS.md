@@ -303,9 +303,10 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   open, `agent-pr`, not from a fork). Not offered, with the reason (`request_state`), on an
   `agent-stuck` PR; with no rounds left (Revise takes a PR `ROUNDS_MAX` 2 times; used = comments
   containing `<!-- revise-round -->`); while an agent run on the PR or its issue is running,
-  queued or pending, **or a Revise run that GitHub ties to no PR** (a dispatched one runs on the
-  default branch; `run_refusal`); or without an active `revise.yml`. The text is required, at
-  most `TEXT_MAX` (10,000) characters. The steps stop at the first failure, which says what was
+  queued or pending, **or a Revise, Repair or Resolve run that GitHub ties to no PR** (a
+  dispatched or `workflow_run` one runs on the default branch; `run_refusal`); or without an
+  active `revise.yml`. The text is required, at most `TEXT_MAX` (10,000) characters. The steps
+  stop at the first failure, which says what was
   and wasn't done; sending again finishes it, and the comment isn't posted twice
   (`already_posted`: the owner's same text since the last round). The button's state is read
   fresh by the same function (`read_request_state`). Nothing is written to InvokeDB: after a
