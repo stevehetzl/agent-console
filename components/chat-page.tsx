@@ -321,7 +321,7 @@ function ChatTab({
 }) {
     const { key } = tab;
     const lock = useMemo<TurnLock>(
-        () => ({ claim: start => claim(key, start), release: () => release(key) }),
+        () => ({ claim: start => claim(key, start), release: () => release(key), drop: () => shared_turn.drop(key) }),
         [claim, release, key]
     );
     const onConversation = useCallback((id: string | null) => setId(key, id), [setId, key]);

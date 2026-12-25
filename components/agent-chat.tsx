@@ -187,6 +187,8 @@ const LOST = 'Lost the connection to the bridge. Check that this device is on Ta
 export interface TurnLock {
     claim: (start: () => void) => boolean;
     release: () => void;
+    /** Forgets this chat's waiting message, so it isn't sent once the chat is gone. */
+    drop: () => void;
 }
 
 export interface AgentChatProps {
@@ -381,14 +383,16 @@ export function AgentChat({
             .catch(err => setOpening(err instanceof TypeError ? LOST : err instanceof Error ? err.message : String(err)));
     }, [status, initial, fetch_conversation, show]);
 
-    // A tab closed while it answers stops its turn and lets the others go on
+    // A chat that goes away (its tab closed, or the owner leaving /chat) stops its turn, lets the
+    // others go on, and never sends a message that was still waiting
     useEffect(() => {
         const mine = abort;
         return () => {
             mine.current?.abort();
             let_go();
+            lock?.drop();
         };
-    }, [let_go]);
+    }, [let_go, lock]);
 
     // Changes the last turn, Claude's reply, unless another conversation is showing by now
     const update = (mine: number, fn: (t: Turn) => Turn) => {

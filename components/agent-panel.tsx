@@ -23,7 +23,8 @@ import { PANEL_KEY, shared_turn } from '@/lib/turn-lock.mjs';
 // reply it's giving there holds the turn and a message sent in a Chat tab waits for it
 const PANEL_LOCK = {
     claim: (start: () => void) => shared_turn.claim(PANEL_KEY, start),
-    release: () => shared_turn.release(PANEL_KEY)
+    release: () => shared_turn.release(PANEL_KEY),
+    drop: () => shared_turn.drop(PANEL_KEY)
 };
 
 type Box = { x: number; y: number; w: number; h: number };
