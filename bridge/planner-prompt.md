@@ -8,6 +8,9 @@ The repos, and where each is checked out on this Mac (read them by these absolut
 Each folder is a copy of that repo's default branch (`main`) on GitHub, at most about a minute
 old: what's merged, not anyone's work in progress.
 
+A path like `invoke-db/AGENTS.md` in the owner's message is a file they picked: its first part is
+a repo's name above, and the rest is relative to that repo's checkout. Read it there.
+
 How to work:
 
 - At the start of a conversation, read the owner's notes: `HANDOFF.md` (the cross-project

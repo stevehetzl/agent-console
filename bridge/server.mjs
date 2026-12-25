@@ -21,17 +21,21 @@ import {
     cors_headers,
     draft_repos,
     extract_drafts,
+    file_query,
+    held_repos,
     is_conversation_id,
     new_conversation,
     parse_conversation,
     plan_request,
     record_event,
     refuse,
+    search_files,
     settings,
     sse,
     stream_events,
     sync_commands
 } from './lib.mjs';
+import { file_lister } from './files.mjs';
 
 // bridge/.env (gitignored) holds BRIDGE_OWNER and any other BRIDGE_* settings for this Mac
 const env_file = fileURLToPath(new URL('./.env', import.meta.url));
@@ -55,6 +59,8 @@ mkdirSync(s.conversations, { recursive: true, mode: 0o700 });
 mkdirSync(s.mirrors, { recursive: true, mode: 0o700 });
 /** Each repo's last sync: { synced_at, error }. */
 const mirrors = {};
+/** The clones' file names for `GET /files` (#229), read again after each sync. */
+const files = file_lister();
 /** The sync in progress, if any: a turn waits for it, so it never reads a folder mid-reset. */
 let syncing = null;
 
@@ -83,6 +89,7 @@ async function sync_all() {
             mirrors[repo] = { synced_at: mirrors[repo]?.synced_at ?? null, error: e.message };
             console.error(`${new Date().toISOString()} sync ${repo}: ${e.message}`);
         }
+        files.forget(repo);
     }
 }
 
@@ -156,7 +163,19 @@ const server = http.createServer(async (req, res) => {
         return send_json(res, 200, { ok: true, busy, repos: [...s.repos.keys()], mirrors }, cors);
     }
     if (req.method === 'GET' && url.pathname === '/conversations') {
-        return send_json(res, 200, { conversations: conversation_list(all_conversations()) }, cors);
+        const list = conversation_list(all_conversations(), undefined, s.repos.keys());
+        return send_json(res, 200, { conversations: list }, cors);
+    }
+    // File names for the chat's `@` picker (#229); `q` is only compared with them
+    if (req.method === 'GET' && url.pathname === '/files') {
+        let query;
+        try {
+            query = file_query(url.searchParams, s);
+        } catch (e) {
+            return send_json(res, 400, { error: e.message }, cors);
+        }
+        const lists = await Promise.all(query.repos.map(r => files.list(r, s.repos.get(r))));
+        return send_json(res, 200, { files: search_files(lists.flat(), query.q) }, cors);
     }
     const one = url.pathname.match(/^\/conversations\/([^/]+)$/);
     if (req.method === 'GET' && one) {
@@ -169,7 +188,9 @@ const server = http.createServer(async (req, res) => {
 
     let plan;
     try {
-        plan = plan_request(JSON.parse(await read_body(req)));
+        const body = JSON.parse(await read_body(req));
+        // With the projects ticked in the chat (#229), only ones the bridge holds
+        plan = { ...plan_request(body), repos: held_repos(body.repos, s) };
     } catch (e) {
         return send_json(res, 400, { error: e.message }, cors);
     }
@@ -183,7 +204,7 @@ const server = http.createServer(async (req, res) => {
     } else {
         conv = { ...new_conversation(randomUUID(), Date.now()), session_id: plan.session_id };
     }
-    conv = begin_turn(conv, plan.prompt, Date.now(), plan.images.length);
+    conv = begin_turn(conv, plan.prompt, Date.now(), plan.images.length, s.repos.keys());
     save_conversation(conv);
     busy = true;
     // Never read the copies while they're being reset: wait out a sync in progress (it stops

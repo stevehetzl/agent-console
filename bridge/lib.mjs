@@ -186,18 +186,39 @@ export function allowed_tools(s) {
     return [...files, ...BASH_ALLOWED];
 }
 /**
+ * What may hold secrets, by file name (`*` at one end) and by folder. The one list behind both
+ * what Claude is refused (`DENIED`) and what `GET /files` leaves out (`is_secret_path`, #229),
+ * so the two can't drift apart.
+ */
+const SECRET_NAMES = ['.env*', '*.pem', '*.key'];
+const SECRET_DIRS = ['config', 'secrets', '.git'];
+/**
  * Files that may hold secrets are never read, in any repo. Absolute (`//**`): a relative
  * `**` only matches under the working folder, which holds nothing (checked 2026-11-29: the
  * relative rules let a turn from the work folder read a repo's `.env.local`).
  */
 export const DENIED = [
-    'Read(//**/.env*)',
-    'Read(//**/*.pem)',
-    'Read(//**/*.key)',
-    'Read(//**/config/**)',
-    'Read(//**/secrets/**)',
-    'Read(//**/.git/**)'
+    ...SECRET_NAMES.map(n => `Read(//**/${n})`),
+    ...SECRET_DIRS.map(d => `Read(//**/${d}/**)`)
 ];
+
+const name_is = (pattern, name) =>
+    pattern.startsWith('*')
+        ? name.endsWith(pattern.slice(1))
+        : pattern.endsWith('*')
+          ? name.startsWith(pattern.slice(0, -1))
+          : name === pattern;
+
+/**
+ * Whether a repo's file may hold secrets, so it's never listed: any part of its path is a
+ * secret name, or it's inside a secret folder. Any case, since the Mac's disk ignores it.
+ */
+export function is_secret_path(file) {
+    const parts = String(file).toLowerCase().split('/');
+    return parts.some(
+        (part, i) => SECRET_NAMES.some(n => name_is(n, part)) || (i < parts.length - 1 && SECRET_DIRS.includes(part))
+    );
+}
 
 /** Whether a repo's folder is one of the bridge's own clones (in the mirrors folder). */
 export const is_mirror = (dir, s) => path.dirname(path.resolve(dir)) === s.mirrors;
@@ -230,12 +251,45 @@ export function repo_list(s) {
 }
 
 /**
+ * The repos a request names (#229: a turn's ticked projects, a file search's), each once and
+ * spelled as the bridge has it. Throws for anything that isn't a list of repos it holds.
+ * @returns {string[]}
+ */
+export function held_repos(value, s) {
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value)) throw new Error('repos must be an array');
+    const held = new Map([...s.repos.keys()].map(r => [r.toLowerCase(), r]));
+    const out = new Set();
+    for (const v of value) {
+        const repo = typeof v === 'string' ? held.get(v.toLowerCase()) : undefined;
+        if (!repo) throw new Error(`the bridge doesn't hold ${String(v).slice(0, 100)}`);
+        out.add(repo);
+    }
+    return [...out];
+}
+
+/**
+ * What a turn's system prompt adds for the projects ticked in the chat (#229): context for what
+ * the owner leaves unsaid, never a limit. '' with none ticked, so the prompt is as before.
+ */
+export function working_note(repos = []) {
+    if (!repos.length) return '';
+    return [
+        '',
+        `In this turn the owner is working with these projects (ticked in the chat): ${repos.join(', ')}.`,
+        'When their message names no project (e.g. "what is left to do?"), it means these. A project they',
+        'name in the message wins. This is context, not a limit: you can still read every repo above.',
+        ''
+    ].join('\n');
+}
+
+/**
  * The `claude` arguments for a planning turn (a new conversation, or `--resume` of one). The
  * prompt is not among them: it goes on stdin (`claude_stdin`), so a prompt starting with `-` (a
  * Markdown list) can't be read as an option. A turn with images (#99) reads its stdin as
  * stream-json: one user message.
  */
-export function claude_args({ session_id, images }, s, system_prompt) {
+export function claude_args({ session_id, images, repos }, s, system_prompt) {
     const args = [
         '-p',
         '--output-format',
@@ -257,7 +311,7 @@ export function claude_args({ session_id, images }, s, system_prompt) {
         '',
         '--strict-mcp-config',
         '--append-system-prompt',
-        system_prompt.replaceAll('{repos}', repo_list(s))
+        system_prompt.replaceAll('{repos}', repo_list(s)) + working_note(repos)
     ];
     if (s.model) args.push('--model', s.model);
     if (session_id) args.push('--resume', session_id);
@@ -397,6 +451,29 @@ export function conversation_title(prompt) {
     return line.length > TITLE_MAX ? `${line.slice(0, TITLE_MAX - 1).trimEnd()}…` : line;
 }
 
+// owner/name#123, not inside a longer word, path or address
+const TICKET_REF = /(?<![\w./#-])([A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._-]+)#([1-9]\d{0,9})(?![\w#])/g;
+
+/**
+ * The tickets a conversation is about (#229): the `owner/name#123` references in the owner's
+ * messages (never Claude's), only for the bridge's repos (`known`, whose spelling is used),
+ * each once, in the order first mentioned.
+ * @param {Iterable<string>} known
+ * @returns {string[]}
+ */
+export function mentioned_tickets(turns, known) {
+    const held = new Map([...known].map(r => [r.toLowerCase(), r]));
+    const out = new Set();
+    for (const t of turns) {
+        if (t?.role !== 'you') continue;
+        for (const [, name, number] of String(t.text || '').matchAll(TICKET_REF)) {
+            const repo = held.get(name.toLowerCase());
+            if (repo) out.add(`${repo}#${number}`);
+        }
+    }
+    return [...out];
+}
+
 /** A new, empty conversation. */
 export function new_conversation(id, now) {
     const at = new Date(now).toISOString();
@@ -406,19 +483,23 @@ export function new_conversation(id, now) {
 /**
  * A conversation with a turn begun: the owner's message, and Claude's reply, empty until the
  * events fill it in (`record_event`). The first message gives the title. Of the message's
- * images (#99) only how many is kept, never their data.
+ * images (#99) only how many is kept, never their data. With `known` (the bridge's repos) the
+ * tickets the owner has mentioned are kept on it too (#229, `mentioned_tickets`).
+ * @param {Iterable<string>} [known]
  */
-export function begin_turn(conv, prompt, now, images = 0) {
+export function begin_turn(conv, prompt, now, images = 0, known) {
     const at = new Date(now).toISOString();
+    const turns = [
+        ...conv.turns,
+        { role: 'you', text: prompt, ...(images ? { images } : {}), at },
+        { role: 'claude', text: '', tools: [], drafts: [], error: null, cost_usd: null, at }
+    ];
     return {
         ...conv,
         title: conv.title || conversation_title(prompt || (images ? screenshots(images) : '')),
         updated_at: at,
-        turns: [
-            ...conv.turns,
-            { role: 'you', text: prompt, ...(images ? { images } : {}), at },
-            { role: 'claude', text: '', tools: [], drafts: [], error: null, cost_usd: null, at }
-        ]
+        ...(known ? { tickets: mentioned_tickets(turns, known) } : {}),
+        turns
     };
 }
 
@@ -466,8 +547,13 @@ export function parse_conversation(text) {
     return c;
 }
 
-/** The list the panel shows: newest activity first, each with its title, dates and message count. */
-export function conversation_list(convs, limit = 200) {
+/**
+ * The list the panel shows: newest activity first, each with its title, dates, message count and
+ * the tickets it mentions (#229, read from its turns, so older conversations have them too).
+ * @param {Iterable<string>} [known] the bridge's repos
+ */
+export function conversation_list(convs, limit = 200, known = []) {
+    const repos = [...known];
     return convs
         .filter(Boolean)
         .map(c => ({
@@ -475,8 +561,122 @@ export function conversation_list(convs, limit = 200) {
             title: c.title || 'Untitled',
             created_at: c.created_at,
             updated_at: c.updated_at,
-            messages: c.turns.filter(t => t.role === 'you').length
+            messages: c.turns.filter(t => t.role === 'you').length,
+            tickets: mentioned_tickets(c.turns, repos)
         }))
         .sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0))
         .slice(0, limit);
+}
+
+// Files for the chat's `@` picker (#229): `GET /files` lists the tracked files of the bridge's
+// clones by name. The search text is only ever compared with those names: it never reaches a
+// shell or becomes a path. bridge/files.mjs does the reading.
+
+/** How many files an answer holds. */
+export const MAX_FILES = 50;
+/** The longest search text matched; a longer one matches nothing. */
+export const MAX_QUERY = 200;
+/** The longest title sent for a note. */
+export const HEADING_MAX = 120;
+
+/**
+ * A `GET /files` request checked: the search text, and the repos to search, which are those
+ * asked for (`repo`, repeatable; each must be one the bridge holds) plus the owner's notes.
+ * Throws with what's wrong.
+ * @param {URLSearchParams} params
+ * @returns {{ q: string, repos: string[] }}
+ */
+export function file_query(params, s) {
+    const asked = held_repos(params.getAll('repo'), s);
+    const notes = [...s.repos.keys()].filter(r => NOTES_REPOS.has(r));
+    return { q: String(params.get('q') || '').trim(), repos: [...new Set([...notes, ...asked])] };
+}
+
+/**
+ * The files to list from `git ls-files -s -z`: regular files only (never a symlink, which could
+ * point anywhere, or a submodule), none that may hold secrets, and no name with a control
+ * character.
+ * @returns {string[]}
+ */
+export function tracked_files(output) {
+    const out = new Set();
+    for (const entry of String(output).split('\0')) {
+        const tab = entry.indexOf('\t');
+        if (tab < 0 || !/^100(644|755) /.test(entry)) continue;
+        const file = entry.slice(tab + 1);
+        if (!file || /[\u0000-\u001f\u007f]/.test(file) || is_secret_path(file)) continue;
+        out.add(file);
+    }
+    return [...out];
+}
+
+/**
+ * The text of a Markdown document's first `#` heading (front matter and code blocks skipped),
+ * clipped; null without one.
+ * @returns {string | null}
+ */
+export function first_heading(text) {
+    const lines = String(text).split(/\r?\n/);
+    let i = 0;
+    if (lines[0] === '---') i = lines.indexOf('---', 1) + 1;
+    let fence = null;
+    for (; i < lines.length; i++) {
+        const mark = lines[i].match(/^ {0,3}(```|~~~)/)?.[1];
+        if (mark) {
+            if (!fence) fence = mark;
+            else if (fence === mark) fence = null;
+            continue;
+        }
+        const heading = !fence && lines[i].match(/^ {0,3}#{1,6}[ \t]+(.*)$/);
+        const title = heading && heading[1].replace(/[ \t]#+[ \t]*$/, '').trim();
+        if (title) return title.length > HEADING_MAX ? `${title.slice(0, HEADING_MAX - 1).trimEnd()}…` : title;
+    }
+    return null;
+}
+
+/** Where a file sorts among equals: the notes' handoffs, their plans, other notes, the rest. */
+function note_rank({ repo, path: file }) {
+    if (!NOTES_REPOS.has(repo)) return 3;
+    const name = file.slice(file.lastIndexOf('/') + 1).toLowerCase();
+    if (!name.endsWith('.md')) return 2;
+    if (name.includes('handoff')) return 0;
+    return name.includes('plan') || file.startsWith('projects/') ? 1 : 2;
+}
+
+/** How well a file matches (lower is better), or null: by its name, then anywhere in `repo/path`. */
+function match_rank({ repo, path: file }, q) {
+    if (!q) return 0;
+    const full = `${repo.slice(repo.indexOf('/') + 1)}/${file}`.toLowerCase();
+    const name = full.slice(full.lastIndexOf('/') + 1);
+    if (name === q || full === q) return 0;
+    if (name.startsWith(q) || full.startsWith(q) || file.toLowerCase().startsWith(q)) return 1;
+    if (name.includes(q)) return 2;
+    return full.includes(q) ? 3 : null;
+}
+
+/**
+ * The files matching the search text (any case), best first: by how they match, then the notes'
+ * handoffs and plans before other files (so an empty search starts with them), then the
+ * shallowest; at most `limit`.
+ * @template {{ repo: string, path: string }} F
+ * @param {F[]} files
+ * @returns {F[]}
+ */
+export function search_files(files, q = '', limit = MAX_FILES) {
+    const query = String(q).toLowerCase();
+    if (query.length > MAX_QUERY) return [];
+    const depth = f => f.path.split('/').length;
+    return files
+        .map(f => ({ f, match: match_rank(f, query) }))
+        .filter(x => x.match !== null)
+        .sort(
+            (a, b) =>
+                a.match - b.match ||
+                note_rank(a.f) - note_rank(b.f) ||
+                depth(a.f) - depth(b.f) ||
+                a.f.path.localeCompare(b.f.path) ||
+                a.f.repo.localeCompare(b.f.repo)
+        )
+        .slice(0, limit)
+        .map(x => x.f);
 }
