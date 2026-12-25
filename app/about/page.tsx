@@ -28,13 +28,12 @@ export default function AboutPage() {
                         judges make of each PR. Pick a project from the Project menu.
                     </dd>
                     <dt>
-                        <Link href="/runs">Runs</Link>
+                        <Link href="/chat">Chat</Link> (owner only)
                     </dt>
                     <dd>
-                        Every project’s agent runs in one list: those going now first, then the
-                        finished ones, newest first. Filter by status, project and agent, and open
-                        one for its summary and links to its ticket, its trace and GitHub. Finished
-                        runs come from the hourly collect.
+                        Chat with Claude, which runs on the owner’s Mac mini and reads the repos,
+                        to plan work and draft issues. The Chat button at the top of every other
+                        page opens it in a floating panel.
                     </dd>
                     <dt>
                         <Link href="/boards">Work</Link>
@@ -46,6 +45,36 @@ export default function AboutPage() {
                         whatever its Status. Needs you is anything waiting on the owner: a PR held for review
                         (<code>needs-owner</code>), an agent that got stuck (<code>agent-stuck</code>)
                         or a task only a person can do (<code>you</code>).
+                    </dd>
+                    <dt>
+                        <Link href="/runs">Runs</Link>
+                    </dt>
+                    <dd>
+                        Every project’s agent runs in one list: those going now first, then the
+                        finished ones, newest first. Filter by status, project and agent, and open
+                        one for its summary and links to its ticket, its trace and GitHub. Finished
+                        runs come from the hourly collect.
+                    </dd>
+                    <dt>
+                        <Link href="/library">Library</Link> (owner only)
+                    </dt>
+                    <dd>
+                        The documents of the owner’s private workspace repo, as a folder tree and
+                        rendered pages. Read-only.
+                    </dd>
+                    <dt>
+                        <Link href="/about">Docs</Link>
+                    </dt>
+                    <dd>
+                        This page: what’s here, how the agents work, where the data comes from and
+                        what the terms mean.
+                    </dd>
+                    <dt>
+                        <Link href="/admin">Admin</Link> (owner only)
+                    </dt>
+                    <dd>
+                        Whether what keeps the console running is alive: the Mac mini’s pinger, the
+                        copy of the boards, the chat’s bridge, the hourly collect and the judges.
                     </dd>
                 </dl>
             </section>
@@ -98,9 +127,12 @@ export default function AboutPage() {
                     <a href="https://invokedb.com">InvokeDB</a>, and this app reads it from there.
                 </p>
                 <p>
-                    Work reads the owner’s Project boards live from GitHub, not from InvokeDB: each
-                    read is kept for 30 seconds, and the page refreshes itself every minute while
-                    it’s open.
+                    Work shows a copy of the owner’s Project boards kept in InvokeDB, which a
+                    pinger on the owner’s Mac mini has read again from GitHub every minute. While
+                    its tab is visible, the page refreshes itself every 15 seconds and says how
+                    long ago GitHub was read. A visit that finds the copy at least 15 seconds old
+                    has it read again in the background; one at least 2 minutes old is read again
+                    before it’s shown.
                 </p>
                 <p>
                     To add a project: <code>node scripts/projects.mjs add &lt;slug&gt; --repo
@@ -112,15 +144,27 @@ export default function AboutPage() {
             <section className="card">
                 <h2>Signing in</h2>
                 <p>
-                    Everything here can be read without an account. Signing in with GitHub is for
-                    the owner only: it’s how changes are made from here rather than on GitHub,
-                    all written to GitHub as the owner. On Work, the owner can add or remove the{' '}
-                    <code>agent</code> label on an open issue (“+ agent” or “agent ×”), which
-                    hands it to the agents or takes it back. The Chat panel’s draft issues can be
-                    filed. On a ticket’s page, “Request changes” sends an agent’s open PR back to
-                    the agents with the owner’s comment. Anyone else who signs in keeps the
-                    read-only view.
+                    Everything but Chat, Library, Admin and a ticket’s chats can be read without
+                    an account. Signing in with GitHub is for the owner only; anyone else is turned
+                    away and keeps the read-only view. It adds:
                 </p>
+                <ul>
+                    <li>The Chat button and page, the Library and Admin.</li>
+                    <li>
+                        On Work, adding or removing the <code>agent</code> label on an open issue
+                        (“+ agent” or “agent ×”), which hands it to the agents or takes it back.
+                    </li>
+                    <li>
+                        In the chat, filing its draft issues: “Create”, or “Create and Assign
+                        Agent”, which also adds <code>agent</code>.
+                    </li>
+                    <li>
+                        On a ticket’s page, “Request changes”, which sends an agent’s open PR back
+                        to the agents with the owner’s comment; “Chat about this”; and the list of
+                        chats that mention the ticket.
+                    </li>
+                </ul>
+                <p>Every change to GitHub made from here is written as the owner.</p>
             </section>
 
             <section className="card">
