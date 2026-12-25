@@ -1,10 +1,12 @@
 // Live reads from GitHub for the Admin page (#79): the hourly collect's runs, cached a minute;
-// and a ticket's body for its page on Work (#222), only from a public repo.
+// and a ticket's body (#222) and its PR's changes (#232) for its page on Work, only from a
+// public repo.
 // Server-only: GITHUB_READ_TOKEN (a classic token with `repo` and `read:project`, used only to
 // read) must never reach the browser. Work's live runs and open PRs (#50) aren't read here any
 // more: the boards' refresh copies them into InvokeDB (#81, lib/live-copy.mjs).
 import 'server-only';
 import { cacheLife } from 'next/cache';
+import { read_pr_changes, type PrChanges } from './changes.mjs';
 import { is_public_repo, ticket_body } from './ticket.mjs';
 
 const API = 'https://api.github.com';
@@ -96,4 +98,18 @@ export async function ticket_body_read(repo: string, number: number): Promise<Ti
     if (!is_public_repo(meta)) return { ok: false, reason: 'private' };
     const issue = await get<{ body?: string | null }>(token, `/repos/${repo}/issues/${number}`);
     return ticket_body(meta, issue) as TicketBody;
+}
+
+export type ChangesRead = PrChanges | { ok: false; reason: 'private' | 'error' };
+
+/**
+ * A PR's description, size and patches for the Changes section of a ticket's page (#232),
+ * cached a minute, already cut to the page's limits. Like `ticket_body_read`, a private repo's
+ * PR is never read (`read_pr_changes`). Throws on a GitHub error, so a failure isn't cached.
+ */
+export async function pr_changes_read(repo: string, number: number): Promise<ChangesRead> {
+    'use cache';
+    cacheLife({ stale: 60, revalidate: 60, expire: 300 });
+    const token = process.env.GITHUB_READ_TOKEN || '';
+    return read_pr_changes((path: string) => get(token, path), repo, number) as Promise<ChangesRead>;
 }
