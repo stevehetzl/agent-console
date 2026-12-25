@@ -64,6 +64,35 @@ test('turn_lock: a waiting start is called through `later`', () => {
     assert.equal(started, true);
 });
 
+test('turn_lock: busy is the holder and every waiter, one being started included', () => {
+    const later = [];
+    const lock = turn_lock(fn => later.push(fn));
+    assert.deepEqual(lock.busy(), []);
+    lock.claim('k1', () => {});
+    lock.claim('k2', () => {});
+    lock.claim(PANEL_KEY, () => {});
+    assert.deepEqual(lock.busy(), ['k1', 'k2', PANEL_KEY]);
+    lock.release('k1');
+    // k2's start is scheduled, not run yet: still busy
+    assert.deepEqual(lock.busy().sort(), [PANEL_KEY, 'k2'].sort());
+    later[0]();
+    lock.claim('k2', () => {});
+    assert.deepEqual(lock.busy().sort(), [PANEL_KEY, 'k2'].sort());
+});
+
+test('turn_lock: a waiter dropped after its start was scheduled never starts', () => {
+    const later = [];
+    const lock = turn_lock(fn => later.push(fn));
+    let started = false;
+    lock.claim('k1', () => {});
+    lock.claim('k2', () => (started = true));
+    lock.release('k1');
+    lock.drop('k2');
+    assert.deepEqual(lock.busy(), []);
+    later[0]();
+    assert.equal(started, false);
+});
+
 test('PANEL_KEY: never one of the Chat page tab keys (base 36)', () => {
     assert.doesNotMatch(PANEL_KEY, /^[0-9a-z]*$/);
 });

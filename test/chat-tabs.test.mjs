@@ -100,6 +100,28 @@ test('open_tab: takes the shown new chat, unless it is answering', () => {
     });
 });
 
+test('open_tab: never takes a new chat whose message waits for the turn', () => {
+    // Tab a is answering; new chat n sent a message that waits for a's turn to end
+    const state = { tabs: [{ key: 'a', id: A }, { key: 'n', id: null }], active: 'n' };
+    assert.deepEqual(open_tab(state, B, keys(), ['a', 'n']), {
+        tabs: [{ key: 'a', id: A }, { key: 'n', id: null }, { key: 'k1', id: B }],
+        active: 'k1'
+    });
+    // Busy tabs elsewhere don't stop it taking an idle new chat
+    assert.deepEqual(open_tab(state, B, keys(), ['a']), {
+        tabs: [{ key: 'a', id: A }, { key: 'k1', id: B }],
+        active: 'k1'
+    });
+});
+
+test('new_tab: skips a new chat waiting to send', () => {
+    const state = { tabs: [{ key: 'a', id: A }, { key: 'n', id: null }], active: 'a' };
+    assert.deepEqual(new_tab(state, keys(), ['a', 'n']), {
+        tabs: [...state.tabs, { key: 'k1', id: null }],
+        active: 'k1'
+    });
+});
+
 test('open_tab: otherwise a new tab right after the shown one', () => {
     const state = { tabs: [{ key: 'a', id: A }, { key: 'b', id: B }], active: 'a' };
     assert.deepEqual(open_tab(state, C, keys()), {

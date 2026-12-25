@@ -405,7 +405,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   tested: `claim` / `release`, `PANEL_KEY` for the panel), a message sent while another tab or
   the panel answers waits as pending and goes when that turn ends, the answering tab is marked
   (the panel's turn by a note above the tabs); closing a tab answering asks first (closing
-  stops the turn).
+  stops the turn), as does closing one with a message waiting. Opening a conversation or a new
+  chat never takes over a tab that is answering or waiting (`shared_turn.busy()`, passed to
+  `open_tab` / `new_tab`), so a waiting message is never lost.
   The open tabs are in localStorage `chat-tabs` (`CHAT_TABS_KEY`, `parse_tabs`, `save_tabs`: ids
   only, at most `MAX_TABS`); the shown one is in the URL, `/chat?c=<id>` (`chat_href`,
   `initial_tabs`: it opens on top of the saved tabs), kept by `history.replaceState`; an id the

@@ -150,20 +150,25 @@ export function ChatPage({ bridge }: { bridge: string }) {
     );
 
     function open(id: string) {
-        setState(s => (s ? (open_tab(s, id, make_key, shared_turn.holder()) as Tabs) : s));
+        // Never take a tab answering or with a message waiting for the turn (it would be lost)
+        const busy = shared_turn.busy();
+        setState(s => (s ? (open_tab(s, id, make_key, busy) as Tabs) : s));
         setListOpen(false);
     }
     const add = useCallback(() => {
-        setState(s => (s ? (new_tab(s, make_key, shared_turn.holder()) as Tabs) : s));
+        const busy = shared_turn.busy();
+        setState(s => (s ? (new_tab(s, make_key, busy) as Tabs) : s));
         setListOpen(false);
     }, []);
     function close(key: string) {
-        if (
-            key === shared_turn.holder() &&
-            !window.confirm('Claude is still answering in this tab. Close it and stop the reply? The conversation stays.')
-        ) {
-            return;
-        }
+        const answering = key === shared_turn.holder();
+        const message =
+            answering
+                ? 'Claude is still answering in this tab. Close it and stop the reply? The conversation stays.'
+                : shared_turn.busy().includes(key)
+                  ? 'This tab has a message waiting to send. Close it and drop the message?'
+                  : null;
+        if (message && !window.confirm(message)) return;
         shared_turn.drop(key);
         setState(s => (s ? (close_tab(s, key, make_key) as Tabs) : s));
     }
