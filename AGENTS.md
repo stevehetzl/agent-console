@@ -180,7 +180,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   and Vercel's cache isn't shared between instances). `lib/boards-fetch.mjs`
   `fetch_board_items(gh, owners)` reads every open Project board of the projects' repo owners
   (`board_owners()`, else `OWNER_LOGIN`), in board order, plus their open PRs labelled
-  `needs-owner` or `hold`, as the rows `board_item_row` / `needs_owner_pr_row` make.
+  `needs-owner`, `hold` or `agent-stuck` (#238), as the rows `board_item_row` / `needs_owner_pr_row` make.
   `lib/boards-sync.mjs` `refresh_boards` writes only what changed (`diff_rows`; a read with
   no board items never wipes the copy, `can_replace`) into **`board_items`**, and the time of
   the read into the one **`board_sync`** row, which is also the lock (one refresh at a time;
@@ -210,7 +210,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `QUIET_DONE_SHOWN`, 10, marked `older`, #166), a Status naming progress → In Progress, an open item whose Status names backlog → Backlog (#160: on
   the board, not planned yet), else Todo.
   Needs you: open items labelled `needs-owner`, `agent-stuck` or `you`, and open PRs labelled
-  `hold` (#65); Backlog outranks `you` (#160: a Backlog issue labelled only `you` stays in
+  `hold` (#65) or `agent-stuck` (#238: the label is on the PR, not its issue); Backlog outranks `you` (#160: a Backlog issue labelled only `you` stays in
   Backlog). Each PR there labelled `needs-owner` or `hold` shows, in place of its stage,
   where it stands (`owner_pr_state`, from its live labels, CI and mergeable state): CI failed →
   Checks failing, conflicts with its base → Conflicts (#175: GitHub's `mergeable`, which the

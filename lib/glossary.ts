@@ -228,7 +228,7 @@ export const GLOSSARY = {
         term: 'Needs you',
         group: 'Work',
         definition:
-            'Open issues labelled needs-owner, agent-stuck or you (not you alone in Backlog), and open PRs labelled needs-owner or hold (ready to merge first; Conflicts if it won’t merge cleanly).'
+            'Open issues labelled needs-owner, agent-stuck or you (not you alone in Backlog), and open PRs labelled needs-owner, hold or agent-stuck (ready to merge first; Conflicts if it won’t merge cleanly).'
     },
     pipeline_stage: {
         term: 'Pipeline stage',

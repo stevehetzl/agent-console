@@ -7,6 +7,7 @@ import {
     fetch_board_items,
     NEEDS_OWNER_QUERY
 } from '../lib/boards-fetch.mjs';
+import { work_view } from '../lib/boards.mjs';
 
 function issue(id, number, over = {}) {
     return {
@@ -115,7 +116,26 @@ test('fetch_board_items adds each owner\'s open PRs labelled needs-owner, with n
     assert.equal(prs[0].item_id, 'pr:stevehetzl/invokedb#430');
     assert.equal(prs[0].labels, 'needs-owner');
     const search = gh.calls.find(c => c.query === NEEDS_OWNER_QUERY);
-    assert.match(search.vars.q, /label:needs-owner,hold user:stevehetzl/);
+    assert.match(search.vars.q, /label:needs-owner,hold,agent-stuck user:stevehetzl/);
+});
+
+test('a PR the agents gave up on is in Needs you, though its issue has no label (#238)', async () => {
+    const gh = fake_github({
+        boards: { 1: [[issue('a', 1)]] },
+        needs_owner: [
+            {
+                number: 237,
+                title: 'Chat page',
+                url: 'https://github.com/stevehetzl/invokedb/pull/237',
+                updatedAt: '2026-12-25T17:45:00Z',
+                repository: { nameWithOwner: 'stevehetzl/invokedb' },
+                labels: { nodes: [{ name: 'agent-pr' }, { name: 'agent-stuck' }, { name: 'review-changes' }] }
+            }
+        ]
+    });
+    const rows = await fetch_board_items(gh, ['stevehetzl']);
+    const { needs_you } = work_view(rows);
+    assert.deepEqual(needs_you.map(r => r.item_id), ['pr:stevehetzl/invokedb#237']);
 });
 
 test('fetch_board_items leaves out the replay sandbox\'s items and PRs (#106)', async () => {
