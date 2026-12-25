@@ -1289,6 +1289,131 @@ button.hint:focus-visible {
     flex-wrap: wrap;
     gap: 6px;
 }
+/* A long path or address in a description wraps instead of widening the page */
+.ticket-section .plan-text.md {
+    overflow-wrap: anywhere;
+}
+/* (#232) A ticket's changes: the size line, then each file, closed until opened. Long lines
+   scroll inside their file's block; a line is marked by its sign as well as its colour. */
+.changes-size {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    margin: 0 0 12px;
+}
+.changes-cut {
+    color: var(--warning-text);
+}
+.changes-files {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+.changes-files > li + li {
+    border-top: 1px solid var(--border);
+}
+.changes-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    padding: 6px 10px;
+}
+summary.changes-head {
+    list-style: none;
+    cursor: pointer;
+}
+summary.changes-head::-webkit-details-marker {
+    display: none;
+}
+summary.changes-head:hover {
+    background: var(--hover);
+}
+/* The marker's room, kept by a file that doesn't open so the names line up */
+.changes-head::before {
+    content: '';
+    width: 1ch;
+}
+summary.changes-head::before {
+    content: '▸';
+}
+details[open] > summary.changes-head::before {
+    content: '▾';
+}
+.changes-name {
+    flex: 1 1 12ch;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.changes-counts {
+    white-space: nowrap;
+}
+.changes-counts .added {
+    color: var(--good-text);
+}
+.changes-counts .deleted {
+    color: var(--critical-text);
+}
+.changes-note {
+    margin: 0;
+    padding: 0 10px 8px;
+    font-size: 12px;
+}
+.changes-file .diff + .changes-note {
+    padding-top: 6px;
+}
+.diff {
+    overflow-x: auto;
+    border-top: 1px solid var(--border);
+    background: var(--page);
+    font-size: 11px;
+    line-height: 1.6;
+}
+.diff:focus-visible {
+    outline-offset: -2px;
+}
+.diff-lines {
+    width: max-content;
+    min-width: 100%;
+}
+.diff-line {
+    min-height: 1.6em;
+    padding: 0 10px;
+    white-space: pre;
+    tab-size: 4;
+}
+.diff-sign {
+    display: inline-block;
+    width: 2ch;
+    user-select: none;
+}
+.diff-add {
+    background: color-mix(in srgb, var(--good) 14%, var(--page));
+}
+.diff-add .diff-sign {
+    color: var(--good-text);
+    font-weight: 700;
+}
+.diff-del {
+    background: color-mix(in srgb, var(--critical) 14%, var(--page));
+}
+.diff-del .diff-sign {
+    color: var(--critical-text);
+    font-weight: 700;
+}
+.diff-hunk,
+.diff-note {
+    color: var(--ink-2);
+}
+.changes-others {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin: 12px 0 0;
+}
 .work-labels {
     display: flex;
     flex-wrap: wrap;

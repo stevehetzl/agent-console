@@ -272,7 +272,17 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   minute). **Never a private repo's content**: `GITHUB_READ_TOKEN` reads private repos and the
   page is public, so it reads `/repos/<repo>` first and the issue only when `is_public_repo`
   (`private` false, `visibility` public or absent); otherwise, or on a failed read, a note
-  and the GitHub link. With the repo's project (`project_of_repo`; none: only the Ticket),
+  and the GitHub link. Then **Changes** (#232, `lib/changes.mjs`, pure and tested;
+  `components/pr-changes.tsx`): the linked PR (`changes_prs`: `pr_of`, else the newest a work
+  item names; a PR row, itself), its other PRs linked; its state, size (`size_text`, the PR's
+  own totals), description (not on a PR's own page) and files, each a closed `<details>` with
+  its patch (`parse_patch`; a sign and a colour; a focusable block that scrolls sideways).
+  Read by `pr_changes_read` (`lib/github-live.ts`, cached a minute) with the same rule as the
+  body (`read_pr_changes`: a private repo's PR is never read). Patches are untrusted: rendered
+  as text only. `LIMITS` caps files (100, the one page of files read), lines and characters; what
+  is left out, a file with no patch and a failed read say so with a GitHub link. No PR: it
+  says so.
+  With the repo's project (`project_of_repo`; none: only the Ticket and Changes),
   **Runs**: `ticket_runs` over its `runs` (naming the issue or any of `ticket_prs`: the
   board's linked PR and every work item naming the issue; a PR row, only its own), oldest
   first, each linking its trace, `run_totals` above, and any run in progress from the live
@@ -490,7 +500,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `notify.mjs` (#213), `ticket.mjs` (#222), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs` (#226: the chat's tickets too), `notify.mjs` (#213), `ticket.mjs` (#222), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a

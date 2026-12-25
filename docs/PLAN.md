@@ -139,11 +139,20 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   a row's title on Work opens it (its `repo#n` still links GitHub; drafts stay plain). One
   issue's or PR's story, read-only and public: its title, repo, labels, pipeline stage, linked
   PR and GitHub link; the **Ticket** (its body as Markdown, read from GitHub and cached a
-  minute, only from a public repo); the **Runs** naming it or its PRs, oldest first, each
+  minute, only from a public repo); the **Changes** of its linked PR (#232, rules in
+  `lib/changes.mjs`); the **Runs** naming it or its PRs, oldest first, each
   linking its trace, with the count and total cost (and any run in progress from the live
   copy); and the **Judges**' judgments of its PRs at the current versions. Only a row of the
   boards copy (never the sandbox's) has a page: anything else is a 404 without a GitHub call.
-  A repo with no project shows only the Ticket.
+  A repo with no project shows only the Ticket and Changes.
+  **Changes** is what the agent did, so the owner can decide without opening GitHub: the PR's
+  description (not repeated on a PR's own page), state, `13 files · +928 −232`, and each file
+  with its status and counts, opening to its patch (closed by default; added and removed lines
+  marked by sign and colour; long lines scroll inside the file). Read from GitHub and cached a
+  minute, only from a public repo. At most 100 files, 800 lines a file, 3,000 lines and
+  500,000 characters in all, 1,000 characters a line; what's left out, a file without a patch
+  (binary, too large) and a failed read each say so and link GitHub. A ticket with several PRs
+  links the others. No commenting, approving or merging here (#227 is Request changes).
 - **Telegram notices** (#213, `lib/notify.mjs`): after each refresh the pinger compares the
   boards copy with what it saw a minute before and tells the owner through dash (on the Mac
   mini, `POST /api/notify`) when an agent's issue is done or its PR merged, and when an item

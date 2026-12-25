@@ -39,8 +39,11 @@ for a person), then In Progress, Todo, Backlog (collapsed until opened) and Done
 copy of the boards kept in InvokeDB and refreshed every minute, so it loads fast.
 
 A row's title opens its **ticket page** (`/boards/<repo>/<number>`): the issue's (or PR's)
-description, every agent run on it with its trace, count and total cost, and the judges' scores
-of its PR, in one place. Its `repo#n` still links GitHub. A private repo's text is never shown.
+description, what the agent changed, every agent run on it with its trace, count and total cost,
+and the judges' scores of its PR, in one place. **Changes** shows the linked PR's description,
+state and size (`13 files · +928 −232`) and each changed file, which opens to its diff; very
+large diffs are cut and binary files have none, each saying so with a link to GitHub. Its
+`repo#n` still links GitHub. A private repo's text or PR is never shown.
 
 ### Evals: how the agents are doing
 
@@ -129,7 +132,7 @@ Chat panel (browser)  ──► bridge on the Mac mini (Tailscale only) ──�
 | | |
 | --- | --- |
 | **Work** | Every board, Needs you, pipeline stages, Running now, Done paged 10 at a time, and for the owner "+ agent" / "agent ×" on each open issue to queue it for the agents |
-| **Ticket pages** | Each issue or PR on Work: its description, agent runs (with traces and total cost) and judge scores |
+| **Ticket pages** | Each issue or PR on Work: its description, the PR's changes and diff, agent runs (with traces and total cost) and judge scores |
 | **Agent tracing** | Every run as a trace with a step waterfall |
 | **Observability** | Runs, cost, success and run time per project and per agent, over time |
 | **Time to signal** | Issue → PR → CI → review → merge → deploy → E2E, median and p90 per gap |

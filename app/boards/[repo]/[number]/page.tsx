@@ -6,9 +6,11 @@ import { Suspense } from 'react';
 import { Judgments, type Judgment } from '@/components/judgments';
 import { Markdown } from '@/components/markdown';
 import { Outcome } from '@/components/outcome';
+import { PrChanges } from '@/components/pr-changes';
 import { Term } from '@/components/term';
 import { Labels, PrLink, StageBadge, stages, type Badge } from '@/components/work-stage';
 import { label_badges, pr_of } from '@/lib/boards.mjs';
+import { changes_prs } from '@/lib/changes.mjs';
 import {
     all_runs,
     board_copy,
@@ -25,7 +27,7 @@ import {
 import { parse_details } from '@/lib/eval-stats.mjs';
 import { agent_color, duration, money, project_path, repo_url, when } from '@/lib/format';
 import { chat_about_href } from '@/lib/chat-tabs.mjs';
-import { ticket_body_read, type TicketBody } from '@/lib/github-live';
+import { pr_changes_read, ticket_body_read, type ChangesRead, type TicketBody } from '@/lib/github-live';
 import { bridge_url } from '@/lib/plan-stream.mjs';
 import { session } from '@/lib/session';
 import { elapsed, runs_for } from '@/lib/pipeline-stage.mjs';
@@ -43,8 +45,9 @@ export const metadata: Metadata = { title: 'Ticket · Work · agent-console' };
 type Props = PageProps<'/boards/[repo]/[number]'>;
 
 /**
- * One issue's or PR's whole story (#222): what was asked, the agent runs, what they cost and
- * how its PR was judged. Read-only and public like Work; only a public repo's body shows.
+ * One issue's or PR's whole story (#222): what was asked, what the agent changed (#232), the
+ * agent runs, what they cost and how its PR was judged. Read-only and public like Work; only a
+ * public repo's body and PR show.
  */
 export default function TicketPage({ params }: Props) {
     return (
@@ -126,6 +129,13 @@ async function Ticket({ params }: Pick<Props, 'params'>) {
                 </Suspense>
             </section>
 
+            <section className="card ticket-section" aria-label="Changes">
+                <h2>Changes</h2>
+                <Suspense fallback={<p className="muted">Loading from GitHub…</p>}>
+                    <ChangesSection project={project} item={item} />
+                </Suspense>
+            </section>
+
             {project && (
                 <Suspense fallback={<p className="empty">Loading runs and judgments…</p>}>
                     <Story project={project} item={item} live={live} now={now} />
@@ -156,6 +166,56 @@ async function Body({ repo, number, github }: { repo: string; number: number; gi
     if (!body.body.trim()) return <p className="muted">No description.</p>;
     return (
         <Markdown text={body.body} />
+    );
+}
+
+/**
+ * What the agent changed (#232): the linked PR's description, size and files from GitHub, only
+ * from a public repo, and links to the ticket's other PRs (from the project's work items). A
+ * PR's own page leaves the description to the Ticket section.
+ */
+async function ChangesSection({ project, item }: { project: Project | null; item: BoardItem }) {
+    const repo = item.repo as string;
+    let items: WorkItem[] = [];
+    if (project && item.kind !== 'pr') {
+        try {
+            items = await work_items(project.project);
+        } catch {
+            // InvokeDB unreadable: the board's linked PR alone
+        }
+    }
+    const { pr, others } = changes_prs(item, items) as { pr: number | null; others: number[] };
+    if (!pr) return <p className="muted">No PR yet, so no changes to show.</p>;
+    const url = `${repo_url(repo)}/pull/${pr}`;
+    let changes: ChangesRead;
+    try {
+        changes = await pr_changes_read(repo, pr);
+    } catch {
+        changes = { ok: false, reason: 'error' };
+    }
+    return (
+        <>
+            {changes.ok ? (
+                <PrChanges changes={changes} number={pr} summary={item.kind !== 'pr'} />
+            ) : (
+                <p className="muted">
+                    {changes.reason === 'private'
+                        ? 'This repo isn’t public, so its changes aren’t shown here.'
+                        : 'Couldn’t read the changes from GitHub just now.'}{' '}
+                    <a href={url}>See PR #{pr} on GitHub</a>.
+                </p>
+            )}
+            {others.length > 0 && (
+                <p className="changes-others">
+                    Other PRs for this ticket:{' '}
+                    {others.map(n => (
+                        <a key={n} href={`${repo_url(repo)}/pull/${n}`} className="num">
+                            #{n}
+                        </a>
+                    ))}
+                </p>
+            )}
+        </>
     );
 }
 
