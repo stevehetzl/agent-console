@@ -276,6 +276,17 @@ gap, sends nothing, so a restart doesn't replay old items; the replay sandbox ne
 if dash is down it logs and goes on. To turn it off, put `NOTIFY_ENABLED=0` in `.env.local`
 and `pm2 restart console-pinger`.
 
+It also says when a scheduled agent keeps running with nothing to show (#235): 🔁 when
+`security-fix`, `deps-update` or `resolve` used Claude in 3 runs in a row and the pipeline
+(`claude[bot]` or `github-actions[bot]`) opened no PR or issue and pushed no branch in that repo
+while any of them ran, with what they cost and the latest run's link. One message a row: a run
+with something to show ends it. At most every 10 minutes it reads the runs from InvokeDB (this
+needs `INVOKEDB_API_KEY`; the boards key can't) and, for new ones, the repo's issues and activity
+from GitHub (with the token above), and keeps what it saw in the same state file. Like the
+others, its first check, or one after an hour's gap, only records. It can't see a comment, a
+label or a dismissed CodeQL alert, and a PR or push by another agent during a run counts as that
+run's. After pulling a change to the pinger, `pm2 restart console-pinger`.
+
 ### After each deploy (#18)
 
 `.github/workflows/e2e.yml` runs on every Vercel deploy's status. A successful deploy gets the
