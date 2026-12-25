@@ -21,7 +21,7 @@ a working showcase of the product it measures. (Called agent-evals until 2026-11
 
 ## Screenshots
 
-The sections (Evals, Work, About, and Admin for the owner) are in a **left sidebar** that stays
+The sections (Evals, Work, About, and Chat and Admin for the owner) are in a **left sidebar** that stays
 put while the page scrolls; its button at the foot collapses it to icons, and this browser
 remembers that. On a phone a menu button at the top opens the same sections. Sign in, the
 account menu and the Agent button sit at the top right of the page.
@@ -71,6 +71,12 @@ repos but never edits code. It feels like the Claude Code CLI: conversations are
 be resumed, messages queue while Claude works, Esc stops a turn, ↑/↓ recall history, Claude's
 steps show as they run, and `/new`, `/resume` and `/clear` work in the box.
 
+For longer planning, **Chat** (`/chat`, in the sidebar for the owner) is the same chat full
+size: the conversations on the left, newest first, with New chat; the open ones as tabs
+(remembered in this browser, a reply going on while another tab shows); `/chat?c=<id>` opens
+one, so it survives a reload or a bookmark. The panel links its conversation there ("Open in
+Chat") and is hidden on that page.
+
 ## How it works
 
 ```
@@ -106,6 +112,7 @@ Agent panel (browser) ──► bridge on the Mac mini (Tailscale only) ──�
 | **Escaped defects** | Merged agent PRs that needed fixing within 7 days, with the evidence |
 | **LLM as a judge** | Three versioned rubrics, pass rates, pass rates by week, failures with reasoning |
 | **Agent panel** | Plans work with Claude, CLI-style, with saved conversations; files the drafted issues across repos in one click, optionally handed to the agents |
+| **Chat** | The Agent panel's chat full size, for the owner: past conversations on the left, the open ones as tabs, each with its own link |
 | **Admin** | Whether the pinger, bridge, boards copy, collect and judges are alive |
 | **In the terminal** | `npm run status`: the Work view for a CLI session |
 | **Deploy checks** | A Playwright test after every Vercel deploy; a failed deploy or test reported with its build log |
@@ -233,12 +240,12 @@ log), and `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (the report).
 | `GITHUB_READ_TOKEN` | A classic token with `repo` and `read:project`, to refresh the copy |
 | `BOARDS_REFRESH_SECRET` | 32+ random characters, the pinger's bearer secret |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUTH_SECRET`, `OWNER_LOGIN` | Sign in with GitHub, owner only (below) |
-| `NEXT_PUBLIC_BRIDGE_URL` | The bridge's Tailscale address, for the Agent panel |
+| `NEXT_PUBLIC_BRIDGE_URL` | The bridge's Tailscale address, for the Agent panel and Chat |
 
 Keys and tokens stay on the server; nothing secret is `NEXT_PUBLIC_*`.
 
 **Signing in:** the app is public and read-only. Only `OWNER_LOGIN` can sign in (GitHub OAuth;
-an encrypted, httpOnly session cookie for 7 days), which turns on the Agent panel, the `agent`
+an encrypted, httpOnly session cookie for 7 days), which turns on the Agent panel and Chat, the `agent`
 toggle on Work (it labels issues with the owner's token) and Admin.
 Set up a GitHub OAuth App with the callback `https://console.stevehetzel.com/auth/callback`
 (and a second one with `http://localhost:3000/auth/callback` for local use), and put the four

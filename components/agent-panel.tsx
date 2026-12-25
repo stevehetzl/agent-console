@@ -6,9 +6,26 @@
 // starts closed, and the first open shows a new conversation (#177; past ones are in
 // Conversations). Closing only hides it, so the conversation is still there when it's opened
 // again without a reload (moving between pages included).
+//
+// On the Chat page (#225) the button and the panel are hidden (still mounted, so a reply in it
+// goes on), so there aren't two chats on one page. Elsewhere the title bar links its
+// conversation in Chat; while a reply streams the link waits, since leaving would stop it.
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { AgentChat, type BridgeStatus } from '@/components/agent-chat';
 import { clamp_box, default_box, parse_box } from '@/lib/agent-panel.mjs';
+import { chat_href } from '@/lib/chat-tabs.mjs';
+import { section_of } from '@/lib/sidebar.mjs';
+import { PANEL_KEY, shared_turn } from '@/lib/turn-lock.mjs';
+
+// The panel shares the Chat page's turn (lib/turn-lock.mjs): it stays mounted on /chat, so a
+// reply it's giving there holds the turn and a message sent in a Chat tab waits for it
+const PANEL_LOCK = {
+    claim: (start: () => void) => shared_turn.claim(PANEL_KEY, start),
+    release: () => shared_turn.release(PANEL_KEY),
+    drop: () => shared_turn.drop(PANEL_KEY)
+};
 
 type Box = { x: number; y: number; w: number; h: number };
 const BOX_KEY = 'agent-panel-box';
@@ -50,6 +67,10 @@ export function AgentPanel({ bridge }: { bridge: string }) {
     const [started, setStarted] = useState(false);
     const [box, setBox] = useState<Box | null>(null);
     const [status, setStatus] = useState<BridgeStatus>('checking');
+    // The open conversation and whether Claude is answering, for the "Open in Chat" link
+    const [conversation, setConversation] = useState<string | null>(null);
+    const [running, setRunning] = useState(false);
+    const onChat = section_of(usePathname()) === 'chat';
     const panel = useRef<HTMLDivElement | null>(null);
 
     const show = useCallback((value: boolean) => {
@@ -97,7 +118,7 @@ export function AgentPanel({ bridge }: { bridge: string }) {
 
     // Drag by the title bar
     function drag(e: ReactPointerEvent<HTMLDivElement>) {
-        if (e.button !== 0 || !box || (e.target as HTMLElement).closest('button')) return;
+        if (e.button !== 0 || !box || (e.target as HTMLElement).closest('button, a')) return;
         e.preventDefault();
         const start = { px: e.clientX, py: e.clientY, x: box.x, y: box.y };
         const bar = e.currentTarget;
@@ -125,6 +146,7 @@ export function AgentPanel({ bridge }: { bridge: string }) {
                 className="agent-button"
                 aria-expanded={open}
                 aria-controls="agent-panel"
+                hidden={onChat}
                 onClick={() => show(!open)}
             >
                 <RobotIcon />
@@ -137,7 +159,7 @@ export function AgentPanel({ bridge }: { bridge: string }) {
                     className="agent-panel"
                     role="dialog"
                     aria-label="Agent"
-                    hidden={!open}
+                    hidden={!open || onChat}
                     style={box ? { left: box.x, top: box.y, width: box.w, height: box.h } : undefined}
                 >
                     <div className="agent-bar" onPointerDown={drag}>
@@ -151,6 +173,18 @@ export function AgentPanel({ bridge }: { bridge: string }) {
                                 {STATUS_WORDS[status]}
                             </span>
                         </span>
+                        {running ? (
+                            <span
+                                className="agent-open-chat muted"
+                                title="Leaving now would stop Claude’s reply; the link comes back when it ends"
+                            >
+                                Open in Chat after this reply
+                            </span>
+                        ) : (
+                            <Link className="agent-open-chat" href={chat_href(conversation)} onClick={() => show(false)}>
+                                Open in Chat
+                            </Link>
+                        )}
                         <button type="button" className="agent-close" aria-label="Close" onClick={() => show(false)}>
                             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
                                 <path
@@ -163,7 +197,13 @@ export function AgentPanel({ bridge }: { bridge: string }) {
                         </button>
                     </div>
                     <div className="agent-body">
-                        <AgentChat bridge={bridge} onStatus={setStatus} />
+                        <AgentChat
+                            bridge={bridge}
+                            onStatus={setStatus}
+                            onConversation={setConversation}
+                            onRunning={setRunning}
+                            lock={PANEL_LOCK}
+                        />
                     </div>
                 </div>
             )}

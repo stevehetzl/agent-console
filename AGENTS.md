@@ -342,7 +342,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `https://console.stevehetzel.com/auth/callback` (README, "Signing in"), so sign in there;
   from the old `agent-evals-app.vercel.app` host GitHub refuses the `redirect_uri`.
 - **Admin** (#79, `app/admin/page.tsx`, its rules `lib/admin-health.mjs`, pure and tested):
-  owner only (`session()`; anyone else gets a card), linked from the sidebar after About
+  owner only (`session()`; anyone else gets a card), linked from the sidebar after About and Chat
   for the owner only (#112, `components/nav-admin.tsx`; the link only hides it). One row per part, each `ok` / `warn` (Behind) / `down` / unknown when its read failed:
   the **pinger** (`board_sync.pinged_at`, OK within `PINGER_OK_MS`, 2 min), the **boards copy**
   (`fetched_at`: OK within 2 min, Behind to 15, then Down; a stored `error` is Down; its
@@ -389,13 +389,41 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   (`images` on the owner's turn), so a reloaded conversation says "N screenshots". It's not part of the Next.js app or Vercel; pm2
   runs it as `console-bridge`. **`bridge/` is a held path**: it decides what runs on the Mac.
   Never loosen its tool lists or checks without the owner.
+- **Chat** (#225, `app/chat/page.tsx`, `components/chat-page.tsx`, the tabs' rules
+  `lib/chat-tabs.mjs`, pure and tested): the Agent panel's chat full size at `/chat`, for the
+  owner (the page checks `session()`; anyone else gets Admin's kind of card, and the bridge's
+  address isn't rendered; with no `NEXT_PUBLIC_BRIDGE_URL` a card says so; an unreachable
+  bridge shows the panel's own notes). One chat, `AgentChat`: the page passes `initial` (the
+  conversation to open), `onConversation` / `onRunning`, `onNew` / `onResume` (/new, /resume
+  and the links go to the page's own list and tabs; the panel's list is left out) and a
+  `TurnLock`. Left: the bridge's conversations newest activity first (`newest_first`) with New
+  chat (at phone width the list opens from a button). Right: the conversations opened here as
+  tabs (`open_tab`, `new_tab`, `close_tab`, `set_tab_id`; × closes one, never deleting the
+  conversation; + a new chat), each its own `AgentChat` kept mounted (hidden when not shown),
+  so switching never stops a reply. One reply at a time: the tabs and the Agent panel (still
+  mounted, hidden, on `/chat`) share one turn (`shared_turn` in `lib/turn-lock.mjs`, pure and
+  tested: `claim` / `release`, `PANEL_KEY` for the panel), a message sent while another tab or
+  the panel answers waits as pending and goes when that turn ends, the answering tab is marked
+  (the panel's turn by a note above the tabs); closing a tab answering asks first (closing
+  stops the turn), as does closing one with a message waiting. Opening a conversation or a new
+  chat never takes over a tab that is answering or waiting (`shared_turn.busy()`, passed to
+  `open_tab` / `new_tab`), so a waiting message is never lost.
+  The open tabs are in localStorage `chat-tabs` (`CHAT_TABS_KEY`, `parse_tabs`, `save_tabs`: ids
+  only, at most `MAX_TABS`); the shown one is in the URL, `/chat?c=<id>` (`chat_href`,
+  `initial_tabs`: it opens on top of the saved tabs), kept by `history.replaceState`; an id the
+  bridge lacks says so and leaves a new chat. On `/chat` the floating Agent button and panel are
+  hidden (still mounted: `section_of` is `chat`); elsewhere the panel's title bar has "Open in
+  Chat" to `chat_href` of its conversation, replaced while a reply streams by a note (leaving
+  would cut it off). In the sidebar for the owner (`SECTIONS`' `owner` entries, Chat then
+  Admin, `OwnerLinks` from `components/nav-admin.tsx`). Conversation text goes only between the
+  browser and the bridge.
 
 ## Code
 
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs`, `notify.mjs` (#213), `ticket.mjs` (#222), `sidebar.mjs` (#223), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs`, `notify.mjs` (#213), `ticket.mjs` (#222), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
@@ -419,8 +447,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - **The sidebar** (#223, `components/sidebar.tsx` `Shell`, the sections `components/nav.tsx`,
   the rules `lib/sidebar.mjs`, pure and tested): every page has a left sidebar, sticky as the
   page scrolls: the brand, then each section with a small inline SVG icon and its label
-  (`SECTIONS`: Evals, Work, About, and Admin only for the signed-in owner, still the server
-  slot `components/nav-admin.tsx`), the current one (`section_of`: `/evals/*` is Evals,
+  (`SECTIONS`: Evals, Work, About, and Chat (#225) and Admin only for the signed-in owner, still
+  the server slot `components/nav-admin.tsx`), the current one (`section_of`: `/evals/*` is Evals,
   `/boards/*`, a ticket's page included, is Work) filled, its icon in the accent colour, with
   `aria-current="page"`. The button at its foot collapses it to icons (labels kept for screen
   readers, a `data-tip` tooltip on hover and focus), remembered in localStorage
@@ -431,7 +459,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   button, Sign in and the account menu (`components/account.tsx`) at the right. Up to 700px
   wide there's no sidebar: that header shows the brand and a menu button opening the same
   sections, closed by Esc, a tap outside or a choice.
-- Routes (#49; nav: the sidebar, #223: Evals · Work · About · Admin for the owner, #112): `/` redirects to `/evals`, the page the
+- Routes (#49; nav: the sidebar, #223: Evals · Work · About · Chat and Admin for the owner, #112, #225; `/chat` is Chat, above): `/` redirects to `/evals`, the page the
   console opens on (with `?board=` or `?done=`, Work's old links, to `/boards`). `/boards` is Work
   (#30: every board of the owner, read-only, below); `/boards/<repo>/<number>` is a ticket's
   page (#222, above). For the signed-in owner, an **Agent** button at the top right of the content (every page,
