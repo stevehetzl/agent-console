@@ -60,7 +60,17 @@ async function Ticket({ params }: Pick<Props, 'params'>) {
     await connection();
     const { repo: repo_name, number } = await params;
     // Only what's in the stored copy has a page: anything else is a 404 without a GitHub call
-    const copy = await board_copy();
+    // A failed read (InvokeDB restarting, #154) is a card, never mistaken for an unknown ticket
+    let copy: Awaited<ReturnType<typeof board_copy>>;
+    try {
+        copy = await board_copy();
+    } catch {
+        return (
+            <div className="card empty error-box" role="alert">
+                Couldn’t read the boards’ copy from InvokeDB just now. Try again in a minute.
+            </div>
+        );
+    }
     const item = find_ticket(copy.rows, repo_name, number) as BoardItem | null;
     if (!item || !item.repo || !item.number) notFound();
     const repo = item.repo;
