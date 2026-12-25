@@ -259,6 +259,24 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   failure (`label_error`) shows a short message on the row and changes nothing. GitHub's answer
   shows at once (the row's toggles share it, `shown_has`) until the copy agrees, at most
   `PENDING_MS`. Signed out or as anyone else, no toggle shows.
+- **Runs** (#233, `app/runs/page.tsx`, its rules `lib/runs-feed.mjs`, pure and tested in
+  `test/runs-feed.test.mjs`): `/runs`, public and read-only, every active project's agent runs
+  (`run_projects`: never the sandbox or replay) in one list, the chosen one beside it. **Going
+  now** first, from the live copy (`live_entries`: only the live copy's stage agents, so
+  security-fix and deps-update show once finished; on the first page only), then **finished**
+  runs from InvokeDB, newest first, a page at a time (`runs_feed`, cached; `?cursor=`), stored
+  by the hourly collect (the page says so). `drop_finished` hides a live run already stored.
+  Titles and ticket pages come from the boards' copy (`run_ticket`, `find_ticket`'s rule).
+  Filters as links (`?status=running|needs-you|succeeded|failed&project=&agent=`), said in words
+  with "Clear filters" (`filters_text`); **Needs you** is `work_view`'s group by number
+  (`needs_you_keys`: an item and an issue's linked PR), read with `runs_of_tickets` and paged in
+  memory (`page_runs`), never every run. Succeeded is outcome `success`, failed `error`. The
+  chosen run is `?run=` (a stored `run_id`, or a live run's workflow run id, which finds its
+  stored job once collected: `find_chosen`; one not on screen is read from InvokeDB, a live id's
+  newest job by `job_of` over `run_ids`, then `run_by_id`). It reads the boards with
+  `board_items()` and refreshes like Work (`LiveRefresh`, `KeepBoards`, one around the page for
+  a failed projects read); a failed read shows a plain message, or keeps what's on screen. Up to
+  900px the list and the run take turns ("← All runs", `components/run-focus.tsx` moves focus).
 - **A ticket's page** (#222, `app/boards/[repo]/[number]/page.tsx`, its rules
   `lib/ticket.mjs`, pure and tested): `/boards/<repo short name>/<number>` (`ticket_path`),
   opened by a row's title on Work; the row's `repo#n` still links GitHub, and drafts stay
@@ -547,7 +565,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `notify.mjs` (#213), `ticket.mjs` (#222), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs` (#226: the chat's tickets too), `notify.mjs` (#213), `ticket.mjs` (#222), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
@@ -571,9 +589,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - **The sidebar** (#223, `components/sidebar.tsx` `Shell`, the sections `components/nav.tsx`,
   the rules `lib/sidebar.mjs`, pure and tested): every page has a left sidebar, sticky as the
   page scrolls: the brand, then each section with a small inline SVG icon and its label
-  (`SECTIONS`, in order: Evals, Chat (#225), Work, Library (#228), Docs, Admin; its `owner`
-  entries, Chat, Library and Admin, only for the signed-in owner, so anyone else sees Evals,
-  Work, Docs.
+  (`SECTIONS`, in order: Evals, Chat (#225), Work, Runs (#233), Library (#228), Docs, Admin;
+  its `owner` entries, Chat, Library and Admin, only for the signed-in owner, so anyone else
+  sees Evals, Work, Runs, Docs.
   A new section goes between Work and Docs: Docs stays right above Admin, #240. Each owner link
   has its own server slot, `components/nav-admin.tsx`, so it streams into its own place; until
   then a blank row holds it where `<html data-owner>` is set, from the `sidebar-owner` hint
@@ -590,7 +608,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   button, Sign in and the account menu (`components/account.tsx`) at the right. Up to 700px
   wide there's no sidebar: that header shows the brand and a menu button opening the same
   sections, closed by Esc, a tap outside or a choice.
-- Routes (#49; nav: the sidebar, #223: Evals · Chat · Work · Library · Docs · Admin, Chat, Library and Admin for the owner only, #112, #225, #228, #240; `/chat` is Chat and `/library` the Library, both above): `/` redirects to `/evals`, the page the
+- Routes (#49; nav: the sidebar, #223: Evals · Chat · Work · Runs · Library · Docs · Admin, Chat, Library and Admin for the owner only, #112, #225, #228, #240; `/chat` is Chat, `/runs` Runs and `/library` the Library, all above): `/` redirects to `/evals`, the page the
   console opens on (with `?board=` or `?done=`, Work's old links, to `/boards`). `/boards` is Work
   (#30: every board of the owner, below); `/boards/<repo>/<number>` is a ticket's
   page (#222, above). For the signed-in owner, a **Chat** button at the top right of the content (every page,

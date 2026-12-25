@@ -21,7 +21,7 @@ a working showcase of the product it measures. (Called agent-evals until 2026-11
 
 ## Screenshots
 
-The sections (Evals, Work and Docs; for the owner Evals, Chat, Work, Library, Docs and Admin) are
+The sections (Evals, Work, Runs and Docs; for the owner Evals, Chat, Work, Runs, Library, Docs and Admin) are
 in a **left sidebar** that stays put while the page scrolls; its button at the foot collapses it
 to icons, and this browser remembers that. On a phone a menu button at the top opens the same
 sections. Sign in, the account menu and the Chat button sit at the top right of the page.
@@ -51,6 +51,17 @@ posts the text on the PR as the owner's comment and starts the repo's **Revise**
 says how many of the two revise rounds are used, and isn't offered while an agent is working on
 the PR, on an `agent-stuck` PR or with no rounds left. If a step fails it says which were done;
 sending again finishes it without posting the comment twice.
+
+### Runs: what the agents are doing and just did
+
+**Runs** (`/runs`, public and read-only) is every project's agent runs in one list, newest first:
+those going now at the top with how long they've run, then the finished ones, each with its issue
+or PR, project, agent, outcome and how long ago. Choosing one shows it beside the list: its ticket
+(linking to its page on Work), model, duration, turns and cost, with links to its full trace and
+to GitHub. Filter by status (Running, Needs you, Succeeded, Failed), project and agent; the
+filters and the chosen run are in the URL, so a view can be bookmarked. On a phone the list shows
+first and a run opens in its place. Finished runs are stored by the hourly collect, so one that
+just ended may be missing for up to an hour.
 
 ### Evals: how the agents are doing
 
@@ -148,6 +159,7 @@ Chat panel (browser)  ──► bridge on the Mac mini (Tailscale only) ──�
 | | |
 | --- | --- |
 | **Work** | Every board, Needs you, pipeline stages, Running now, Done paged 10 at a time, and for the owner "+ agent" / "agent ×" on each open issue to queue it for the agents |
+| **Runs** | Every project's agent runs in one list, those going now first, filtered by status, project and agent |
 | **Ticket pages** | Each issue or PR on Work: its description, the PR's changes and diff, agent runs (with traces and total cost) and judge scores |
 | **Agent tracing** | Every run as a trace with a step waterfall |
 | **Observability** | Runs, cost, success and run time per project and per agent, over time |

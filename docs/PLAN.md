@@ -85,9 +85,9 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 
 - Server side only talks to InvokeDB (API key in env, never in the browser).
 - Nav (#49, ordered since #240): Evals (`/evals`, the home page: `/` redirects to it) · Chat ·
-  Work (`/boards`) · Library · Docs (`/about`) · Admin, with Chat, Library and Admin for the
-  owner only, so anyone else sees Evals · Work · Docs (a new section goes between Work and
-  Docs). So nothing moves as the page loads, each owner link streams into its own place, held
+  Work (`/boards`) · Runs (`/runs`, #233) · Library · Docs (`/about`) · Admin, with Chat,
+  Library and Admin for the owner only, so anyone else sees Evals · Work · Runs · Docs (a new
+  section goes between Work and Docs). So nothing moves as the page loads, each owner link streams into its own place, held
   meanwhile by a blank row only where the browser has the `sidebar-owner` hint cookie (set at
   sign in, cleared at sign out, never trusted). Since #223 a left sidebar (`components/sidebar.tsx`, its rules
   `lib/sidebar.mjs`): the brand, each section with an icon and its label, the current one
@@ -135,6 +135,16 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   `lib/live-copy.mjs`), else (no copy, or one over 3 minutes old) from the labels alone.
   The start of this app becoming the pipeline's console; the first write back to GitHub is
   the `agent` toggle (#39, below).
+- **Runs** (`/runs`, #233, public, read-only; `app/runs/page.tsx`, rules in
+  `lib/runs-feed.mjs`): every active project's agent runs in one list, never the sandbox's.
+  Left, the runs: those going now first (from the live copy, with elapsed time), then the
+  finished ones from InvokeDB, newest first, 50 a page. Right, the chosen one: its ticket (and
+  its page on Work), project, agent, model, outcome, duration, turns and cost, with links to its
+  trace and GitHub. Filters: status (running, needs you by Work's own rule, succeeded, failed),
+  project and agent, said in words with a way to clear them; they and the chosen run are in the
+  URL. Up to 900px wide a run opens in place of the list. Finished runs arrive with the hourly
+  collect, and the page says so. The live copy holds only the stage agents (implement, review,
+  revise, repair, resolve), so a security fix or dependency update shows once finished.
 - **A ticket's page** (`/boards/<repo short name>/<number>`, #222, rules in `lib/ticket.mjs`):
   a row's title on Work opens it (its `repo#n` still links GitHub; drafts stay plain). One
   issue's or PR's story, public and (but for Request changes, below) read-only: its title, repo, labels, pipeline stage, linked

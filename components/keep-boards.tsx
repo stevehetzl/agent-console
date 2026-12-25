@@ -5,7 +5,7 @@
 // say), the server sends `failure` and no content, and this keeps the last good content on
 // screen (its LiveRefresh stays mounted, so the 15 s refresh keeps retrying) with a note in the
 // "Updated" line, gone on the next good refresh. With nothing kept yet, the error card shows.
-import { createContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { what_to_show } from '@/lib/refresh-failure.mjs';
 
 export interface RefreshFailure {
@@ -29,12 +29,14 @@ export function KeepBoards({
     children?: ReactNode;
 }) {
     const [kept, set_kept] = useState<ReactNode>(failure ? null : children);
+    // One inside another (the Runs page, #233) passes the outer's failure on to its content
+    const outer = useContext(RefreshFailureContext);
     // A good render's content is kept (React's "information from previous renders" pattern)
     if (!failure && kept !== children) set_kept(children);
     const show = what_to_show({ failed: failure !== null, has_kept: kept != null });
     if (show === 'card') return card;
     return (
-        <RefreshFailureContext.Provider value={failure}>
+        <RefreshFailureContext.Provider value={failure ?? outer}>
             {show === 'content' ? children : kept}
         </RefreshFailureContext.Provider>
     );

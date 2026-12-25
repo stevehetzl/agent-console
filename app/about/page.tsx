@@ -28,6 +28,15 @@ export default function AboutPage() {
                         judges make of each PR. Pick a project from the Project menu.
                     </dd>
                     <dt>
+                        <Link href="/runs">Runs</Link>
+                    </dt>
+                    <dd>
+                        Every project’s agent runs in one list: those going now first, then the
+                        finished ones, newest first. Filter by status, project and agent, and open
+                        one for its summary and links to its ticket, its trace and GitHub. Finished
+                        runs come from the hourly collect.
+                    </dd>
+                    <dt>
                         <Link href="/boards">Work</Link>
                     </dt>
                     <dd>

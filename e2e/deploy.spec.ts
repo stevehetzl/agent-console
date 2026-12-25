@@ -47,8 +47,8 @@ test.describe('after a deploy', () => {
         const first = page.locator('nav.nav a').first();
         await expect(first).toHaveText('Evals');
         await expect(first).toHaveAttribute('aria-current', 'page');
-        // #240: signed out, the sidebar is Evals, Work, Docs
-        await expect(page.locator('nav.nav a')).toHaveText(['Evals', 'Work', 'Docs']);
+        // #240: signed out, the sidebar is Evals, Work, Runs (#233), Docs
+        await expect(page.locator('nav.nav a')).toHaveText(['Evals', 'Work', 'Runs', 'Docs']);
     });
 
     test("the project's overview shows its runs", async ({ page }) => {
@@ -68,6 +68,17 @@ test.describe('after a deploy', () => {
         await expect(page.locator('h1.page-title')).toBeVisible();
         await expect(page.locator('dl.facts')).toBeVisible();
         await expect(page.locator('.waterfall, .card .empty').first()).toBeVisible();
+    });
+
+    test('Runs lists the finished runs and opens one', async ({ page }) => {
+        const res = await page.goto('/runs?status=succeeded');
+        expect(res?.ok()).toBe(true);
+        const first = page.locator('a.runs-row').first();
+        await expect(first).toBeVisible();
+        await first.click();
+        await expect(page).toHaveURL(/[?&]run=\d+-\d+/);
+        await expect(page.locator('.runs-detail dl.facts')).toBeVisible();
+        await expect(page.locator('.runs-detail a', { hasText: 'Full trace' })).toBeVisible();
     });
 
     test('time to signal shows work items', async ({ page }) => {
