@@ -82,6 +82,21 @@ test('parse_inline: code, bold, italic, strikethrough and links', () => {
     assert.deepEqual(parse_inline('\\*literal\\*'), [text('*literal*')]);
 });
 
+test('parse_inline: a scheme with no address after it stays text', () => {
+    for (const s of [
+        'http://',
+        'the http:// prefix',
+        'https://<your-host>/path',
+        'https://(host)',
+        'https://) and http://>',
+        'http://...',
+        'https://: then'
+    ]) {
+        assert.deepEqual(parse_inline(s), [text(s)], s);
+    }
+    assert.deepEqual(parse_markdown('Set it to https://'), [{ type: 'paragraph', children: [text('Set it to https://')] }]);
+});
+
 test('no raw HTML: tags stay text, and only http(s) and mailto links are kept', () => {
     const blocks = parse_markdown('<script>alert(1)</script>\n\n<img src=x onerror=alert(1)>');
     assert.deepEqual(blocks, [
