@@ -234,3 +234,12 @@ test('the merged PRs search: each repo owner, agent-pr merged since the day', ()
     assert.equal(row.labels, 'agent-pr');
     assert.equal(agent_done(row), true);
 });
+
+test('a PR the agents gave up on is sent once, by its own label (#238)', () => {
+    const waiting = item({ status: 'In Progress', labels: 'agent' });
+    const pr = item({ item_id: 'pr:x', board: null, board_title: null, kind: 'pr', status: null, labels: 'agent-pr, agent-stuck, review-changes' });
+    const out = tick([waiting], [waiting, pr]);
+    assert.equal(out.messages.length, 1);
+    assert.match(out.messages[0], new RegExp(`PR #${pr.number} agent-stuck`));
+    assert.deepEqual(notify_diff(out.state, [waiting, pr], { now: NOW + MIN }).messages, []);
+});
