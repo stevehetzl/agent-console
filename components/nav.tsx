@@ -8,8 +8,9 @@ import { SECTIONS, section_of } from '@/lib/sidebar.mjs';
 /**
  * The sidebar's sections (#49, #223): Evals (every project and each one's pages, under /evals;
  * `/` opens it), Work (/boards, every board, #30, and a ticket's page below it) and About
- * (/about), then `admin`: for the signed-in owner only, the Chat (#225) and Admin (#112) links
- * (from `components/nav-admin.tsx`, a server slot, so this never learns who is signed in). The current
+ * (/about), then `admin`: for the signed-in owner only, the Chat (#225), Library (#228) and
+ * Admin (#112) links (from `components/nav-admin.tsx`, a server slot, so this never learns who
+ * is signed in). The current
  * section (`section_of`) gets `aria-current="page"`. A project's own pages have their tabs in its
  * header (app/evals/[project]/layout.tsx). `Suspense` shows the links unmarked until the path is
  * known.
@@ -62,8 +63,8 @@ function SectionLink({
 }
 
 /**
- * The sidebar's owner-only rows, Chat (#225) and Admin (#112), the current one marked; rendered
- * only for the owner.
+ * The sidebar's owner-only rows, Chat (#225), Library (#228) and Admin (#112), the current one
+ * marked; rendered only for the owner.
  */
 export function OwnerLinks() {
     return (
@@ -134,6 +135,14 @@ function SectionIcon({ section }: { section: string }) {
                 <svg {...common}>
                     <path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5v6a1.5 1.5 0 0 1-1.5 1.5H8l-3.5 3v-3h0A1.5 1.5 0 0 1 3 10.5z" />
                     <path d="M6 6.5h6M6 9h4" />
+                </svg>
+            );
+        case 'library':
+            // An open book
+            return (
+                <svg {...common}>
+                    <path d="M9 4.5C7.5 3.3 5.5 3 3 3.3v10.5c2.5-.3 4.5 0 6 1.2 1.5-1.2 3.5-1.5 6-1.2V3.3C12.5 3 10.5 3.3 9 4.5z" />
+                    <path d="M9 4.5V15" />
                 </svg>
             );
         default:

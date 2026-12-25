@@ -85,7 +85,7 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 
 - Server side only talks to InvokeDB (API key in env, never in the browser).
 - Nav (#49): Evals (`/evals`, the home page: `/` redirects to it) · Work (`/boards`) · About
-  · Chat and Admin (owner only). Since #223 a left sidebar (`components/sidebar.tsx`, its rules
+  · Chat, Library and Admin (owner only). Since #223 a left sidebar (`components/sidebar.tsx`, its rules
   `lib/sidebar.mjs`): the brand, each section with an icon and its label, the current one
   (`section_of`: a page under a section marks it) filled with an accent icon and
   `aria-current="page"`, and a collapse button at its foot that shrinks it to icons (named, with
@@ -175,6 +175,16 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   a ticket page (on a board, or a board issue's linked PR) link to it (others to GitHub; code
   untouched). A ticket page's
   "Chat about this" opens Chat on a new conversation with the reference in the box.
+- **Library** (`/library`, #228, owner only, read-only; `app/library/`, rules in
+  `lib/library.mjs`, reads in `lib/library-read.ts`): the Markdown of the private
+  `stevehetzl/workspace` repo. Left, its `.md` files as a folder tree (folders collapse and count
+  their documents, each document says how long ago it changed, a filter by name; at phone width
+  it opens from a button); right, the chosen one (`?doc=<path>`) rendered, with its path, last
+  change, a GitHub link and "Chat about this" (a new Chat conversation with `workspace/<path>` in
+  the box). Relative links between documents stay in the Library. The repo is private and the
+  console public: the page checks `session()` before any read, reads GitHub only on the server
+  with `GITHUB_READ_TOKEN`, keeps nothing (no shared cache, InvokeDB or log), and opens only
+  `.md` files of the repo's own tree (anything else is the 404 page).
 - **Admin** (`/admin`, #79, owner only, from the account menu): the health of the pinger, the
   boards copy, the bridge, the hourly collect and the judges (rules in
   `lib/admin-health.mjs`). Read-only to start.

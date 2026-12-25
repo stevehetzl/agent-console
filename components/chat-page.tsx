@@ -8,7 +8,8 @@
 // it. Still one reply at a time: the tabs and the Agent panel share one turn (lib/turn-lock.mjs),
 // a message sent while another tab or the panel answers waits, and the answering tab is marked. Everything here talks to the
 // bridge from the browser; no conversation text reaches this app's server. A ticket page's "Chat
-// about this" (#226) comes as `?ticket=owner/name#123`: a new tab with the reference in its box.
+// about this" (#226) comes as `?ticket=owner/name#123`: a new tab with the reference in its box;
+// a Library document's (#228) as `?doc=<path>`, the box holding `workspace/<path>`.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AgentChat, type BridgeStatus, type TurnLock } from '@/components/agent-chat';
 import { conversation_when, parse_conversation_list } from '@/lib/agent-chat.mjs';
@@ -17,6 +18,7 @@ import {
     active_tab,
     chat_href,
     close_tab,
+    doc_tab,
     initial_tabs,
     new_tab,
     newest_first,
@@ -31,7 +33,7 @@ import { PANEL_KEY, shared_turn } from '@/lib/turn-lock.mjs';
 interface Tab {
     key: string;
     id: string | null;
-    /** "Chat about this" (#226): the box's first text and the projects ticked */
+    /** "Chat about this" (#226, #228): the box's first text and the projects ticked */
     draft?: string;
     working?: string[];
 }
@@ -105,9 +107,11 @@ export function ChatPage({ bridge }: { bridge: string }) {
         // effect below runs before the frame and rewrites the URL to the old tab's
         const params = new URLSearchParams(window.location.search);
         const frame = requestAnimationFrame(() => {
-            // "Chat about this" (#226, `?ticket=`) opens a new chat with the reference in its box
-            const tabs = initial_tabs(load(), params.get('c'), make_key) as Tabs;
-            setState(ticket_tab(tabs, params.get('ticket'), make_key) as Tabs);
+            // "Chat about this" (#226 `?ticket=`, #228 `?doc=`) opens a new chat with the
+            // reference in its box
+            const saved = initial_tabs(load(), params.get('c'), make_key) as Tabs;
+            const tabs = ticket_tab(saved, params.get('ticket'), make_key) as Tabs;
+            setState(doc_tab(tabs, params.get('doc'), make_key) as Tabs);
             void load_list();
         });
         return () => cancelAnimationFrame(frame);

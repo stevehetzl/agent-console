@@ -415,8 +415,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   bridge lacks says so and leaves a new chat. On `/chat` the floating Agent button and panel are
   hidden (still mounted: `section_of` is `chat`); elsewhere the panel's title bar has "Open in
   Chat" to `chat_href` of its conversation, replaced while a reply streams by a note (leaving
-  would cut it off). In the sidebar for the owner (`SECTIONS`' `owner` entries, Chat then
-  Admin, `OwnerLinks` from `components/nav-admin.tsx`). Conversation text goes only between the
+  would cut it off). In the sidebar for the owner (`SECTIONS`' `owner` entries: Chat, Library,
+  Admin; `OwnerLinks` from `components/nav-admin.tsx`). Conversation text goes only between the
   browser and the bridge.
 - **Tickets in the chat** (#226; its rules in `lib/agent-chat.mjs`, tested in
   `test/chat-tickets.test.mjs`; the Server Actions `lib/chat-actions.ts`, shared per page by
@@ -451,13 +451,35 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `/chat?ticket=owner%2Fname%23123`; the Chat page opens a new tab (`ticket_tab`) with the
   reference in its box (`draft`, not sent) and its repo ticked (`working`), and the URL drops
   the parameter. The hint by the box says `#` tickets.
+- **Library** (#228, `app/library/`, its rules `lib/library.mjs`, pure and tested in
+  `test/library.test.mjs`; the reads `lib/library-read.ts`, `server-only`): the Markdown of the
+  owner's **private** `stevehetzl/workspace` (`LIBRARY_REPO`) at `/library`, for the owner,
+  read-only. **The repo is private and the console public**: `layout.tsx` and `page.tsx` each
+  call `session()` before any read (anyone else gets Admin's kind of card, no GitHub call, no
+  names); GitHub is read on the server with `GITHUB_READ_TOKEN`; never `'use cache'`, InvokeDB
+  or a log for its contents or names (`cache: 'no-store'`, React's `cache` for one request; an
+  error names only GitHub's status); tests, docs and PRs use made-up documents, never its text
+  or names. Only a `.md` file of the repo's own tree opens (`is_doc_path`, then `find_doc` in
+  `docs_of_tree`, which leaves out symlinks and submodules; the text is read by the tree's blob
+  sha): any other path is the 404 page (`not-found.tsx`; like a ticket's page the status is
+  200, the response already streaming). The **layout** holds the tree
+  (`components/library-tree.tsx`: `folder_tree`, `filter_tree`, folders with their document
+  count, top-level ones and the open document's open, a button at phone width), so choosing a
+  document re-renders only the page. Times: one GraphQL request for every document
+  (`times_query`, the paths as variables, `MAX_TIMED` at most; failed or slow, the tree shows
+  none); the open document's own is one `commits?path=` call. The page renders it with
+  `Markdown`'s `resolve` prop (`resolve_doc_link`: a relative link to another document opens in
+  the Library; other relative links stay text; headings keep their levels), its path, last
+  change, a GitHub link and **Chat about this** (`chat_doc_href`, `/chat?doc=<path>`; with a
+  bridge address): the Chat page opens a new tab (`doc_tab`) with `workspace/<path>` in the box,
+  not sent. In the sidebar for the owner.
 
 ## Code
 
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `notify.mjs` (#213), `ticket.mjs` (#222), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs` (#226: the chat's tickets too), `notify.mjs` (#213), `ticket.mjs` (#222), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
@@ -481,7 +503,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - **The sidebar** (#223, `components/sidebar.tsx` `Shell`, the sections `components/nav.tsx`,
   the rules `lib/sidebar.mjs`, pure and tested): every page has a left sidebar, sticky as the
   page scrolls: the brand, then each section with a small inline SVG icon and its label
-  (`SECTIONS`: Evals, Work, About, and Chat (#225) and Admin only for the signed-in owner, still
+  (`SECTIONS`: Evals, Work, About, and Chat (#225), Library (#228) and Admin only for the signed-in owner, still
   the server slot `components/nav-admin.tsx`), the current one (`section_of`: `/evals/*` is Evals,
   `/boards/*`, a ticket's page included, is Work) filled, its icon in the accent colour, with
   `aria-current="page"`. The button at its foot collapses it to icons (labels kept for screen
@@ -493,7 +515,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   button, Sign in and the account menu (`components/account.tsx`) at the right. Up to 700px
   wide there's no sidebar: that header shows the brand and a menu button opening the same
   sections, closed by Esc, a tap outside or a choice.
-- Routes (#49; nav: the sidebar, #223: Evals · Work · About · Chat and Admin for the owner, #112, #225; `/chat` is Chat, above): `/` redirects to `/evals`, the page the
+- Routes (#49; nav: the sidebar, #223: Evals · Work · About · Chat, Library and Admin for the owner, #112, #225, #228; `/chat` is Chat and `/library` the Library, both above): `/` redirects to `/evals`, the page the
   console opens on (with `?board=` or `?done=`, Work's old links, to `/boards`). `/boards` is Work
   (#30: every board of the owner, read-only, below); `/boards/<repo>/<number>` is a ticket's
   page (#222, above). For the signed-in owner, an **Agent** button at the top right of the content (every page,
@@ -602,7 +624,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   project (Production and Preview): `INVOKEDB_API_KEY`, a **read-only** key for all tables
   (`agent-evals-vercel`; the read-write key stays in `.env.local` for the collector),
   `INVOKEDB_BASE`, `GITHUB_READ_TOKEN` (#50, #52: read-only GitHub for the Work page's
-  boards and live stages, never `NEXT_PUBLIC_*`), and for the boards' copy (#77)
+  boards and live stages, and the Library's private repo, #228; never `NEXT_PUBLIC_*`), and for the boards' copy (#77)
   `INVOKEDB_BOARDS_KEY` (read-write on `board_items`, `board_sync` and `live_pipeline` only) and
   `BOARDS_REFRESH_SECRET` (the pinger's; the same value in the Mac mini's `.env.local`). Nothing in the repo configures Vercel; a new env var is added in the
   project's settings, then redeployed.

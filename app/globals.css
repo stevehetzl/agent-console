@@ -2531,3 +2531,150 @@ a.pager-link:hover {
         border-color: var(--axis);
     }
 }
+
+/* The Library (#228): the documents' tree on the left, the chosen one beside it. Up to 700px
+   wide the tree opens from a button, above the document */
+.library {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+.library-main {
+    flex: 1;
+    min-width: 0;
+}
+.library-side {
+    position: sticky;
+    top: 8px;
+    flex: none;
+    width: 300px;
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+    padding: 8px;
+}
+.library-toggle {
+    display: none;
+    width: 100%;
+    padding: 5px 8px;
+    font-size: 12px;
+}
+.library-filter {
+    width: 100%;
+    margin-bottom: 8px;
+    font: inherit;
+    font-size: 12px;
+}
+.library-tree ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.library-tree ul ul {
+    margin-left: 7px;
+    padding-left: 7px;
+    border-left: 1px solid var(--grid);
+}
+.library-folder,
+.library-file {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    width: 100%;
+    padding: 3px 6px;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+}
+.library-folder {
+    font-weight: 600;
+    cursor: pointer;
+}
+.library-folder:disabled {
+    color: var(--ink);
+    cursor: default;
+}
+.library-folder:hover,
+.library-file:hover {
+    background: var(--hover);
+    text-decoration: none;
+}
+.library-file[aria-current='page'] {
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    color: var(--accent);
+}
+.library-name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.library-ago {
+    flex: none;
+    color: var(--ink-2);
+    font-size: 11px;
+    font-weight: 400;
+}
+.library-note {
+    margin: 6px;
+    font-size: 12px;
+}
+.library-doc-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 14px;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+}
+.library-path {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+/* A document reads at its own heading levels, in a narrower column than the page */
+.library-doc .plan-text.md {
+    max-width: 900px;
+}
+.library-doc .plan-text.md h2,
+.library-doc .plan-text.md h3,
+.library-doc .plan-text.md h4,
+.library-doc .plan-text.md h5,
+.library-doc .plan-text.md h6 {
+    margin: 18px 0 8px;
+    font-weight: 600;
+}
+.library-doc .plan-text.md h2 {
+    font-size: 17px;
+}
+.library-doc .plan-text.md h3 {
+    font-size: 14px;
+}
+.library-doc .plan-text.md h4,
+.library-doc .plan-text.md h5,
+.library-doc .plan-text.md h6 {
+    font-size: 13px;
+}
+@media (max-width: 700px) {
+    .library {
+        display: block;
+    }
+    .library-side {
+        position: static;
+        width: auto;
+        max-height: none;
+    }
+    .library-toggle {
+        display: block;
+    }
+    .library-tree {
+        display: none;
+    }
+    .library-side[data-open] .library-tree {
+        display: block;
+        margin-top: 8px;
+    }
+}
