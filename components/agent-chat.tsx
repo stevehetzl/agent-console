@@ -51,6 +51,7 @@ import {
     insert_ticket,
     MAX_IMAGES,
     menu_key,
+    menu_scroll,
     no_ticket_note,
     parse_conversation_list,
     parse_slash,
@@ -304,6 +305,7 @@ export function AgentChat({
     const generation = useRef(0);
     const list = useRef<HTMLOListElement | null>(null);
     const box = useRef<HTMLTextAreaElement | null>(null);
+    const form = useRef<HTMLFormElement | null>(null);
     // Which earlier message ↑ / ↓ put in the box (-1: none)
     const recalled = useRef(-1);
     // The slash command highlighted in the menu, and a line from the last command (or an unknown one)
@@ -670,6 +672,14 @@ export function AgentChat({
         };
     }, [hashOpen]);
 
+    // On a short panel a menu scrolls (#226): keep the picked row in sight, scrolling only the menu
+    useLayoutEffect(() => {
+        const row = form.current?.querySelector<HTMLElement>('.agent-slash [aria-selected="true"]');
+        const menuBox = row?.closest<HTMLElement>('.agent-slash');
+        if (!row || !menuBox) return;
+        menuBox.scrollTop = menu_scroll(menuBox.scrollTop, menuBox.clientHeight, row.offsetTop, row.offsetHeight);
+    }, [picked, count, hash?.query]);
+
     function pick_ticket(t: ChatTicket) {
         if (!hash) return;
         const next = insert_ticket(prompt, hash, ticket_ref(t));
@@ -955,6 +965,7 @@ export function AgentChat({
             )}
 
             <form
+                ref={form}
                 className="agent-input"
                 onSubmit={e => {
                     e.preventDefault();

@@ -2156,6 +2156,25 @@ a.pager-link:hover {
     padding: 5px 8px;
     color: var(--ink-2);
 }
+/* A short panel: with a menu open it gives way and scrolls, so the message box stays in view.
+   The menu's flex-shrink comes after the one for all, which it overrides */
+.agent-input:has(> .agent-slash) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+.agent-input:has(> .agent-slash) > * {
+    flex-shrink: 0;
+}
+.agent-input > .agent-slash {
+    position: relative;
+    flex-shrink: 1;
+    min-height: 40px;
+    overflow-y: auto;
+}
+.agent-chat:has(> .agent-input > .agent-slash) > .agent-working {
+    flex-shrink: 0;
+}
 /* "Working with" (#226): the projects the # menu offers, above the conversation */
 .agent-working {
     display: flex;

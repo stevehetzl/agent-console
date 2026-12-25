@@ -10,6 +10,7 @@ import {
     insert_ticket,
     link_tickets,
     menu_key,
+    menu_scroll,
     no_ticket_note,
     parse_ticket_ref,
     parse_working,
@@ -164,6 +165,13 @@ test('menu_key: arrows move and wrap, Enter or Tab picks, Esc closes, nothing to
     assert.deepEqual(menu_key('Escape', false, 0, 0), { close: true });
     assert.equal(menu_key('Enter', false, 0, 0), null);
     assert.equal(menu_key('a', false, 0, 3), null);
+});
+
+test('menu_scroll moves a short menu only as far as the picked row needs', () => {
+    assert.equal(menu_scroll(0, 100, 4, 30), 0);
+    assert.equal(menu_scroll(0, 100, 94, 30), 24);
+    assert.equal(menu_scroll(124, 100, 34, 30), 34);
+    assert.equal(menu_scroll(24, 100, 64, 30), 24);
 });
 
 test('parse_ticket_ref reads a full reference only', () => {

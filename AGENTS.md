@@ -426,7 +426,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   Work's tickets, filtered by number (an exact one first) or title (`ticket_matches`), showing
   number, board and title; picking puts `owner/name#123 ` in place of the word
   (`insert_ticket`, `ticket_ref`). Its keys are the `/` menu's (`menu_key`): ↑ / ↓, Enter or
-  Tab picks (Enter sends when nothing matches), Esc closes only the menu (never the turn). The
+  Tab picks (Enter sends when nothing matches), Esc closes only the menu (never the turn). On a
+  short panel the menu shrinks and scrolls, keeping the picked row in sight (`menu_scroll`). The
   list (`chat_ticket_list`: open first by latest activity, then those finished in
   `DONE_DAYS`, once each, never drafts or the sandbox) comes from the stored copy of the boards
   through `chat_tickets()`, which checks `session()`, read when a menu first opens (again after
