@@ -28,13 +28,13 @@ sections. Sign in, the account menu and the Chat button sit at the top right of 
 
 ### Work: every board in one view
 
-![Work: Running now, Needs you and In Progress](docs/screenshots/work.webp)
+![Work: Running now, Needs you, In Progress and Todo](docs/screenshots/work.webp)
 
-**Running now** lists the agent runs going this minute (here, the review of
-#91), then the CI and deploy runs on each repo's default branch, so you can see a merged change
+**Running now** lists the agent runs going this minute (here, the implement run on
+#256), then the CI and deploy runs on each repo's default branch, so you can see a merged change
 build and go live. Below it, every repo's project board in one table: **Needs you** first (PRs held for the
 owner, each with its state, such as Ready to merge or Changes requested, and issues labelled
-for a person), then In Progress, Todo, Backlog (collapsed until opened) and Done. Each row shows its **pipeline stage**
+for a person), then In Progress, Todo, Backlog and Done (the last two collapsed until opened). Each row shows its **pipeline stage**
 (Queued, Implementing, In review, Waiting on owner…), its labels and its PR. It's read from a
 copy of the boards kept in InvokeDB and refreshed every minute, so it loads fast.
 
@@ -81,13 +81,14 @@ project for its own pages:
 
 ![A project's overview: agent runs, cost, success rate, median run, runs and cost per day, and a table by agent](docs/screenshots/evals.webp)
 
-One project's overview (InvokeDB here, over 30 days): **646 agent runs**, their cost, a 95%
-success rate and the median run time, then runs and cost per day by agent and a table by
+One project's overview (InvokeDB here, over 30 days): **417 agent runs**, their cost, a 98%
+success rate and the median run time, then runs per day by agent, cost per day and a table by
 agent. Cost is what the same tokens would cost on the Claude API, not a bill: the agents run
 on a Claude subscription. The other tabs are **Runs** (every run, each opening as a trace
 waterfall of its steps), **Time to signal** (from issue to merged and deployed, gap by gap,
-plus escaped defects) and **Judges** (the LLM judges' scores: pass rates, by week, and
-the failures with their reasoning).
+plus escaped defects), **Judges** (the LLM judges' scores: pass rates, by week, and
+the failures with their reasoning) and **Replays** (the project's replayed cases, label
+against label).
 
 ### The Chat panel: planning work with Claude
 
