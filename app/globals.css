@@ -1293,6 +1293,39 @@ button.hint:focus-visible {
 .ticket-section .plan-text.md {
     overflow-wrap: anywhere;
 }
+/* (#227) The owner's "Request changes": the button and where the PR stands, then the box */
+.request-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.request-changes p {
+    margin: 0;
+}
+.request-changes form,
+.request-changes .request-sent,
+.request-changes > .request-error {
+    margin-top: 10px;
+}
+.request-changes textarea {
+    display: block;
+    width: 100%;
+    margin-bottom: 8px;
+    padding: 8px 10px;
+    font: inherit;
+    color: var(--ink);
+    background: var(--page);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    resize: vertical;
+}
+.request-sent {
+    color: var(--good-text);
+}
+.request-error {
+    color: var(--critical-text);
+}
 /* (#232) A ticket's changes: the size line, then each file, closed until opened. Long lines
    scroll inside their file's block; a line is marked by its sign as well as its colour. */
 .changes-size {

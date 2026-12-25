@@ -7,6 +7,7 @@ import { Judgments, type Judgment } from '@/components/judgments';
 import { Markdown } from '@/components/markdown';
 import { Outcome } from '@/components/outcome';
 import { PrChanges } from '@/components/pr-changes';
+import { RequestChanges } from '@/components/request-changes';
 import { Term } from '@/components/term';
 import { TicketChats } from '@/components/ticket-chats';
 import { Labels, PrLink, StageBadge, stages, type Badge } from '@/components/work-stage';
@@ -30,7 +31,14 @@ import { agent_color, duration, money, project_path, repo_url, when } from '@/li
 import { chat_about_href } from '@/lib/chat-tabs.mjs';
 import { pr_changes_read, ticket_body_read, type ChangesRead, type TicketBody } from '@/lib/github-live';
 import { bridge_url } from '@/lib/plan-stream.mjs';
-import { session } from '@/lib/session';
+import {
+    read_request_state,
+    request_pr,
+    ROUNDS_MAX,
+    TEXT_MAX,
+    type RequestState
+} from '@/lib/request-changes.mjs';
+import { session, type Session } from '@/lib/session';
 import { elapsed, runs_for } from '@/lib/pipeline-stage.mjs';
 import {
     find_ticket,
@@ -47,8 +55,8 @@ type Props = PageProps<'/boards/[repo]/[number]'>;
 
 /**
  * One issue's or PR's whole story (#222): what was asked, what the agent changed (#232), the
- * agent runs, what they cost and how its PR was judged. Read-only and public like Work; only a
- * public repo's body and PR show.
+ * agent runs, what they cost and how its PR was judged. Public like Work and read-only, but for
+ * the signed-in owner's "Request changes" (#227); only a public repo's body and PR show.
  */
 export default function TicketPage({ params }: Props) {
     return (
@@ -90,7 +98,10 @@ async function Ticket({ params }: Pick<Props, 'params'>) {
     // "Chat about this" (#226) and the ticket's chats (#229): for the signed-in owner, when there's
     // a bridge to chat with; nobody else is given its address
     const address = bridge_url(process.env.NEXT_PUBLIC_BRIDGE_URL);
-    const bridge = address && (await session()) ? address : null;
+    const who = await session();
+    const bridge = address && who ? address : null;
+    // "Request changes" (#227): for the signed-in owner, on a ticket with an open PR
+    const requested = who ? request_pr(item, copy.live) : null;
 
     let project: Project | null = null;
     try {
@@ -125,6 +136,12 @@ async function Ticket({ params }: Pick<Props, 'params'>) {
                 </div>
             </header>
 
+            {who && requested && (
+                <Suspense fallback={null}>
+                    <Request who={who} item={item} pr={requested} />
+                </Suspense>
+            )}
+
             <section className="card ticket-section" aria-label="Ticket">
                 <h2>Ticket</h2>
                 <Suspense fallback={<p className="muted">Loading from GitHub…</p>}>
@@ -147,6 +164,44 @@ async function Ticket({ params }: Pick<Props, 'params'>) {
 
             {bridge && <TicketChats bridge={bridge} ticket={`${repo}#${Number(item.number)}`} />}
         </>
+    );
+}
+
+/**
+ * "Request changes" (#227), for the owner only: shown when GitHub says the linked PR is an open
+ * agent PR, offered or with why not. Read fresh with the owner's token, by the rules the send
+ * goes through again.
+ */
+async function Request({ who, item, pr }: { who: Session; item: BoardItem; pr: number }) {
+    const repo = item.repo as string;
+    let state: RequestState;
+    try {
+        const issue = item.kind === 'issue' ? Number(item.number) : null;
+        state = await read_request_state({ token: who.token, repo, pr, issue });
+    } catch (e) {
+        return (
+            <p className="muted">
+                Couldn’t check PR #{pr} on GitHub, so changes can’t be requested just now:{' '}
+                {e instanceof Error ? e.message : 'no answer'}.
+            </p>
+        );
+    }
+    if (!state.show) return null;
+    return (
+        <section className="card ticket-section" aria-label="Request changes">
+            <RequestChanges
+                // Another PR of the ticket starts clean
+                key={pr}
+                repo={repo}
+                ticket={Number(item.number)}
+                pr={pr}
+                offer={state.offer}
+                reason={state.reason}
+                used={state.used}
+                rounds={ROUNDS_MAX}
+                max={TEXT_MAX}
+            />
+        </section>
     );
 }
 

@@ -124,7 +124,7 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 - Readable without the jargon (#27): each project page opens with one line on what it answers,
   terms carry a tooltip with their definition, and `/about` (Docs) explains the
   data and renders the glossary. Every definition lives in `lib/glossary.ts`.
-- **Work** (`/boards`, #30, read-only but for the owner's `agent` toggle, #39): every board of the owner (one per repo) in one table
+- **Work** (`/boards`, #30, read-only but for the owner's `agent` toggle, #39, and the other writes below): every board of the owner (one per repo) in one table
   grouped Needs you / In Progress / Todo / Backlog / Done (#36, #160), from a copy in InvokeDB (#77,
   `board_items` + `board_sync`, refreshed from GitHub by `lib/boards-sync.mjs` on visits and
   by the Mac mini's pinger every minute; rules in `lib/boards.mjs`), with "Updated <n>s ago",
@@ -137,7 +137,7 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   the `agent` toggle (#39, below).
 - **A ticket's page** (`/boards/<repo short name>/<number>`, #222, rules in `lib/ticket.mjs`):
   a row's title on Work opens it (its `repo#n` still links GitHub; drafts stay plain). One
-  issue's or PR's story, read-only and public: its title, repo, labels, pipeline stage, linked
+  issue's or PR's story, public and (but for Request changes, below) read-only: its title, repo, labels, pipeline stage, linked
   PR and GitHub link; the **Ticket** (its body as Markdown, read from GitHub and cached a
   minute, only from a public repo); the **Changes** of its linked PR (#232, rules in
   `lib/changes.mjs`); the **Runs** naming it or its PRs, oldest first, each
@@ -152,7 +152,17 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   minute, only from a public repo. At most 100 files, 800 lines a file, 3,000 lines and
   500,000 characters in all, 1,000 characters a line; what's left out, a file without a patch
   (binary, too large) and a failed read each say so and link GitHub. A ticket with several PRs
-  links the others. No commenting, approving or merging here (#227 is Request changes).
+  links the others. No approving or merging here.
+- **Request changes** (#227, `lib/request-changes.mjs`, `app/ticket-actions.ts`,
+  `components/request-changes.tsx`): on a ticket's page, the signed-in owner sends an agent's
+  open PR back. A Server Action checks `session()` and that the PR is the one the stored boards
+  or live copy link to the ticket, reads it from GitHub (open, `agent-pr`, not from a fork),
+  then with the owner's token: removes `review-ok` and adds `review-changes` (first, so
+  auto-merge can't merge), posts the text as a comment, dispatches the repo's `revise.yml`
+  (agent-pipeline needs no change). Not offered, with the reason, while an agent runs on the PR
+  (or a Revise, Repair or Resolve run GitHub ties to no PR), on `agent-stuck` or after both
+  revise rounds. A failure says what was and wasn't done; a retry doesn't repeat the comment.
+  No InvokeDB write.
 - **Telegram notices** (#213, `lib/notify.mjs`): after each refresh the pinger compares the
   boards copy with what it saw a minute before and tells the owner through dash (on the Mac
   mini, `POST /api/notify`) when an agent's issue is done or its PR merged, and when an item

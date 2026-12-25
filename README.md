@@ -45,6 +45,13 @@ state and size (`13 files · +928 −232`) and each changed file, which opens to
 large diffs are cut and binary files have none, each saying so with a link to GitHub. Its
 `repo#n` still links GitHub. A private repo's text or PR is never shown.
 
+When an agent's PR isn't what was wanted, the signed-in owner sends it back from that page:
+**Request changes** opens a box, and sending it removes `review-ok`, adds `review-changes`,
+posts the text on the PR as the owner's comment and starts the repo's **Revise** workflow. It
+says how many of the two revise rounds are used, and isn't offered while an agent is working on
+the PR, on an `agent-stuck` PR or with no rounds left. If a step fails it says which were done;
+sending again finishes it without posting the comment twice.
+
 ### Evals: how the agents are doing
 
 The home page. **Evals** opens on every project at once, over all time by default (or 7, 30 or 90 days):
@@ -283,7 +290,8 @@ Keys and tokens stay on the server; nothing secret is `NEXT_PUBLIC_*`.
 
 **Signing in:** the app is public and read-only. Only `OWNER_LOGIN` can sign in (GitHub OAuth;
 an encrypted, httpOnly session cookie for 7 days), which turns on the Chat panel and page, the `agent`
-toggle on Work (it labels issues with the owner's token), the Library and Admin.
+toggle on Work (it labels issues with the owner's token), Request changes on a ticket's page, the
+Library and Admin.
 Set up a GitHub OAuth App with the callback `https://console.stevehetzel.com/auth/callback`
 (and a second one with `http://localhost:3000/auth/callback` for local use), and put the four
 sign-in vars in Vercel's Production environment.

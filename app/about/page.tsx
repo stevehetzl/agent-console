@@ -104,11 +104,13 @@ export default function AboutPage() {
                 <h2>Signing in</h2>
                 <p>
                     Everything here can be read without an account. Signing in with GitHub is for
-                    the owner only: it’s how changes are made from here rather than on GitHub.
-                    So far there is one: on Work, the owner can add or remove the{' '}
+                    the owner only: it’s how changes are made from here rather than on GitHub,
+                    all written to GitHub as the owner. On Work, the owner can add or remove the{' '}
                     <code>agent</code> label on an open issue (“+ agent” or “agent ×”), which
-                    hands it to the agents or takes it back, written to GitHub as the owner.
-                    Anyone else who signs in keeps the read-only view.
+                    hands it to the agents or takes it back. The Chat panel’s draft issues can be
+                    filed. On a ticket’s page, “Request changes” sends an agent’s open PR back to
+                    the agents with the owner’s comment. Anyone else who signs in keeps the
+                    read-only view.
                 </p>
             </section>
 

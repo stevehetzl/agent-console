@@ -235,6 +235,12 @@ export const GLOSSARY = {
         group: 'Work',
         definition:
             'Where an open issue or PR is in the agent pipeline, from its labels, its PR’s CI and the agent run going now (linked, with how long it has run): Queued, Implementing, In review, Ready to merge…'
+    },
+    revise_round: {
+        term: 'Revise round',
+        group: 'Work',
+        definition:
+            'One go by the Revise agent at a PR marked review-changes, by the review or by the owner’s Request changes. A PR gets two; after that it’s agent-stuck and waits for the owner.'
     }
 } satisfies Record<string, Entry>;
 

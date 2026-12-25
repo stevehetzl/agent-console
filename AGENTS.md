@@ -228,8 +228,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `{ [group]: boolean }`, shared by every board; rendered open, the saved state applied on
   mount, kept through the 15 s refresh; nothing saved or no storage, each group's default,
   #144: Done and Backlog (#160) closed, the rest open, and Done open on its later pages so a pager link lands on it). It's read-only
-  (owner's call, 2026-11-29) but for one write, the owner's `agent` toggle (#39, below); this
-  app is meant to become the pipeline's console.
+  (owner's call, 2026-11-29) but for the owner's writes, the `agent` toggle (#39), Create (#45)
+  and Request changes (#227), below; this app is meant to become the pipeline's console.
 - **Telegram when the agents finish or get stuck** (#213, `lib/notify.mjs`, pure and tested,
   the one place for the rules): after each call the Mac mini's pinger (`console-pinger`) reads
   the boards copy (`board_items`, with `live_pipeline` for where a held PR stands) with
@@ -248,7 +248,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `NOTIFY_ENABLED=0` (or `false`, `no`, `off`) turns it off; a change needs
   `pm2 restart console-pinger` on the mini.
 - **The `agent` toggle** (#39, `lib/label-toggle.mjs`, the one place for its rules; the Server
-  Action `app/work-actions.ts`; `components/agent-toggle.tsx`): the app's only write. Signed in
+  Action `app/work-actions.ts`; `components/agent-toggle.tsx`): the app's first write. Signed in
   as the owner, each open issue's Labels cell (not PRs, not drafts, `can_toggle`) has
   "+ agent" or "agent ×" (the toggle replaces the `agent` badge). The action calls `session()`
   again, checks (`check_toggle`) that the repo and number are an open issue in InvokeDB's copy
@@ -262,7 +262,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - **A ticket's page** (#222, `app/boards/[repo]/[number]/page.tsx`, its rules
   `lib/ticket.mjs`, pure and tested): `/boards/<repo short name>/<number>` (`ticket_path`),
   opened by a row's title on Work; the row's `repo#n` still links GitHub, and drafts stay
-  plain. Read-only and public like Work. `find_ticket` takes the row from the stored copy
+  plain. Public like Work, and read-only but for the owner's Request changes (#227, below).
+  `find_ticket` takes the row from the stored copy
   (`board_copy()` in `lib/data.ts`: the rows and the live pipeline, never refreshed), never
   the sandbox's (`is_sandbox_row`): anything else is a 404 before any GitHub call. The header:
   title, repo, number, `label_badges`, the stage (`stages` and the badges in
@@ -289,6 +290,29 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   copy (`runs_for`); **Judges**: `ticket_judgments` (its PRs' current versions, newest PR
   first, `judgment_kind`), listed by `components/judgments.tsx` (shared with the Judges page).
   Each section says plainly when it has nothing yet.
+- **Request changes** (#227, `lib/request-changes.mjs`, the one place for its rules; the Server
+  Action `app/ticket-actions.ts`; `components/request-changes.tsx`): on a ticket's page the
+  signed-in owner sends an agent's open PR back to the agents. agent-pipeline's `revise.yml`
+  runs on `workflow_dispatch` with a `pr` input, needs `review-changes` and reads the owner's PR
+  comments, so the action, in order: removes `review-ok` and adds `review-changes` (first, so
+  auto-merge can't merge meanwhile), posts the text as the owner's comment, and dispatches the
+  repo's `revise.yml` on its default branch. It calls `session()` again and takes the PR only if
+  it's the one the stored boards or live copy link to that ticket (`check_request`,
+  `request_pr`: the board's open linked PR, else the live copy's `agent-pr` PR on an
+  `<issue>-` branch); then reads GitHub with the owner's token before any write (`is_agent_pr`:
+  open, `agent-pr`, not from a fork). Not offered, with the reason (`request_state`), on an
+  `agent-stuck` PR; with no rounds left (Revise takes a PR `ROUNDS_MAX` 2 times; used = comments
+  containing `<!-- revise-round -->`); while an agent run on the PR or its issue is running,
+  queued or pending, **or a Revise, Repair or Resolve run that GitHub ties to no PR** (a
+  dispatched or `workflow_run` one runs on the default branch; `run_refusal`); or without an
+  active `revise.yml`. The text is required, at most `TEXT_MAX` (10,000) characters. The steps
+  stop at the first failure, which says what was
+  and wasn't done; sending again finishes it, and the comment isn't posted twice
+  (`already_posted`: the owner's same text since the last round). The button's state is read
+  fresh by the same function (`read_request_state`). Nothing is written to InvokeDB: after a
+  send the page reads itself again every 15 s for 3 min, and the stage becomes Revising (from
+  the `review-changes` label) as the live copy catches up. The sign-in's scope is
+  `public_repo`, so only public repos.
 - **Pipeline stage and Running now** (#50, `lib/pipeline-stage.mjs`, the one place for the
   rules): every open Work row gets one stage (closed and merged rows none). In order: an agent
   run in progress naming it (the newest: implement → Implementing, review → In review, revise
@@ -331,7 +355,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUTH_SECRET` (32+ characters), `OWNER_LOGIN`;
   without the first three there's no Sign in link and the app is read-only as before. The
   token never reaches a client component or a log. A write must call `session()` itself,
-  never trust the header; there are two: the `agent` toggle (#39, above) and Create (below).
+  never trust the header; there are three: the `agent` toggle (#39) and Request changes (#227),
+  above, and Create (below).
 - **Create** (#45, `lib/issue-create.mjs` pure and tested, the Server Action
   `lib/issue-actions.ts`, the cards `components/draft-batch.tsx`): each draft card in the Chat
   panel has two buttons, Create and Create and Assign Agent (adds `agent`, #125) and, with
@@ -522,7 +547,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `notify.mjs` (#213), `ticket.mjs` (#222), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs` (#226: the chat's tickets too), `notify.mjs` (#213), `ticket.mjs` (#222), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
@@ -567,7 +592,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   sections, closed by Esc, a tap outside or a choice.
 - Routes (#49; nav: the sidebar, #223: Evals · Chat · Work · Library · Docs · Admin, Chat, Library and Admin for the owner only, #112, #225, #228, #240; `/chat` is Chat and `/library` the Library, both above): `/` redirects to `/evals`, the page the
   console opens on (with `?board=` or `?done=`, Work's old links, to `/boards`). `/boards` is Work
-  (#30: every board of the owner, read-only, below); `/boards/<repo>/<number>` is a ticket's
+  (#30: every board of the owner, below); `/boards/<repo>/<number>` is a ticket's
   page (#222, above). For the signed-in owner, a **Chat** button at the top right of the content (every page,
   left of the login menu, #71, #223) opens a floating, draggable, resizable chat with Claude on the
   Mac mini, #63 (its title bar shows whether the bridge answers):
