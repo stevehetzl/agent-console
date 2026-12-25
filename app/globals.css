@@ -1039,10 +1039,31 @@ button.hint:focus-visible {
 .work-title a {
     color: var(--ink);
 }
-.work-ref {
+.work-ref,
+.work-title a.work-ref {
     color: var(--ink-2);
     font-size: 13px;
     white-space: nowrap;
+}
+/* A ticket's page (#222) */
+.ticket-head h1 {
+    margin-bottom: 6px;
+}
+.ticket-head .work-sub {
+    margin-bottom: 16px;
+}
+.ticket-section {
+    margin-bottom: 16px;
+}
+.ticket-section h2 {
+    margin-top: 0;
+}
+.ticket-live {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
 }
 .work-labels {
     display: flex;

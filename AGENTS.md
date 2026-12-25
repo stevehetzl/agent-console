@@ -259,6 +259,25 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   failure (`label_error`) shows a short message on the row and changes nothing. GitHub's answer
   shows at once (the row's toggles share it, `shown_has`) until the copy agrees, at most
   `PENDING_MS`. Signed out or as anyone else, no toggle shows.
+- **A ticket's page** (#222, `app/boards/[repo]/[number]/page.tsx`, its rules
+  `lib/ticket.mjs`, pure and tested): `/boards/<repo short name>/<number>` (`ticket_path`),
+  opened by a row's title on Work; the row's `repo#n` still links GitHub, and drafts stay
+  plain. Read-only and public like Work. `find_ticket` takes the row from the stored copy
+  (`board_copy()` in `lib/data.ts`: the rows and the live pipeline, never refreshed), never
+  the sandbox's (`is_sandbox_row`): anything else is a 404 before any GitHub call. The header:
+  title, repo, number, `label_badges`, the stage (`stages` and the badges in
+  `components/work-stage.tsx`, shared with Work), the linked PR and "Open on GitHub". Then
+  **Ticket**: the body as Markdown from `ticket_body_read` (`lib/github-live.ts`, cached a
+  minute). **Never a private repo's content**: `GITHUB_READ_TOKEN` reads private repos and the
+  page is public, so it reads `/repos/<repo>` first and the issue only when `is_public_repo`
+  (`private` false, `visibility` public or absent); otherwise, or on a failed read, a note
+  and the GitHub link. With the repo's project (`project_of_repo`; none: only the Ticket),
+  **Runs**: `ticket_runs` over its `runs` (naming the issue or any of `ticket_prs`: the
+  board's linked PR and every work item naming the issue; a PR row, only its own), oldest
+  first, each linking its trace, `run_totals` above, and any run in progress from the live
+  copy (`runs_for`); **Judges**: `ticket_judgments` (its PRs' current versions, newest PR
+  first, `judgment_kind`), listed by `components/judgments.tsx` (shared with the Judges page).
+  Each section says plainly when it has nothing yet.
 - **Pipeline stage and Running now** (#50, `lib/pipeline-stage.mjs`, the one place for the
   rules): every open Work row gets one stage (closed and merged rows none). In order: an agent
   run in progress naming it (the newest: implement → Implementing, review → In review, revise
@@ -376,7 +395,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs`, `notify.mjs` (#213), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs`, `notify.mjs` (#213), `ticket.mjs` (#222), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
@@ -399,7 +418,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   it. Client components (`'use client'`) get plain data only (no functions as props).
 - Routes (#49; nav: Evals · Work · About · Admin for the owner, #112): `/` redirects to `/evals`, the page the
   console opens on (with `?board=` or `?done=`, Work's old links, to `/boards`). `/boards` is Work
-  (#30: every board of the owner, read-only, below). For the signed-in owner, an **Agent** button in the header (every page,
+  (#30: every board of the owner, read-only, below); `/boards/<repo>/<number>` is a ticket's
+  page (#222, above). For the signed-in owner, an **Agent** button in the header (every page,
   left of the login menu, #71) opens a floating, draggable, resizable chat with Claude on the
   Mac mini, #63 (its title bar shows whether the bridge answers):
   `components/agent-panel.tsx`, its geometry `lib/agent-panel.mjs`, the chat

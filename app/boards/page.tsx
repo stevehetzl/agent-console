@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { connection } from 'next/server';
-import { Suspense, type ReactNode } from 'react';
+import { Suspense } from 'react';
 import { Term } from '@/components/term';
+import { Labels, PrLink, StageBadge, stages, type Badge, type Stage, type StageOf } from '@/components/work-stage';
 import {
     DONE_DAYS,
     finished_at,
     label_badges,
-    labels_of,
     owner_pr_state,
     pr_of,
     relative_time,
@@ -31,13 +31,8 @@ import {
 import { parse_db_date } from '@/lib/dates.mjs';
 import { AGENT_LABEL, can_toggle, has_agent_label } from '@/lib/label-toggle.mjs';
 import { session } from '@/lib/session';
-import {
-    elapsed,
-    pipeline_stage,
-    runs_for,
-    STAGE_BY_AGENT,
-    STAGES
-} from '@/lib/pipeline-stage.mjs';
+import { elapsed, STAGE_BY_AGENT, STAGES } from '@/lib/pipeline-stage.mjs';
+import { ticket_path } from '@/lib/ticket.mjs';
 
 export const metadata: Metadata = { title: 'Work · agent-console' };
 
@@ -50,18 +45,6 @@ interface Group {
     hidden: number;
     page?: { page: number; pages: number; start: number; end: number };
 }
-interface Badge {
-    name: string;
-    tone: 'owner' | 'critical' | 'good' | 'muted';
-}
-interface Stage {
-    key: string;
-    label: string;
-    tone: string;
-    detail: string | null;
-    run: LiveRun | null;
-}
-type StageOf = (item: BoardItem) => Stage | null;
 
 function one(v: string | string[] | undefined): string {
     return (Array.isArray(v) ? v[0] : v) || '';
@@ -268,36 +251,6 @@ async function boards_view(read: BoardsRead, query: Awaited<Props['searchParams'
 }
 
 /**
- * Each row's stage (#50): its labels (an open PR's live ones), its linked PR (live, else its
- * own board row), that PR's CI and the runs in progress naming it.
- */
-function stages(rows: BoardItem[], live: LivePipeline): StageOf {
-    const ref = (repo: string | null, n: number | null) => `${repo}#${n}`;
-    const pr_rows = new Map<string, BoardItem>();
-    for (const r of rows) if (r.kind === 'pr' && r.repo && r.number) pr_rows.set(ref(r.repo, r.number), r);
-    return item => {
-        const open_prs = (item.repo && live.prs[item.repo]) || {};
-        const own = item.kind === 'pr' && item.number ? open_prs[item.number] : undefined;
-        const labels = own ? own.labels : labels_of(item);
-        let pr = null;
-        let ci = own?.ci ?? null;
-        if (item.kind === 'issue' && item.pr) {
-            const fresh = open_prs[item.pr];
-            const row = pr_rows.get(ref(item.repo, item.pr));
-            pr = {
-                number: Number(item.pr),
-                state: fresh ? 'open' : item.pr_state || 'open',
-                labels: fresh ? fresh.labels : row ? labels_of(row) : []
-            };
-            ci = fresh?.ci ?? null;
-        }
-        const runs = runs_for(item, live.runs) as LiveRun[];
-        const at = { kind: item.kind, state: item.state, labels };
-        return pipeline_stage(at, { pr, ci, runs }) as Stage | null;
-    };
-}
-
-/**
  * Where each PR waiting on the owner stands (#65): Ready to merge, In review, Changes requested,
  * Checks failing or Conflicts (#175), from its live labels, CI and mergeable state (else its
  * row's labels); null for other rows.
@@ -443,6 +396,7 @@ function Row({
     can_write: boolean;
 }) {
     const ref = item.repo && item.number ? `${item.repo.split('/')[1]}#${item.number}` : 'draft';
+    const page = ticket_path(item);
     // (#39) With the toggle, the `agent` label is the toggle itself
     const toggle =
         can_write && can_toggle(item) && item.repo ? (
@@ -460,8 +414,21 @@ function Row({
         <tr>
             <td className="c-title">
                 <div className="work-title">
-                    {item.url ? <a href={item.url}>{item.title}</a> : item.title}{' '}
-                    <span className="work-ref num">{ref}</span>
+                    {/* #222: the title opens the ticket's page; its ref still links GitHub */}
+                    {page ? (
+                        <Link href={page}>{item.title}</Link>
+                    ) : item.url ? (
+                        <a href={item.url}>{item.title}</a>
+                    ) : (
+                        item.title
+                    )}{' '}
+                    {item.url ? (
+                        <a href={item.url} className="work-ref num" title="Open on GitHub">
+                            {ref}
+                        </a>
+                    ) : (
+                        <span className="work-ref num">{ref}</span>
+                    )}
                 </div>
                 {(labels || pr_link || badge) && (
                     <div className="work-sub">
@@ -523,59 +490,3 @@ function Pager({
     );
 }
 
-/**
- * A stage as a badge; while a run is going, linked to it with how long it has run. Its reason
- * ("PR #436 needs your review") goes on its own line under the badge, where it can wrap (#73).
- */
-function StageBadge({ stage, now }: { stage: Stage; now: number }) {
-    const run = stage.run;
-    const since = run ? (run.status === 'queued' ? 'queued' : elapsed(run.started_at, now)) : null;
-    const cls = `label tone-${stage.tone}`;
-    const text = (
-        <>
-            {stage.tone !== 'muted' && <span className="dot" aria-hidden="true" />}
-            {stage.label}
-            {since && ` · ${since}`}
-        </>
-    );
-    const badge = run ? (
-        <a href={run.url} className={cls} title="The run on GitHub">
-            {text}
-        </a>
-    ) : (
-        <span className={cls}>{text}</span>
-    );
-    if (!stage.detail) return badge;
-    return (
-        <span className="stage">
-            {badge}
-            <span className="stage-detail">{stage.detail}</span>
-        </span>
-    );
-}
-
-/** Labels by meaning, always with their word: a dot for the owner's and the review's. */
-function Labels({ badges, toggle = null }: { badges: Badge[]; toggle?: ReactNode }) {
-    return (
-        <span className="work-labels">
-            {badges.map(b => (
-                <span key={b.name} className={`label tone-${b.tone}`}>
-                    {b.tone !== 'muted' && <span className="dot" aria-hidden="true" />}
-                    {b.name}
-                </span>
-            ))}
-            {toggle}
-        </span>
-    );
-}
-
-function PrLink({ pr }: { pr: { number: number; state: string; url: string } }) {
-    return (
-        <span className="work-pr">
-            <a href={pr.url} className="num">
-                #{pr.number}
-            </a>{' '}
-            <span className="muted">{pr.state}</span>
-        </span>
-    );
-}

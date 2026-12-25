@@ -122,6 +122,15 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   `lib/live-copy.mjs`), else (no copy, or one over 3 minutes old) from the labels alone.
   The start of this app becoming the pipeline's console; the first write back to GitHub is
   the `agent` toggle (#39, below).
+- **A ticket's page** (`/boards/<repo short name>/<number>`, #222, rules in `lib/ticket.mjs`):
+  a row's title on Work opens it (its `repo#n` still links GitHub; drafts stay plain). One
+  issue's or PR's story, read-only and public: its title, repo, labels, pipeline stage, linked
+  PR and GitHub link; the **Ticket** (its body as Markdown, read from GitHub and cached a
+  minute, only from a public repo); the **Runs** naming it or its PRs, oldest first, each
+  linking its trace, with the count and total cost (and any run in progress from the live
+  copy); and the **Judges**' judgments of its PRs at the current versions. Only a row of the
+  boards copy (never the sandbox's) has a page: anything else is a 404 without a GitHub call.
+  A repo with no project shows only the Ticket.
 - **Telegram notices** (#213, `lib/notify.mjs`): after each refresh the pinger compares the
   boards copy with what it saw a minute before and tells the owner through dash (on the Mac
   mini, `POST /api/notify`) when an agent's issue is done or its PR merged, and when an item
