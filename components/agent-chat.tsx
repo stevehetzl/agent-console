@@ -27,8 +27,9 @@
 // turn ends.
 //
 // Tickets (#226): `#` at the start of a word lists Work's tickets (components/chat-tickets.ts,
-// read when the menu first opens), filtered by number or title and by the "Working with"
-// projects ticked above the conversation (remembered in this browser per conversation); a pick
+// read when the menu first opens), filtered by number or title and by the projects chosen in the
+// dropdown above the conversation (components/chat-projects.tsx, #243; remembered in this browser
+// per conversation). With none chosen it offers no tickets and leads to the dropdown. A pick
 // puts `owner/name#123` in the box. A ticket a message mentions links to its page on Work
 // (components/markdown.tsx). The rules are lib/agent-chat.mjs's.
 //
@@ -52,7 +53,6 @@ import {
     MAX_IMAGES,
     menu_key,
     menu_scroll,
-    no_ticket_note,
     parse_conversation_list,
     parse_slash,
     parse_working,
@@ -62,8 +62,9 @@ import {
     SLASH_COMMANDS,
     step_view,
     take_queued,
-    ticket_matches,
+    ticket_menu,
     ticket_ref,
+    toggle_all,
     toggle_working,
     turn_parts,
     unqueue,
@@ -71,8 +72,8 @@ import {
     working_of,
     WORKING_KEY
 } from '@/lib/agent-chat.mjs';
-import { short_repo } from '@/lib/boards.mjs';
 import type { ChatTicket } from '@/lib/chat-actions';
+import { ChatProjects } from '@/components/chat-projects';
 import { load_repos, load_tickets } from '@/components/chat-tickets';
 import { DraftBatch, type Draft } from '@/components/draft-batch';
 import { sse_parser, visible_text } from '@/lib/plan-stream.mjs';
@@ -194,7 +195,7 @@ function save_history(list: string[]) {
     } catch {}
 }
 
-/** Each conversation's "Working with" projects (#226), kept in this browser by conversation. */
+/** Each conversation's chosen projects (#226), kept in this browser by conversation. */
 function load_working(): Record<string, string[]> {
     try {
         return parse_working(window.localStorage.getItem(WORKING_KEY));
@@ -239,7 +240,7 @@ export interface AgentChatProps {
     onResume?: () => void;
     /** Text to start the box with, not sent ("Chat about this", #226) */
     draft?: string;
-    /** The "Working with" projects a new conversation starts with (#226) */
+    /** The projects chosen as a new conversation starts (#226) */
     working?: string[];
     /** Ticket links open in a new browser tab (the Chat page, where leaving cuts a reply off) */
     ticketsInNewTab?: boolean;
@@ -265,9 +266,10 @@ export function AgentChat({
     // Where the caret is in the box, for the `#` menu (#226), and where to put it after a pick
     const [caret, setCaret] = useState(draft.length);
     const placeCaret = useRef<number | null>(draft ? draft.length : null);
-    // The repos on Work, the references with a ticket page, the repos ticked in "Working with",
-    // and the tickets the `#` menu offers
-    const [repos, setRepos] = useState<string[]>([]);
+    // The repos on Work (null until read), the references with a ticket page, the projects chosen
+    // in the dropdown, and the tickets the `#` menu offers
+    const [repos, setRepos] = useState<string[] | null>(null);
+    const [reposError, setReposError] = useState('');
     const [pages, setPages] = useState<Record<string, string>>({});
     const [ticked, setTickedState] = useState<string[]>(working);
     const tickedRef = useRef<string[]>(working);
@@ -277,6 +279,10 @@ export function AgentChat({
     };
     const [tickets, setTickets] = useState<ChatTicket[] | null>(null);
     const [ticketsError, setTicketsError] = useState('');
+    // The projects' dropdown (#243), and whether the `#` menu opened it (Esc goes back to the box)
+    const [projectsOpen, setProjectsOpen] = useState(false);
+    const fromHash = useRef(false);
+    const projectsButton = useRef<HTMLButtonElement | null>(null);
     // The `#` whose menu Esc closed (its place in the box)
     const [dismissed, setDismissed] = useState<number | null>(null);
     const [turns, setTurns] = useState<Turn[]>([]);
@@ -363,19 +369,6 @@ export function AgentChat({
         }
     }, [prompt, status, listing]);
 
-    // The repos on Work (#226): the "Working with" choices; and which references have a ticket page
-    useEffect(() => {
-        let live = true;
-        void load_repos().then(r => {
-            if (!live || !r.ok) return;
-            setRepos(r.repos);
-            setPages(r.pages);
-        });
-        return () => {
-            live = false;
-        };
-    }, []);
-
     // The queue and the open conversation are read when a turn ends, so they're kept in refs too
     const queued = useRef<Queued[]>([]);
     const setQueued = (next: Queued[]) => {
@@ -432,8 +425,9 @@ export function AgentChat({
             setTurns(shown);
             setNote('');
             setDismissed(null);
+            setProjectsOpen(false);
             setConversation(id);
-            // The conversation's "Working with" comes back with it; a new one starts with none
+            // The conversation's chosen projects come back with it; a new one starts with none
             const saved = working_of(load_working(), id);
             tickedRef.current = saved;
             setTickedState(saved);
@@ -652,13 +646,36 @@ export function AgentChat({
     // The `#` menu (#226): a `#` starting the word at the caret, unless Esc closed it
     const hash = menu.length ? null : hash_query(prompt, caret);
     const hashOpen = hash !== null && hash.start !== dismissed;
-    const matches = (hashOpen && tickets ? ticket_matches(tickets, hash.query, ticked) : []) as ChatTicket[];
-    const count = menu.length || matches.length;
+    const found = hashOpen
+        ? ticket_menu({ tickets, error: ticketsError, query: hash.query, ticked, repos, repos_error: reposError })
+        : null;
+    const matches = (found?.tickets ?? []) as ChatTicket[];
+    // "Pick a project first" (#243) is a line to take, as a ticket is
+    const count = menu.length || (found?.pick ? 1 : matches.length);
     const picked = Math.min(pick, Math.max(count - 1, 0));
 
-    // The tickets are read when the menu first opens (and again once they're a few minutes old)
+    // The repos on Work (#226), the dropdown's choices, and which references have a ticket page;
+    // read again when the `#` menu opens and they couldn't be read
+    const needRepos = hashOpen && repos === null;
     useEffect(() => {
-        if (!hashOpen) return;
+        let live = true;
+        void load_repos().then(r => {
+            if (!live) return;
+            if (!r.ok) return setReposError(r.error);
+            setReposError('');
+            setRepos(r.repos);
+            setPages(r.pages);
+        });
+        return () => {
+            live = false;
+        };
+    }, [needRepos]);
+
+    // The tickets are read when the menu first opens with a project chosen (and again once
+    // they're a few minutes old)
+    const needTickets = hashOpen && ticked.length > 0;
+    useEffect(() => {
+        if (!needTickets) return;
         let live = true;
         void load_tickets().then(r => {
             if (!live) return;
@@ -670,7 +687,7 @@ export function AgentChat({
         return () => {
             live = false;
         };
-    }, [hashOpen]);
+    }, [needTickets]);
 
     // On a short panel a menu scrolls (#226): keep the picked row in sight, scrolling only the menu
     useLayoutEffect(() => {
@@ -690,11 +707,21 @@ export function AgentChat({
         recalled.current = -1;
     }
 
-    function tick(repo: string) {
-        const next = toggle_working(tickedRef.current, repo, repos);
+    function choose(next: string[]) {
         setTicked(next);
         setPick(0);
         if (conversation.current) save_working(conversation.current, next);
+    }
+
+    function show_projects(open: boolean, byHash = false) {
+        fromHash.current = byHash;
+        setProjectsOpen(open);
+    }
+
+    function escape_projects() {
+        setProjectsOpen(false);
+        if (fromHash.current) box.current?.focus();
+        else projectsButton.current?.focus();
     }
 
     function on_key(e: KeyboardEvent<HTMLTextAreaElement>) {
@@ -708,7 +735,8 @@ export function AgentChat({
             }
             if (k && 'pick' in k) {
                 e.preventDefault();
-                return menu.length ? command(menu[picked].name) : pick_ticket(matches[picked]);
+                if (menu.length) return command(menu[picked].name);
+                return found?.pick ? show_projects(true, true) : pick_ticket(matches[picked]);
             }
             if (k && 'close' in k) {
                 e.preventDefault();
@@ -871,18 +899,18 @@ export function AgentChat({
                 }
             }}
         >
-            {repos.length > 0 && (
-                // Which projects the `#` menu offers (#226); it only narrows the menu
-                <fieldset className="agent-working">
-                    <legend>Working with</legend>
-                    {repos.map(r => (
-                        <label key={r} title={r}>
-                            <input type="checkbox" checked={ticked.includes(r)} onChange={() => tick(r)} />
-                            {short_repo(r)}
-                        </label>
-                    ))}
-                    {!ticked.length && <span className="agent-working-all">all projects</span>}
-                </fieldset>
+            {((repos?.length ?? 0) > 0 || ticked.length > 0) && (
+                // Which projects' tickets the `#` menu offers (#226, #243)
+                <ChatProjects
+                    repos={repos ?? []}
+                    ticked={ticked}
+                    open={projectsOpen}
+                    buttonRef={projectsButton}
+                    onOpen={open => show_projects(open)}
+                    onEscape={escape_projects}
+                    onToggle={repo => choose(toggle_working(tickedRef.current, repo, repos ?? []))}
+                    onAll={() => choose(toggle_all(tickedRef.current, repos ?? []))}
+                />
             )}
             <ol className="plan-turns" ref={list}>
                 {turns.length === 0 && note && <li className="agent-note-line">{note}</li>}
@@ -1017,7 +1045,7 @@ export function AgentChat({
                         ))}
                     </ul>
                 )}
-                {hashOpen && (
+                {found && (
                     <div className="agent-slash agent-tickets">
                         {matches.length > 0 && (
                             <ul id="agent-ticket-menu" role="listbox" aria-label="Tickets">
@@ -1042,13 +1070,24 @@ export function AgentChat({
                                 ))}
                             </ul>
                         )}
-                        {!matches.length && (
+                        {found.pick && (
+                            <ul id="agent-ticket-menu" role="listbox" aria-label="Tickets">
+                                <li
+                                    role="option"
+                                    aria-selected
+                                    className="current"
+                                    onMouseDown={e => {
+                                        e.preventDefault();
+                                        show_projects(true, true);
+                                    }}
+                                >
+                                    {found.note}
+                                </li>
+                            </ul>
+                        )}
+                        {!found.pick && !matches.length && (
                             <p className="agent-menu-note" role="status">
-                                {ticketsError
-                                    ? ticketsError
-                                    : tickets
-                                      ? no_ticket_note(hash.query, ticked)
-                                      : 'Loading tickets…'}
+                                {found.note}
                             </p>
                         )}
                     </div>

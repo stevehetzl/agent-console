@@ -619,6 +619,13 @@ select:focus-visible {
 input {
     width: 90px;
 }
+/* A checkbox or radio keeps its natural size, not the text box's width and padding (#243) */
+input[type='checkbox'],
+input[type='radio'] {
+    width: auto;
+    padding: 0;
+    accent-color: var(--accent);
+}
 /* Our own caret, with room around it (the native one sits on the right edge) */
 select {
     appearance: none;
@@ -2181,44 +2188,80 @@ a.pager-link:hover {
     min-height: 40px;
     overflow-y: auto;
 }
-.agent-chat:has(> .agent-input > .agent-slash) > .agent-working {
+.agent-chat:has(> .agent-input > .agent-slash) > .agent-projects {
     flex-shrink: 0;
 }
-/* "Working with" (#226): the projects the # menu offers, above the conversation */
-.agent-working {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 4px 12px;
-    max-height: 60px;
-    overflow-y: auto;
-    margin: 0;
+/* The projects the # menu offers (#226, #243): a small button above the conversation, its list
+   over it. The list has no top, so it sits where it falls, under the button, and is at most
+   the chat's height */
+.agent-projects-row {
+    position: relative;
+    overflow: hidden;
     padding: 6px 14px;
-    border: 0;
     border-bottom: 1px solid var(--border);
+}
+.agent-projects-button {
+    display: inline-block;
+    max-width: 100%;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 11px;
+    white-space: nowrap;
+    vertical-align: top;
+}
+.agent-projects-button[aria-expanded='true'],
+.agent-projects-button[aria-expanded='true']:hover {
+    border-color: var(--accent);
+}
+/* The full names' width, out of sight */
+.agent-projects-measure {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: max-content;
+    max-width: none;
+    visibility: hidden;
+}
+.agent-projects-menu {
+    position: absolute;
+    z-index: 4;
+    left: 14px;
+    width: min(280px, calc(100% - 28px));
+    max-height: calc(100% - 48px);
+    overflow-y: auto;
+    margin-top: 2px;
+    padding: 4px;
+    border: 1px solid var(--axis);
+    border-radius: var(--radius);
+    background: var(--surface);
+    font-size: 12px;
+}
+.agent-projects-menu label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+.agent-projects-menu label:hover {
+    background: var(--hover);
+}
+.agent-projects-menu input {
+    flex: none;
+    margin: 0;
+}
+.agent-projects-menu .agent-projects-all {
+    border-top: 1px solid var(--border);
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+.agent-projects-hint {
+    margin: 0;
+    padding: 6px 8px 4px;
     font-size: 11px;
     color: var(--ink-2);
-}
-.agent-working legend {
-    float: left;
-    padding: 0;
-    margin-right: 4px;
-    font-weight: 600;
-}
-.agent-working label {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    color: var(--ink);
-    cursor: pointer;
-    white-space: nowrap;
-}
-.agent-working input {
-    margin: 0;
-    accent-color: var(--accent);
-}
-.agent-working-all {
-    font-style: italic;
 }
 /* What a command did (/clear), or that a /word isn't one */
 .agent-note-line {
@@ -2383,8 +2426,9 @@ a.pager-link:hover {
     margin-left: 0;
 }
 
-/* The Chat page (#225): the conversations on the left, the open ones as tabs filling the rest,
-   the message box at the bottom. Up to 700px wide the list opens from a button, over the chat */
+/* The Chat page (#225): the open conversations as tabs, the chat under them filling the width,
+   the message box at the bottom. The history button at the row's right end lists the past ones
+   (#243) */
 .chat-page {
     display: flex;
     flex-direction: column;
@@ -2401,21 +2445,8 @@ a.pager-link:hover {
 .chat-head h1 {
     margin: 0;
 }
-.chat-list-button {
-    display: none;
-    margin-left: auto;
-    font-size: 12px;
-}
-.chat-frame {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: 260px minmax(0, 1fr);
-    gap: 12px;
-}
-.chat-list,
 .chat-main {
+    flex: 1;
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -2424,26 +2455,53 @@ a.pager-link:hover {
     border-radius: var(--radius);
     overflow: hidden;
 }
-.chat-list-head {
+/* The tabs scroll; + and the history button after them stay in view */
+.chat-tab-row {
+    position: relative;
     display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 10px 8px 14px;
+    align-items: stretch;
+    flex: none;
     border-bottom: 1px solid var(--border);
-    font-size: 12px;
-}
-.chat-list-head button {
-    padding: 3px 8px;
-    font-size: 12px;
-    color: var(--accent);
-    border-color: currentColor;
 }
 .chat-tabs {
     display: flex;
     align-items: stretch;
+    min-width: 0;
     overflow-x: auto;
-    border-bottom: 1px solid var(--border);
+}
+.chat-history-button {
+    display: grid;
+    place-items: center;
     flex: none;
+    margin-left: auto;
+    padding: 4px 12px;
+    border: 0;
+    border-left: 1px solid var(--border);
+    border-radius: 0;
+    color: var(--ink-2);
+}
+.chat-history-button:hover,
+.chat-history-button[aria-expanded='true'] {
+    color: var(--ink);
+    background: var(--hover);
+}
+.chat-history-button[aria-expanded='true'] {
+    color: var(--accent);
+}
+.chat-history-button:focus-visible {
+    outline-offset: -2px;
+}
+.chat-history {
+    position: absolute;
+    z-index: 20;
+    top: 100%;
+    right: 4px;
+    width: min(340px, calc(100% - 8px));
+    max-height: min(420px, 55dvh);
+    margin-top: 2px;
+    border: 1px solid var(--axis);
+    border-radius: var(--radius);
+    background: var(--surface);
 }
 .chat-tab {
     display: flex;
@@ -2521,23 +2579,6 @@ a.pager-link:hover {
 @media (max-width: 700px) {
     .chat-page {
         height: calc(100dvh - 52px - 20px - 48px);
-    }
-    .chat-list-button {
-        display: inline-flex;
-    }
-    .chat-frame {
-        grid-template-columns: minmax(0, 1fr);
-    }
-    .chat-list {
-        display: none;
-    }
-    .chat-list[data-open] {
-        display: flex;
-        position: absolute;
-        inset: 0 0 auto 0;
-        max-height: 70%;
-        z-index: 20;
-        border-color: var(--axis);
     }
 }
 

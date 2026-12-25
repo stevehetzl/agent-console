@@ -1,9 +1,10 @@
 'use client';
 
-// The Chat page (#225, app/chat/page.tsx): the Agent panel's chat full size. On the left the
-// bridge's conversations, newest activity first, with New chat; on the right the conversations
-// opened here as tabs, each its own AgentChat (components/agent-chat.tsx, the panel's), all kept
-// mounted so switching tabs never cuts a reply off. The tabs (lib/chat-tabs.mjs) are remembered
+// The Chat page (#225, app/chat/page.tsx): the Agent panel's chat full size. The conversations
+// opened here are tabs, each its own AgentChat (components/agent-chat.tsx, the panel's), all kept
+// mounted so switching tabs never cuts a reply off; + starts a new chat, and the history button
+// at the right end of the row lists the bridge's conversations, newest activity first
+// (components/chat-history.tsx, #243). The tabs (lib/chat-tabs.mjs) are remembered
 // in this browser, and the shown one is in the URL (`?c=<id>`), so a reload or a bookmark opens
 // it. Still one reply at a time: the tabs and the Agent panel share one turn (lib/turn-lock.mjs),
 // a message sent while another tab or the panel answers waits, and the answering tab is marked. Everything here talks to the
@@ -12,7 +13,8 @@
 // a Library document's (#228) as `?doc=<path>`, the box holding `workspace/<path>`.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AgentChat, type BridgeStatus, type TurnLock } from '@/components/agent-chat';
-import { conversation_when, parse_conversation_list } from '@/lib/agent-chat.mjs';
+import { ChatHistory, type Listed } from '@/components/chat-history';
+import { parse_conversation_list } from '@/lib/agent-chat.mjs';
 import {
     CHAT_TABS_KEY,
     active_tab,
@@ -33,7 +35,7 @@ import { PANEL_KEY, shared_turn } from '@/lib/turn-lock.mjs';
 interface Tab {
     key: string;
     id: string | null;
-    /** "Chat about this" (#226, #228): the box's first text and the projects ticked */
+    /** "Chat about this" (#226, #228): the box's first text and the projects chosen */
     draft?: string;
     working?: string[];
 }
@@ -41,13 +43,6 @@ interface Tabs {
     tabs: Tab[];
     active: string;
 }
-interface Listed {
-    id: string;
-    title: string;
-    updated_at: string;
-    messages: number;
-}
-
 const make_key = () => Math.random().toString(36).slice(2, 10);
 
 const STATUS_WORDS: Record<BridgeStatus, string> = {
@@ -79,9 +74,9 @@ export function ChatPage({ bridge }: { bridge: string }) {
     const [listedAt, setListedAt] = useState(0);
     const [listError, setListError] = useState('');
     const [status, setStatus] = useState<BridgeStatus>('checking');
-    // The tab whose turn it is (Claude answering there), and the phone's list open
+    // The tab whose turn it is (Claude answering there), and the history menu open
     const [answering, setAnswering] = useState<string | null>(null);
-    const [listOpen, setListOpen] = useState(false);
+    const [historyOpen, setHistoryOpen] = useState(false);
     const panels = useRef<HTMLDivElement | null>(null);
 
     const load_list = useCallback(async () => {
@@ -133,6 +128,9 @@ export function ChatPage({ bridge }: { bridge: string }) {
     useEffect(() => {
         const turns = panels.current?.querySelector<HTMLElement>(`[data-tab="${activeKey}"] .plan-turns`);
         if (turns) turns.scrollTop = turns.scrollHeight;
+        // Its whole tab too (name and ×), when so many are open that the row scrolls
+        const tab = document.getElementById(`chat-tab-${activeKey}`)?.parentElement;
+        tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }, [activeKey]);
 
     // One turn at a time across the tabs and the Agent panel (hidden here but still mounted, so
@@ -167,12 +165,11 @@ export function ChatPage({ bridge }: { bridge: string }) {
         // Never take a tab answering or with a message waiting for the turn (it would be lost)
         const busy = shared_turn.busy();
         setState(s => (s ? (open_tab(s, id, make_key, busy) as Tabs) : s));
-        setListOpen(false);
     }
     const add = useCallback(() => {
         const busy = shared_turn.busy();
         setState(s => (s ? (new_tab(s, make_key, busy) as Tabs) : s));
-        setListOpen(false);
+        setHistoryOpen(false);
     }, []);
     function close(key: string) {
         const answering = key === shared_turn.holder();
@@ -186,7 +183,16 @@ export function ChatPage({ bridge }: { bridge: string }) {
         shared_turn.drop(key);
         setState(s => (s ? (close_tab(s, key, make_key) as Tabs) : s));
     }
-    const show_list = useCallback(() => setListOpen(true), []);
+    // Opening it reads the list again, so its times and counts are current
+    const show_history = useCallback(
+        (open: boolean) => {
+            setHistoryOpen(open);
+            if (open) void load_list();
+        },
+        [load_list]
+    );
+    // /resume in a chat
+    const resume = useCallback(() => show_history(true), [show_history]);
 
     const sorted = list ? (newest_first(list) as Listed[]) : null;
     return (
@@ -197,59 +203,16 @@ export function ChatPage({ bridge }: { bridge: string }) {
                     <span className={`agent-dot ${status}`} aria-hidden="true" />
                     {STATUS_WORDS[status]}
                 </span>
-                <button
-                    type="button"
-                    className="chat-list-button"
-                    aria-expanded={listOpen}
-                    aria-controls="chat-list"
-                    onClick={() => setListOpen(o => !o)}
-                >
-                    Conversations
-                </button>
             </div>
-            <div className="chat-frame">
-                <aside id="chat-list" className="chat-list" data-open={listOpen ? '' : undefined} aria-label="Conversations">
-                    <div className="chat-list-head">
-                        <span className="agent-list-title">Conversations</span>
-                        <button type="button" onClick={add}>
-                            New chat
-                        </button>
-                    </div>
-                    <div className="agent-list">
-                        {listError && <p className="plan-error">{listError}</p>}
-                        {!sorted && !listError && <p className="empty">Loading…</p>}
-                        {sorted && !sorted.length && <p className="empty">No conversations yet.</p>}
-                        <ul>
-                            {(sorted ?? []).map(c => {
-                                const current = c.id === shownId;
-                                return (
-                                    <li key={c.id}>
-                                        <button
-                                            type="button"
-                                            className={`agent-list-item${current ? ' current' : ''}`}
-                                            aria-current={current ? 'true' : undefined}
-                                            onClick={() => open(c.id)}
-                                        >
-                                            <span className="agent-list-name">{c.title}</span>
-                                            <span className="agent-list-meta">
-                                                {conversation_when(c.updated_at, listedAt)} · {c.messages} message
-                                                {c.messages === 1 ? '' : 's'}
-                                            </span>
-                                        </button>
-                                    </li>
-                                );
-                            })}
-                        </ul>
-                    </div>
-                </aside>
-                <section className="chat-main">
-                    {answering === PANEL_KEY && (
-                        <p className="agent-note-line" role="status">
-                            Claude is answering in the Chat panel; a message sent here waits for that reply to end.
-                        </p>
-                    )}
-                    {state && (
-                        <>
+            <section className="chat-main">
+                {answering === PANEL_KEY && (
+                    <p className="agent-note-line" role="status">
+                        Claude is answering in the Chat panel; a message sent here waits for that reply to end.
+                    </p>
+                )}
+                {state && (
+                    <>
+                        <div className="chat-tab-row">
                             <div className="chat-tabs" role="tablist" aria-label="Open conversations">
                                 {state.tabs.map(t => {
                                     const shown = t.key === state.active;
@@ -283,30 +246,39 @@ export function ChatPage({ bridge }: { bridge: string }) {
                                         </div>
                                     );
                                 })}
-                                <button type="button" className="chat-tab-new" aria-label="New chat" title="New chat" onClick={add}>
-                                    +
-                                </button>
                             </div>
-                            <div className="chat-panels" ref={panels}>
-                                {state.tabs.map(t => (
-                                    <ChatTab
-                                        key={t.key}
-                                        tab={t}
-                                        shown={t.key === state.active}
-                                        bridge={bridge}
-                                        claim={claim}
-                                        release={release}
-                                        setId={set_id}
-                                        onStatus={setStatus}
-                                        onNew={add}
-                                        onResume={show_list}
-                                    />
-                                ))}
-                            </div>
-                        </>
-                    )}
-                </section>
-            </div>
+                            <button type="button" className="chat-tab-new" aria-label="New chat" title="New chat" onClick={add}>
+                                +
+                            </button>
+                            <ChatHistory
+                                open={historyOpen}
+                                onOpen={show_history}
+                                list={sorted}
+                                error={listError}
+                                listedAt={listedAt}
+                                current={shownId}
+                                onChoose={open}
+                            />
+                        </div>
+                        <div className="chat-panels" ref={panels}>
+                            {state.tabs.map(t => (
+                                <ChatTab
+                                    key={t.key}
+                                    tab={t}
+                                    shown={t.key === state.active}
+                                    bridge={bridge}
+                                    claim={claim}
+                                    release={release}
+                                    setId={set_id}
+                                    onStatus={setStatus}
+                                    onNew={add}
+                                    onResume={resume}
+                                />
+                            ))}
+                        </div>
+                    </>
+                )}
+            </section>
         </div>
     );
 }

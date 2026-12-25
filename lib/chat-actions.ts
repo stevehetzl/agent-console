@@ -1,7 +1,7 @@
 'use server';
 
 // The chat's tickets (#226): the Server Actions behind the Agent panel's and the Chat page's `#`
-// picker, "Working with" row and ticket links. Both check the session themselves and read only
+// picker, projects dropdown (#243) and ticket links. Both check the session themselves and read only
 // InvokeDB's stored copy of the boards with the read-only key (never GitHub, never a write).
 // The rules are lib/agent-chat.mjs's.
 import { chat_repo_list, chat_ticket_list, chat_ticket_pages } from '@/lib/agent-chat.mjs';
@@ -25,7 +25,7 @@ export type ChatTickets = { ok: true; tickets: ChatTicket[] } | { ok: false; err
 const OWNER_ONLY = 'Only the owner can see the tickets here.';
 const UNREAD = 'Couldn’t read the boards just now.';
 
-/** The repos on Work (the "Working with" choices) and which references have a ticket page. */
+/** The repos on Work (the projects dropdown's choices) and which references have a ticket page. */
 export async function chat_repos(): Promise<ChatRepos> {
     if (!(await session())) return { ok: false, error: OWNER_ONLY };
     try {

@@ -396,12 +396,15 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   address isn't rendered; with no `NEXT_PUBLIC_BRIDGE_URL` a card says so; an unreachable
   bridge shows the panel's own notes). One chat, `AgentChat`: the page passes `initial` (the
   conversation to open), `onConversation` / `onRunning`, `onNew` / `onResume` (/new, /resume
-  and the links go to the page's own list and tabs; the panel's list is left out) and a
-  `TurnLock`. Left: the bridge's conversations newest activity first (`newest_first`) with New
-  chat (at phone width the list opens from a button). Right: the conversations opened here as
-  tabs (`open_tab`, `new_tab`, `close_tab`, `set_tab_id`; × closes one, never deleting the
-  conversation; + a new chat), each its own `AgentChat` kept mounted (hidden when not shown),
-  so switching never stops a reply. One reply at a time: the tabs and the Chat panel (still
+  and the links go to the page's own history and tabs; the panel's list is left out) and a
+  `TurnLock`. The chat fills the width: the conversations opened here are tabs (`open_tab`,
+  `new_tab`, `close_tab`, `set_tab_id`; × closes one, never deleting the conversation; + a new
+  chat), each its own `AgentChat` kept mounted (hidden when not shown), so switching never
+  stops a reply. Past ones are under a history (clock) button at the right end of the tab row
+  (#243, `components/chat-history.tsx`; the tabs scroll, + and the button stay in view): a
+  menu of the bridge's conversations, newest activity first (`newest_first`), read again when
+  opened (and by `/resume`); ↑ / ↓ move, a choice opens its tab or shows the open one, and it
+  closes on a choice, Esc or a click outside. One reply at a time: the tabs and the Chat panel (still
   mounted, hidden, on `/chat`) share one turn (`shared_turn` in `lib/turn-lock.mjs`, pure and
   tested: `claim` / `release`, `PANEL_KEY` for the panel), a message sent while another tab or
   the panel answers waits as pending and goes when that turn ends, the answering tab is marked
@@ -430,11 +433,18 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   short panel the menu shrinks and scrolls, keeping the picked row in sight (`menu_scroll`). The
   list (`chat_ticket_list`: open first by latest activity, then those finished in
   `DONE_DAYS`, once each, never drafts or the sandbox) comes from the stored copy of the boards
-  through `chat_tickets()`, which checks `session()`, read when a menu first opens (again after
-  2 min). **Working with**: a row above the conversation ticks repos on Work
-  (`chat_repo_list` via `chat_repos()`, read when the chat first shows; each project is one
-  repo and one board); `#` then offers only theirs, none ticked every repo's, and a miss
-  names them (`no_ticket_note`). It only narrows the menu. Kept per conversation in
+  through `chat_tickets()`, which checks `session()`, read when a menu first opens with a
+  project chosen (again after 2 min). **Projects** (#243, `components/chat-projects.tsx`): a
+  button above the conversation, "+ Add projects" or the chosen names (their count when they
+  don't fit, `projects_label`), opens a multi-select of the repos on Work (`chat_repo_list`
+  via `chat_repos()`, read when the chat first shows; each project is one repo and one board;
+  `project_choices`), with "All projects" (`toggle_all`) and a hint; it stays open while
+  ticking and closes on Esc or a press or focus outside (`components/use-dismiss.ts`, shared
+  with the history menu: it takes Esc first, so a running reply goes on). `#` offers only the
+  chosen repos' tickets, and a miss names them (`ticket_menu`, `no_ticket_note`); **none
+  chosen offers none**: the menu's one line, "Pick a project first" (`PICK_FIRST`), opens the
+  dropdown on Enter or a click. A reference typed by hand and the ticket links don't depend on
+  the choice. Kept per conversation in
   localStorage `chat-working` (`WORKING_KEY`, `parse_working`, `working_of`, `with_working`,
   at most `WORKING_MAX`): a new conversation starts with none (or, from "Chat about this", the
   ticket's repo) and saves its choice under the id the bridge gives it. **Ticket links**
@@ -449,7 +459,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   (`ticketsInNewTab`), since leaving `/chat` would cut a reply off. **Chat about this** on a
   ticket's page (owner signed in and `NEXT_PUBLIC_BRIDGE_URL` set): `chat_about_href`,
   `/chat?ticket=owner%2Fname%23123`; the Chat page opens a new tab (`ticket_tab`) with the
-  reference in its box (`draft`, not sent) and its repo ticked (`working`), and the URL drops
+  reference in its box (`draft`, not sent) and its repo chosen (`working`), and the URL drops
   the parameter. The hint by the box says `#` tickets.
 - **Library** (#228, `app/library/`, its rules `lib/library.mjs`, pure and tested in
   `test/library.test.mjs`; the reads `lib/library-read.ts`, `server-only`): the Markdown of the
