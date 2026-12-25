@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { Account } from '@/components/account';
 import { Nav } from '@/components/nav';
 import { NavAdmin } from '@/components/nav-admin';
+import { Shell } from '@/components/sidebar';
+import { sidebar_script } from '@/lib/sidebar.mjs';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -13,31 +14,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
     return (
-        <html lang="en">
+        // The inline script marks <html> collapsed before hydration (#223), hence the warning's off
+        <html lang="en" suppressHydrationWarning>
+            <head>
+                <script dangerouslySetInnerHTML={{ __html: sidebar_script() }} />
+            </head>
             <body>
-                <header className="top">
-                    <div className="top-inner">
-                        <Link href="/evals" className="brand">
-                            {/* The favicon's >_ mark (app/icon.svg) in the theme's colours, so it shows on either header */}
-                            <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-                                <rect width="32" height="32" rx="7" fill="var(--ink)" />
-                                <path
-                                    d="M8.5 9.5 15 16l-6.5 6.5"
-                                    fill="none"
-                                    stroke="var(--surface)"
-                                    strokeWidth="3.2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                />
-                                <rect x="16.5" y="20.4" width="8.5" height="3.2" rx="1.6" fill="var(--accent)" />
-                            </svg>
-                            agent-console
-                        </Link>
-                        <Nav admin={<NavAdmin />} />
-                        <Account />
-                    </div>
-                </header>
-                <main>{children}</main>
+                <Shell nav={<Nav admin={<NavAdmin />} />} account={<Account />}>
+                    {children}
+                </Shell>
             </body>
         </html>
     );

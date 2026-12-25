@@ -108,22 +108,47 @@ a:hover {
     font-variant-numeric: tabular-nums;
 }
 
-/* Layout */
-.top {
-    border-bottom: 1px solid var(--border);
+/* Layout (#223): a left sidebar that stays in place, and the content column beside it, its
+   header holding the Agent button and the account. Collapsed (html[data-sidebar=collapsed],
+   lib/sidebar.mjs) it shows icons only, each naming itself in a tooltip. Up to 700px wide there
+   is no sidebar: the header shows the brand and a menu button opening the same sections. */
+.shell {
+    display: flex;
+    min-height: 100vh;
+}
+.sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 208px;
+    height: 100vh;
+    padding: 10px 10px 12px;
     background: var(--surface);
+    border-right: 1px solid var(--border);
 }
-.top-inner,
+.content {
+    flex: 1;
+    min-width: 0;
+}
+.page-top,
 main {
-    max-width: 1120px;
+    max-width: 1440px;
     margin: 0 auto;
-    padding: 0 16px;
+    padding: 0 24px;
 }
-.top-inner {
+.page-top {
     display: flex;
     align-items: center;
-    gap: 24px;
+    gap: 12px;
     height: 52px;
+}
+main {
+    padding-top: 4px;
+    padding-bottom: 48px;
 }
 .brand {
     display: inline-flex;
@@ -132,23 +157,171 @@ main {
     font-weight: 650;
     color: var(--ink);
 }
+.brand:hover {
+    text-decoration: none;
+}
 .brand-mark {
     width: 20px;
     height: 20px;
     flex: none;
 }
+.side-brand {
+    position: relative;
+    height: 36px;
+    padding: 0 9px;
+    margin: 0 0 10px;
+    border-radius: 8px;
+    white-space: nowrap;
+}
 .nav {
     display: flex;
-    gap: 16px;
+    flex-direction: column;
+    gap: 2px;
 }
-.nav a {
+.side-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
     color: var(--ink-2);
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
 }
-.nav a[aria-current='page'] {
+.side-link:hover {
+    background: var(--hover);
+    color: var(--ink);
+    text-decoration: none;
+}
+.side-link[aria-current='page'] {
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
     color: var(--ink);
     font-weight: 600;
 }
-/* The header's right side (#71): the Agent button, then the login's menu */
+.side-link[aria-current='page'] .side-icon {
+    color: var(--accent);
+}
+.side-link:focus-visible,
+.side-brand:focus-visible,
+.menu-button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+.side-icon {
+    flex: none;
+}
+.side-collapse {
+    margin-top: auto;
+    font-size: 13px;
+}
+.collapse-icon path:last-child {
+    transition: transform 0.15s ease;
+    transform-origin: 11.25px 9px;
+}
+.menu-button,
+.phone-brand {
+    display: none;
+}
+.menu-button {
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    margin-left: -6px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--ink);
+    cursor: pointer;
+}
+.menu-button:hover,
+.menu-button[aria-expanded='true'] {
+    background: var(--hover);
+}
+@media (min-width: 701px) {
+    :root[data-sidebar='collapsed'] .sidebar {
+        width: 57px;
+    }
+    /* Hidden but still read: the label names the icon */
+    :root[data-sidebar='collapsed'] .sidebar .side-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+    :root[data-sidebar='collapsed'] .collapse-icon path:last-child {
+        transform: rotate(180deg);
+    }
+    /* The tooltip, on hover and keyboard focus */
+    :root[data-sidebar='collapsed'] .sidebar [data-tip]:hover::after,
+    :root[data-sidebar='collapsed'] .sidebar [data-tip]:focus-visible::after {
+        content: attr(data-tip);
+        position: absolute;
+        top: 50%;
+        left: calc(100% + 10px);
+        transform: translateY(-50%);
+        padding: 4px 8px;
+        border-radius: 6px;
+        background: var(--ink);
+        color: var(--surface);
+        font-size: 12px;
+        font-weight: 500;
+        white-space: nowrap;
+        pointer-events: none;
+    }
+}
+@media (max-width: 700px) {
+    .shell {
+        display: block;
+    }
+    .sidebar {
+        display: none;
+    }
+    .sidebar[data-open] {
+        display: flex;
+        position: fixed;
+        top: 52px;
+        left: 8px;
+        right: 8px;
+        z-index: 45;
+        width: auto;
+        height: auto;
+        padding: 6px;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        box-shadow:
+            0 10px 28px rgba(0, 0, 0, 0.16),
+            0 2px 6px rgba(0, 0, 0, 0.06);
+    }
+    .side-brand,
+    .side-collapse {
+        display: none;
+    }
+    .menu-button,
+    .phone-brand {
+        display: inline-flex;
+    }
+    .page-top {
+        padding: 0 12px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface);
+    }
+    main {
+        padding: 20px 12px 48px;
+    }
+}
+/* The content header's right side (#71, #223): the Agent button, then the login's menu */
 .account {
     display: flex;
     align-items: center;
@@ -288,23 +461,6 @@ a.account-item {
 }
 .link-button:hover {
     text-decoration: underline;
-}
-@media (max-width: 480px) {
-    .top-inner {
-        gap: 4px 14px;
-        flex-wrap: wrap;
-        height: auto;
-        min-height: 52px;
-        padding-top: 8px;
-        padding-bottom: 8px;
-    }
-    .nav {
-        gap: 14px;
-    }
-}
-main {
-    padding-top: 24px;
-    padding-bottom: 48px;
 }
 h1 {
     font-size: 22px;

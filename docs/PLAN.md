@@ -84,7 +84,16 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 ## The app (Next.js)
 
 - Server side only talks to InvokeDB (API key in env, never in the browser).
-- Nav (#49): Evals (`/evals`, the home page: `/` redirects to it) · Work (`/boards`) · About.
+- Nav (#49): Evals (`/evals`, the home page: `/` redirects to it) · Work (`/boards`) · About
+  · Admin (owner only). Since #223 a left sidebar (`components/sidebar.tsx`, its rules
+  `lib/sidebar.mjs`): the brand, each section with an icon and its label, the current one
+  (`section_of`: a page under a section marks it) filled with an accent icon and
+  `aria-current="page"`, and a collapse button at its foot that shrinks it to icons (named, with
+  a tooltip), remembered in localStorage `sidebar-collapsed` and applied before paint by an
+  inline script on `<html data-sidebar>`. It stays in place as the page scrolls; the content
+  beside it is up to 1440px wide (prose keeps 720px), its header holding the Agent button and
+  the account. Up to 700px wide: no sidebar, a top bar with a menu button opening the same
+  sections (closes on Esc, a tap outside or a choice).
 - Evals pages, under `/evals`: All, the front page across every project (#185: over All, 7,
   30 or 90 days, tiles for runs, cost, success, agent PRs merged, median time to signal and
   escape rate; runs and cost per day or week stacked by project, the runs succeeded and failed

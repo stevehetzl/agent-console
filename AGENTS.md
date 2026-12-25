@@ -342,7 +342,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `https://console.stevehetzel.com/auth/callback` (README, "Signing in"), so sign in there;
   from the old `agent-evals-app.vercel.app` host GitHub refuses the `redirect_uri`.
 - **Admin** (#79, `app/admin/page.tsx`, its rules `lib/admin-health.mjs`, pure and tested):
-  owner only (`session()`; anyone else gets a card), linked from the nav after About
+  owner only (`session()`; anyone else gets a card), linked from the sidebar after About
   for the owner only (#112, `components/nav-admin.tsx`; the link only hides it). One row per part, each `ok` / `warn` (Behind) / `down` / unknown when its read failed:
   the **pinger** (`board_sync.pinged_at`, OK within `PINGER_OK_MS`, 2 min), the **boards copy**
   (`fetched_at`: OK within 2 min, Behind to 15, then Down; a stored `error` is Down; its
@@ -395,7 +395,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs`, `notify.mjs` (#213), `ticket.mjs` (#222), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs`, `notify.mjs` (#213), `ticket.mjs` (#222), `sidebar.mjs` (#223), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
@@ -416,11 +416,26 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `lib/data.ts` are `'use cache'` + `cacheLife('minutes')`. `lib/data.ts` imports
   `server-only`: the key must never reach the browser, and nothing named `NEXT_PUBLIC_*` holds
   it. Client components (`'use client'`) get plain data only (no functions as props).
-- Routes (#49; nav: Evals · Work · About · Admin for the owner, #112): `/` redirects to `/evals`, the page the
+- **The sidebar** (#223, `components/sidebar.tsx` `Shell`, the sections `components/nav.tsx`,
+  the rules `lib/sidebar.mjs`, pure and tested): every page has a left sidebar, sticky as the
+  page scrolls: the brand, then each section with a small inline SVG icon and its label
+  (`SECTIONS`: Evals, Work, About, and Admin only for the signed-in owner, still the server
+  slot `components/nav-admin.tsx`), the current one (`section_of`: `/evals/*` is Evals,
+  `/boards/*`, a ticket's page included, is Work) filled, its icon in the accent colour, with
+  `aria-current="page"`. The button at its foot collapses it to icons (labels kept for screen
+  readers, a `data-tip` tooltip on hover and focus), remembered in localStorage
+  `sidebar-collapsed` (`SIDEBAR_KEY`, `'1'` collapsed); `sidebar_script()`, inline in
+  `<head>`, sets `<html data-sidebar="collapsed">` before paint (so no jump; `<html>` has
+  `suppressHydrationWarning`), and the CSS reads that attribute. The content column beside it
+  is up to 1440px wide (`.prose` keeps 720px) and its header (`.page-top`) holds the Agent
+  button, Sign in and the account menu (`components/account.tsx`) at the right. Up to 700px
+  wide there's no sidebar: that header shows the brand and a menu button opening the same
+  sections, closed by Esc, a tap outside or a choice.
+- Routes (#49; nav: the sidebar, #223: Evals · Work · About · Admin for the owner, #112): `/` redirects to `/evals`, the page the
   console opens on (with `?board=` or `?done=`, Work's old links, to `/boards`). `/boards` is Work
   (#30: every board of the owner, read-only, below); `/boards/<repo>/<number>` is a ticket's
-  page (#222, above). For the signed-in owner, an **Agent** button in the header (every page,
-  left of the login menu, #71) opens a floating, draggable, resizable chat with Claude on the
+  page (#222, above). For the signed-in owner, an **Agent** button at the top right of the content (every page,
+  left of the login menu, #71, #223) opens a floating, draggable, resizable chat with Claude on the
   Mac mini, #63 (its title bar shows whether the bridge answers):
   `components/agent-panel.tsx`, its geometry `lib/agent-panel.mjs`, the chat
   `components/agent-chat.tsx` (its rules `lib/agent-chat.mjs`, #80); the browser streams from the bridge at `NEXT_PUBLIC_BRIDGE_URL`,
