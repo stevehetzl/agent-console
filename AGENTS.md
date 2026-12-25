@@ -480,8 +480,29 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   board, reads InvokeDB's copy of the boards, not one project's rows), and a run of another project reads as not found. `next.config.ts`
   redirects the old URLs permanently: `/p/<project>/*` → `/evals/<project>/*`
   and the pre-#11 `/runs` URLs to InvokeDB's.
-- Look: colours are tokens in `app/globals.css` (light, and dark from the device or
-  `data-theme`), from the dataviz reference palette: each agent has a fixed categorical slot
+- **Look** (#224, the app's one look, no style switcher): a **terminal** style, all in
+  `app/globals.css`'s tokens and shared rules; a new page uses them, never its own values.
+  Type: `--font-mono` (`ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`, a system
+  stack, no download) everywhere, body 13px, small text 11–12px, h1 18px, h2 14px (monospace
+  runs wide: keep tables in `.table-wrap` and let rows of links wrap). Shape: flat panels
+  (`--surface` on `--page`) with 1px `--border` and one corner radius, `--radius` (3px); no
+  shadows (a floating panel takes the stronger `--axis` border). Text: `--ink`, `--ink-2` for
+  secondary text; `--accent` (lavender in dark, a darker violet in light) for the current item,
+  focus, links and primary buttons. Status text uses `--good-text`, `--warning-text`,
+  `--critical-text` (each 4.5:1 or more on `--page`, `--surface` and `--hover` in both themes);
+  the plain `--good`/`--warning`/`--critical` are for marks and charts only. Badges (`.badge`
+  for outcomes and verdicts, `.label tone-*` for labels and stages, `.flag`) and buttons are
+  **outlined**: the word and its border in the colour (`currentColor`), no fill; green good,
+  amber warning (`tone-owner`), red critical, accent running, muted grey with a quiet border.
+  Keyboard focus is a 2px `--accent` outline on every link, button, input and summary. Work's
+  group headings take their group's colour (`data-group`) after ▾ / ▸ and their count; the
+  Agent panel has a `❯` prompt before the box and shows steps as Claude Code does,
+  `⏺ Name(detail)` (`step_view` in `lib/agent-chat.mjs`). The dark values are in two places,
+  the `prefers-color-scheme` block and `data-theme='dark'`: change both together. Charts keep
+  the `--series-*` and status colours (a checked palette); only their text, grid and frame
+  follow the look.
+- Colours: light by default, dark from the device or `data-theme`; the chart colours are
+  from the dataviz reference palette: each agent has a fixed categorical slot
   (`agent_color` in `lib/format.ts`: InvokeDB's agent names keep theirs everywhere, others take
   one by their place in the project's `agent_workflows`), outcomes use the
   status colours with their word. Charts are hand-drawn SVG (`components/bar-chart.tsx`, hover

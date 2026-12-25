@@ -57,7 +57,6 @@ export function StageBadge({ stage, now }: { stage: Stage; now: number }) {
     const cls = `label tone-${stage.tone}`;
     const text = (
         <>
-            {stage.tone !== 'muted' && <span className="dot" aria-hidden="true" />}
             {stage.label}
             {since && ` · ${since}`}
         </>
@@ -78,13 +77,12 @@ export function StageBadge({ stage, now }: { stage: Stage; now: number }) {
     );
 }
 
-/** Labels by meaning, always with their word: a dot for the owner's and the review's. */
+/** Labels by meaning, always with their word: the owner's and the review's in their colour. */
 export function Labels({ badges, toggle = null }: { badges: Badge[]; toggle?: ReactNode }) {
     return (
         <span className="work-labels">
             {badges.map(b => (
                 <span key={b.name} className={`label tone-${b.tone}`}>
-                    {b.tone !== 'muted' && <span className="dot" aria-hidden="true" />}
                     {b.name}
                 </span>
             ))}

@@ -9,7 +9,7 @@ const VERDICT_WORD: Record<string, string> = {
     cannot_tell: 'can’t tell'
 };
 
-/** Each outcome's badge colour (#168): a status dot with its word. */
+/** Each outcome's badge colour (#168): an outlined badge with its word. */
 const KIND_TONE: Record<string, string> = { failed: 'fail', partly: 'partly', passed: 'pass', none: '' };
 const KIND_WORD: Record<string, string> = {
     failed: 'failed',

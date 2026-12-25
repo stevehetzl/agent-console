@@ -40,6 +40,7 @@ import {
     screenshots,
     slash_menu,
     SLASH_COMMANDS,
+    step_view,
     take_queued,
     turn_parts,
     unqueue
@@ -84,6 +85,28 @@ function read_image(file: File): Promise<Image | null> {
         r.onerror = () => done(null);
         r.readAsDataURL(file);
     });
+}
+
+/** One of Claude's steps as Claude Code shows a tool call: ⏺ Name(detail), a refusal under it. */
+function Step({ text }: { text: string }) {
+    const s = step_view(text);
+    return (
+        <div className="plan-step">
+            <span className="plan-step-mark" aria-hidden="true">
+                ⏺
+            </span>
+            <span className="plan-step-text">
+                <span className="plan-step-name">{s.name}</span>
+                {s.detail !== null && `(${s.detail})`}
+                {s.note && (
+                    <span className="plan-step-note">
+                        <span aria-hidden="true">⎿ </span>
+                        {s.note}
+                    </span>
+                )}
+            </span>
+        </div>
+    );
 }
 
 /** A message's screenshots as small thumbnails; a click opens one full size in the panel. */
@@ -613,10 +636,7 @@ export function AgentChat({ bridge, onStatus }: { bridge: string; onStatus?: (s:
                             <div className="plan-who">Claude</div>
                             {parts.map((p, j) =>
                                 p.kind === 'step' ? (
-                                    <div key={j} className="plan-step">
-                                        <span className="plan-step-mark" aria-hidden="true" />
-                                        <span className="plan-step-text">{p.text}</span>
-                                    </div>
+                                    <Step key={j} text={p.text} />
                                 ) : (
                                     <Markdown key={j} text={p.text} />
                                 )
@@ -718,6 +738,9 @@ export function AgentChat({ bridge, onStatus }: { bridge: string; onStatus?: (s:
                     </ul>
                 )}
                 <div className="agent-composer">
+                    <span className="agent-prompt" aria-hidden="true">
+                        ❯
+                    </span>
                     <textarea
                         ref={box}
                         value={prompt}
