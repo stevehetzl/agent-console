@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import {
     chat_repo_list,
     chat_ticket_list,
+    chat_ticket_pages,
     hash_query,
     insert_ticket,
     link_tickets,
@@ -198,8 +199,12 @@ test('toggle_working keeps the repos in Work’s order', () => {
     assert.deepEqual(toggle_working(['stevehetzl/dash', 'stevehetzl/web'], 'stevehetzl/dash', order), ['stevehetzl/web']);
 });
 
-const REPOS = ['stevehetzl/invoke-db', 'stevehetzl/dash'];
-const linked = md => link_tickets(parse_markdown(md), REPOS);
+const PAGES = chat_ticket_pages([
+    row({ number: 412 }),
+    row({ repo: 'stevehetzl/dash', number: 3 }),
+    row({ repo: 'stevehetzl/dash', number: 9, kind: 'pr' })
+]);
+const linked = md => link_tickets(parse_markdown(md), PAGES);
 const text = t => ({ type: 'text', text: t });
 
 test('ticket_page is the ticket page’s path', () => {
@@ -207,7 +212,35 @@ test('ticket_page is the ticket page’s path', () => {
     assert.equal(ticket_page('stevehetzl/invoke-db', 412), ticket_path({ kind: 'issue', repo: 'stevehetzl/invoke-db', number: 412 }));
 });
 
-test('link_tickets: a full reference to a repo on Work links its ticket page, another repo’s GitHub', () => {
+test('chat_ticket_pages: the board rows, and a linked PR as its issue’s page', () => {
+    const rows = [
+        row({ number: 1, pr: 2 }),
+        // a PR that is a row itself keeps its own page, whichever row comes first
+        row({ number: 3, pr: 4 }),
+        row({ number: 4, kind: 'pr' }),
+        // finished long ago: its page is still there
+        row({ repo: 'stevehetzl/dash', number: 5, state: 'closed', closed_at: day(90) }),
+        row({ repo: SANDBOX_REPO, number: 6 }),
+        row({ kind: 'draft', number: null })
+    ];
+    assert.deepEqual(chat_ticket_pages(rows), {
+        'stevehetzl/invoke-db#1': '/boards/invoke-db/1',
+        'stevehetzl/invoke-db#2': '/boards/invoke-db/1',
+        'stevehetzl/invoke-db#3': '/boards/invoke-db/3',
+        'stevehetzl/invoke-db#4': '/boards/invoke-db/4',
+        'stevehetzl/dash#5': '/boards/dash/5'
+    });
+});
+
+test('link_tickets: a number with no ticket page goes to GitHub, not to a 404', () => {
+    const [ref] = linked('stevehetzl/dash#241')[0].children;
+    assert.equal(ref.href, 'https://github.com/stevehetzl/dash/issues/241');
+    assert.equal(ref.ticket, undefined);
+    const url = 'https://github.com/stevehetzl/dash/pull/241';
+    assert.deepEqual(linked(url)[0].children, [{ type: 'link', href: url, children: [text(url)], auto: true }]);
+});
+
+test('link_tickets: a full reference with a ticket page links to it, another repo’s to GitHub', () => {
     assert.deepEqual(linked('See stevehetzl/invoke-db#412, then octo/cat#5.'), [
         {
             type: 'paragraph',
@@ -237,7 +270,7 @@ test('link_tickets: a full reference to a repo on Work links its ticket page, an
     assert.equal(table.rows[0][0][0].href, '/boards/dash/9');
 });
 
-test('link_tickets: a GitHub address of a Work repo’s issue or PR links its ticket page', () => {
+test('link_tickets: a GitHub address of an issue or PR with a ticket page links to it', () => {
     const [p] = linked('At https://github.com/stevehetzl/invoke-db/pull/412 and https://github.com/stevehetzl/dash/issues/3#issuecomment-1.');
     assert.deepEqual(
         p.children.filter(n => n.type === 'link').map(n => [n.href, n.ticket ?? false, n.children[0].text]),

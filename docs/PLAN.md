@@ -171,8 +171,9 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   `lib/chat-actions.ts`): `#` at a word's start lists Work's tickets from the stored boards copy
   (open first, then recently finished, never the sandbox), filtered by number or title and by
   the "Working with" projects ticked above the conversation (per conversation, in localStorage
-  `chat-working`); a pick inserts `owner/name#123`. Mentioned references and GitHub links of a
-  repo on Work link to its ticket page (others to GitHub; code untouched). A ticket page's
+  `chat-working`); a pick inserts `owner/name#123`. Mentioned references and GitHub links with
+  a ticket page (on a board, or a board issue's linked PR) link to it (others to GitHub; code
+  untouched). A ticket page's
   "Chat about this" opens Chat on a new conversation with the reference in the box.
 - **Admin** (`/admin`, #79, owner only, from the account menu): the health of the pinger, the
   boards copy, the bridge, the hourly collect and the judges (rules in

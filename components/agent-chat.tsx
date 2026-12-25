@@ -264,8 +264,10 @@ export function AgentChat({
     // Where the caret is in the box, for the `#` menu (#226), and where to put it after a pick
     const [caret, setCaret] = useState(draft.length);
     const placeCaret = useRef<number | null>(draft ? draft.length : null);
-    // The repos on Work, the ones ticked in "Working with", and the tickets the `#` menu offers
+    // The repos on Work, the references with a ticket page, the repos ticked in "Working with",
+    // and the tickets the `#` menu offers
     const [repos, setRepos] = useState<string[]>([]);
+    const [pages, setPages] = useState<Record<string, string>>({});
     const [ticked, setTickedState] = useState<string[]>(working);
     const tickedRef = useRef<string[]>(working);
     const setTicked = (next: string[]) => {
@@ -359,11 +361,13 @@ export function AgentChat({
         }
     }, [prompt, status, listing]);
 
-    // The repos on Work (#226): the "Working with" choices and which references link a ticket page
+    // The repos on Work (#226): the "Working with" choices; and which references have a ticket page
     useEffect(() => {
         let live = true;
         void load_repos().then(r => {
-            if (live && r.ok) setRepos(r.repos);
+            if (!live || !r.ok) return;
+            setRepos(r.repos);
+            setPages(r.pages);
         });
         return () => {
             live = false;
@@ -425,6 +429,7 @@ export function AgentChat({
             setQueue([]);
             setTurns(shown);
             setNote('');
+            setDismissed(null);
             setConversation(id);
             // The conversation's "Working with" comes back with it; a new one starts with none
             const saved = working_of(load_working(), id);
@@ -593,6 +598,7 @@ export function AgentChat({
 
     function command(name: string) {
         setPrompt('');
+        setDismissed(null);
         setPick(0);
         recalled.current = -1;
         if (name === 'new') reset();
@@ -621,6 +627,7 @@ export function AgentChat({
             return;
         }
         setPrompt('');
+        setDismissed(null);
         setNote('');
         setAttached([]);
         setImageError('');
@@ -638,7 +645,7 @@ export function AgentChat({
     }
 
     // Tickets the conversation mentions link to their pages (#226)
-    const links = { repos, newTab: ticketsInNewTab };
+    const links = { pages, newTab: ticketsInNewTab };
     const menu = slash_menu(prompt);
     // The `#` menu (#226): a `#` starting the word at the caret, unless Esc closed it
     const hash = menu.length ? null : hash_query(prompt, caret);
@@ -708,6 +715,8 @@ export function AgentChat({
                 recalled.current = step.index;
                 setPrompt(step.text);
                 setCaret(step.text.length);
+                // A recalled message ending in a `#` word opens no menu, so ↑ / ↓ go on
+                setDismissed(hash_query(step.text, step.text.length)?.start ?? null);
             }
             return;
         }

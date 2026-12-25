@@ -439,8 +439,10 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   ticket's repo) and saves its choice under the id the bridge gives it. **Ticket links**
   (`link_tickets` over `parse_markdown`'s blocks, `Markdown`'s `tickets` prop): in both the
   owner's and Claude's messages, `owner/name#123` or a bare GitHub address of an issue or PR
-  (`parse_inline` marks bare addresses `auto`) of a repo on Work links to `ticket_page`
-  (`/boards/<repo>/<n>`), any other repo's reference to GitHub; a bare `#123`, code, Markdown
+  (`parse_inline` marks bare addresses `auto`) that has a ticket page (`chat_ticket_pages`,
+  read with the repos: a row of the stored boards, else a row's linked PR → that row's page)
+  links to `ticket_page` (`/boards/<repo>/<n>`); any other reference goes to GitHub, so none
+  lands on a 404. A bare `#123`, code, Markdown
   links and other addresses stay as they are. In the panel a ticket link navigates in place
   (the panel stays mounted, so its reply goes on); on Chat it opens a new browser tab
   (`ticketsInNewTab`), since leaving `/chat` would cut a reply off. **Chat about this** on a

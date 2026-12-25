@@ -3,7 +3,7 @@
 // escapes every string) and links are only http(s) or mailto, opening in a new tab.
 //
 // In the chat (#226) `tickets` links the tickets a message mentions (lib/agent-chat.mjs
-// `link_tickets`): a repo on Work's to its ticket page, in this tab (the Agent panel stays
+// `link_tickets`): one with a ticket page to it, in this tab (the Agent panel stays
 // mounted as the page changes, so its reply goes on) or, with `newTab` (the Chat page, where
 // leaving would cut a streaming reply off), in a new one.
 import Link from 'next/link';
@@ -30,8 +30,8 @@ type Block =
 type Align = 'left' | 'center' | 'right' | null;
 
 export interface TicketLinks {
-    /** The repos on Work: their references link to the ticket page */
-    repos: string[];
+    /** `owner/name#n` → its ticket page, for the references that have one */
+    pages: Record<string, string>;
     /** Open a ticket page in a new browser tab */
     newTab?: boolean;
 }
@@ -140,6 +140,6 @@ function blocks(list: Block[], newTab: boolean): ReactNode[] {
 
 export function Markdown({ text, tickets }: { text: string; tickets?: TicketLinks }) {
     const parsed = parse_markdown(text) as Block[];
-    const shown = tickets ? (link_tickets(parsed, tickets.repos) as Block[]) : parsed;
+    const shown = tickets ? (link_tickets(parsed, tickets.pages) as Block[]) : parsed;
     return <div className="plan-text md">{blocks(shown, Boolean(tickets?.newTab))}</div>;
 }

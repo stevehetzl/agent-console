@@ -84,8 +84,9 @@ title, and picking one (↑/↓ and Enter or Tab, or a click) puts its full refe
 menu to the projects ticked there (none ticked: every project); the choice is remembered per
 conversation in this browser. A ticket's page has **Chat about this**, which opens Chat on a
 new conversation with that reference in the box, not sent. Any `owner/name#123` or GitHub
-link to an issue or PR in the conversation links to its ticket page when the repo is on Work
-(on the Chat page, in a new browser tab so a reply isn't cut off), else to GitHub.
+link to an issue or PR in the conversation links to its ticket page when it has one (it's on a
+board, or it's the linked PR of an issue there; on the Chat page, in a new browser tab so a
+reply isn't cut off), else to GitHub.
 
 ## How it works
 

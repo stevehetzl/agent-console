@@ -101,8 +101,10 @@ export function ChatPage({ bridge }: { bridge: string }) {
     }, [bridge]);
 
     useEffect(() => {
+        // Read now, not in the frame: coming back to a preserved page (cacheComponents), the
+        // effect below runs before the frame and rewrites the URL to the old tab's
+        const params = new URLSearchParams(window.location.search);
         const frame = requestAnimationFrame(() => {
-            const params = new URLSearchParams(window.location.search);
             // "Chat about this" (#226, `?ticket=`) opens a new chat with the reference in its box
             const tabs = initial_tabs(load(), params.get('c'), make_key) as Tabs;
             setState(ticket_tab(tabs, params.get('ticket'), make_key) as Tabs);
