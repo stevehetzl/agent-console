@@ -143,8 +143,9 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   trace and GitHub. Filters: status (running, needs you by Work's own rule, succeeded, failed),
   project and agent, said in words with a way to clear them; they and the chosen run are in the
   URL. Up to 900px wide a run opens in place of the list. Finished runs arrive with the hourly
-  collect, and the page says so. The live copy holds only the stage agents (implement, review,
-  revise, repair, resolve), so a security fix or dependency update shows once finished.
+  collect, and the page says so. The live copy holds the stage agents (implement, review,
+  revise, repair, resolve) and, since #252, security-fix and deps-update, which are listed as
+  going here and on Work's "Running now" but put no row in a pipeline stage.
 - **A ticket's page** (`/boards/<repo short name>/<number>`, #222, rules in `lib/ticket.mjs`):
   a row's title on Work opens it (its `repo#n` still links GitHub; drafts stay plain). One
   issue's or PR's story, public and (but for Request changes, below) read-only: its title, repo, labels, pipeline stage, linked

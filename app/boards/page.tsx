@@ -299,7 +299,8 @@ function RunningNow({
                                     #{n}
                                 </a>
                             ) : (
-                                <span className="muted">({r.agent}, no issue named)</span>
+                                // A security fix or dependency update names none by design (#252)
+                                stage && <span className="muted">({r.agent}, no issue named)</span>
                             )}
                             {what && <span>{what}</span>}
                         </li>

@@ -17,6 +17,7 @@ import {
     stored_entries,
     stored_query
 } from '../lib/runs-feed.mjs';
+import { fetch_live, live_from_rows, live_rows } from '../lib/live-copy.mjs';
 
 const projects = [
     { project: 'alpha', name: 'Alpha', repo: 'me/Alpha', agent_workflows: ['implement', 'review'] },
@@ -157,6 +158,46 @@ test('live_entries: the shown projects’ runs, newest first, under the filters'
     assert.deepEqual(live_entries(runs, projects, view({ status: 'needs-you' }), null), []);
     // Filters work together
     assert.deepEqual(live_entries(runs, projects, view({ project: 'alpha', agent: 'review' })), []);
+});
+
+test('a security-fix or deps-update run in progress is listed as going (#252)', async () => {
+    const run = (id, agent, started) => ({
+        id,
+        path: `.github/workflows/${agent}.yml`,
+        status: 'in_progress',
+        head_branch: 'main',
+        run_started_at: started,
+        html_url: `https://github.com/me/alpha/actions/runs/${id}`
+    });
+    const gh = {
+        json: async path => {
+            if (path.includes('status=in_progress')) {
+                return {
+                    workflow_runs: [
+                        run(200, 'security-fix', '2026-12-25T10:00:30Z'),
+                        run(201, 'deps-update', '2026-12-25T10:00:00Z')
+                    ]
+                };
+            }
+            if (path.includes('/actions/runs')) return { workflow_runs: [] };
+            if (path.includes('/pulls')) return [];
+            return { default_branch: 'main' };
+        }
+    };
+    // As the refresh reads GitHub and stores the copy, and the page reads it back
+    const now = Date.parse('2026-12-25T10:01:00Z');
+    const copy = live_from_rows(live_rows(await fetch_live(gh, ['me/alpha']), now), now);
+    const going = live_entries(copy.runs, projects, view({ status: 'running' }));
+    assert.deepEqual(
+        going.map(e => [e.agent, e.state, e.issue, e.pr]),
+        [
+            ['security-fix', 'in_progress', null, null],
+            ['deps-update', 'in_progress', null, null]
+        ]
+    );
+    assert.equal(run_ticket(going[0], []), null);
+    // Not also among the default branch's CI and deploys
+    assert.deepEqual(copy.branch_runs, []);
 });
 
 test('stored_entries: a shown project’s rows only', () => {

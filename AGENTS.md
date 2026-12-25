@@ -292,8 +292,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - **Runs** (#233, `app/runs/page.tsx`, its rules `lib/runs-feed.mjs`, pure and tested in
   `test/runs-feed.test.mjs`): `/runs`, public and read-only, every active project's agent runs
   (`run_projects`: never the sandbox or replay) in one list, the chosen one beside it. **Going
-  now** first, from the live copy (`live_entries`: only the live copy's stage agents, so
-  security-fix and deps-update show once finished; on the first page only), then **finished**
+  now** first, from the live copy (`live_entries`: the stage agents and, #252, security-fix and
+  deps-update; on the first page only), then **finished**
   runs from InvokeDB, newest first, a page at a time (`runs_feed`, cached; `?cursor=`), stored
   by the hourly collect (the page says so). `drop_finished` hides a live run already stored.
   Titles and ticket pages come from the boards' copy (`run_ticket`, `find_ticket`'s rule).
@@ -387,7 +387,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   run-name decides (#250, `run_target`): exactly `Revise PR #<n>`, `Revise branch <branch>`,
   the same two for `Repair`, or `Resolve PR #<n>` (Resolve with no PR may work on any). A
   caller sets it with `run-name:` (this repo's don't yet, #259); without it those runs are tied
-  to no PR. The "Running now" strip above the table lists every such run (hidden when none), then (#216) each repo's CI and
+  to no PR. The copy keeps security-fix and deps-update runs too (#252, `UNSTAGED_AGENTS`),
+  which put no row in a stage. The "Running now" strip above the table lists every such run (hidden when none), then (#216) each repo's CI and
   deploy runs in progress or queued on its default branch (`is_branch_run`, the one place for
   the filter: not the pipeline's own workflows, `PIPELINE_WORKFLOWS`, schedules, GitHub's
   dynamic CodeQL, CodeQL or Dependabot; the default branch read from `/repos/<repo>`), each
