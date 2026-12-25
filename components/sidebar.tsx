@@ -45,6 +45,10 @@ export function Shell({ nav, account, children }: { nav: ReactNode; account: Rea
     // The phone menu closes on Esc (focus back on its button) and on a tap outside it
     useEffect(() => {
         if (!menu) return;
+        // The menu comes before its button in the page, so Tab from the button would skip it:
+        // opening it moves focus to its first section, and Tab past the last one reaches the
+        // header again
+        aside.current?.querySelector<HTMLElement>('a.side-link')?.focus();
         const outside = (e: PointerEvent) => {
             const t = e.target as Node;
             if (aside.current?.contains(t) || menuButton.current?.contains(t)) return;
