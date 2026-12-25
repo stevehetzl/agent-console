@@ -181,6 +181,28 @@ test('run_refusal: this PR or issue, or a Revise, Repair or Resolve run tied to 
     assert.equal(run_refusal([{ agent: 'implement', pr: null, issue: null }], at), null);
 });
 
+test('request_state: a named run rules it out only when it’s on this PR (#250)', () => {
+    const base = { pr: pull(), repo: REPO, issue: 39, comments: [], workflow: { state: 'active' } };
+    const state = (agent, display_title) =>
+        request_state({
+            ...base,
+            runs: [{ id: 1, path: `.github/workflows/${agent}.yml`, head_branch: 'main', display_title, status: 'queued' }]
+        });
+    const elsewhere = [
+        ['revise', 'Revise PR #12'],
+        ['revise', 'Revise branch 12-other'],
+        ['repair', 'Repair branch main'],
+        ['repair', 'Repair branch deps/monthly'],
+        ['resolve', 'Resolve PR #12']
+    ];
+    for (const [agent, title] of elsewhere) assert.equal(state(agent, title).offer, true, title);
+    for (const title of ['Revise PR #40', 'Revise branch 39-a-change']) {
+        assert.match(state('revise', title).reason, /in progress on this PR/, title);
+    }
+    assert.match(state('revise', 'Revise').reason, /doesn’t say for which PR/);
+    assert.match(state('resolve', 'Resolve conflicts').reason, /doesn’t say for which PR/);
+});
+
 test('send_request: labels first, then the comment, then Revise on the default branch', async () => {
     const gh = github();
     assert.deepEqual(await send(gh), {

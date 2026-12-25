@@ -170,7 +170,8 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   then with the owner's token: removes `review-ok` and adds `review-changes` (first, so
   auto-merge can't merge), posts the text as a comment, dispatches the repo's `revise.yml`
   (agent-pipeline needs no change). Not offered, with the reason, while an agent runs on the PR
-  (or a Revise, Repair or Resolve run GitHub ties to no PR), on `agent-stuck` or after both
+  (or a Revise, Repair or Resolve run tied to no PR or branch: a dispatched or `workflow_run`
+  one is tied only by its run-name, such as `Revise PR #12`), on `agent-stuck` or after both
   revise rounds. A failure says what was and wasn't done; a retry doesn't repeat the comment.
   No InvokeDB write.
 - **Telegram notices** (#213, `lib/notify.mjs`): after each refresh the pinger compares the

@@ -165,6 +165,60 @@ test('run_target: the PR by its list or head branch, the issue by branch or impl
     });
 });
 
+test('run_target: a Revise, Repair or Resolve run-name names the PR or branch (#250)', () => {
+    const prs = [
+        { number: 60, head: '50-pipeline-stage' },
+        { number: 61, head: 'deps/monthly' }
+    ];
+    const on = (agent, display_title, more = {}) =>
+        run_target({ path: `.github/workflows/${agent}.yml`, head_branch: 'main', display_title, ...more }, prs);
+    // dispatched: the PR's number, and its issue from its branch
+    for (const [agent, name] of [['revise', 'Revise'], ['repair', 'Repair'], ['resolve', 'Resolve']]) {
+        assert.deepEqual(on(agent, `${name} PR #60`), { pr: 60, issue: 50, named: true });
+    }
+    assert.deepEqual(on('revise', 'Revise PR #61'), { pr: 61, issue: null, named: true });
+    // a PR that isn't among the open ones keeps its number
+    assert.deepEqual(on('revise', 'Revise PR #7'), { pr: 7, issue: null, named: true });
+    // workflow_run: the branch
+    assert.deepEqual(on('revise', 'Revise branch 50-pipeline-stage'), { pr: 60, issue: 50, named: true });
+    assert.deepEqual(on('repair', 'Repair branch deps/monthly'), { pr: 61, issue: null, named: true });
+    // a branch that's no open PR's still says what the run is on
+    assert.deepEqual(on('revise', 'Revise branch 9-gone'), { pr: null, issue: 9, named: true });
+    assert.deepEqual(on('repair', 'Repair branch main'), { pr: null, issue: null, named: true });
+    // the run-name decides over GitHub's own list and head branch
+    assert.deepEqual(
+        on('revise', 'Revise PR #61', { head_branch: '50-pipeline-stage', pull_requests: [{ number: 60 }] }),
+        { pr: 61, issue: null, named: true }
+    );
+    // anything else names nothing
+    for (const [agent, title] of [
+        ['revise', 'Revise'],
+        ['revise', 'Revise PR #'],
+        ['revise', 'Revise PR #60 again'],
+        ['revise', 'Revise branch '],
+        ['revise', 'Fix the Revise PR #60 title'],
+        ['revise', 'Repair PR #60'],
+        ['repair', 'Repair run 12345'],
+        ['resolve', 'Resolve conflicts'],
+        ['resolve', 'Resolve branch main']
+    ]) {
+        assert.deepEqual(on(agent, title), { pr: null, issue: null }, title);
+    }
+    // only for these agents
+    assert.deepEqual(on('review', 'Revise PR #60'), { pr: null, issue: null });
+});
+
+test('a named Revise run ties to its PR’s rows (#250)', () => {
+    const runs = active_agent_runs(
+        'o/r',
+        [{ id: 1, path: '.github/workflows/revise.yml', head_branch: 'main', display_title: 'Revise PR #12' }],
+        [{ number: 12, head: '9-x' }]
+    );
+    assert.equal(runs_for({ kind: 'issue', repo: 'o/r', number: 9 }, runs).length, 1);
+    assert.equal(runs_for({ kind: 'pr', repo: 'o/r', number: 12 }, runs).length, 1);
+    assert.equal(runs_for({ kind: 'pr', repo: 'o/r', number: 13 }, runs).length, 0);
+});
+
 test('active_agent_runs keeps the stage agents once each, newest first', () => {
     const runs = [
         { id: 1, path: '.github/workflows/ci.yml', status: 'in_progress', head_branch: 'a' },
