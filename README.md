@@ -21,7 +21,7 @@ a working showcase of the product it measures. (Called agent-evals until 2026-11
 
 ## Screenshots
 
-The sections (Evals, Work, About, and Chat and Admin for the owner) are in a **left sidebar** that stays
+The sections (Evals, Work, About, and Chat, Library and Admin for the owner) are in a **left sidebar** that stays
 put while the page scrolls; its button at the foot collapses it to icons, and this browser
 remembers that. On a phone a menu button at the top opens the same sections. Sign in, the
 account menu and the Agent button sit at the top right of the page.
@@ -88,6 +88,17 @@ link to an issue or PR in the conversation links to its ticket page when it has 
 board, or it's the linked PR of an issue there; on the Chat page, in a new browser tab so a
 reply isn't cut off), else to GitHub.
 
+### Library: the plans and handoffs
+
+For the signed-in owner, **Library** (`/library`, in the sidebar) reads the Markdown of the
+private `stevehetzl/workspace` repo, read-only. On the left, its files as a folder tree: folders
+collapse and say how many documents they hold, each document says how long ago it changed, and
+a box filters by name (on a phone the tree opens from a button). On the right, the chosen
+document, rendered, with its path, when it last changed and a link to it on GitHub.
+`/library?doc=<path>` opens one, so it can be bookmarked; relative links between documents open
+there too. **Chat about this** opens Chat on a new conversation with `workspace/<path>` in the
+box, not sent. Anyone else gets a card: nothing is read from GitHub and no name shows.
+
 ## How it works
 
 ```
@@ -124,6 +135,7 @@ Agent panel (browser) ──► bridge on the Mac mini (Tailscale only) ──�
 | **LLM as a judge** | Three versioned rubrics, pass rates, pass rates by week, failures with reasoning |
 | **Agent panel** | Plans work with Claude, CLI-style, with saved conversations; files the drafted issues across repos in one click, optionally handed to the agents |
 | **Chat** | The Agent panel's chat full size, for the owner: past conversations on the left, the open ones as tabs, each with its own link; `#` picks a ticket, mentioned tickets link to their pages, and a ticket page starts a chat about it |
+| **Library** | For the owner: the private workspace repo's plans and handoffs, as a folder tree and rendered documents |
 | **Admin** | Whether the pinger, bridge, boards copy, collect and judges are alive |
 | **In the terminal** | `npm run status`: the Work view for a CLI session |
 | **Deploy checks** | A Playwright test after every Vercel deploy; a failed deploy or test reported with its build log |
@@ -248,7 +260,7 @@ log), and `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (the report).
 | --- | --- |
 | `INVOKEDB_API_KEY`, `INVOKEDB_BASE` | A **read-only** InvokeDB key: the app only reads |
 | `INVOKEDB_BOARDS_KEY` | Read-write on the boards copy's tables only (`board_items`, `board_sync`, `live_pipeline`) |
-| `GITHUB_READ_TOKEN` | A classic token with `repo` and `read:project`, to refresh the copy |
+| `GITHUB_READ_TOKEN` | A classic token with `repo` and `read:project`, to refresh the copy and to read the private workspace repo for the Library |
 | `BOARDS_REFRESH_SECRET` | 32+ random characters, the pinger's bearer secret |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUTH_SECRET`, `OWNER_LOGIN` | Sign in with GitHub, owner only (below) |
 | `NEXT_PUBLIC_BRIDGE_URL` | The bridge's Tailscale address, for the Agent panel and Chat |
@@ -257,7 +269,7 @@ Keys and tokens stay on the server; nothing secret is `NEXT_PUBLIC_*`.
 
 **Signing in:** the app is public and read-only. Only `OWNER_LOGIN` can sign in (GitHub OAuth;
 an encrypted, httpOnly session cookie for 7 days), which turns on the Agent panel and Chat, the `agent`
-toggle on Work (it labels issues with the owner's token) and Admin.
+toggle on Work (it labels issues with the owner's token), the Library and Admin.
 Set up a GitHub OAuth App with the callback `https://console.stevehetzel.com/auth/callback`
 (and a second one with `http://localhost:3000/auth/callback` for local use), and put the four
 sign-in vars in Vercel's Production environment.

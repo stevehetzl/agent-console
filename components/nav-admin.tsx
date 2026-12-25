@@ -4,9 +4,10 @@ import { OwnerLinks } from '@/components/nav';
 import { session, sign_in_config } from '@/lib/session';
 
 /**
- * The nav's owner slot (#112, #225): the Chat and Admin links for the signed-in owner, nothing
- * for anyone else or when sign-in isn't set up. Only links go to the client, never the session.
- * /chat and /admin check `session()` themselves; this only hides the links.
+ * The nav's owner slot (#112, #225, #228): the Chat, Library and Admin links for the signed-in
+ * owner, nothing for anyone else or when sign-in isn't set up. Only links go to the client,
+ * never the session. /chat, /library and /admin check `session()` themselves; this only hides
+ * the links.
  */
 export function NavAdmin() {
     return (
