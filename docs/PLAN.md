@@ -184,7 +184,7 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   the box). Relative links between documents stay in the Library. The repo is private and the
   console public: the page checks `session()` before any read, reads GitHub only on the server
   with `GITHUB_READ_TOKEN`, keeps nothing (no shared cache, InvokeDB or log), and opens only
-  `.md` files of the repo's own tree (anything else is the 404 page).
+  `.md` files of the repo's own tree (anything else gets a 404 card).
 - **Admin** (`/admin`, #79, owner only, from the account menu): the health of the pinger, the
   boards copy, the bridge, the hourly collect and the judges (rules in
   `lib/admin-health.mjs`). Read-only to start.

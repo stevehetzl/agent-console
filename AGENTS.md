@@ -461,15 +461,16 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   error names only GitHub's status); tests, docs and PRs use made-up documents, never its text
   or names. Only a `.md` file of the repo's own tree opens (`is_doc_path`, then `find_doc` in
   `docs_of_tree`, which leaves out symlinks and submodules; the text is read by the tree's blob
-  sha): any other path is the 404 page (`not-found.tsx`; like a ticket's page the status is
-  200, the response already streaming). The **layout** holds the tree
+  sha): any other path gets a 404 card (the page returns it, not `notFound()`, whose boundary
+  would stay up over the next `?doc=`; the status is 200, the response already streaming). The **layout** holds the tree
   (`components/library-tree.tsx`: `folder_tree`, `filter_tree`, folders with their document
   count, top-level ones and the open document's open, a button at phone width), so choosing a
   document re-renders only the page. Times: one GraphQL request for every document
   (`times_query`, the paths as variables, `MAX_TIMED` at most; failed or slow, the tree shows
   none); the open document's own is one `commits?path=` call. The page renders it with
   `Markdown`'s `resolve` prop (`resolve_doc_link`: a relative link to another document opens in
-  the Library; other relative links stay text; headings keep their levels), its path, last
+  the Library; other relative links stay text; headings keep their levels; hand-wrapped lines
+  are joined, breaking only after two trailing spaces or a backslash), its path, last
   change, a GitHub link and **Chat about this** (`chat_doc_href`, `/chat?doc=<path>`; with a
   bridge address): the Chat page opens a new tab (`doc_tab`) with `workspace/<path>` in the box,
   not sent. In the sidebar for the owner.

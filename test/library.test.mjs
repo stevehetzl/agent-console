@@ -157,6 +157,36 @@ test('parse_markdown with a resolver: relative links become local ones, others a
     assert.deepEqual(links, [['https://example.com', false]]);
 });
 
+test('parse_markdown with a resolver: a wrapped document’s lines are joined, hard breaks kept', () => {
+    const resolve = href => (href === 'b.md' ? '/library?doc=b.md' : null);
+    const text = value => ({ type: 'text', text: value });
+    const paragraph = (...children) => ({ type: 'paragraph', children });
+    const br = { type: 'br' };
+    const doc = value => parse_markdown(value, resolve);
+
+    assert.deepEqual(doc('A sentence wrapped\n   over **two\nlines**.'), [
+        paragraph(text('A sentence wrapped over '), { type: 'strong', children: [text('two lines')] }, text('.'))
+    ]);
+    assert.deepEqual(doc('See [the other\nplan](b.md)')[0].children[1], {
+        type: 'link',
+        href: '/library?doc=b.md',
+        children: [text('the other plan')],
+        local: true
+    });
+    // List items, indented or lazily continued, and quotes
+    assert.deepEqual(doc('- one\n  more\n- two\nmore')[0].items, [
+        [paragraph(text('one more'))],
+        [paragraph(text('two more'))]
+    ]);
+    assert.deepEqual(doc('> quoted\n> more'), [{ type: 'quote', children: [paragraph(text('quoted more'))] }]);
+    // Two trailing spaces or a backslash break the line; an escaped backslash doesn't
+    assert.deepEqual(doc('one  \ntwo\\\nthree'), [paragraph(text('one'), br, text('two'), br, text('three'))]);
+    assert.deepEqual(doc('- item\nlazy  \nnext')[0].items, [[paragraph(text('item lazy'), br, text('next'))]]);
+    assert.deepEqual(doc('one\\\\\ntwo'), [paragraph(text('one\\ two'))]);
+    // A chat message keeps every line break
+    assert.deepEqual(parse_markdown('first\nsecond'), [paragraph(text('first'), br, text('second'))]);
+});
+
 test('times_query: one request, the paths as variables', () => {
     const paths = ['a.md', 'b/"quoted".md'];
     const { query, variables } = times_query(paths);

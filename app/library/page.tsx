@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { Markdown } from '@/components/markdown';
@@ -35,8 +34,8 @@ async function Document({ searchParams }: Pick<Props, 'searchParams'>) {
     }
     const { doc } = await searchParams;
     if (doc === undefined) return <div className="card empty">Choose a document to read it here.</div>;
-    // Not a document's path at all (`..`, not `.md`, given twice): a 404 without asking GitHub
-    if (!is_doc_path(doc)) notFound();
+    // Not a document's path at all (`..`, not `.md`, given twice): no document, without asking GitHub
+    if (!is_doc_path(doc)) return <NoDocument />;
     if (!can_read_library()) {
         return <div className="card empty">GITHUB_READ_TOKEN isn’t set, so there are no documents here.</div>;
     }
@@ -48,7 +47,7 @@ async function Document({ searchParams }: Pick<Props, 'searchParams'>) {
     }
     // Only a file of the repo's own tree is ever read
     const found = find_doc(tree.docs, doc);
-    if (!found) notFound();
+    if (!found) return <NoDocument />;
     const [text, changed] = await Promise.all([
         library_text(found.sha).catch(() => null),
         library_changed(found.path)
@@ -78,6 +77,19 @@ async function Document({ searchParams }: Pick<Props, 'searchParams'>) {
             </header>
             <Markdown text={text} resolve={resolve} />
         </article>
+    );
+}
+
+/**
+ * A path that isn't one of the repo's documents. Returned, not `notFound()`: Next's not-found
+ * boundary resets only when the pathname changes, and every document's is `/library`, so its
+ * card would stay up over the next one chosen.
+ */
+function NoDocument() {
+    return (
+        <div className="card empty">
+            404: there is no such document. <Link href="/library">Back to the Library</Link>.
+        </div>
     );
 }
 

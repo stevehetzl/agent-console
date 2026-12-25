@@ -8,7 +8,7 @@
 // leaving would cut a streaming reply off), in a new one.
 //
 // In the Library (#228) `resolve` turns a document's relative links into the Library's own (same
-// tab), and headings keep their levels, under the page's h1.
+// tab), headings keep their levels, under the page's h1, and hand-wrapped lines are joined.
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { link_tickets } from '@/lib/agent-chat.mjs';
