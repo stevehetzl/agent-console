@@ -7,7 +7,7 @@
 // refresh (router.refresh()) and Done's pager links (client navigations) keep it. A search
 // (#234) shows its matches open without touching any of that.
 import { useEffect, useState, type ReactNode } from 'react';
-import { GROUPS_KEY, group_open, parse_groups, save_group } from '@/lib/work-groups.mjs';
+import { follow_search, GROUPS_KEY, group_open, parse_groups, save_group } from '@/lib/work-groups.mjs';
 
 // Browser storage can be missing or refuse (private windows): every group then stays at its default
 function load(): string | null {
@@ -41,9 +41,12 @@ export function WorkGroup({
     children: ReactNode;
 }) {
     const [open, setOpen] = useState(default_open);
-    // The search during which the owner closed it; the next search opens it again
-    const [shut_for, set_shut_for] = useState('');
-    const shown = search ? shut_for !== search : open;
+    // Closed by the owner during this search; a change of the search forgets it
+    const [shut, set_shut] = useState({ search, closed: false });
+    // Adjusted while rendering (React's "information from previous renders" pattern)
+    const current = follow_search(shut, search);
+    if (current !== shut) set_shut(current);
+    const shown = search ? !current.closed : open;
     // The default it mounted with: a later navigation (Newer back to Done's first page) doesn't
     // close it
     const [fallback] = useState(default_open);
@@ -67,7 +70,7 @@ export function WorkGroup({
                 const now = e.currentTarget.open;
                 if (now === shown) return;
                 if (search) {
-                    set_shut_for(now ? '' : search);
+                    set_shut({ search, closed: !now });
                     return;
                 }
                 setOpen(now);

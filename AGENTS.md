@@ -242,7 +242,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   history entries), tells its own searches from a link's or Back's (`follow_url`), and its board
   links carry what's typed. `/` focuses the box unless a text field has focus (`is_text_field`);
   Esc clears it. While searching, a group with matches is open and one without is `hidden`;
-  nothing about them is saved (`components/work-group.tsx`).
+  one the owner closes stays closed only until the search changes (`follow_search` in
+  `lib/work-groups.mjs`), and nothing about them is saved (`components/work-group.tsx`).
 - **Telegram when the agents finish or get stuck** (#213, `lib/notify.mjs`, pure and tested,
   the one place for the rules): after each call the Mac mini's pinger (`console-pinger`) reads
   the boards copy (`board_items`, with `live_pipeline` for where a held PR stands) with

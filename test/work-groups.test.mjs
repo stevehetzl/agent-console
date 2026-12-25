@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_OPEN, GROUP_KEYS, default_open, group_open, parse_groups, save_group } from '../lib/work-groups.mjs';
+import {
+    DEFAULT_OPEN,
+    GROUP_KEYS,
+    default_open,
+    follow_search,
+    group_open,
+    parse_groups,
+    save_group
+} from '../lib/work-groups.mjs';
+
+test('follow_search: a group closed during a search opens again once the search changes', () => {
+    const closed = { search: 'login', closed: true };
+    assert.equal(follow_search(closed, 'login'), closed);
+    // Cleared, then the same words again
+    const cleared = follow_search(closed, '');
+    assert.deepEqual(cleared, { search: '', closed: false });
+    assert.deepEqual(follow_search(cleared, 'login'), { search: 'login', closed: false });
+    // Edited, then edited back
+    const edited = follow_search(closed, 'logins');
+    assert.deepEqual(edited, { search: 'logins', closed: false });
+    assert.deepEqual(follow_search(edited, 'login'), { search: 'login', closed: false });
+});
 
 test('parse_groups: nothing saved or anything malformed gives every group its default', () => {
     for (const raw of [null, undefined, '', 'not json', '[]', '[false]', 'null', '3', '"x"', 'true']) {
