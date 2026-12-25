@@ -1,6 +1,7 @@
 'use client';
 
-// The projects a chat's `#` menu offers tickets from (#243), in the Chat panel and on Chat alike:
+// The projects a chat's `#` menu offers tickets from (#243) and its `@` menu files from (#229),
+// in the Chat panel and on Chat alike:
 // a small button above the conversation, "+ Add projects" or the chosen names (their count when
 // they don't fit), opening a list of checkboxes over the conversation. The choice and whether the
 // list is open are the chat's (components/agent-chat.tsx: the `#` menu opens it too); the rules
@@ -103,7 +104,8 @@ export function ChatProjects({
                         All projects
                     </label>
                     <p className="agent-projects-hint">
-                        None picked: # suggests no tickets. Pick projects to search their tickets with #.
+                        None picked: # suggests no tickets and @ only your notes. Pick projects to search their
+                        tickets with # and their files with @.
                     </p>
                 </div>
             )}

@@ -371,7 +371,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   only for `BRIDGE_OWNER`. Claude gets read-only tools over the bridge's own clones of the
   repos' `main` (#103: `~/.console-bridge/repos`, reset every minute, never `~/dev`; with the
   owner's notes, `stevehetzl/workspace`, read but never drafted into) (no
-  writes, no secret files), works out the repo from the request, and returns draft issues
+  writes, no secret files; it also lists file names for the chat's `@`, #229), works out the repo
+  from the request, and returns draft issues
   naming their repo; the console files them (#45). **Conversations** (#80) are kept by the
   bridge, one JSON file each in `~/.console-bridge/conversations` (`BRIDGE_CONVERSATIONS`),
   beside the Claude session they resume (owner's ask: there or InvokeDB; there, since a
@@ -471,6 +472,27 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `/chat?ticket=owner%2Fname%23123`; the Chat page opens a new tab (`ticket_tab`) with the
   reference in its box (`draft`, not sent) and its repo chosen (`working`), and the URL drops
   the parameter. The hint by the box says `#` tickets.
+- **Files, the ticked projects and a ticket's chats** (#229; the bridge's rules in
+  `bridge/lib.mjs`, its listing `bridge/files.mjs`, the console's in `lib/agent-chat.mjs` and
+  `lib/chat-tabs.mjs`, tested in `test/chat-files.test.mjs`). **`@` picker**, in the panel and
+  on Chat, behaving like `#` (`at_query`: an `@` starting a word, so never an email address;
+  the same keys and `insert_ticket`): the browser asks the bridge as the owner types
+  (`GET /files?q=&repo=`, `files_url`, `file_menu`; an earlier answer shows cut down until the
+  next arrives). It covers the chosen projects the bridge holds (`held_by_bridge` over
+  `/health`'s `repos`) and always the notes in `workspace`, first among equal matches and each
+  with its first heading; with no project chosen only the notes, then a line that opens the
+  dropdown. A pick puts `name/path` in the box (`file_ref`), which the planner prompt says is
+  relative to that repo's checkout. **The bridge lists names only** (`git ls-files`; no
+  symlinks or submodules; nothing Claude may not read: `SECRET_NAMES` / `SECRET_DIRS` make both
+  `DENIED` and `is_secret_path`, so change them there), refuses a repo it doesn't hold, and `q`
+  never reaches a shell or a path. **Ticked projects**: every `POST /plan` sends `repos` (those
+  the bridge holds); `working_note` adds them to that turn's system prompt as context, never a
+  limit, and nothing with none ticked. **Chats**: the bridge keeps the `owner/name#n`
+  references in the owner's messages on each conversation (`mentioned_tickets`, its repos only,
+  older conversations read the same way) and returns them from `GET /conversations`; a ticket's
+  page shows the signed-in owner a **Chats** section (`components/ticket-chats.tsx`,
+  `ticket_chats`: newest first, each opening `/chat?c=<id>`, a one-line note when the bridge
+  can't be reached), read by the browser, never this app's server.
 - **Library** (#228, `app/library/`, its rules `lib/library.mjs`, pure and tested in
   `test/library.test.mjs`; the reads `lib/library-read.ts`, `server-only`): the Markdown of the
   owner's **private** `stevehetzl/workspace` (`LIBRARY_REPO`) at `/library`, for the owner,

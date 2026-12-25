@@ -93,6 +93,15 @@ link to an issue or PR in the conversation links to its ticket page when it has 
 board, or it's the linked PR of an issue there; on the Chat page, in a new browser tab so a
 reply isn't cut off), else to GitHub.
 
+To point Claude at a file, type **`@`**: a menu lists the files of the chosen projects and,
+always, the owner's notes in `workspace` (first, each with its title), asked of the bridge as
+you type. Picking one puts `name/path` (e.g. `invoke-db/AGENTS.md`) in the box. With no project
+chosen it offers only the notes, and a line that opens the dropdown. Secret files are never
+listed. The chosen projects also go with each message, so "what's left to do?" means them; a
+project named in the message wins, and Claude can still read every repo. A ticket's page lists
+the **Chats** that mention it (for the owner, read by the browser from the bridge), each opening
+in Chat.
+
 ### Library: the plans and handoffs
 
 For the signed-in owner, **Library** (`/library`, in the sidebar) reads the Markdown of the
@@ -139,7 +148,7 @@ Chat panel (browser)  ──► bridge on the Mac mini (Tailscale only) ──�
 | **Escaped defects** | Merged agent PRs that needed fixing within 7 days, with the evidence |
 | **LLM as a judge** | Three versioned rubrics, pass rates, pass rates by week, failures with reasoning |
 | **Chat panel** | Plans work with Claude, CLI-style, with saved conversations; files the drafted issues across repos in one click, optionally handed to the agents |
-| **Chat** | The Chat panel's chat full size, for the owner: the open conversations as tabs, each with its own link, past ones under a history button; `#` picks a ticket from the chosen projects, mentioned tickets link to their pages, and a ticket page starts a chat about it |
+| **Chat** | The Chat panel's chat full size, for the owner: the open conversations as tabs, each with its own link, past ones under a history button; `#` picks a ticket and `@` a file from the chosen projects, mentioned tickets link to their pages, and a ticket page starts a chat about it and lists the chats that mention it |
 | **Library** | For the owner: the private workspace repo's plans and handoffs, as a folder tree and rendered documents |
 | **Admin** | Whether the pinger, bridge, boards copy, collect and judges are alive |
 | **In the terminal** | `npm run status`: the Work view for a CLI session |

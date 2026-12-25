@@ -42,6 +42,17 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   sign-in (#45). Claude never writes to GitHub.
 - One plan at a time (a second gets 429), 5 minutes at most per turn, prompts up to 8,000
   characters. Closing the browser stops the run.
+- **File names for `@` (#229):** `GET /files` lists the tracked files of its clones
+  (`git ls-files`; `bridge/files.mjs`), by name. Paths only, never contents, with one exception:
+  a Markdown file in `workspace` also gets its `title`, the text of its first heading. Symlinks
+  and submodules are left out, and so is everything Claude may not read: `.env*`, `*.pem`,
+  `*.key` and anything under `config/`, `secrets/` or `.git/`, from the same list that makes
+  `DENIED` (`bridge/lib.mjs`). The search text is only compared with the names: it never reaches
+  a shell or becomes a path.
+- **The ticked projects (#229):** a turn may name the projects ticked in the chat (`repos`).
+  The bridge adds them to that turn's system prompt, as what the owner means when a message
+  names no project. It's context, not a limit: Claude's tools and permissions don't change.
+  With none, the command is as before.
 - **Screenshots (#99):** a message may carry up to 4 images (PNG, JPEG, GIF or WebP, 5 MB
   each decoded, Claude's per-image limit), so a request body may be up to 28 MB
   (`MAX_BODY`: 4 × 5 MB as base64 plus the prompt). A turn with images runs `claude` with
@@ -63,16 +74,24 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
 ## API
 
 - `GET /health` → `{ ok, busy, repos }`
-- `GET /conversations` → `{ conversations: [{ id, title, created_at, updated_at, messages }] }`,
-  the newest activity first (200 at most).
+- `GET /conversations` → `{ conversations: [{ id, title, created_at, updated_at, messages,
+  tickets }] }`, the newest activity first (200 at most). `tickets` are the `owner/name#123`
+  references in the owner's messages (never Claude's) to the bridge's repos (#229), kept on the
+  conversation and read from its messages, so older ones have them too.
+- `GET /files?q=<text>&repo=<owner/name>` → `{ files: [{ repo, path, title? }] }` (#229): at most
+  50 tracked files matching `q` (any case, against `name/path`), best matches first. `repo` can
+  be repeated: those repos are searched, plus `workspace`; without it only `workspace` is. A repo
+  the bridge doesn't hold is a 400. With an empty `q`, the handoffs and plans in `workspace`
+  come first.
 - `GET /conversations/<id>` → the whole conversation: `{ id, title, created_at, updated_at,
   session_id, turns: [{ role: 'you', text, images?, at } | { role: 'claude', text, tools, drafts,
   error, cost_usd, at }] }` (`images`: how many screenshots the message had); 404 when there's
   none.
 - `POST /plan` with `{ "prompt": "...", "images"?: [{ "media_type": "image/png", "data":
-  "<base64, no data: prefix>" }], "conversation_id"?: "<uuid>", "session_id"?: "<uuid>" }`
-  (a `repo` is ignored; `prompt` may be empty when there are images; a bad image, more than 4,
-  or one over 5 MB is a 400): a `conversation_id` continues that conversation, resuming its session
+  "<base64, no data: prefix>" }], "repos"?: ["owner/name"], "conversation_id"?: "<uuid>",
+  "session_id"?: "<uuid>" }` (`repos`: the ticked projects, #229; one the bridge doesn't hold is
+  a 400; a `repo` is ignored; `prompt` may be empty when there are images; a bad image, more than
+  4, or one over 5 MB is a 400): a `conversation_id` continues that conversation, resuming its session
   (404 when there's none); without one a new conversation starts (resuming `session_id` when
   given) → server-sent events: `conversation` (`id`, `title`: first, the conversation to send
   next turn), `session` (Claude's session id), `text` (`delta`), `tool` (`name`,

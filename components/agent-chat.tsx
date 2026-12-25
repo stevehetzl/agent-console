@@ -33,6 +33,12 @@
 // puts `owner/name#123` in the box. A ticket a message mentions links to its page on Work
 // (components/markdown.tsx). The rules are lib/agent-chat.mjs's.
 //
+// Files (#229): `@` at the start of a word lists files the bridge finds (GET /files, asked as the
+// owner types, straight from the browser) in the chosen projects and the owner's notes, the notes
+// with their titles; with no project chosen only the notes, and a line leading to the dropdown. A
+// pick puts `name/path` in the box. The chosen projects also go with every message (`repos`), so
+// Claude knows which ones the owner means. Only those the bridge holds (GET /health) are sent.
+//
 // Screenshots (#99): images pasted or dropped on the box are attached to the message (at most
 // 4, 5 MB each, checked by check_images) and sent to the bridge as base64 with it; the turn
 // shows them during the session, and a stored conversation only says how many there were.
@@ -40,12 +46,17 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { KeyboardEvent } from 'react';
 import {
     apply_event,
+    at_query,
     check_images,
     composer_height,
     conversation_turns,
     conversation_when,
     data_url_image,
+    file_menu,
+    file_ref,
+    files_url,
     hash_query,
+    held_by_bridge,
     history_entries,
     history_step,
     image_src,
@@ -54,6 +65,7 @@ import {
     menu_key,
     menu_scroll,
     parse_conversation_list,
+    parse_files,
     parse_slash,
     parse_working,
     remember,
@@ -106,6 +118,22 @@ interface Queued {
     text: string;
     images: Image[];
 }
+
+interface ChatFile {
+    repo: string;
+    path: string;
+    title?: string;
+}
+
+/** The bridge's answer to one file search (its address), or why there's none. */
+interface FileResult {
+    url: string;
+    files: ChatFile[];
+    error: string;
+}
+
+/** How long typing pauses before the bridge is asked for files. */
+const FILES_WAIT_MS = 100;
 
 /** A pasted or dropped file as the image the bridge takes, or null if it can't be read. */
 function read_image(file: File): Promise<Image | null> {
@@ -263,7 +291,7 @@ export function AgentChat({
     const [why, setWhy] = useState('');
     const [attempt, setAttempt] = useState(0);
     const [prompt, setPrompt] = useState(draft);
-    // Where the caret is in the box, for the `#` menu (#226), and where to put it after a pick
+    // Where the caret is in the box, for the `#` and `@` menus, and where to put it after a pick
     const [caret, setCaret] = useState(draft.length);
     const placeCaret = useRef<number | null>(draft ? draft.length : null);
     // The repos on Work (null until read), the references with a ticket page, the projects chosen
@@ -279,12 +307,17 @@ export function AgentChat({
     };
     const [tickets, setTickets] = useState<ChatTicket[] | null>(null);
     const [ticketsError, setTicketsError] = useState('');
-    // The projects' dropdown (#243), and whether the `#` menu opened it (Esc goes back to the box)
+    // The repos the bridge holds (#229), and its latest answer for the `@` menu
+    const [held, setHeld] = useState<string[]>([]);
+    const heldRef = useRef<string[]>([]);
+    const [fileResult, setFileResult] = useState<FileResult | null>(null);
+    // The projects' dropdown (#243), and whether a `#` or `@` menu opened it (Esc goes back to
+    // the box)
     const [projectsOpen, setProjectsOpen] = useState(false);
-    const fromHash = useRef(false);
+    const fromMenu = useRef(false);
     const projectsButton = useRef<HTMLButtonElement | null>(null);
-    // The `#` whose menu Esc closed (its place in the box)
-    const [dismissed, setDismissed] = useState<number | null>(null);
+    // The `#` or `@` whose menu Esc closed (the sign and its place in the box, "#3")
+    const [dismissed, setDismissed] = useState<string | null>(null);
     const [turns, setTurns] = useState<Turn[]>([]);
     // The bridge's id for the open conversation; null until a new one's first turn starts
     const [conversationId, setConversationId] = useState<string | null>(initial);
@@ -330,6 +363,9 @@ export function AgentChat({
                     return setStatus('refused');
                 }
                 const health = r.ok ? await r.json() : null;
+                const repos: unknown[] = Array.isArray(health?.repos) ? health.repos : [];
+                heldRef.current = repos.filter((x): x is string => typeof x === 'string');
+                setHeld(heldRef.current);
                 setStatus(health?.ok ? 'online' : 'offline');
             })
             .catch(() => setStatus('offline'))
@@ -486,6 +522,8 @@ export function AgentChat({
 
     /** POST /plan; a bridge still finishing a stopped turn says busy (429) for a moment. */
     async function post_plan(text: string, images: Image[], signal: AbortSignal): Promise<Response> {
+        // The projects chosen as the message goes (#229), so a change counts from the next one
+        const repos = held_by_bridge(tickedRef.current, heldRef.current);
         for (let tries = 0; ; tries++) {
             const res = await fetch(`${bridge}/plan`, {
                 method: 'POST',
@@ -493,6 +531,7 @@ export function AgentChat({
                 body: JSON.stringify({
                     prompt: text,
                     ...(images.length ? { images } : {}),
+                    ...(repos.length ? { repos } : {}),
                     conversation_id: conversation.current
                 }),
                 signal
@@ -645,18 +684,59 @@ export function AgentChat({
     const menu = slash_menu(prompt);
     // The `#` menu (#226): a `#` starting the word at the caret, unless Esc closed it
     const hash = menu.length ? null : hash_query(prompt, caret);
-    const hashOpen = hash !== null && hash.start !== dismissed;
+    const hashOpen = hash !== null && `#${hash.start}` !== dismissed;
     const found = hashOpen
         ? ticket_menu({ tickets, error: ticketsError, query: hash.query, ticked, repos, repos_error: reposError })
         : null;
     const matches = (found?.tickets ?? []) as ChatTicket[];
-    // "Pick a project first" (#243) is a line to take, as a ticket is
-    const count = menu.length || (found?.pick ? 1 : matches.length);
+    // The `@` menu (#229), the same way: the bridge is asked for what's typed
+    const at = menu.length || hash ? null : at_query(prompt, caret);
+    const atOpen = at !== null && `@${at.start}` !== dismissed;
+    const fileRepos = held_by_bridge(ticked, held) as string[];
+    const fileUrl = atOpen ? files_url(bridge, at.query, fileRepos) : null;
+    const fileMenu = atOpen
+        ? file_menu({
+              files: fileResult?.files ?? null,
+              loading: fileResult?.url !== fileUrl,
+              error: fileResult?.error,
+              query: at.query,
+              ticked,
+              repos: fileRepos,
+              choices: repos
+          })
+        : null;
+    const files = (fileMenu?.files ?? []) as ChatFile[];
+    // "Pick a project first" (#243) is a line to take, as a ticket is; so is the line after the
+    // files that leads to the projects (#229)
+    const count =
+        menu.length || (fileMenu ? files.length + (fileMenu.pick ? 1 : 0) : found?.pick ? 1 : matches.length);
     const picked = Math.min(pick, Math.max(count - 1, 0));
 
+    useEffect(() => {
+        if (!fileUrl) return;
+        const c = new AbortController();
+        const timer = setTimeout(() => {
+            fetch(fileUrl, { signal: c.signal })
+                .then(async r => {
+                    if (r.status === 404) throw new Error('The bridge can’t list files yet: restart it.');
+                    if (!r.ok) throw new Error(`the bridge answered ${r.status}`);
+                    setFileResult({ url: fileUrl, files: parse_files(await r.json()), error: '' });
+                })
+                .catch(err => {
+                    if (c.signal.aborted) return;
+                    const error = err instanceof TypeError ? LOST : err instanceof Error ? err.message : String(err);
+                    setFileResult({ url: fileUrl, files: [], error });
+                });
+        }, FILES_WAIT_MS);
+        return () => {
+            clearTimeout(timer);
+            c.abort();
+        };
+    }, [fileUrl]);
+
     // The repos on Work (#226), the dropdown's choices, and which references have a ticket page;
-    // read again when the `#` menu opens and they couldn't be read
-    const needRepos = hashOpen && repos === null;
+    // read again when a `#` or `@` menu opens and they couldn't be read
+    const needRepos = (hashOpen || atOpen) && repos === null;
     useEffect(() => {
         let live = true;
         void load_repos().then(r => {
@@ -695,17 +775,20 @@ export function AgentChat({
         const menuBox = row?.closest<HTMLElement>('.agent-slash');
         if (!row || !menuBox) return;
         menuBox.scrollTop = menu_scroll(menuBox.scrollTop, menuBox.clientHeight, row.offsetTop, row.offsetHeight);
-    }, [picked, count, hash?.query]);
+    }, [picked, count, hash?.query, at?.query]);
 
-    function pick_ticket(t: ChatTicket) {
-        if (!hash) return;
-        const next = insert_ticket(prompt, hash, ticket_ref(t));
+    /** Puts a picked ticket or file in place of the `#` or `@` word. */
+    function put_in(where: { start: number; end: number } | null, ref: string) {
+        if (!where) return;
+        const next = insert_ticket(prompt, where, ref);
         placeCaret.current = next.caret;
         setPrompt(next.text);
         setCaret(next.caret);
         setPick(0);
         recalled.current = -1;
     }
+    const pick_ticket = (t: ChatTicket) => put_in(hash, ticket_ref(t));
+    const pick_file = (f: ChatFile) => put_in(at, file_ref(f));
 
     function choose(next: string[]) {
         setTicked(next);
@@ -713,21 +796,21 @@ export function AgentChat({
         if (conversation.current) save_working(conversation.current, next);
     }
 
-    function show_projects(open: boolean, byHash = false) {
-        fromHash.current = byHash;
+    function show_projects(open: boolean, byMenu = false) {
+        fromMenu.current = byMenu;
         setProjectsOpen(open);
     }
 
     function escape_projects() {
         setProjectsOpen(false);
-        if (fromHash.current) box.current?.focus();
+        if (fromMenu.current) box.current?.focus();
         else projectsButton.current?.focus();
     }
 
     function on_key(e: KeyboardEvent<HTMLTextAreaElement>) {
         if (e.nativeEvent.isComposing) return;
-        if (menu.length || hashOpen) {
-            // Both menus: ↑ / ↓ pick, Enter or Tab takes it, Esc closes the menu (never the turn)
+        if (menu.length || hashOpen || atOpen) {
+            // Every menu: ↑ / ↓ pick, Enter or Tab takes it, Esc closes the menu (never the turn)
             const k = menu_key(e.key, e.shiftKey, picked, count);
             if (k && 'move' in k) {
                 e.preventDefault();
@@ -736,13 +819,15 @@ export function AgentChat({
             if (k && 'pick' in k) {
                 e.preventDefault();
                 if (menu.length) return command(menu[picked].name);
+                if (atOpen) return picked < files.length ? pick_file(files[picked]) : show_projects(true, true);
                 return found?.pick ? show_projects(true, true) : pick_ticket(matches[picked]);
             }
             if (k && 'close' in k) {
                 e.preventDefault();
                 e.stopPropagation();
                 if (menu.length) setPrompt('');
-                else if (hash) setDismissed(hash.start);
+                else if (hash) setDismissed(`#${hash.start}`);
+                else if (at) setDismissed(`@${at.start}`);
                 return;
             }
         }
@@ -753,8 +838,10 @@ export function AgentChat({
                 recalled.current = step.index;
                 setPrompt(step.text);
                 setCaret(step.text.length);
-                // A recalled message ending in a `#` word opens no menu, so ↑ / ↓ go on
-                setDismissed(hash_query(step.text, step.text.length)?.start ?? null);
+                // A recalled message ending in a `#` or `@` word opens no menu, so ↑ / ↓ go on
+                const tail = hash_query(step.text, step.text.length);
+                const file = at_query(step.text, step.text.length);
+                setDismissed(tail ? `#${tail.start}` : file ? `@${file.start}` : null);
             }
             return;
         }
@@ -900,7 +987,7 @@ export function AgentChat({
             }}
         >
             {((repos?.length ?? 0) > 0 || ticked.length > 0) && (
-                // Which projects' tickets the `#` menu offers (#226, #243)
+                // Which projects' tickets `#` offers (#226, #243) and files `@` does (#229)
                 <ChatProjects
                     repos={repos ?? []}
                     ticked={ticked}
@@ -1092,6 +1179,48 @@ export function AgentChat({
                         )}
                     </div>
                 )}
+                {fileMenu && (
+                    <div className="agent-slash agent-tickets agent-files">
+                        {fileMenu.note && (
+                            <p className="agent-menu-note" role="status">
+                                {fileMenu.note}
+                            </p>
+                        )}
+                        {count > 0 && (
+                            <ul id="agent-file-menu" role="listbox" aria-label="Files">
+                                {files.map((f, j) => (
+                                    <li
+                                        key={`${f.repo}/${f.path}`}
+                                        role="option"
+                                        aria-selected={j === picked}
+                                        className={j === picked ? 'current' : undefined}
+                                        onMouseDown={e => {
+                                            // Keep the box focused
+                                            e.preventDefault();
+                                            pick_file(f);
+                                        }}
+                                    >
+                                        <span className="agent-file-path">{file_ref(f)}</span>
+                                        {f.title && <span className="agent-file-title">{f.title}</span>}
+                                    </li>
+                                ))}
+                                {fileMenu.pick && (
+                                    <li
+                                        role="option"
+                                        aria-selected={picked === files.length}
+                                        className={picked === files.length ? 'current' : undefined}
+                                        onMouseDown={e => {
+                                            e.preventDefault();
+                                            show_projects(true, true);
+                                        }}
+                                    >
+                                        {fileMenu.pick}
+                                    </li>
+                                )}
+                            </ul>
+                        )}
+                    </div>
+                )}
                 <div className="agent-composer">
                     <span className="agent-prompt" aria-hidden="true">
                         ❯
@@ -1104,8 +1233,8 @@ export function AgentChat({
                             setPrompt(e.target.value);
                             setCaret(at);
                             setPick(0);
-                            // A `#` menu Esc closed opens again on the next `#`
-                            if (!hash_query(e.target.value, at)) setDismissed(null);
+                            // A `#` or `@` menu Esc closed opens again on the next one
+                            if (!hash_query(e.target.value, at) && !at_query(e.target.value, at)) setDismissed(null);
                         }}
                         onSelect={e => setCaret(e.currentTarget.selectionStart ?? 0)}
                         onKeyDown={on_key}
@@ -1116,7 +1245,15 @@ export function AgentChat({
                             e.preventDefault();
                             void add_files(files);
                         }}
-                        aria-controls={menu.length ? 'agent-slash-menu' : hashOpen ? 'agent-ticket-menu' : undefined}
+                        aria-controls={
+                            menu.length
+                                ? 'agent-slash-menu'
+                                : hashOpen
+                                  ? 'agent-ticket-menu'
+                                  : atOpen
+                                    ? 'agent-file-menu'
+                                    : undefined
+                        }
                         placeholder={
                             running
                                 ? 'Claude is working; what you send goes next'
@@ -1189,6 +1326,9 @@ export function AgentChat({
                         </span>
                         <span className="agent-key key-tickets">
                             <kbd>#</kbd> tickets
+                        </span>
+                        <span className="agent-key key-files">
+                            <kbd>@</kbd> files
                         </span>
                         {running && (
                             <span className="agent-key key-stop">

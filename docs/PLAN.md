@@ -190,6 +190,12 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   a ticket page (on a board, or a board issue's linked PR) link to it (others to GitHub; code
   untouched). A ticket page's
   "Chat about this" opens Chat on a new conversation with the reference in the box.
+- **Files, ticked projects and a ticket's chats** (#229): `@` lists file names the bridge finds
+  (`GET /files`) in the chosen projects and the owner's notes, and inserts `name/path`. The
+  chosen projects go with each message, and the bridge tells Claude that turn that the owner is
+  working with them (context, not a limit). The bridge reads the tickets the owner's messages
+  mention, and a ticket page lists those conversations for the owner ("Chats"), read by the
+  browser from the bridge.
 - **Library** (`/library`, #228, owner only, read-only; `app/library/`, rules in
   `lib/library.mjs`, reads in `lib/library-read.ts`): the Markdown of the private
   `stevehetzl/workspace` repo. Left, its `.md` files as a folder tree (folders collapse and count

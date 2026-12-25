@@ -8,6 +8,7 @@ import { Markdown } from '@/components/markdown';
 import { Outcome } from '@/components/outcome';
 import { PrChanges } from '@/components/pr-changes';
 import { Term } from '@/components/term';
+import { TicketChats } from '@/components/ticket-chats';
 import { Labels, PrLink, StageBadge, stages, type Badge } from '@/components/work-stage';
 import { label_badges, pr_of } from '@/lib/boards.mjs';
 import { changes_prs } from '@/lib/changes.mjs';
@@ -86,8 +87,10 @@ async function Ticket({ params }: Pick<Props, 'params'>) {
     const pr = pr_of(item);
     const github = item.url || `${repo_url(repo)}/${item.kind === 'pr' ? 'pull' : 'issues'}/${item.number}`;
     const live = runs_for(item, copy.live.runs) as LiveRun[];
-    // "Chat about this" (#226): for the signed-in owner, when there's a bridge to chat with
-    const chat = Boolean(bridge_url(process.env.NEXT_PUBLIC_BRIDGE_URL)) && Boolean(await session());
+    // "Chat about this" (#226) and the ticket's chats (#229): for the signed-in owner, when there's
+    // a bridge to chat with; nobody else is given its address
+    const address = bridge_url(process.env.NEXT_PUBLIC_BRIDGE_URL);
+    const bridge = address && (await session()) ? address : null;
 
     let project: Project | null = null;
     try {
@@ -114,7 +117,7 @@ async function Ticket({ params }: Pick<Props, 'params'>) {
                         </span>
                     )}
                     <a href={github}>Open on GitHub</a>
-                    {chat && (
+                    {bridge && (
                         <Link href={chat_about_href(repo, Number(item.number))} className="ticket-chat">
                             Chat about this
                         </Link>
@@ -141,6 +144,8 @@ async function Ticket({ params }: Pick<Props, 'params'>) {
                     <Story project={project} item={item} live={live} now={now} />
                 </Suspense>
             )}
+
+            {bridge && <TicketChats bridge={bridge} ticket={`${repo}#${Number(item.number)}`} />}
         </>
     );
 }
