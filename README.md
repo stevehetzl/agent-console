@@ -91,7 +91,7 @@ the failures with their reasoning).
 
 ### The Chat panel: planning work with Claude
 
-<img src="docs/screenshots/agent-panel.png" alt="The Chat panel: a floating chat, &quot;What should get done?&quot;" width="437">
+<img src="docs/screenshots/agent-panel.png" alt="The Chat panel: a floating chat, &quot;What should get done?&quot;" width="420">
 
 For the signed-in owner, the **Chat** button at the top right of every page opens a chat with Claude Code running
 on the owner's Mac mini. Describe a change in any repo; Claude reads the code and the open
