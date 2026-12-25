@@ -230,6 +230,19 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   #144: Done and Backlog (#160) closed, the rest open, and Done open on its later pages so a pager link lands on it). It's read-only
   (owner's call, 2026-11-29) but for the owner's writes, the `agent` toggle (#39), Create (#45)
   and Request changes (#227), below; this app is meant to become the pipeline's console.
+- **Search on Work** (#234, `lib/ticket-search.mjs`, the one place for the matching rule, pure
+  and tested in `test/ticket-search.test.mjs`): `matches_search`: a number (`224`, `#224`) goes
+  by the ticket's number, those starting with it; anything else by the title, which must have
+  every word, in any order and case. The chat's `#` picker uses it too (`ticket_matches`, #226).
+  The search is the URL's `q` (`work_href`, `search_href`); the server filters the stored copy's
+  rows (no GitHub call): `work_groups`' `match` keeps the matches of every group and all of
+  Done's, unpaged (`ticket_count`, `search_note` say how many, or that none do).
+  `components/work-controls.tsx` (the board links and the box) holds the text, so the 15 s
+  refresh keeps it and the focus; it replaces the URL after a 200 ms pause (`router.replace`, no
+  history entries), tells its own searches from a link's or Back's (`follow_url`), and its board
+  links carry what's typed. `/` focuses the box unless a text field has focus (`is_text_field`);
+  Esc clears it. While searching, a group with matches is open and one without is `hidden`;
+  nothing about them is saved (`components/work-group.tsx`).
 - **Telegram when the agents finish or get stuck** (#213, `lib/notify.mjs`, pure and tested,
   the one place for the rules): after each call the Mac mini's pinger (`console-pinger`) reads
   the boards copy (`board_items`, with `live_pipeline` for where a held PR stands) with
@@ -565,7 +578,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `notify.mjs` (#213), `ticket.mjs` (#222), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213), `ticket.mjs` (#222), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a

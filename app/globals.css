@@ -1192,6 +1192,22 @@ button.hint:focus-visible {
 .seg.wrap {
     flex-wrap: wrap;
 }
+/* (#234) The search box beside the boards, on its own line where there's no room */
+.work-search {
+    flex: 1 1 220px;
+    max-width: 320px;
+}
+.work-search input {
+    width: 100%;
+}
+.search-note {
+    margin: -8px 0 12px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+.search-note:empty {
+    margin: 0;
+}
 /* (#36) One table grouped by status, like GitHub's table view. Each heading in its group's
    colour (data-group), after a ▾ (open) or ▸ (closed) marker, with its count. */
 .work-group summary {

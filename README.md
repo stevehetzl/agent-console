@@ -38,6 +38,14 @@ for a person), then In Progress, Todo, Backlog (collapsed until opened) and Done
 (Queued, Implementing, In review, Waiting on owner…), its labels and its PR. It's read from a
 copy of the boards kept in InvokeDB and refreshed every minute, so it loads fast.
 
+The **search box** beside the boards finds a ticket as you type: by words of its title, in any
+order and any case, or by number (`224` or `#224`). It works with the board filter and looks in
+every group, Backlog and all of Done's pages included (Done holds what finished in the last 14
+days). Groups with matches open and the others hide, the page says how many tickets match, and
+clearing the box puts the groups back as you had them. The search is in the URL
+(`/boards?q=…`), so it survives a reload and can be shared. `/` focuses the box and Esc clears
+it.
+
 A row's title opens its **ticket page** (`/boards/<repo>/<number>`): the issue's (or PR's)
 description, what the agent changed, every agent run on it with its trace, count and total cost,
 and the judges' scores of its PR, in one place. **Changes** shows the linked PR's description,

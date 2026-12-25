@@ -11,12 +11,14 @@ import {
     owner_pr_state,
     pr_of,
     relative_time,
+    ticket_count,
     work_groups,
     work_view
 } from '@/lib/boards.mjs';
 import { AgentToggle } from '@/components/agent-toggle';
 import { KeepBoards, type RefreshFailure } from '@/components/keep-boards';
 import { LiveRefresh } from '@/components/live-refresh';
+import { WorkControls } from '@/components/work-controls';
 import { WorkGroup } from '@/components/work-group';
 import { default_open } from '@/lib/work-groups.mjs';
 import { boards_error_kind } from '@/lib/boards-fetch.mjs';
@@ -33,6 +35,7 @@ import { AGENT_LABEL, can_toggle, has_agent_label } from '@/lib/label-toggle.mjs
 import { session } from '@/lib/session';
 import { elapsed, STAGE_BY_AGENT, STAGES } from '@/lib/pipeline-stage.mjs';
 import { ticket_path } from '@/lib/ticket.mjs';
+import { matches_search, search_note, search_text, work_href } from '@/lib/ticket-search.mjs';
 
 export const metadata: Metadata = { title: 'Work · agent-console' };
 
@@ -48,18 +51,6 @@ interface Group {
 
 function one(v: string | string[] | undefined): string {
     return (Array.isArray(v) ? v[0] : v) || '';
-}
-
-/**
- * The Work page's URL for a board (or all of them) and a page of Done (#75). A Done page's link
- * ends in `#done`, so paging keeps the Done group in view.
- */
-function work_href(board: number | null, done_page = 1): string {
-    const params = new URLSearchParams();
-    if (board !== null) params.set('board', String(board));
-    if (done_page > 1) params.set('done', String(done_page));
-    const q = params.toString();
-    return q ? `/boards?${q}` : '/boards';
 }
 
 /**
@@ -167,7 +158,11 @@ async function boards_view(read: BoardsRead, query: Awaited<Props['searchParams'
     const now = all.now;
     const board = all.all_boards.some(b => b.board === wanted) ? wanted : null;
     const view = board === null ? all : work_view(rows, { now, board, owner_state: owner_of });
-    const groups = work_groups(view, { done_page: one(query.done) }) as Group[];
+    // (#234) A search keeps only the matching tickets, from every group and all of Done
+    const q = search_text(one(query.q));
+    const match = q ? (item: BoardItem) => matches_search(item, q) : null;
+    const groups = work_groups(view, { done_page: one(query.done), match }) as Group[];
+    const found = q ? ticket_count(groups) : 0;
     // (#39) The signed-in owner can toggle `agent` on open issues; nobody else sees a toggle
     const can_write = (await session()) !== null;
     const stage_of = stages(rows, live);
@@ -185,25 +180,12 @@ async function boards_view(read: BoardsRead, query: Awaited<Props['searchParams'
     return (
         <>
             <LiveRefresh fetched_at={read.fetched_at} />
-            <div className="controls">
-                <nav className="seg wrap" aria-label="Boards">
-                    <Link
-                        href={work_href(null)}
-                        aria-current={board === null ? 'true' : undefined}
-                    >
-                        All
-                    </Link>
-                    {all.all_boards.map(b => (
-                        <Link
-                            key={b.board}
-                            href={work_href(b.board)}
-                            aria-current={board === b.board ? 'true' : undefined}
-                        >
-                            {b.title}
-                        </Link>
-                    ))}
-                </nav>
-            </div>
+            <WorkControls
+                boards={all.all_boards}
+                board={board}
+                q={q}
+                note={q ? search_note(found, q, board !== null) : ''}
+            />
             {live.failed.length > 0 && (
                 <p className="live-note muted">
                     Couldn’t read {live.failed.join(', ')} from GitHub just now: its stages come
@@ -219,8 +201,14 @@ async function boards_view(read: BoardsRead, query: Awaited<Props['searchParams'
                     // Done is closed by default (#144) but open on its later pages, so a pager
                     // link lands on it open
                     default_open={
-                        g.key === 'done' && (g.page?.page ?? 1) > 1 ? true : default_open(g.key)
+                        g.key === 'done' &&
+                        // A search has no pages: the URL's own says which page it cleared back to
+                        (q ? Number(one(query.done)) : (g.page?.page ?? 1)) > 1
+                            ? true
+                            : default_open(g.key)
                     }
+                    search={q}
+                    hidden={q !== '' && g.count === 0}
                     summary={
                         <h2>
                             {g.title}{' '}
