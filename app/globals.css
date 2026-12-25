@@ -2125,6 +2125,92 @@ a.pager-link:hover {
 .agent-slash-about {
     color: var(--ink-2);
 }
+/* The tickets typing # lists (#226), in the commands' menu style */
+.agent-tickets ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.agent-tickets li {
+    align-items: baseline;
+}
+.agent-tickets .agent-slash-about {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--ink);
+}
+.agent-ticket-board {
+    flex: none;
+    color: var(--ink-2);
+}
+.agent-ticket-done {
+    flex: none;
+    margin-left: auto;
+    font-size: 11px;
+    color: var(--ink-2);
+}
+.agent-menu-note {
+    margin: 0;
+    padding: 5px 8px;
+    color: var(--ink-2);
+}
+/* A short panel: with a menu open it gives way and scrolls, so the message box stays in view.
+   The menu's flex-shrink comes after the one for all, which it overrides */
+.agent-input:has(> .agent-slash) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+.agent-input:has(> .agent-slash) > * {
+    flex-shrink: 0;
+}
+.agent-input > .agent-slash {
+    position: relative;
+    flex-shrink: 1;
+    min-height: 40px;
+    overflow-y: auto;
+}
+.agent-chat:has(> .agent-input > .agent-slash) > .agent-working {
+    flex-shrink: 0;
+}
+/* "Working with" (#226): the projects the # menu offers, above the conversation */
+.agent-working {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    max-height: 60px;
+    overflow-y: auto;
+    margin: 0;
+    padding: 6px 14px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--ink-2);
+}
+.agent-working legend {
+    float: left;
+    padding: 0;
+    margin-right: 4px;
+    font-weight: 600;
+}
+.agent-working label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--ink);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.agent-working input {
+    margin: 0;
+    accent-color: var(--accent);
+}
+.agent-working-all {
+    font-style: italic;
+}
 /* What a command did (/clear), or that a /word isn't one */
 .agent-note-line {
     padding: 6px 0;
@@ -2210,9 +2296,19 @@ a.pager-link:hover {
     border: 1px solid var(--border);
     border-radius: var(--radius);
 }
-/* Hints the panel has no room for are dropped, never wrapped (#113): / commands first, then
+/* Hints the panel has no room for are dropped, never wrapped (#113): # tickets (#226) first, then / commands, then
    Shift+Enter; Enter and, while running, Esc stay. Widths: the links (~205px) and each hint
    with room to spare; running needs Esc's ~75px more */
+@container agent (max-width: 700px) {
+    .agent-keys .key-tickets {
+        display: none;
+    }
+}
+@container agent (max-width: 780px) {
+    .agent-keys.running .key-tickets {
+        display: none;
+    }
+}
 @container agent (max-width: 600px) {
     .agent-keys .key-commands {
         display: none;

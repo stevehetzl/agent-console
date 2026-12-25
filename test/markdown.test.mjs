@@ -74,7 +74,7 @@ test('parse_inline: code, bold, italic, strikethrough and links', () => {
     // A bare address is a link, without the sentence's full stop
     assert.deepEqual(parse_inline('At https://x.dev/a.'), [
         text('At '),
-        { type: 'link', href: 'https://x.dev/a', children: [text('https://x.dev/a')] },
+        { type: 'link', href: 'https://x.dev/a', children: [text('https://x.dev/a')], auto: true },
         text('.')
     ]);
     // snake_case and unmatched markers stay text

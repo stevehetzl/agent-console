@@ -266,7 +266,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   (`board_copy()` in `lib/data.ts`: the rows and the live pipeline, never refreshed), never
   the sandbox's (`is_sandbox_row`): anything else is a 404 before any GitHub call. The header:
   title, repo, number, `label_badges`, the stage (`stages` and the badges in
-  `components/work-stage.tsx`, shared with Work), the linked PR and "Open on GitHub". Then
+  `components/work-stage.tsx`, shared with Work), the linked PR, "Open on GitHub" and, for the
+  owner, "Chat about this" (#226, below). Then
   **Ticket**: the body as Markdown from `ticket_body_read` (`lib/github-live.ts`, cached a
   minute). **Never a private repo's content**: `GITHUB_READ_TOKEN` reads private repos and the
   page is public, so it reads `/repos/<repo>` first and the issue only when `is_public_repo`
@@ -417,13 +418,46 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   would cut it off). In the sidebar for the owner (`SECTIONS`' `owner` entries, Chat then
   Admin, `OwnerLinks` from `components/nav-admin.tsx`). Conversation text goes only between the
   browser and the bridge.
+- **Tickets in the chat** (#226; its rules in `lib/agent-chat.mjs`, tested in
+  `test/chat-tickets.test.mjs`; the Server Actions `lib/chat-actions.ts`, shared per page by
+  `components/chat-tickets.ts`), in the Agent panel and on Chat alike (`AgentChat`):
+  **`#` picker**: a `#` starting a word (`hash_query`: the box's start, or after a space or
+  `(`/`[`; not inside a word or an address, nor `##` or `# `, which closes it) opens a menu of
+  Work's tickets, filtered by number (an exact one first) or title (`ticket_matches`), showing
+  number, board and title; picking puts `owner/name#123 ` in place of the word
+  (`insert_ticket`, `ticket_ref`). Its keys are the `/` menu's (`menu_key`): ↑ / ↓, Enter or
+  Tab picks (Enter sends when nothing matches), Esc closes only the menu (never the turn). On a
+  short panel the menu shrinks and scrolls, keeping the picked row in sight (`menu_scroll`). The
+  list (`chat_ticket_list`: open first by latest activity, then those finished in
+  `DONE_DAYS`, once each, never drafts or the sandbox) comes from the stored copy of the boards
+  through `chat_tickets()`, which checks `session()`, read when a menu first opens (again after
+  2 min). **Working with**: a row above the conversation ticks repos on Work
+  (`chat_repo_list` via `chat_repos()`, read when the chat first shows; each project is one
+  repo and one board); `#` then offers only theirs, none ticked every repo's, and a miss
+  names them (`no_ticket_note`). It only narrows the menu. Kept per conversation in
+  localStorage `chat-working` (`WORKING_KEY`, `parse_working`, `working_of`, `with_working`,
+  at most `WORKING_MAX`): a new conversation starts with none (or, from "Chat about this", the
+  ticket's repo) and saves its choice under the id the bridge gives it. **Ticket links**
+  (`link_tickets` over `parse_markdown`'s blocks, `Markdown`'s `tickets` prop): in both the
+  owner's and Claude's messages, `owner/name#123` or a bare GitHub address of an issue or PR
+  (`parse_inline` marks bare addresses `auto`) that has a ticket page (`chat_ticket_pages`,
+  read with the repos: a row of the stored boards, else a row's linked PR → that row's page)
+  links to `ticket_page` (`/boards/<repo>/<n>`); any other reference goes to GitHub, so none
+  lands on a 404. A bare `#123`, code, Markdown
+  links and other addresses stay as they are. In the panel a ticket link navigates in place
+  (the panel stays mounted, so its reply goes on); on Chat it opens a new browser tab
+  (`ticketsInNewTab`), since leaving `/chat` would cut a reply off. **Chat about this** on a
+  ticket's page (owner signed in and `NEXT_PUBLIC_BRIDGE_URL` set): `chat_about_href`,
+  `/chat?ticket=owner%2Fname%23123`; the Chat page opens a new tab (`ticket_tab`) with the
+  reference in its box (`draft`, not sent) and its repo ticked (`working`), and the URL drops
+  the parameter. The hint by the box says `#` tickets.
 
 ## Code
 
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs`, `notify.mjs` (#213), `ticket.mjs` (#222), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs` (#226: the chat's tickets too), `notify.mjs` (#213), `ticket.mjs` (#222), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
