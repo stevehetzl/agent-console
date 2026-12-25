@@ -72,18 +72,20 @@ be resumed, messages queue while Claude works, Esc stops a turn, ↑/↓ recall 
 steps show as they run, and `/new`, `/resume` and `/clear` work in the box.
 
 For longer planning, **Chat** (`/chat`, in the sidebar for the owner) is the same chat full
-size: the conversations on the left, newest first, with New chat; the open ones as tabs
-(remembered in this browser, a reply going on while another tab shows); `/chat?c=<id>` opens
-one, so it survives a reload or a bookmark. The panel links its conversation there ("Open in
-Chat") and is hidden on that page.
+size: the open conversations as tabs (remembered in this browser, a reply going on while
+another tab shows), + for a new one, and a history button at the right end of the tabs that
+lists the past ones, newest first; `/chat?c=<id>` opens one, so it survives a reload or a
+bookmark. The panel links its conversation there ("Open in Chat") and is hidden on that page.
 
 To bring a ticket into the conversation, type **`#`** at the start of a word: a menu lists
 Work's tickets (open first, then the recently finished), filtered as you type by number or
 title, and picking one (↑/↓ and Enter or Tab, or a click) puts its full reference,
-`owner/name#123`, in the box. The **Working with** row above the conversation narrows the
-menu to the projects ticked there (none ticked: every project); the choice is remembered per
-conversation in this browser. A ticket's page has **Chat about this**, which opens Chat on a
-new conversation with that reference in the box, not sent. Any `owner/name#123` or GitHub
+`owner/name#123`, in the box. The menu lists only the tickets of the projects chosen with the
+**+ Add projects** button above the conversation, a multi-select dropdown with "All
+projects"; with none chosen it offers no tickets, and its one line, "Pick a project first",
+opens the dropdown. The choice is remembered per conversation in this browser. A ticket's
+page has **Chat about this**, which opens Chat on a new conversation with that reference in
+the box and its project chosen, not sent. Any `owner/name#123` or GitHub
 link to an issue or PR in the conversation links to its ticket page when it has one (it's on a
 board, or it's the linked PR of an issue there; on the Chat page, in a new browser tab so a
 reply isn't cut off), else to GitHub.
@@ -134,7 +136,7 @@ Chat panel (browser)  ──► bridge on the Mac mini (Tailscale only) ──�
 | **Escaped defects** | Merged agent PRs that needed fixing within 7 days, with the evidence |
 | **LLM as a judge** | Three versioned rubrics, pass rates, pass rates by week, failures with reasoning |
 | **Chat panel** | Plans work with Claude, CLI-style, with saved conversations; files the drafted issues across repos in one click, optionally handed to the agents |
-| **Chat** | The Chat panel's chat full size, for the owner: past conversations on the left, the open ones as tabs, each with its own link; `#` picks a ticket, mentioned tickets link to their pages, and a ticket page starts a chat about it |
+| **Chat** | The Chat panel's chat full size, for the owner: the open conversations as tabs, each with its own link, past ones under a history button; `#` picks a ticket from the chosen projects, mentioned tickets link to their pages, and a ticket page starts a chat about it |
 | **Library** | For the owner: the private workspace repo's plans and handoffs, as a folder tree and rendered documents |
 | **Admin** | Whether the pinger, bridge, boards copy, collect and judges are alive |
 | **In the terminal** | `npm run status`: the Work view for a CLI session |

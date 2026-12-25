@@ -161,9 +161,10 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   token, one at a time or all at once, optionally handed to the agents (`agent`).
 - **Chat** (`/chat`, #225, owner only; `app/chat/page.tsx`, `components/chat-page.tsx`, the
   tabs' rules `lib/chat-tabs.mjs`): the Chat panel's chat (`AgentChat`, one implementation)
-  full size. The bridge's conversations on the left, newest activity first, with New chat; the
-  ones opened here as tabs (close ×, + for new), each its own mounted chat so switching never
-  cuts a reply off, remembered in localStorage `chat-tabs`; one reply at a time across them and
+  full size. The conversations opened here are tabs (close ×, + for new), each its own mounted
+  chat so switching never cuts a reply off, remembered in localStorage `chat-tabs`; past ones
+  are under a history button at the right end of the tab row (#243), a menu of the bridge's
+  conversations, newest activity first; one reply at a time across the tabs and
   the Chat panel (a shared turn, `lib/turn-lock.mjs`: a message sent while another tab or the
   panel answers waits, the answering tab is marked, the panel's turn noted above the tabs).
   `/chat?c=<id>` opens and shows a conversation (an id the bridge lacks says so and starts a new
@@ -174,8 +175,9 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 - **Tickets in the chat** (#226, panel and Chat; rules in `lib/agent-chat.mjs`, Server Actions
   `lib/chat-actions.ts`): `#` at a word's start lists Work's tickets from the stored boards copy
   (open first, then recently finished, never the sandbox), filtered by number or title and by
-  the "Working with" projects ticked above the conversation (per conversation, in localStorage
-  `chat-working`); a pick inserts `owner/name#123`. Mentioned references and GitHub links with
+  the projects chosen in a multi-select dropdown above the conversation (#243; per
+  conversation, in localStorage `chat-working`). With none chosen it offers no tickets, and its
+  one line opens the dropdown. A pick inserts `owner/name#123`. Mentioned references and GitHub links with
   a ticket page (on a board, or a board issue's linked PR) link to it (others to GitHub; code
   untouched). A ticket page's
   "Chat about this" opens Chat on a new conversation with the reference in the box.

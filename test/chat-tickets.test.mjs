@@ -1,5 +1,6 @@
 // The chat's tickets (#226): the `#` picker's matching and insertion, the menus' keys, the
-// "Working with" choice kept per conversation, and the ticket links (lib/agent-chat.mjs).
+// projects chosen for it (#243) and kept per conversation, and the ticket links
+// (lib/agent-chat.mjs).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -14,9 +15,14 @@ import {
     no_ticket_note,
     parse_ticket_ref,
     parse_working,
+    PICK_FIRST,
+    project_choices,
+    projects_label,
     ticket_matches,
+    ticket_menu,
     ticket_page,
     ticket_ref,
+    toggle_all,
     toggle_working,
     with_working,
     working_of
@@ -117,29 +123,85 @@ const LIST = [
     { repo: 'stevehetzl/invoke-db', number: 7, title: 'Old', board: 'invokedb', kind: 'issue', open: false }
 ];
 
+const ALL = ['stevehetzl/dash', 'stevehetzl/invoke-db'];
+
 test('ticket_matches: by number (an exact one first) or by title, in the list order', () => {
-    assert.deepEqual(ticket_matches(LIST, '4').map(ticket_ref), [
+    assert.deepEqual(ticket_matches(LIST, '4', ALL).map(ticket_ref), [
         'stevehetzl/dash#4',
         'stevehetzl/invoke-db#412',
         'stevehetzl/dash#41'
     ]);
-    assert.deepEqual(ticket_matches(LIST, 'LOGIN').map(ticket_ref), ['stevehetzl/invoke-db#412', 'stevehetzl/dash#4']);
-    assert.deepEqual(ticket_matches(LIST, '').map(t => t.number), [412, 41, 4, 7]);
-    assert.deepEqual(ticket_matches(LIST, '', [], 2).map(t => t.number), [412, 41]);
-    assert.deepEqual(ticket_matches(LIST, 'nothing'), []);
+    assert.deepEqual(ticket_matches(LIST, 'LOGIN', ALL).map(ticket_ref), ['stevehetzl/invoke-db#412', 'stevehetzl/dash#4']);
+    assert.deepEqual(ticket_matches(LIST, '', ALL, 2).map(t => t.number), [412, 41]);
+    assert.deepEqual(ticket_matches(LIST, 'nothing', ALL), []);
 });
 
-test('ticket_matches: only the ticked projects, or every project with none ticked', () => {
+test('ticket_matches: only the chosen projects, none with none chosen, every one with all', () => {
+    assert.deepEqual(ticket_matches(LIST, '', []), []);
+    assert.deepEqual(ticket_matches(LIST, '4'), []);
     assert.deepEqual(ticket_matches(LIST, '', ['stevehetzl/invoke-db']).map(t => t.number), [412, 7]);
     assert.deepEqual(ticket_matches(LIST, 'login', ['StEvehetzl/Dash']).map(t => t.number), [4]);
     assert.deepEqual(ticket_matches(LIST, 'digest', ['stevehetzl/invoke-db']), []);
-    assert.equal(ticket_matches(LIST, '', []).length, 4);
+    assert.deepEqual(ticket_matches(LIST, '', ALL).map(t => t.number), [412, 41, 4, 7]);
 });
 
-test('no_ticket_note names the ticked projects', () => {
+const menu = (ticked, over = {}) => ticket_menu({ tickets: LIST, query: '', ticked, repos: ALL, ...over });
+
+test('ticket_menu with none chosen: no tickets, one line that opens the projects', () => {
+    assert.deepEqual(menu([]), { tickets: [], note: PICK_FIRST, pick: true });
+    assert.deepEqual(menu([], { query: '412', tickets: null }), { tickets: [], note: 'Pick a project first', pick: true });
+    // nothing to pick from: the line can't be taken
+    assert.deepEqual(menu([], { repos: null }), { tickets: [], note: 'Loading projects…', pick: false });
+    assert.deepEqual(menu([], { repos: null, repos_error: 'Couldn’t read the boards just now.' }), {
+        tickets: [],
+        note: 'Couldn’t read the boards just now.',
+        pick: false
+    });
+    assert.deepEqual(menu([], { repos: [] }), { tickets: [], note: 'No projects on Work.', pick: false });
+});
+
+test('ticket_menu with some chosen offers only theirs, with all chosen every project’s', () => {
+    const some = menu(['stevehetzl/invoke-db']);
+    assert.deepEqual(some.tickets.map(ticket_ref), ['stevehetzl/invoke-db#412', 'stevehetzl/invoke-db#7']);
+    assert.equal(some.pick, false);
+    assert.deepEqual(menu(ALL).tickets.map(t => t.number), [412, 41, 4, 7]);
+    assert.deepEqual(menu(['stevehetzl/invoke-db'], { query: 'digest' }), {
+        tickets: [],
+        note: 'No ticket matches “digest” in invoke-db.',
+        pick: false
+    });
+    assert.equal(menu(ALL, { tickets: null }).note, 'Loading tickets…');
+    assert.equal(menu(ALL, { tickets: null, error: 'Nope' }).note, 'Nope');
+});
+
+test('no_ticket_note names the chosen projects', () => {
     assert.equal(no_ticket_note('digest', ['stevehetzl/invoke-db', 'stevehetzl/dash']), 'No ticket matches “digest” in invoke-db, dash.');
-    assert.equal(no_ticket_note('digest', []), 'No ticket matches “digest” on Work.');
     assert.equal(no_ticket_note('', ['stevehetzl/dash']), 'No tickets in dash.');
+    assert.equal(no_ticket_note('digest', []), PICK_FIRST);
+});
+
+test('project_choices: Work’s repos, ticked or not, and a chosen one that left Work', () => {
+    assert.deepEqual(project_choices(ALL, ['STEvehetzl/Dash', 'stevehetzl/gone']), [
+        { repo: 'stevehetzl/dash', name: 'dash', checked: true },
+        { repo: 'stevehetzl/invoke-db', name: 'invoke-db', checked: false },
+        { repo: 'stevehetzl/gone', name: 'gone', checked: true }
+    ]);
+    assert.deepEqual(project_choices([], []), []);
+});
+
+test('toggle_all ticks every project, or clears them when all are ticked', () => {
+    assert.deepEqual(toggle_all([], ALL), ALL);
+    assert.deepEqual(toggle_all(['stevehetzl/dash'], ALL), ALL);
+    assert.deepEqual(toggle_all(ALL, ALL), []);
+    assert.deepEqual(toggle_all(['StEvehetzl/Dash', 'stevehetzl/invoke-db', 'stevehetzl/gone'], ALL), []);
+});
+
+test('projects_label: the chosen names, or their count when they don’t fit', () => {
+    assert.equal(projects_label([], true), '+ Add projects');
+    assert.equal(projects_label([], false), '+ Add projects');
+    assert.equal(projects_label(['invoke-db', 'dash'], true), 'invoke-db, dash');
+    assert.equal(projects_label(['invoke-db', 'dash'], false), '2 projects');
+    assert.equal(projects_label(['invoke-db'], false), '1 project');
 });
 
 test('insert_ticket puts the full reference and a space where the # word was', () => {
@@ -182,7 +244,7 @@ test('parse_ticket_ref reads a full reference only', () => {
     assert.equal(parse_ticket_ref(null), null);
 });
 
-test('the "Working with" choice is kept per conversation', () => {
+test('the chosen projects are kept per conversation', () => {
     assert.deepEqual(parse_working('nope'), {});
     assert.deepEqual(parse_working('[1]'), {});
     assert.deepEqual(parse_working('{"a":["x/y",3],"b":[],"c":"z"}'), { a: ['x/y'] });
@@ -205,6 +267,7 @@ test('toggle_working keeps the repos in Work’s order', () => {
     assert.deepEqual(toggle_working([], 'stevehetzl/web', order), ['stevehetzl/web']);
     assert.deepEqual(toggle_working(['stevehetzl/web'], 'stevehetzl/dash', order), ['stevehetzl/dash', 'stevehetzl/web']);
     assert.deepEqual(toggle_working(['stevehetzl/dash', 'stevehetzl/web'], 'stevehetzl/dash', order), ['stevehetzl/web']);
+    assert.deepEqual(toggle_working(['StEvehetzl/Dash'], 'stevehetzl/dash', order), []);
 });
 
 const PAGES = chat_ticket_pages([
@@ -309,7 +372,7 @@ test('link_tickets leaves code, Markdown links, bare #123 and addresses with a f
     assert.equal(linked('https://example.com/stevehetzl/dash#3')[0].children[0].href, 'https://example.com/stevehetzl/dash#3');
 });
 
-test('"Chat about this" opens a new chat with the reference in its box and its project ticked', () => {
+test('"Chat about this" opens a new chat with the reference in its box and its project chosen', () => {
     assert.equal(chat_about_href('stevehetzl/invoke-db', 412), '/chat?ticket=stevehetzl%2Finvoke-db%23412');
     let n = 0;
     const key = () => `k${++n}`;
