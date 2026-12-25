@@ -8,8 +8,8 @@ import { SECTIONS, section_of } from '@/lib/sidebar.mjs';
 /**
  * The sidebar's sections (#49, #223): Evals (every project and each one's pages, under /evals;
  * `/` opens it), Work (/boards, every board, #30, and a ticket's page below it) and About
- * (/about), then `admin`: for the signed-in owner only, the Admin link (#112, from
- * `components/nav-admin.tsx`, a server slot, so this never learns who is signed in). The current
+ * (/about), then `admin`: for the signed-in owner only, the Chat (#225) and Admin (#112) links
+ * (from `components/nav-admin.tsx`, a server slot, so this never learns who is signed in). The current
  * section (`section_of`) gets `aria-current="page"`. A project's own pages have their tabs in its
  * header (app/evals/[project]/layout.tsx). `Suspense` shows the links unmarked until the path is
  * known.
@@ -33,7 +33,7 @@ function Links({ path }: { path: string }) {
     const current = section_of(path);
     return (
         <>
-            {SECTIONS.filter(s => s.key !== 'admin').map(s => (
+            {SECTIONS.filter(s => !s.owner).map(s => (
                 <SectionLink key={s.key} section={s} current={current === s.key} />
             ))}
         </>
@@ -61,23 +61,31 @@ function SectionLink({
     );
 }
 
-/** The sidebar's Admin row (#112), marked current on /admin; rendered only for the owner. */
-export function AdminLink() {
+/**
+ * The sidebar's owner-only rows, Chat (#225) and Admin (#112), the current one marked; rendered
+ * only for the owner.
+ */
+export function OwnerLinks() {
     return (
-        <Suspense fallback={<AdminAnchor path="" />}>
-            <CurrentAdmin />
+        <Suspense fallback={<OwnerAnchors path="" />}>
+            <CurrentOwner />
         </Suspense>
     );
 }
 
-function CurrentAdmin() {
-    return <AdminAnchor path={usePathname()} />;
+function CurrentOwner() {
+    return <OwnerAnchors path={usePathname()} />;
 }
 
-const ADMIN = SECTIONS.find(s => s.key === 'admin') ?? { key: 'admin', label: 'Admin', href: '/admin' };
-
-function AdminAnchor({ path }: { path: string }) {
-    return <SectionLink section={ADMIN} current={section_of(path) === 'admin'} />;
+function OwnerAnchors({ path }: { path: string }) {
+    const current = section_of(path);
+    return (
+        <>
+            {SECTIONS.filter(s => s.owner).map(s => (
+                <SectionLink key={s.key} section={s} current={current === s.key} />
+            ))}
+        </>
+    );
 }
 
 /** Small inline icons, one per section, in currentColor. */
@@ -118,6 +126,14 @@ function SectionIcon({ section }: { section: string }) {
                     <circle cx="9" cy="9" r="6.5" />
                     <path d="M9 8.2V12.5" />
                     <path d="M9 5.6v.1" />
+                </svg>
+            );
+        case 'chat':
+            // A speech bubble
+            return (
+                <svg {...common}>
+                    <path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5v6a1.5 1.5 0 0 1-1.5 1.5H8l-3.5 3v-3h0A1.5 1.5 0 0 1 3 10.5z" />
+                    <path d="M6 6.5h6M6 9h4" />
                 </svg>
             );
         default:

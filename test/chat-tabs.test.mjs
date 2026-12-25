@@ -1,0 +1,195 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+    MAX_TABS,
+    active_tab,
+    chat_href,
+    close_tab,
+    fresh_tabs,
+    initial_tabs,
+    is_conversation_id,
+    new_tab,
+    newest_first,
+    open_tab,
+    parse_tabs,
+    save_tabs,
+    set_tab_id,
+    tab_title
+} from '../lib/chat-tabs.mjs';
+
+const A = '11111111-1111-4111-8111-111111111111';
+const B = '22222222-2222-4222-8222-222222222222';
+const C = '33333333-3333-4333-8333-333333333333';
+
+function keys() {
+    let n = 0;
+    return () => `k${++n}`;
+}
+
+test('is_conversation_id: a token, never anything with a slash, space or query', () => {
+    assert.equal(is_conversation_id(A), true);
+    assert.equal(is_conversation_id('abc_12-x'), true);
+    assert.equal(is_conversation_id(''), false);
+    assert.equal(is_conversation_id('../x'), false);
+    assert.equal(is_conversation_id('a b'), false);
+    assert.equal(is_conversation_id('a?b=1'), false);
+    assert.equal(is_conversation_id(null), false);
+    assert.equal(is_conversation_id(42), false);
+    assert.equal(is_conversation_id('x'.repeat(101)), false);
+});
+
+test('parse_tabs: nothing usable is one new chat', () => {
+    for (const raw of [null, undefined, '', 'not json', '{}', '{"ids":[]}', '{"ids":["../x", 3]}', '[]']) {
+        const s = parse_tabs(raw, keys());
+        assert.deepEqual(s, { tabs: [{ key: 'k1', id: null }], active: 'k1' }, String(raw));
+    }
+});
+
+test('parse_tabs: saved ids in order, once each, the saved one shown', () => {
+    const s = parse_tabs(JSON.stringify({ ids: [A, B, A, 'bad id', C], active: B }), keys());
+    assert.deepEqual(
+        s.tabs.map(t => t.id),
+        [A, B, C]
+    );
+    assert.equal(active_tab(s).id, B);
+});
+
+test('parse_tabs: a shown id no longer open shows the first; at most MAX_TABS', () => {
+    const ids = Array.from({ length: MAX_TABS + 3 }, (_, i) => `c${i}`);
+    const s = parse_tabs(JSON.stringify({ ids, active: 'gone' }), keys());
+    assert.equal(s.tabs.length, MAX_TABS);
+    assert.equal(s.tabs[0].id, 'c3');
+    assert.equal(active_tab(s).id, 'c3');
+});
+
+test('save_tabs round-trips through parse_tabs, leaving out new chats', () => {
+    const state = {
+        tabs: [
+            { key: 'a', id: A },
+            { key: 'n', id: null },
+            { key: 'b', id: B }
+        ],
+        active: 'b'
+    };
+    assert.deepEqual(JSON.parse(save_tabs(state)), { ids: [A, B], active: B });
+    const back = parse_tabs(save_tabs(state), keys());
+    assert.deepEqual(
+        back.tabs.map(t => t.id),
+        [A, B]
+    );
+    assert.equal(active_tab(back).id, B);
+    // A new chat shown saves no shown id
+    assert.deepEqual(JSON.parse(save_tabs({ ...state, active: 'n' })), { ids: [A, B], active: null });
+});
+
+test('open_tab: an open conversation is shown, not opened twice', () => {
+    const state = { tabs: [{ key: 'a', id: A }, { key: 'b', id: B }], active: 'b' };
+    assert.deepEqual(open_tab(state, A, keys()), { ...state, active: 'a' });
+});
+
+test('open_tab: takes the shown new chat, unless it is answering', () => {
+    const state = { tabs: [{ key: 'a', id: A }, { key: 'n', id: null }], active: 'n' };
+    assert.deepEqual(open_tab(state, B, keys()), {
+        tabs: [{ key: 'a', id: A }, { key: 'k1', id: B }],
+        active: 'k1'
+    });
+    // The new chat is answering its first message: it stays, the conversation gets its own tab
+    assert.deepEqual(open_tab(state, B, keys(), 'n'), {
+        tabs: [{ key: 'a', id: A }, { key: 'n', id: null }, { key: 'k1', id: B }],
+        active: 'k1'
+    });
+});
+
+test('open_tab: otherwise a new tab right after the shown one', () => {
+    const state = { tabs: [{ key: 'a', id: A }, { key: 'b', id: B }], active: 'a' };
+    assert.deepEqual(open_tab(state, C, keys()), {
+        tabs: [{ key: 'a', id: A }, { key: 'k1', id: C }, { key: 'b', id: B }],
+        active: 'k1'
+    });
+});
+
+test('new_tab: shows an open new chat, else adds one at the end', () => {
+    const one = { tabs: [{ key: 'a', id: A }, { key: 'n', id: null }], active: 'a' };
+    assert.deepEqual(new_tab(one, keys()), { ...one, active: 'n' });
+    assert.deepEqual(new_tab(one, keys(), 'n'), {
+        tabs: [...one.tabs, { key: 'k1', id: null }],
+        active: 'k1'
+    });
+    const none = { tabs: [{ key: 'a', id: A }], active: 'a' };
+    assert.deepEqual(new_tab(none, keys()), { tabs: [{ key: 'a', id: A }, { key: 'k1', id: null }], active: 'k1' });
+});
+
+test('close_tab: the next tab shows, else the one before; the last leaves a new chat', () => {
+    const state = {
+        tabs: [
+            { key: 'a', id: A },
+            { key: 'b', id: B },
+            { key: 'c', id: C }
+        ],
+        active: 'b'
+    };
+    assert.equal(close_tab(state, 'b', keys()).active, 'c');
+    assert.equal(close_tab({ ...state, active: 'c' }, 'c', keys()).active, 'b');
+    // Closing another tab keeps the shown one
+    assert.deepEqual(close_tab(state, 'a', keys()), { tabs: state.tabs.slice(1), active: 'b' });
+    assert.deepEqual(close_tab({ tabs: [{ key: 'a', id: A }], active: 'a' }, 'a', keys()), fresh_tabs(keys()));
+    // An unknown tab changes nothing
+    assert.equal(close_tab(state, 'zz', keys()), state);
+});
+
+test('set_tab_id: a new chat gets its id; a second tab of the same conversation closes', () => {
+    const state = { tabs: [{ key: 'a', id: A }, { key: 'n', id: null }], active: 'n' };
+    assert.deepEqual(set_tab_id(state, 'n', B), { tabs: [{ key: 'a', id: A }, { key: 'n', id: B }], active: 'n' });
+    assert.deepEqual(set_tab_id(state, 'n', A), { tabs: [{ key: 'n', id: A }], active: 'n' });
+    // The other tab was shown: this one shows instead
+    assert.deepEqual(set_tab_id({ ...state, active: 'a' }, 'n', A), { tabs: [{ key: 'n', id: A }], active: 'n' });
+    // Lost by the bridge: back to a new chat, nothing else closes
+    const two = { tabs: [{ key: 'a', id: null }, { key: 'b', id: B }], active: 'b' };
+    assert.deepEqual(set_tab_id(two, 'b', null), { tabs: [{ key: 'a', id: null }, { key: 'b', id: null }], active: 'b' });
+    // Unchanged or unknown: the same state
+    assert.equal(set_tab_id(state, 'a', A), state);
+    assert.equal(set_tab_id(state, 'zz', C), state);
+});
+
+test('tab_title: the list’s title, New chat, or Conversation until listed', () => {
+    const list = [{ id: A, title: 'Fix the boards' }];
+    assert.equal(tab_title({ key: 'a', id: A }, list), 'Fix the boards');
+    assert.equal(tab_title({ key: 'n', id: null }, list), 'New chat');
+    assert.equal(tab_title({ key: 'b', id: B }, list), 'Conversation');
+    assert.equal(tab_title({ key: 'b', id: B }, null), 'Conversation');
+});
+
+test('chat_href: the conversation in the query, escaped; none is /chat', () => {
+    assert.equal(chat_href(A), `/chat?c=${A}`);
+    assert.equal(chat_href(null), '/chat');
+    assert.equal(chat_href(undefined), '/chat');
+    assert.equal(chat_href('a b'), '/chat');
+});
+
+test('newest_first: by updated_at, unreadable last, the input untouched', () => {
+    const list = [
+        { id: 'old', updated_at: '2026-12-01T00:00:00Z' },
+        { id: 'bad', updated_at: 'x' },
+        { id: 'new', updated_at: '2026-12-20T00:00:00Z' }
+    ];
+    assert.deepEqual(
+        newest_first(list).map(c => c.id),
+        ['new', 'old', 'bad']
+    );
+    assert.equal(list[0].id, 'old');
+});
+
+test('initial_tabs: the URL’s conversation opens on top of the saved tabs', () => {
+    const raw = JSON.stringify({ ids: [A, B], active: A });
+    assert.equal(active_tab(initial_tabs(raw, B, keys())).id, B);
+    const s = initial_tabs(raw, C, keys());
+    assert.deepEqual(
+        s.tabs.map(t => t.id),
+        [A, C, B]
+    );
+    assert.equal(active_tab(s).id, C);
+    // Nothing saved: the URL's conversation takes the new chat
+    assert.deepEqual(initial_tabs(null, A, keys()).tabs.map(t => t.id), [A]);
+    // A bad id is ignored
+    assert.equal(active_tab(initial_tabs(raw, '../x', keys())).id, A);
+});

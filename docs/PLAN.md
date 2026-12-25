@@ -85,7 +85,7 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 
 - Server side only talks to InvokeDB (API key in env, never in the browser).
 - Nav (#49): Evals (`/evals`, the home page: `/` redirects to it) · Work (`/boards`) · About
-  · Admin (owner only). Since #223 a left sidebar (`components/sidebar.tsx`, its rules
+  · Chat and Admin (owner only). Since #223 a left sidebar (`components/sidebar.tsx`, its rules
   `lib/sidebar.mjs`): the brand, each section with an icon and its label, the current one
   (`section_of`: a page under a section marks it) filled with an accent icon and
   `aria-current="page"`, and a collapse button at its foot that shrinks it to icons (named, with
@@ -155,6 +155,17 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   GitHub's answer at once and the copy catches up on its next refresh.
 - **Create** (#45): the Agent panel's draft cards file Claude's draft issues with the owner's
   token, one at a time or all at once, optionally handed to the agents (`agent`).
+- **Chat** (`/chat`, #225, owner only; `app/chat/page.tsx`, `components/chat-page.tsx`, the
+  tabs' rules `lib/chat-tabs.mjs`): the Agent panel's chat (`AgentChat`, one implementation)
+  full size. The bridge's conversations on the left, newest activity first, with New chat; the
+  ones opened here as tabs (close ×, + for new), each its own mounted chat so switching never
+  cuts a reply off, remembered in localStorage `chat-tabs`; one reply at a time across them (a
+  shared turn: a message sent while another tab answers waits, the answering tab is marked).
+  `/chat?c=<id>` opens and shows a conversation (an id the bridge lacks says so and starts a new
+  chat). The page checks `session()`; anyone else gets a card and never the bridge's address.
+  On `/chat` the floating panel is hidden; elsewhere it links its conversation ("Open in Chat",
+  waiting while a reply streams). Conversation text goes only between the browser and the
+  bridge.
 - **Admin** (`/admin`, #79, owner only, from the account menu): the health of the pinger, the
   boards copy, the bridge, the hourly collect and the judges (rules in
   `lib/admin-health.mjs`). Read-only to start.

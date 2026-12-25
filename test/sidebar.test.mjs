@@ -19,6 +19,9 @@ test('section_of: each section and the pages under it', () => {
     assert.equal(section_of('/boards/agent-console/222'), 'work');
     assert.equal(section_of('/about'), 'about');
     assert.equal(section_of('/admin'), 'admin');
+    assert.equal(section_of('/chat'), 'chat');
+    assert.equal(section_of('/chat?c=abc'), 'chat');
+    assert.equal(section_of('/chatx'), null);
 });
 
 test('section_of: a query or hash is ignored; a lookalike or unknown path is none', () => {
@@ -32,10 +35,14 @@ test('section_of: a query or hash is ignored; a lookalike or unknown path is non
     assert.equal(section_of(undefined), null);
 });
 
-test('SECTIONS: Evals, Work, About, Admin in order', () => {
+test('SECTIONS: Evals, Work, About, then the owner’s Chat and Admin', () => {
     assert.deepEqual(
         SECTIONS.map(s => s.label),
-        ['Evals', 'Work', 'About', 'Admin']
+        ['Evals', 'Work', 'About', 'Chat', 'Admin']
+    );
+    assert.deepEqual(
+        SECTIONS.filter(s => s.owner).map(s => s.key),
+        ['chat', 'admin']
     );
 });
 

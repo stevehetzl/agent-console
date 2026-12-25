@@ -18,6 +18,13 @@
 // never as HTML), and /new,
 // /resume and /clear work in the box (typing / lists them).
 //
+// The Chat page (#225, components/chat-page.tsx) uses this same chat, one per tab: it passes the
+// conversation to open (`initial`), hears which conversation and whether a turn runs
+// (`onConversation`, `onRunning`; the panel uses them for its "Open in Chat" link), keeps the
+// conversation list itself (`onResume`, `onNew` take /resume, /new and the links), and shares a
+// `lock` between its tabs so only one answers at a time: a message sent while another tab
+// answers waits as pending and goes once that turn ends.
+//
 // Screenshots (#99): images pasted or dropped on the box are attached to the message (at most
 // 4, 5 MB each, checked by check_images) and sent to the bridge as base64 with it; the turn
 // shows them during the session, and a stored conversation only says how many there were.
@@ -172,15 +179,52 @@ export type BridgeStatus = 'checking' | 'online' | 'offline' | 'refused';
 /** A network failure in plain words, not the browser's "Failed to fetch" / "Load failed". */
 const LOST = 'Lost the connection to the bridge. Check that this device is on Tailscale and the Mac mini is awake, then try again.';
 
-export function AgentChat({ bridge, onStatus }: { bridge: string; onStatus?: (s: BridgeStatus) => void }) {
+/**
+ * One turn at a time across the Chat page's tabs (#225): `claim` takes the turn if nobody holds
+ * it, else keeps `start` and calls it when the holder lets go; `release` lets go.
+ */
+export interface TurnLock {
+    claim: (start: () => void) => boolean;
+    release: () => void;
+}
+
+export interface AgentChatProps {
+    bridge: string;
+    onStatus?: (s: BridgeStatus) => void;
+    /** A conversation to open first (the Chat page's tab) */
+    initial?: string | null;
+    onConversation?: (id: string | null) => void;
+    onRunning?: (running: boolean) => void;
+    lock?: TurnLock;
+    /** Given, /new and /resume call these, and the panel's own list and links are left out */
+    onNew?: () => void;
+    onResume?: () => void;
+}
+
+export function AgentChat({
+    bridge,
+    onStatus,
+    initial = null,
+    onConversation,
+    onRunning,
+    lock,
+    onNew,
+    onResume
+}: AgentChatProps) {
     const [status, setStatus] = useState<BridgeStatus>('checking');
     const [why, setWhy] = useState('');
     const [attempt, setAttempt] = useState(0);
     const [prompt, setPrompt] = useState('');
     const [turns, setTurns] = useState<Turn[]>([]);
     // The bridge's id for the open conversation; null until a new one's first turn starts
-    const [conversationId, setConversationId] = useState<string | null>(null);
+    const [conversationId, setConversationId] = useState<string | null>(initial);
     const [running, setRunning] = useState(false);
+    // The initial conversation: still to read from the bridge, read, or why it couldn't be
+    const [opening, setOpening] = useState<string>(initial ? 'pending' : 'done');
+    // A message waits for another tab's turn to end (#225)
+    const [waiting, setWaiting] = useState(false);
+    // Whether this chat holds the page's turn
+    const holding = useRef(false);
     // Messages sent while Claude works, oldest first: the next turn
     const [queue, setQueue] = useState<Queued[]>([]);
     // The screenshots attached to the message being written (#99), why some weren't, and the
@@ -224,6 +268,9 @@ export function AgentChat({ bridge, onStatus }: { bridge: string; onStatus?: (s:
 
     // The panel's title bar shows it
     useEffect(() => onStatus?.(status), [status, onStatus]);
+    // The Chat page's tabs and the panel's "Open in Chat" link follow these (#225)
+    useEffect(() => onConversation?.(conversationId), [conversationId, onConversation]);
+    useEffect(() => onRunning?.(running), [running, onRunning]);
 
     // Keep the newest message in view as it streams
     useEffect(() => {
@@ -267,7 +314,7 @@ export function AgentChat({ bridge, onStatus }: { bridge: string; onStatus?: (s:
         if (all.length > MAX_IMAGES) setImageError(`At most ${MAX_IMAGES} screenshots a message.`);
         setAttached(all.slice(0, MAX_IMAGES));
     }
-    const conversation = useRef<string | null>(null);
+    const conversation = useRef<string | null>(initial);
     const setConversation = useCallback((id: string | null) => {
         conversation.current = id;
         setConversationId(id);
@@ -275,11 +322,25 @@ export function AgentChat({ bridge, onStatus }: { bridge: string; onStatus?: (s:
 
     // Shows a stored conversation (null: a new one), leaving whatever was showing: a turn still
     // running is stopped and the queue dropped
+    /** Takes the page's turn (always, in the panel); false: another tab holds it. */
+    const take_turn = (start: () => void) => {
+        if (holding.current || !lock) return true;
+        holding.current = lock.claim(start);
+        return holding.current;
+    };
+    const let_go = useCallback(() => {
+        if (!holding.current) return;
+        holding.current = false;
+        lock?.release();
+    }, [lock]);
+
     const show = useCallback(
         (id: string | null, shown: Turn[]) => {
             generation.current++;
             abort.current?.abort();
             abort.current = null;
+            let_go();
+            setWaiting(false);
             setRunning(false);
             queued.current = [];
             setQueue([]);
@@ -287,7 +348,7 @@ export function AgentChat({ bridge, onStatus }: { bridge: string; onStatus?: (s:
             setNote('');
             setConversation(id);
         },
-        [setConversation]
+        [setConversation, let_go]
     );
 
     const fetch_conversation = useCallback(
@@ -299,6 +360,34 @@ export function AgentChat({ bridge, onStatus }: { bridge: string; onStatus?: (s:
         },
         [bridge]
     );
+
+    // The Chat page's tab opens its conversation once the bridge answers; one the bridge doesn't
+    // have leaves a new chat saying so
+    const opened = useRef(false);
+    useEffect(() => {
+        if (status !== 'online' || !initial || opened.current) return;
+        opened.current = true;
+        fetch_conversation(initial)
+            .then(shown => {
+                if (shown) {
+                    show(initial, shown);
+                } else {
+                    show(null, []);
+                    setNote('That conversation isn’t on the bridge (it may have been removed). This is a new chat.');
+                }
+                setOpening('done');
+            })
+            .catch(err => setOpening(err instanceof TypeError ? LOST : err instanceof Error ? err.message : String(err)));
+    }, [status, initial, fetch_conversation, show]);
+
+    // A tab closed while it answers stops its turn and lets the others go on
+    useEffect(() => {
+        const mine = abort;
+        return () => {
+            mine.current?.abort();
+            let_go();
+        };
+    }, [let_go]);
 
     // Changes the last turn, Claude's reply, unless another conversation is showing by now
     const update = (mine: number, fn: (t: Turn) => Turn) => {
@@ -375,6 +464,7 @@ export function AgentChat({ bridge, onStatus }: { bridge: string; onStatus?: (s:
             if (generation.current === mine) {
                 abort.current = null;
                 setRunning(false);
+                if (lost || !queued.current.length) let_go();
                 if (lost && queued.current.length) {
                     // The bridge is out of reach: what was queued goes back in the box, not lost
                     const back = queued.current
@@ -398,6 +488,16 @@ export function AgentChat({ bridge, onStatus }: { bridge: string; onStatus?: (s:
         }
     }
 
+    /** Another tab's turn ended: what waited here goes now (or nothing, and the turn passes on). */
+    function resume() {
+        setWaiting(false);
+        if (!take_turn(resume)) return setWaiting(true);
+        if (!queued.current.length) return let_go();
+        const next = take_queued(queued.current);
+        setQueued(next.rest);
+        void run(next.prompt, next.images as Image[]);
+    }
+
     function stop() {
         abort.current?.abort();
     }
@@ -407,7 +507,10 @@ export function AgentChat({ bridge, onStatus }: { bridge: string; onStatus?: (s:
         setPick(0);
         recalled.current = -1;
         if (name === 'new') reset();
-        else if (name === 'resume') void open_list();
+        else if (name === 'resume') {
+            if (onResume) onResume();
+            else void open_list();
+        }
         else if (name === 'clear') {
             // The view empties and the conversation goes on (a turn still running stays)
             setTurns(all => (running ? all.slice(-2) : []));
@@ -435,7 +538,10 @@ export function AgentChat({ bridge, onStatus }: { bridge: string; onStatus?: (s:
         recalled.current = -1;
         save_history(remember(load_history(), text));
         if (running) setQueued([...queued.current, { text, images }]);
-        else void run(text, images);
+        else if (!take_turn(resume)) {
+            setQueued([...queued.current, { text, images }]);
+            setWaiting(true);
+        } else void run(text, images);
     }
 
     function pasted_or_dropped(files: FileList | null | undefined): File[] {
@@ -513,6 +619,7 @@ export function AgentChat({ bridge, onStatus }: { bridge: string; onStatus?: (s:
     }
 
     function reset() {
+        if (onNew) return onNew();
         show(null, []);
         setListing(null);
     }
@@ -545,6 +652,15 @@ export function AgentChat({ bridge, onStatus }: { bridge: string; onStatus?: (s:
                     </button>
                 </p>
                 <p className="muted">Looking at {bridge}</p>
+            </div>
+        );
+    }
+
+    if (opening === 'pending') return <p className="empty agent-note">Opening the conversation…</p>;
+    if (opening !== 'done') {
+        return (
+            <div className="agent-note">
+                <p className="plan-error">Couldn’t open the conversation: {opening}</p>
             </div>
         );
     }
@@ -662,7 +778,7 @@ export function AgentChat({ bridge, onStatus }: { bridge: string; onStatus?: (s:
                         {q.images.length > 0 && <Thumbs images={q.images} onOpen={setViewing} />}
                         {q.text && <div className="plan-text">{q.text}</div>}
                         <div className="plan-pending">
-                            Sends when Claude finishes ·{' '}
+                            {waiting ? 'Sends when the other tab’s reply ends' : 'Sends when Claude finishes'} ·{' '}
                             <button type="button" className="link-button" onClick={() => setQueued(unqueue(queued.current, i))}>
                                 Remove
                             </button>
@@ -760,6 +876,8 @@ export function AgentChat({ bridge, onStatus }: { bridge: string; onStatus?: (s:
                         placeholder={
                             running
                                 ? 'Claude is working; what you send goes next'
+                                : waiting
+                                  ? 'Claude is answering in another tab; what you send waits'
                                 : turns.length
                                   ? 'Answer, or ask for changes'
                                   : 'Describe what you want done… (paste a screenshot to attach)'
@@ -802,14 +920,17 @@ export function AgentChat({ bridge, onStatus }: { bridge: string; onStatus?: (s:
                     )}
                 </div>
                 <div className="agent-input-actions">
-                    <span className="agent-links">
-                        <button type="button" className="link-button" onClick={open_list}>
-                            Conversations
-                        </button>
-                        <button type="button" className="link-button" onClick={reset} disabled={!turns.length}>
-                            New conversation
-                        </button>
-                    </span>
+                    {/* The Chat page has its own list and New chat (#225) */}
+                    {!onResume && (
+                        <span className="agent-links">
+                            <button type="button" className="link-button" onClick={open_list}>
+                                Conversations
+                            </button>
+                            <button type="button" className="link-button" onClick={reset} disabled={!turns.length}>
+                                New conversation
+                            </button>
+                        </span>
+                    )}
                     {/* One span a hint, so a line breaks only between them; narrow panels drop
                         them by width in globals.css (#113) */}
                     <span className={running ? 'agent-keys running' : 'agent-keys'}>
