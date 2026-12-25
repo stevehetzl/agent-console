@@ -1289,6 +1289,20 @@ button.hint:focus-visible {
     flex-wrap: wrap;
     gap: 6px;
 }
+/* The ticket's chats (#229): each title with when and how long beside it */
+.ticket-chats {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.ticket-chats li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+    padding: 4px 0;
+    overflow-wrap: anywhere;
+}
 .work-labels {
     display: flex;
     flex-wrap: wrap;
@@ -2172,6 +2186,24 @@ a.pager-link:hover {
     padding: 5px 8px;
     color: var(--ink-2);
 }
+/* The files typing @ lists (#229): the path, then a note's title beside it, under it when the
+   panel is too narrow for both */
+.agent-files li {
+    flex-wrap: wrap;
+    row-gap: 0;
+}
+.agent-file-path {
+    min-width: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.agent-file-title {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--ink-2);
+}
 /* A short panel: with a menu open it gives way and scrolls, so the message box stays in view.
    The menu's flex-shrink comes after the one for all, which it overrides */
 .agent-input:has(> .agent-slash) {
@@ -2348,9 +2380,19 @@ a.pager-link:hover {
     border: 1px solid var(--border);
     border-radius: var(--radius);
 }
-/* Hints the panel has no room for are dropped, never wrapped (#113): # tickets (#226) first, then / commands, then
-   Shift+Enter; Enter and, while running, Esc stay. Widths: the links (~205px) and each hint
-   with room to spare; running needs Esc's ~75px more */
+/* Hints the panel has no room for are dropped, never wrapped (#113): @ files (#229) first, then
+   # tickets (#226), then / commands, then Shift+Enter; Enter and, while running, Esc stay.
+   Widths: the links (~205px) and each hint with room to spare; running needs Esc's ~75px more */
+@container agent (max-width: 770px) {
+    .agent-keys .key-files {
+        display: none;
+    }
+}
+@container agent (max-width: 850px) {
+    .agent-keys.running .key-files {
+        display: none;
+    }
+}
 @container agent (max-width: 700px) {
     .agent-keys .key-tickets {
         display: none;
