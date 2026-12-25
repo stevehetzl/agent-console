@@ -475,6 +475,21 @@ export async function runs_of_tickets(
     return (await Promise.all(reads)).flat() as Run[];
 }
 
+/**
+ * The id and start of every stored run of these projects (#233): a link to a run made while it
+ * was going names only its workflow run, and this finds its job (`job_of`). Cached whatever id
+ * is asked, so a made-up one costs no read of its own.
+ */
+export async function run_ids(projects: string[]): Promise<Pick<Run, 'run_id' | 'started_at'>[]> {
+    'use cache';
+    cacheLife('minutes');
+    if (!projects.length) return [];
+    return (await db().query_all(TABLE.runs, {
+        filters: [{ column: 'project', op: 'in', value: projects }],
+        fields: ['run_id', 'started_at']
+    })) as Pick<Run, 'run_id' | 'started_at'>[];
+}
+
 /** A run of one of these projects, by its id; null when there's none (#233). */
 export async function run_by_id(projects: string[], run_id: string): Promise<Run | null> {
     'use cache';

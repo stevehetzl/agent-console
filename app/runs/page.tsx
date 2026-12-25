@@ -14,6 +14,7 @@ import {
     PAGE_SIZE,
     projects as all_projects,
     run_by_id,
+    run_ids,
     runs_feed,
     runs_of_tickets,
     type BoardItem,
@@ -29,6 +30,7 @@ import {
     filter_href,
     filters_text,
     find_chosen,
+    job_of,
     live_entries,
     needs_you_keys,
     page_runs,
@@ -118,10 +120,16 @@ async function Runs({ searchParams }: Pick<Props, 'searchParams'>) {
     try {
         projects = run_projects(await all_projects()) as Project[];
     } catch {
+        // A failed refresh keeps the page that's on screen, and its retry (#154)
         return (
-            <div className="card empty error-box" role="alert">
-                Couldn’t read the projects from InvokeDB just now. Try again in a minute.
-            </div>
+            <KeepBoards
+                failure={failed('invokedb')}
+                card={
+                    <div className="card empty error-box" role="alert">
+                        Couldn’t read the projects from InvokeDB just now. Try again in a minute.
+                    </div>
+                }
+            />
         );
     }
     if (!projects.length) return <div className="card empty">No projects yet.</div>;
@@ -161,10 +169,12 @@ async function Runs({ searchParams }: Pick<Props, 'searchParams'>) {
         let entry = found.entry;
         if (!entry && found.lookup) {
             try {
-                const run: Run | null = await run_by_id(
-                    projects.map(p => p.project),
-                    found.lookup
-                );
+                const slugs = projects.map(p => p.project);
+                // A link made while the run was going names its workflow run, not its job
+                const run_id = found.lookup.includes('-')
+                    ? found.lookup
+                    : job_of(await run_ids(slugs), found.lookup);
+                const run: Run | null = run_id ? await run_by_id(slugs, run_id) : null;
                 entry = run ? ((stored_entries([run], projects) as Entry[])[0] ?? null) : null;
             } catch {
                 chosen_failure = failed('invokedb');
@@ -270,7 +280,7 @@ async function Runs({ searchParams }: Pick<Props, 'searchParams'>) {
         </section>
     );
 
-    return (
+    const page = (
         <div className="runs-page" data-open={view.run ? '' : undefined}>
             <RunFocus run={view.run} />
             <Filters view={view} projects={projects} on={on} />
@@ -289,6 +299,8 @@ async function Runs({ searchParams }: Pick<Props, 'searchParams'>) {
             </div>
         </div>
     );
+    // At the same place as the failed projects read's, so that one can keep this on screen
+    return <KeepBoards failure={null}>{page}</KeepBoards>;
 }
 
 async function read_finished(view: View, projects: Project[], needs: Set<string> | null): Promise<Finished> {

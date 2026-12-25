@@ -272,10 +272,11 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   (`needs_you_keys`: an item and an issue's linked PR), read with `runs_of_tickets` and paged in
   memory (`page_runs`), never every run. Succeeded is outcome `success`, failed `error`. The
   chosen run is `?run=` (a stored `run_id`, or a live run's workflow run id, which finds its
-  stored job once collected: `find_chosen`, else `run_by_id`). It reads the boards with
-  `board_items()` and refreshes like Work (`LiveRefresh`, `KeepBoards`); a failed read shows a
-  plain message. Up to 900px the list and the run take turns ("← All runs",
-  `components/run-focus.tsx` moves focus).
+  stored job once collected: `find_chosen`; one not on screen is read from InvokeDB, a live id's
+  newest job by `job_of` over `run_ids`, then `run_by_id`). It reads the boards with
+  `board_items()` and refreshes like Work (`LiveRefresh`, `KeepBoards`, one around the page for
+  a failed projects read); a failed read shows a plain message, or keeps what's on screen. Up to
+  900px the list and the run take turns ("← All runs", `components/run-focus.tsx` moves focus).
 - **A ticket's page** (#222, `app/boards/[repo]/[number]/page.tsx`, its rules
   `lib/ticket.mjs`, pure and tested): `/boards/<repo short name>/<number>` (`ticket_path`),
   opened by a row's title on Work; the row's `repo#n` still links GitHub, and drafts stay

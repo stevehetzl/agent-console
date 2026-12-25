@@ -6,6 +6,7 @@ import {
     filter_href,
     filters_text,
     find_chosen,
+    job_of,
     live_entries,
     needs_you_keys,
     page_runs,
@@ -234,8 +235,20 @@ test('find_chosen: live, stored, finished since, or to look up', () => {
     // The live link of a run that has finished
     assert.equal(find_chosen('90', going, done).entry, done[0]);
     assert.deepEqual(find_chosen('7-7', going, done), { entry: null, lookup: '7-7' });
-    assert.deepEqual(find_chosen('9', going, done), { entry: null, lookup: null });
+    // A live link to a run that finished and isn't among those at hand is read too
+    assert.deepEqual(find_chosen('9', going, done), { entry: null, lookup: '9' });
+    assert.deepEqual(find_chosen('90', [], []), { entry: null, lookup: '90' });
     assert.deepEqual(find_chosen('', going, done), { entry: null, lookup: null });
+});
+
+test('job_of: a workflow run’s newest stored job', () => {
+    const runs = [
+        stored({ run_id: '90-1', started_at: '2026-12-25T09:00:00Z' }),
+        stored({ run_id: '90-2', started_at: '2026-12-25T10:00:00Z' }),
+        stored({ run_id: '900-3', started_at: '2026-12-25T11:00:00Z' })
+    ];
+    assert.equal(job_of(runs, '90'), '90-2');
+    assert.equal(job_of(runs, '9'), null);
 });
 
 test('run_ticket: the issue else the PR, its title and its page on Work', () => {
