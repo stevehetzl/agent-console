@@ -159,8 +159,9 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   tabs' rules `lib/chat-tabs.mjs`): the Agent panel's chat (`AgentChat`, one implementation)
   full size. The bridge's conversations on the left, newest activity first, with New chat; the
   ones opened here as tabs (close ×, + for new), each its own mounted chat so switching never
-  cuts a reply off, remembered in localStorage `chat-tabs`; one reply at a time across them (a
-  shared turn: a message sent while another tab answers waits, the answering tab is marked).
+  cuts a reply off, remembered in localStorage `chat-tabs`; one reply at a time across them and
+  the Agent panel (a shared turn, `lib/turn-lock.mjs`: a message sent while another tab or the
+  panel answers waits, the answering tab is marked, the panel's turn noted above the tabs).
   `/chat?c=<id>` opens and shows a conversation (an id the bridge lacks says so and starts a new
   chat). The page checks `session()`; anyone else gets a card and never the bridge's address.
   On `/chat` the floating panel is hidden; elsewhere it links its conversation ("Open in Chat",

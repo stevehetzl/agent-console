@@ -17,6 +17,14 @@ import { AgentChat, type BridgeStatus } from '@/components/agent-chat';
 import { clamp_box, default_box, parse_box } from '@/lib/agent-panel.mjs';
 import { chat_href } from '@/lib/chat-tabs.mjs';
 import { section_of } from '@/lib/sidebar.mjs';
+import { PANEL_KEY, shared_turn } from '@/lib/turn-lock.mjs';
+
+// The panel shares the Chat page's turn (lib/turn-lock.mjs): it stays mounted on /chat, so a
+// reply it's giving there holds the turn and a message sent in a Chat tab waits for it
+const PANEL_LOCK = {
+    claim: (start: () => void) => shared_turn.claim(PANEL_KEY, start),
+    release: () => shared_turn.release(PANEL_KEY)
+};
 
 type Box = { x: number; y: number; w: number; h: number };
 const BOX_KEY = 'agent-panel-box';
@@ -193,6 +201,7 @@ export function AgentPanel({ bridge }: { bridge: string }) {
                             onStatus={setStatus}
                             onConversation={setConversation}
                             onRunning={setRunning}
+                            lock={PANEL_LOCK}
                         />
                     </div>
                 </div>

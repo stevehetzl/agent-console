@@ -400,9 +400,12 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   chat (at phone width the list opens from a button). Right: the conversations opened here as
   tabs (`open_tab`, `new_tab`, `close_tab`, `set_tab_id`; × closes one, never deleting the
   conversation; + a new chat), each its own `AgentChat` kept mounted (hidden when not shown),
-  so switching never stops a reply. One reply at a time: the tabs share one turn (`claim` /
-  `release`), a message sent while another tab answers waits as pending and goes when that
-  turn ends, and the answering tab is marked; closing it asks first (closing stops the turn).
+  so switching never stops a reply. One reply at a time: the tabs and the Agent panel (still
+  mounted, hidden, on `/chat`) share one turn (`shared_turn` in `lib/turn-lock.mjs`, pure and
+  tested: `claim` / `release`, `PANEL_KEY` for the panel), a message sent while another tab or
+  the panel answers waits as pending and goes when that turn ends, the answering tab is marked
+  (the panel's turn by a note above the tabs); closing a tab answering asks first (closing
+  stops the turn).
   The open tabs are in localStorage `chat-tabs` (`CHAT_TABS_KEY`, `parse_tabs`, `save_tabs`: ids
   only, at most `MAX_TABS`); the shown one is in the URL, `/chat?c=<id>` (`chat_href`,
   `initial_tabs`: it opens on top of the saved tabs), kept by `history.replaceState`; an id the
@@ -418,7 +421,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs`, `notify.mjs` (#213), `ticket.mjs` (#222), `sidebar.mjs` (#223), `chat-tabs.mjs` (#225), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs`, `notify.mjs` (#213), `ticket.mjs` (#222), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a

@@ -22,8 +22,9 @@
 // conversation to open (`initial`), hears which conversation and whether a turn runs
 // (`onConversation`, `onRunning`; the panel uses them for its "Open in Chat" link), keeps the
 // conversation list itself (`onResume`, `onNew` take /resume, /new and the links), and shares a
-// `lock` between its tabs so only one answers at a time: a message sent while another tab
-// answers waits as pending and goes once that turn ends.
+// `lock` (lib/turn-lock.mjs) between its tabs and the panel so only one answers at a time: a
+// message sent while another tab or the panel answers waits as pending and goes once that
+// turn ends.
 //
 // Screenshots (#99): images pasted or dropped on the box are attached to the message (at most
 // 4, 5 MB each, checked by check_images) and sent to the bridge as base64 with it; the turn
@@ -221,7 +222,7 @@ export function AgentChat({
     const [running, setRunning] = useState(false);
     // The initial conversation: still to read from the bridge, read, or why it couldn't be
     const [opening, setOpening] = useState<string>(initial ? 'pending' : 'done');
-    // A message waits for another tab's turn to end (#225)
+    // A message waits for another chat's turn to end (#225)
     const [waiting, setWaiting] = useState(false);
     // Whether this chat holds the page's turn
     const holding = useRef(false);
@@ -322,7 +323,7 @@ export function AgentChat({
 
     // Shows a stored conversation (null: a new one), leaving whatever was showing: a turn still
     // running is stopped and the queue dropped
-    /** Takes the page's turn (always, in the panel); false: another tab holds it. */
+    /** Takes the shared turn (always, without a lock); false: another chat holds it. */
     const take_turn = (start: () => void) => {
         if (holding.current || !lock) return true;
         holding.current = lock.claim(start);
@@ -778,7 +779,7 @@ export function AgentChat({
                         {q.images.length > 0 && <Thumbs images={q.images} onOpen={setViewing} />}
                         {q.text && <div className="plan-text">{q.text}</div>}
                         <div className="plan-pending">
-                            {waiting ? 'Sends when the other tab’s reply ends' : 'Sends when Claude finishes'} ·{' '}
+                            {waiting ? 'Sends when the other reply ends' : 'Sends when Claude finishes'} ·{' '}
                             <button type="button" className="link-button" onClick={() => setQueued(unqueue(queued.current, i))}>
                                 Remove
                             </button>
@@ -877,7 +878,7 @@ export function AgentChat({
                             running
                                 ? 'Claude is working; what you send goes next'
                                 : waiting
-                                  ? 'Claude is answering in another tab; what you send waits'
+                                  ? 'Claude is answering in another tab or the Agent panel; what you send waits'
                                 : turns.length
                                   ? 'Answer, or ask for changes'
                                   : 'Describe what you want done… (paste a screenshot to attach)'

@@ -5,8 +5,8 @@
 // opened here as tabs, each its own AgentChat (components/agent-chat.tsx, the panel's), all kept
 // mounted so switching tabs never cuts a reply off. The tabs (lib/chat-tabs.mjs) are remembered
 // in this browser, and the shown one is in the URL (`?c=<id>`), so a reload or a bookmark opens
-// it. Still one reply at a time: the tabs share one turn (`claim` / `release`), a message sent
-// while another tab answers waits, and the answering tab is marked. Everything here talks to the
+// it. Still one reply at a time: the tabs and the Agent panel share one turn (lib/turn-lock.mjs),
+// a message sent while another tab or the panel answers waits, and the answering tab is marked. Everything here talks to the
 // bridge from the browser; no conversation text reaches this app's server.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AgentChat, type BridgeStatus, type TurnLock } from '@/components/agent-chat';
@@ -24,6 +24,7 @@ import {
     set_tab_id,
     tab_title
 } from '@/lib/chat-tabs.mjs';
+import { PANEL_KEY, shared_turn } from '@/lib/turn-lock.mjs';
 
 interface Tab {
     key: string;
@@ -74,8 +75,6 @@ export function ChatPage({ bridge }: { bridge: string }) {
     // The tab whose turn it is (Claude answering there), and the phone's list open
     const [answering, setAnswering] = useState<string | null>(null);
     const [listOpen, setListOpen] = useState(false);
-    const holder = useRef<string | null>(null);
-    const waiters = useRef(new Map<string, () => void>());
     const panels = useRef<HTMLDivElement | null>(null);
 
     const load_list = useCallback(async () => {
@@ -122,32 +121,24 @@ export function ChatPage({ bridge }: { bridge: string }) {
         if (turns) turns.scrollTop = turns.scrollHeight;
     }, [activeKey]);
 
-    // One turn at a time across the tabs
-    const claim = useCallback((key: string, start: () => void) => {
-        if (holder.current === null || holder.current === key) {
-            holder.current = key;
-            waiters.current.delete(key);
-            setAnswering(key);
-            return true;
-        }
-        waiters.current.set(key, start);
-        return false;
-    }, []);
-    const release = useCallback(
-        (key: string) => {
-            if (holder.current !== key) return;
-            holder.current = null;
-            setAnswering(null);
-            // The turn ended: its conversation's title and time changed
-            void load_list();
-            const next = waiters.current.entries().next().value;
-            if (next) {
-                waiters.current.delete(next[0]);
-                setTimeout(next[1], 0);
-            }
-        },
-        [load_list]
-    );
+    // One turn at a time across the tabs and the Agent panel (hidden here but still mounted, so
+    // a reply it started goes on): the browser tab's one lock, lib/turn-lock.mjs
+    useEffect(() => {
+        let last = shared_turn.holder();
+        const frame = requestAnimationFrame(() => setAnswering(shared_turn.holder()));
+        const stop = shared_turn.subscribe(holder => {
+            setAnswering(holder);
+            // A turn ended: its conversation's title and time changed
+            if (last !== null && holder === null) void load_list();
+            last = holder;
+        });
+        return () => {
+            cancelAnimationFrame(frame);
+            stop();
+        };
+    }, [load_list]);
+    const claim = useCallback((key: string, start: () => void) => shared_turn.claim(key, start), []);
+    const release = useCallback((key: string) => shared_turn.release(key), []);
 
     const set_id = useCallback(
         (key: string, id: string | null) => {
@@ -159,21 +150,21 @@ export function ChatPage({ bridge }: { bridge: string }) {
     );
 
     function open(id: string) {
-        setState(s => (s ? (open_tab(s, id, make_key, holder.current) as Tabs) : s));
+        setState(s => (s ? (open_tab(s, id, make_key, shared_turn.holder()) as Tabs) : s));
         setListOpen(false);
     }
     const add = useCallback(() => {
-        setState(s => (s ? (new_tab(s, make_key, holder.current) as Tabs) : s));
+        setState(s => (s ? (new_tab(s, make_key, shared_turn.holder()) as Tabs) : s));
         setListOpen(false);
     }, []);
     function close(key: string) {
         if (
-            key === holder.current &&
+            key === shared_turn.holder() &&
             !window.confirm('Claude is still answering in this tab. Close it and stop the reply? The conversation stays.')
         ) {
             return;
         }
-        waiters.current.delete(key);
+        shared_turn.drop(key);
         setState(s => (s ? (close_tab(s, key, make_key) as Tabs) : s));
     }
     const show_list = useCallback(() => setListOpen(true), []);
@@ -233,6 +224,11 @@ export function ChatPage({ bridge }: { bridge: string }) {
                     </div>
                 </aside>
                 <section className="chat-main">
+                    {answering === PANEL_KEY && (
+                        <p className="agent-note-line" role="status">
+                            Claude is answering in the Agent panel; a message sent here waits for that reply to end.
+                        </p>
+                    )}
                     {state && (
                         <>
                             <div className="chat-tabs" role="tablist" aria-label="Open conversations">
