@@ -84,14 +84,18 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 ## The app (Next.js)
 
 - Server side only talks to InvokeDB (API key in env, never in the browser).
-- Nav (#49): Evals (`/evals`, the home page: `/` redirects to it) · Work (`/boards`) · About
-  · Chat, Library and Admin (owner only). Since #223 a left sidebar (`components/sidebar.tsx`, its rules
+- Nav (#49, ordered since #240): Evals (`/evals`, the home page: `/` redirects to it) · Chat ·
+  Work (`/boards`) · Library · Docs (`/about`) · Admin, with Chat, Library and Admin for the
+  owner only, so anyone else sees Evals · Work · Docs (a new section goes between Work and
+  Docs). So nothing moves as the page loads, each owner link streams into its own place, held
+  meanwhile by a blank row only where the browser has the `sidebar-owner` hint cookie (set at
+  sign in, cleared at sign out, never trusted). Since #223 a left sidebar (`components/sidebar.tsx`, its rules
   `lib/sidebar.mjs`): the brand, each section with an icon and its label, the current one
   (`section_of`: a page under a section marks it) filled with an accent icon and
   `aria-current="page"`, and a collapse button at its foot that shrinks it to icons (named, with
   a tooltip), remembered in localStorage `sidebar-collapsed` and applied before paint by an
   inline script on `<html data-sidebar>`. It stays in place as the page scrolls; the content
-  beside it is up to 1440px wide (prose keeps 720px), its header holding the Agent button and
+  beside it is up to 1440px wide (prose keeps 720px), its header holding the Chat button and
   the account. Up to 700px wide: no sidebar, a top bar with a menu button opening the same
   sections (closes on Esc, a tap outside or a choice).
 - Evals pages, under `/evals`: All, the front page across every project (#185: over All, 7,
@@ -118,7 +122,7 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   `span_label`: "Mar 2026 – Dec 2026"). Work's Done
   shows a quiet board's last 10 done items, marked older.
 - Readable without the jargon (#27): each project page opens with one line on what it answers,
-  terms carry a tooltip with their definition, and `/about` (How to read this) explains the
+  terms carry a tooltip with their definition, and `/about` (Docs) explains the
   data and renders the glossary. Every definition lives in `lib/glossary.ts`.
 - **Work** (`/boards`, #30, read-only but for the owner's `agent` toggle, #39): every board of the owner (one per repo) in one table
   grouped Needs you / In Progress / Todo / Backlog / Done (#36, #160), from a copy in InvokeDB (#77,
@@ -153,14 +157,14 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   and number are an open issue in InvokeDB's copy of the boards (read, never refreshed by it),
   then adds or removes the label with the owner's token. No InvokeDB write: the row shows
   GitHub's answer at once and the copy catches up on its next refresh.
-- **Create** (#45): the Agent panel's draft cards file Claude's draft issues with the owner's
+- **Create** (#45): the Chat panel's draft cards file Claude's draft issues with the owner's
   token, one at a time or all at once, optionally handed to the agents (`agent`).
 - **Chat** (`/chat`, #225, owner only; `app/chat/page.tsx`, `components/chat-page.tsx`, the
-  tabs' rules `lib/chat-tabs.mjs`): the Agent panel's chat (`AgentChat`, one implementation)
+  tabs' rules `lib/chat-tabs.mjs`): the Chat panel's chat (`AgentChat`, one implementation)
   full size. The bridge's conversations on the left, newest activity first, with New chat; the
   ones opened here as tabs (close ×, + for new), each its own mounted chat so switching never
   cuts a reply off, remembered in localStorage `chat-tabs`; one reply at a time across them and
-  the Agent panel (a shared turn, `lib/turn-lock.mjs`: a message sent while another tab or the
+  the Chat panel (a shared turn, `lib/turn-lock.mjs`: a message sent while another tab or the
   panel answers waits, the answering tab is marked, the panel's turn noted above the tabs).
   `/chat?c=<id>` opens and shows a conversation (an id the bridge lacks says so and starts a new
   chat). The page checks `session()`; anyone else gets a card and never the bridge's address.

@@ -245,7 +245,7 @@ export function ChatPage({ bridge }: { bridge: string }) {
                 <section className="chat-main">
                     {answering === PANEL_KEY && (
                         <p className="agent-note-line" role="status">
-                            Claude is answering in the Agent panel; a message sent here waits for that reply to end.
+                            Claude is answering in the Chat panel; a message sent here waits for that reply to end.
                         </p>
                     )}
                     {state && (

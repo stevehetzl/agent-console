@@ -1,7 +1,7 @@
 'use client';
 
 // The page's frame (#223): the left sidebar (brand, sections, a collapse button at its foot) and
-// the content column, whose header holds the Agent button and the account (`account`). The
+// the content column, whose header holds the Chat button and the account (`account`). The
 // sidebar stays in place while the page scrolls. Collapsed to icons is remembered in this
 // browser (lib/sidebar.mjs): an inline script in <head> marks <html> before the first paint, so
 // CSS shows it collapsed with no jump, and this component only keeps its button's label in

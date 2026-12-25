@@ -312,7 +312,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   card above); a repo GitHub won't read is named and its stages come from the labels alone.
 - **Sign in** (#38, `lib/auth.mjs` pure and tested, `lib/session.ts` `server-only`, routes
   `app/auth/{login,callback,logout}`, the header's `components/account.tsx`: for the owner the
-  Agent button, then the login as a menu holding Sign out (Admin, #79, is in the nav since #112), `components/account-menu.tsx`, #71): a hand-written
+  Chat button, then the login as a menu holding Sign out (Admin, #79, is in the nav since #112), `components/account-menu.tsx`, #71): a hand-written
   GitHub OAuth flow, scope `public_repo`, with a random `state` in a 10-minute httpOnly cookie.
   Only `OWNER_LOGIN` (default `stevehetzl`) gets a session: a cookie with the login and token,
   AES-GCM-sealed (key: SHA-256 of `AUTH_SECRET`) with its expiry inside, httpOnly, Secure,
@@ -323,7 +323,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   token never reaches a client component or a log. A write must call `session()` itself,
   never trust the header; there are two: the `agent` toggle (#39, above) and Create (below).
 - **Create** (#45, `lib/issue-create.mjs` pure and tested, the Server Action
-  `lib/issue-actions.ts`, the cards `components/draft-batch.tsx`): each draft card in the Agent
+  `lib/issue-actions.ts`, the cards `components/draft-batch.tsx`): each draft card in the Chat
   panel has two buttons, Create and Create and Assign Agent (adds `agent`, #125) and, with
   several drafts, a checkbox to leave it out; below them Create all and Create all and Assign
   Agent file the
@@ -343,12 +343,12 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `https://console.stevehetzel.com/auth/callback` (README, "Signing in"), so sign in there;
   from the old `agent-evals-app.vercel.app` host GitHub refuses the `redirect_uri`.
 - **Admin** (#79, `app/admin/page.tsx`, its rules `lib/admin-health.mjs`, pure and tested):
-  owner only (`session()`; anyone else gets a card), linked from the sidebar after About and Chat
+  owner only (`session()`; anyone else gets a card), linked from the sidebar below Docs
   for the owner only (#112, `components/nav-admin.tsx`; the link only hides it). One row per part, each `ok` / `warn` (Behind) / `down` / unknown when its read failed:
   the **pinger** (`board_sync.pinged_at`, OK within `PINGER_OK_MS`, 2 min), the **boards copy**
   (`fetched_at`: OK within 2 min, Behind to 15, then Down; a stored `error` is Down; its
   `rows`), the **bridge** (`components/bridge-health.tsx` asks `/health` from the browser, as
-  the Agent panel does), the **hourly collect** (`collect_runs` in `lib/github-live.ts`: the
+  the Chat panel does), the **hourly collect** (`collect_runs` in `lib/github-live.ts`: the
   last 10 runs of `collect.yml` in this repo and the steps of the newest finished one, cached a
   minute, with `GITHUB_READ_TOKEN` or unauthenticated since the repo is public; a failed run is
   Down, one whose `Collect` step was skipped (no InvokeDB key) or over 2¼ h old Behind) and the
@@ -356,8 +356,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   the last judgment and this UTC month's spend against `JUDGE_CAP_USD`, Behind from 80%).
   Read-only.
 - **The bridge** (#43, `bridge/`, read `bridge/README.md`): a small Node service on the owner's
-  Mac mini that runs `claude -p` (the owner's Claude subscription) for the **Agent** panel
-  (#44, #63; in the header on every page since #71), reachable only over the owner's Tailscale (`tailscale serve`, port 8443) and
+  Mac mini that runs `claude -p` (the owner's Claude subscription) for the **Chat** panel
+  (#44, #63; in the header on every page since #71; called Agent until #240), reachable only over the owner's Tailscale (`tailscale serve`, port 8443) and
   only for `BRIDGE_OWNER`. Claude gets read-only tools over the bridge's own clones of the
   repos' `main` (#103: `~/.console-bridge/repos`, reset every minute, never `~/dev`; with the
   owner's notes, `stevehetzl/workspace`, read but never drafted into) (no
@@ -391,7 +391,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   runs it as `console-bridge`. **`bridge/` is a held path**: it decides what runs on the Mac.
   Never loosen its tool lists or checks without the owner.
 - **Chat** (#225, `app/chat/page.tsx`, `components/chat-page.tsx`, the tabs' rules
-  `lib/chat-tabs.mjs`, pure and tested): the Agent panel's chat full size at `/chat`, for the
+  `lib/chat-tabs.mjs`, pure and tested): the Chat panel's chat full size at `/chat`, for the
   owner (the page checks `session()`; anyone else gets Admin's kind of card, and the bridge's
   address isn't rendered; with no `NEXT_PUBLIC_BRIDGE_URL` a card says so; an unreachable
   bridge shows the panel's own notes). One chat, `AgentChat`: the page passes `initial` (the
@@ -401,7 +401,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   chat (at phone width the list opens from a button). Right: the conversations opened here as
   tabs (`open_tab`, `new_tab`, `close_tab`, `set_tab_id`; × closes one, never deleting the
   conversation; + a new chat), each its own `AgentChat` kept mounted (hidden when not shown),
-  so switching never stops a reply. One reply at a time: the tabs and the Agent panel (still
+  so switching never stops a reply. One reply at a time: the tabs and the Chat panel (still
   mounted, hidden, on `/chat`) share one turn (`shared_turn` in `lib/turn-lock.mjs`, pure and
   tested: `claim` / `release`, `PANEL_KEY` for the panel), a message sent while another tab or
   the panel answers waits as pending and goes when that turn ends, the answering tab is marked
@@ -412,15 +412,15 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   The open tabs are in localStorage `chat-tabs` (`CHAT_TABS_KEY`, `parse_tabs`, `save_tabs`: ids
   only, at most `MAX_TABS`); the shown one is in the URL, `/chat?c=<id>` (`chat_href`,
   `initial_tabs`: it opens on top of the saved tabs), kept by `history.replaceState`; an id the
-  bridge lacks says so and leaves a new chat. On `/chat` the floating Agent button and panel are
+  bridge lacks says so and leaves a new chat. On `/chat` the floating Chat button and panel are
   hidden (still mounted: `section_of` is `chat`); elsewhere the panel's title bar has "Open in
   Chat" to `chat_href` of its conversation, replaced while a reply streams by a note (leaving
   would cut it off). In the sidebar for the owner (`SECTIONS`' `owner` entries: Chat, Library,
-  Admin; `OwnerLinks` from `components/nav-admin.tsx`). Conversation text goes only between the
+  Admin; their slots are `owner_slots` in `components/nav-admin.tsx`). Conversation text goes only between the
   browser and the bridge.
 - **Tickets in the chat** (#226; its rules in `lib/agent-chat.mjs`, tested in
   `test/chat-tickets.test.mjs`; the Server Actions `lib/chat-actions.ts`, shared per page by
-  `components/chat-tickets.ts`), in the Agent panel and on Chat alike (`AgentChat`):
+  `components/chat-tickets.ts`), in the Chat panel and on Chat alike (`AgentChat`):
   **`#` picker**: a `#` starting a word (`hash_query`: the box's start, or after a space or
   `(`/`[`; not inside a word or an address, nor `##` or `# `, which closes it) opens a menu of
   Work's tickets, filtered by number (an exact one first) or title (`ticket_matches`), showing
@@ -504,22 +504,29 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - **The sidebar** (#223, `components/sidebar.tsx` `Shell`, the sections `components/nav.tsx`,
   the rules `lib/sidebar.mjs`, pure and tested): every page has a left sidebar, sticky as the
   page scrolls: the brand, then each section with a small inline SVG icon and its label
-  (`SECTIONS`: Evals, Work, About, and Chat (#225), Library (#228) and Admin only for the signed-in owner, still
-  the server slot `components/nav-admin.tsx`), the current one (`section_of`: `/evals/*` is Evals,
+  (`SECTIONS`, in order: Evals, Chat (#225), Work, Library (#228), Docs, Admin; its `owner`
+  entries, Chat, Library and Admin, only for the signed-in owner, so anyone else sees Evals,
+  Work, Docs.
+  A new section goes between Work and Docs: Docs stays right above Admin, #240. Each owner link
+  has its own server slot, `components/nav-admin.tsx`, so it streams into its own place; until
+  then a blank row holds it where `<html data-owner>` is set, from the `sidebar-owner` hint
+  cookie (`OWNER_COOKIE`: set at sign in, cleared at sign out, kept in step by the slots,
+  trusted for nothing), so the other links don't move. Chat's icon is the robot,
+  `components/robot-icon.tsx`, shared with the Chat button and panel), the current one (`section_of`: `/evals/*` is Evals,
   `/boards/*`, a ticket's page included, is Work) filled, its icon in the accent colour, with
   `aria-current="page"`. The button at its foot collapses it to icons (labels kept for screen
   readers, a `data-tip` tooltip on hover and focus), remembered in localStorage
   `sidebar-collapsed` (`SIDEBAR_KEY`, `'1'` collapsed); `sidebar_script()`, inline in
   `<head>`, sets `<html data-sidebar="collapsed">` before paint (so no jump; `<html>` has
   `suppressHydrationWarning`), and the CSS reads that attribute. The content column beside it
-  is up to 1440px wide (`.prose` keeps 720px) and its header (`.page-top`) holds the Agent
+  is up to 1440px wide (`.prose` keeps 720px) and its header (`.page-top`) holds the Chat
   button, Sign in and the account menu (`components/account.tsx`) at the right. Up to 700px
   wide there's no sidebar: that header shows the brand and a menu button opening the same
   sections, closed by Esc, a tap outside or a choice.
-- Routes (#49; nav: the sidebar, #223: Evals · Work · About · Chat, Library and Admin for the owner, #112, #225, #228; `/chat` is Chat and `/library` the Library, both above): `/` redirects to `/evals`, the page the
+- Routes (#49; nav: the sidebar, #223: Evals · Chat · Work · Library · Docs · Admin, Chat, Library and Admin for the owner only, #112, #225, #228, #240; `/chat` is Chat and `/library` the Library, both above): `/` redirects to `/evals`, the page the
   console opens on (with `?board=` or `?done=`, Work's old links, to `/boards`). `/boards` is Work
   (#30: every board of the owner, read-only, below); `/boards/<repo>/<number>` is a ticket's
-  page (#222, above). For the signed-in owner, an **Agent** button at the top right of the content (every page,
+  page (#222, above). For the signed-in owner, a **Chat** button at the top right of the content (every page,
   left of the login menu, #71, #223) opens a floating, draggable, resizable chat with Claude on the
   Mac mini, #63 (its title bar shows whether the bridge answers):
   `components/agent-panel.tsx`, its geometry `lib/agent-panel.mjs`, the chat
@@ -556,9 +563,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   one; for the `replay` project itself it redirects to `/evals/replay`), `/evals/replay`
   (#107, two replay labels compared, above), `/auth/login`,
   `/auth/callback` and `/auth/logout` (#38, sign in, below; the callback returns to `/boards`;
-  `/plan`, the Agent panel's first home, redirects to `/boards`), `/admin` (#79, owner only, below)
+  `/plan`, the Chat panel's first home, redirects to `/boards`), `/admin` (#79, owner only, below)
   and `/about`
-  (About: the data's source, the glossary, adding a project). Every Evals page opens with
+  (Docs, called About until #240: the data's source, the glossary, adding a project). Every Evals page opens with
   the Project menu (`components/project-picker.tsx`, from `app/evals/layout.tsx`; its links and
   the All table's sort are `lib/evals-nav.mjs`): a project keeps the current tab, All goes to
   `/evals`. Every read in `lib/data.ts` filters on the project (`board_items()`, every
@@ -581,7 +588,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   amber warning (`tone-owner`), red critical, accent running, muted grey with a quiet border.
   Keyboard focus is a 2px `--accent` outline on every link, button, input and summary. Work's
   group headings take their group's colour (`data-group`) after ▾ / ▸ and their count; the
-  Agent panel has a `❯` prompt before the box and shows steps as Claude Code does,
+  Chat panel has a `❯` prompt before the box and shows steps as Claude Code does,
   `⏺ Name(detail)` (`step_view` in `lib/agent-chat.mjs`). The dark values are in two places,
   the `prefers-color-scheme` block and `data-theme='dark'`: change both together. Charts keep
   the `--series-*` and status colours (a checked palette); only their text, grid and frame

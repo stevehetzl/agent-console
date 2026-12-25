@@ -42,7 +42,7 @@ export default function EvalsPage({ searchParams }: Props) {
                 run, what they cost, how often they succeed and how long a change takes to reach
                 production. Pick a project for its runs, time to signal and judges, or see{' '}
                 <Link href="/evals/replay">Replay</Link> for how a change to the pipeline does on
-                past issues. New to this? <Link href="/about">About</Link> explains the terms.
+                past issues. New to this? <Link href="/about">Docs</Link> explains the terms.
             </p>
             <Suspense fallback={<p className="empty">Loading projects…</p>}>
                 <AllProjects searchParams={searchParams} />

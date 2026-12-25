@@ -1082,7 +1082,7 @@ export function AgentChat({
                             running
                                 ? 'Claude is working; what you send goes next'
                                 : waiting
-                                  ? 'Claude is answering in another tab or the Agent panel; what you send waits'
+                                  ? 'Claude is answering in another tab or the Chat panel; what you send waits'
                                 : turns.length
                                   ? 'Answer, or ask for changes'
                                   : 'Describe what you want done… (paste a screenshot to attach)'

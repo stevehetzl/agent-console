@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    OWNER_ATTR,
+    OWNER_COOKIE,
     SECTIONS,
     SIDEBAR_ATTR,
     SIDEBAR_KEY,
+    owner_cookie,
     parse_collapsed,
     save_collapsed,
     section_of,
@@ -36,15 +39,56 @@ test('section_of: a query or hash is ignored; a lookalike or unknown path is non
     assert.equal(section_of(undefined), null);
 });
 
-test('SECTIONS: Evals, Work, About, then the owner’s Chat, Library and Admin', () => {
+test('SECTIONS for the owner: Evals, Chat, Work, Library, Docs, Admin', () => {
     assert.deepEqual(
         SECTIONS.map(s => s.label),
-        ['Evals', 'Work', 'About', 'Chat', 'Library', 'Admin']
+        ['Evals', 'Chat', 'Work', 'Library', 'Docs', 'Admin']
     );
     assert.deepEqual(
         SECTIONS.filter(s => s.owner).map(s => s.key),
         ['chat', 'library', 'admin']
     );
+});
+
+test('SECTIONS for everyone else: Evals, Work, Docs, and Docs keeps /about', () => {
+    assert.deepEqual(
+        SECTIONS.filter(s => !s.owner).map(s => [s.label, s.href]),
+        [
+            ['Evals', '/evals'],
+            ['Work', '/boards'],
+            ['Docs', '/about']
+        ]
+    );
+});
+
+test('owner_cookie: sets the hint for a while, or clears it', () => {
+    assert.equal(owner_cookie(true, 60), `${OWNER_COOKIE}=1; Path=/; Max-Age=60; SameSite=Lax; Secure`);
+    assert.equal(owner_cookie(false), `${OWNER_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; Secure`);
+    assert.match(owner_cookie(false, 60), /Max-Age=0/);
+});
+
+test('sidebar_script marks the owner’s hint, and only that exact cookie', () => {
+    const run = cookie => {
+        const attrs = {};
+        const fn = new Function('localStorage', 'document', sidebar_script());
+        fn(
+            // Storage that refuses doesn't stop the hint
+            {
+                getItem: () => {
+                    throw new Error('no');
+                }
+            },
+            { cookie, documentElement: { setAttribute: (k, v) => (attrs[k] = v) } }
+        );
+        return OWNER_ATTR in attrs;
+    };
+    assert.equal(run(`${OWNER_COOKIE}=1`), true);
+    assert.equal(run(`a=b; ${OWNER_COOKIE}=1; c=d`), true);
+    assert.equal(run(''), false);
+    assert.equal(run(`${OWNER_COOKIE}=`), false);
+    assert.equal(run(`${OWNER_COOKIE}=10`), false);
+    assert.equal(run(`x-${OWNER_COOKIE}=1`), false);
+    assert.equal(run(undefined), false);
 });
 
 test('parse_collapsed: only "1" is collapsed', () => {
