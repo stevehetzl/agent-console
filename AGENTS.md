@@ -261,6 +261,22 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   changes nothing; the sandbox never notifies. A failed read or send only logs.
   `NOTIFY_ENABLED=0` (or `false`, `no`, `off`) turns it off; a change needs
   `pm2 restart console-pinger` on the mini.
+- **Telegram when a scheduled agent has nothing to show** (#235, the same `lib/notify.mjs`,
+  tested in `test/notify-idle.test.mjs`): the agents that start on a schedule
+  (`SCHEDULED_AGENTS`: security-fix, deps-update, resolve), in every active project but the
+  sandbox. A stored run with a cost above 0 counts (`counted_runs`; one that never starts Claude
+  isn't stored); it has something to show when a `PIPELINE_ACTORS` login (`claude[bot]`,
+  `github-actions[bot]`) opened a PR or an issue, or pushed a branch (the repo's activity list:
+  push, force push, branch creation), while it ran (`pipeline_left`). `IDLE_RUNS` (3) in a row
+  without send one message, with their cost and the latest run's link; no more until a run with
+  something to show ends the row. It can't see comments, labels or dismissed alerts, and another
+  agent's PR or push during a run counts too (a missed message, never a false one). The pinger
+  calls `read_idle` at most every `IDLE_CHECK_MS` (10 min), never awaited by the tick, with
+  `INVOKEDB_API_KEY` (the boards key can't read `runs`) and the GitHub token; GitHub is read only
+  when a project has new runs. State: `idle` in `NOTIFY_STATE`, per project (`at`, and each
+  agent's row), so a restart doesn't send again; with none, or over an hour old, it records
+  without sending. A failed InvokeDB read changes nothing; a project GitHub won't read keeps its
+  state.
 - **The `agent` toggle** (#39, `lib/label-toggle.mjs`, the one place for its rules; the Server
   Action `app/work-actions.ts`; `components/agent-toggle.tsx`): the app's first write. Signed in
   as the owner, each open issue's Labels cell (not PRs, not drafts, `can_toggle`) has
@@ -579,7 +595,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213), `ticket.mjs` (#222), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a

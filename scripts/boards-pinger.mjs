@@ -17,7 +17,13 @@
 // Agent PRs merged off the boards (a held PR the owner merged, security-fix, deps-update) aren't
 // in the copy, so it also searches GitHub for the repos' owners' `agent-pr` PRs merged in the
 // last day, with GITHUB_READ_TOKEN (or GITHUB_TOKEN, or the `gh` login); without one it skips them.
-// NOTIFY_ENABLED=0 turns it off. A failed read or send is logged; the pinger goes on.
+//
+// At most every 10 minutes it also says when a scheduled agent (security-fix, deps-update,
+// resolve) used Claude in 3 runs in a row with nothing to show (#235): the runs from InvokeDB
+// (INVOKEDB_API_KEY), what the pipeline opened and pushed from GitHub (the token above), what it
+// saw under `idle` in NOTIFY_STATE. Without both it isn't checked.
+//
+// NOTIFY_ENABLED=0 turns both off. A failed read or send is logged; the pinger goes on.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -28,12 +34,14 @@ import { GitHub, github_token } from '../lib/github.mjs';
 import { InvokeDB } from '../lib/invokedb.mjs';
 import { live_from_rows } from '../lib/live-copy.mjs';
 import {
+    IDLE_CHECK_MS,
     MERGED_LOOKBACK_MS,
     MERGED_PRS_QUERY,
     merged_pr_rows,
     merged_prs_query,
     notify_diff,
     notify_enabled,
+    read_idle,
     repo_owners
 } from '../lib/notify.mjs';
 import { TABLE } from '../lib/schema.mjs';
@@ -85,6 +93,11 @@ const gh_token = notify_on ? read_token() : null;
 if (notify_on && !gh_token) {
     console.log('notify: agent PRs merged off the boards skipped (no GITHUB_READ_TOKEN or gh login)');
 }
+// the boards key can't read `runs`, and what a run left is read from GitHub
+const idle_on = notify_on && Boolean(process.env.INVOKEDB_API_KEY && gh_token);
+if (notify_on && !idle_on) {
+    console.log('notify: scheduled agents not checked (needs INVOKEDB_API_KEY and a GitHub token)');
+}
 
 const stamp = () => new Date().toISOString();
 const message = e => (e instanceof Error ? e.message : String(e));
@@ -95,6 +108,11 @@ function read_state() {
     } catch {
         return null;
     }
+}
+
+/** Writes `changes` into the state file, keeping its other keys as they are now. */
+function write_state(changes) {
+    writeFileSync(notify_state, JSON.stringify({ ...read_state(), ...changes }));
 }
 
 async function send(text) {
@@ -147,16 +165,43 @@ async function notify() {
             live: live_from_rows(live_rows, now),
             merged: await merged_prs(items, now)
         });
-        writeFileSync(notify_state, JSON.stringify(state));
+        // only its own keys: the scheduled agents' check may have written since the read
+        write_state({ at: state.at, done: state.done, needs: state.needs });
         for (const text of messages) await send(text);
     } catch (e) {
         console.log(`${stamp()} notify skipped: ${message(e)}`);
     }
 }
 
+let idle_checked = 0;
+let idle_checking = false;
+
+async function check_idle() {
+    const now = Date.now();
+    if (idle_checking || now - idle_checked < IDLE_CHECK_MS) return;
+    idle_checked = now;
+    idle_checking = true;
+    try {
+        const { state, messages } = await read_idle(read_state()?.idle, {
+            db: new InvokeDB({ key: process.env.INVOKEDB_API_KEY }),
+            gh: new GitHub(gh_token),
+            now,
+            warn: msg => console.log(`${stamp()} notify: scheduled agents not read: ${msg}`)
+        });
+        write_state({ idle: state });
+        for (const text of messages) await send(text);
+    } catch (e) {
+        console.log(`${stamp()} notify: scheduled agents skipped: ${message(e)}`);
+    } finally {
+        idle_checking = false;
+    }
+}
+
 async function tick() {
     await ping();
     if (notify_on) await notify();
+    // not awaited: however long it takes, the next ping is on time
+    if (idle_on) check_idle();
 }
 
 await tick();
