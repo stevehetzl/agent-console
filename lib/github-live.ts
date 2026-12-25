@@ -1,9 +1,11 @@
-// Live reads from GitHub for the Admin page (#79): the hourly collect's runs, cached a minute.
+// Live reads from GitHub for the Admin page (#79): the hourly collect's runs, cached a minute;
+// and a ticket's body for its page on Work (#222), only from a public repo.
 // Server-only: GITHUB_READ_TOKEN (a classic token with `repo` and `read:project`, used only to
 // read) must never reach the browser. Work's live runs and open PRs (#50) aren't read here any
 // more: the boards' refresh copies them into InvokeDB (#81, lib/live-copy.mjs).
 import 'server-only';
 import { cacheLife } from 'next/cache';
+import { is_public_repo, ticket_body } from './ticket.mjs';
 
 const API = 'https://api.github.com';
 
@@ -76,4 +78,22 @@ export async function collect_runs(repo: string, workflow: string): Promise<Coll
         }
     }
     return { runs, steps };
+}
+
+export type TicketBody = { ok: true; body: string } | { ok: false; reason: 'private' | 'error' };
+
+/**
+ * A ticket's body for its page on Work (#222), cached a minute. The page is public and
+ * GITHUB_READ_TOKEN reads private repos, so the repo is read first and the issue (a PR is an
+ * issue here too) only when GitHub says the repo is public (`is_public_repo`): a private
+ * repo's body is never read. Throws on a GitHub error, so a failure isn't cached.
+ */
+export async function ticket_body_read(repo: string, number: number): Promise<TicketBody> {
+    'use cache';
+    cacheLife({ stale: 60, revalidate: 60, expire: 300 });
+    const token = process.env.GITHUB_READ_TOKEN || '';
+    const meta = await get<{ private?: boolean; visibility?: string }>(token, `/repos/${repo}`);
+    if (!is_public_repo(meta)) return { ok: false, reason: 'private' };
+    const issue = await get<{ body?: string | null }>(token, `/repos/${repo}/issues/${number}`);
+    return ticket_body(meta, issue) as TicketBody;
 }

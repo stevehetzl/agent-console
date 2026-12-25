@@ -33,6 +33,10 @@ for a person), then In Progress, Todo, Backlog (collapsed until opened) and Done
 (Queued, Implementing, In review, Waiting on owner…), its labels and its PR. It's read from a
 copy of the boards kept in InvokeDB and refreshed every minute, so it loads fast.
 
+A row's title opens its **ticket page** (`/boards/<repo>/<number>`): the issue's (or PR's)
+description, every agent run on it with its trace, count and total cost, and the judges' scores
+of its PR, in one place. Its `repo#n` still links GitHub. A private repo's text is never shown.
+
 ### Evals: how the agents are doing
 
 The home page. **Evals** opens on every project at once, over all time by default (or 7, 30 or 90 days):
@@ -90,6 +94,7 @@ Agent panel (browser) ──► bridge on the Mac mini (Tailscale only) ──�
 | | |
 | --- | --- |
 | **Work** | Every board, Needs you, pipeline stages, Running now, Done paged 10 at a time, and for the owner "+ agent" / "agent ×" on each open issue to queue it for the agents |
+| **Ticket pages** | Each issue or PR on Work: its description, agent runs (with traces and total cost) and judge scores |
 | **Agent tracing** | Every run as a trace with a step waterfall |
 | **Observability** | Runs, cost, success and run time per project and per agent, over time |
 | **Time to signal** | Issue → PR → CI → review → merge → deploy → E2E, median and p90 per gap |

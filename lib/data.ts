@@ -329,6 +329,17 @@ export async function board_copy_rows(): Promise<BoardItem[]> {
 }
 
 /**
+ * The stored copy's rows and its live pipeline (#81), never refreshing it: a ticket's page on
+ * Work (#222) finds its row here, so an unknown ticket is a 404 without a GitHub call.
+ */
+export async function board_copy(): Promise<{ rows: BoardItem[]; live: LivePipeline; now: number }> {
+    const copy = await read_copy();
+    const now = Date.now();
+    const live = (copy.live.length ? live_from_rows(copy.live, now) : NO_LIVE) as LivePipeline;
+    return { rows: copy.rows, live, now };
+}
+
+/**
  * Every item on the owners' boards, for the Work page (#30, #77; not per project), and the
  * live pipeline's runs and open PRs (#81), from InvokeDB's copy, which the refresh keeps current (the Mac mini's pinger calls it every
  * minute). Not cached: one InvokeDB read, so every instance sees the same copy. A copy older
