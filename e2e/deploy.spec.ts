@@ -39,11 +39,14 @@ test.describe('after a deploy', () => {
         await expect(page.locator('.chart-span').first()).not.toBeEmpty();
     });
 
-    test('the console opens on Evals, first in the nav', async ({ page }) => {
+    test('the console opens on Evals, first in the sidebar and marked current', async ({ page }) => {
         const res = await page.goto('/');
         expect(res?.ok()).toBe(true);
         await expect(page).toHaveURL(/\/evals$/);
-        await expect(page.locator('nav.nav a').first()).toHaveText('Evals');
+        // #223: the sections are the sidebar's; at phone width they sit behind the menu button
+        const first = page.locator('nav.nav a').first();
+        await expect(first).toHaveText('Evals');
+        await expect(first).toHaveAttribute('aria-current', 'page');
     });
 
     test("the project's overview shows its runs", async ({ page }) => {

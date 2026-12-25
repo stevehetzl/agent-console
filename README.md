@@ -21,6 +21,11 @@ a working showcase of the product it measures. (Called agent-evals until 2026-11
 
 ## Screenshots
 
+The sections (Evals, Work, About, and Admin for the owner) are in a **left sidebar** that stays
+put while the page scrolls; its button at the foot collapses it to icons, and this browser
+remembers that. On a phone a menu button at the top opens the same sections. Sign in, the
+account menu and the Agent button sit at the top right of the page.
+
 ### Work: every board in one view
 
 ![Work: Running now, Needs you and In Progress](docs/screenshots/work.webp)
@@ -59,7 +64,7 @@ the failures with their reasoning).
 
 <img src="docs/screenshots/agent-panel.png" alt="The Agent panel: a floating chat, &quot;What should get done?&quot;" width="437">
 
-For the signed-in owner, the header's **Agent** button opens a chat with Claude Code running
+For the signed-in owner, the **Agent** button at the top right of every page opens a chat with Claude Code running
 on the owner's Mac mini. Describe a change in any repo; Claude reads the code and the open
 issues, asks what it needs, and drafts issues for the agents. It only plans: it can read the
 repos but never edits code. It feels like the Claude Code CLI: conversations are kept and can
