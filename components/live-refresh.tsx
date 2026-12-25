@@ -21,7 +21,7 @@ function ago(ms: number): string {
  * GitHub (a reload may show the same copy until the refresh behind it lands). When a refresh
  * failed and the boards on screen were kept (#154, components/keep-boards.tsx), a note says so.
  */
-export function LiveRefresh({ fetched_at }: { fetched_at: number }) {
+export function LiveRefresh({ fetched_at, what = 'boards' }: { fetched_at: number; what?: 'boards' | 'runs' }) {
     const router = useRouter();
     // Only a refresh the user asked for is announced; the ticking clock and the refresh
     // every 15 s stay quiet for screen readers. The asked-for refresh is its own
@@ -69,9 +69,9 @@ export function LiveRefresh({ fetched_at }: { fetched_at: number }) {
 
     const iso = new Date(fetched_at).toISOString();
     const announce = asking
-        ? 'Refreshing the boards…'
+        ? `Refreshing the ${what}…`
         : last === 'asked'
-          ? 'Boards refreshed'
+          ? `${what === 'runs' ? 'Runs' : 'Boards'} refreshed`
           : '';
     const busy = pending || asking;
     return (

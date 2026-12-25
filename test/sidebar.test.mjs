@@ -39,10 +39,10 @@ test('section_of: a query or hash is ignored; a lookalike or unknown path is non
     assert.equal(section_of(undefined), null);
 });
 
-test('SECTIONS for the owner: Evals, Chat, Work, Library, Docs, Admin', () => {
+test('SECTIONS for the owner: Evals, Chat, Work, Runs, Library, Docs, Admin', () => {
     assert.deepEqual(
         SECTIONS.map(s => s.label),
-        ['Evals', 'Chat', 'Work', 'Library', 'Docs', 'Admin']
+        ['Evals', 'Chat', 'Work', 'Runs', 'Library', 'Docs', 'Admin']
     );
     assert.deepEqual(
         SECTIONS.filter(s => s.owner).map(s => s.key),
@@ -50,12 +50,19 @@ test('SECTIONS for the owner: Evals, Chat, Work, Library, Docs, Admin', () => {
     );
 });
 
-test('SECTIONS for everyone else: Evals, Work, Docs, and Docs keeps /about', () => {
+test('section_of: /runs is Runs, a project’s own Runs tab stays Evals', () => {
+    assert.equal(section_of('/runs'), 'runs');
+    assert.equal(section_of('/runs?status=failed'), 'runs');
+    assert.equal(section_of('/evals/invokedb/runs'), 'evals');
+});
+
+test('SECTIONS for everyone else: Evals, Work, Runs, Docs, and Docs keeps /about', () => {
     assert.deepEqual(
         SECTIONS.filter(s => !s.owner).map(s => [s.label, s.href]),
         [
             ['Evals', '/evals'],
             ['Work', '/boards'],
+            ['Runs', '/runs'],
             ['Docs', '/about']
         ]
     );
