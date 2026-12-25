@@ -500,7 +500,8 @@ function Detail({
             {entry.live && (
                 <p className="card-note">
                     Its model, turns, cost and <Term id="trace">trace</Term> come once it has finished
-                    and the hourly collect has stored it.
+                    and the hourly collect has stored it. A run that never started Claude isn’t
+                    stored.
                 </p>
             )}
             <p className="runs-links">

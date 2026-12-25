@@ -237,6 +237,25 @@ test('active_agent_runs keeps the stage agents once each, newest first', () => {
     assert.equal(out[0].repo, 'o/r');
 });
 
+test('security-fix and deps-update runs are kept as going, and stage no row (#252)', () => {
+    const runs = active_agent_runs(
+        'o/r',
+        [
+            { id: 1, path: '.github/workflows/security-fix.yml', status: 'in_progress', head_branch: 'main' },
+            { id: 2, path: '.github/workflows/deps-update.yml', status: 'queued', head_branch: '9-x' },
+            { id: 3, path: '.github/workflows/automerge.yml', status: 'in_progress', head_branch: 'main' }
+        ],
+        [{ number: 12, head: '9-x' }]
+    );
+    assert.deepEqual(runs.map(r => r.agent).sort(), ['deps-update', 'security-fix']);
+    // Even one that names a row's issue leaves its stage as it was
+    const item = { kind: 'issue', state: 'open', labels: ['agent'] };
+    const mine = runs_for({ kind: 'issue', repo: 'o/r', number: 9 }, runs);
+    assert.equal(mine.length, 1);
+    assert.deepEqual(pipeline_stage(item, { runs: mine }), pipeline_stage(item));
+    assert.equal(pipeline_stage(item, { runs }).key, 'queued');
+});
+
 test('is_branch_run: CI and deploys on the default branch, without the noise (#216)', () => {
     const on = (path, more = {}) => ({ path, head_branch: 'main', event: 'push', name: 'X', ...more });
     // CI and a deploy after a merge, or dispatched by hand
