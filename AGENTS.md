@@ -385,9 +385,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   branch or, for implement (dispatched on `main`), `#N` in its title. A dispatched or
   `workflow_run` Revise, Repair or Resolve run is on the default branch too, so for those the
   run-name decides (#250, `run_target`): exactly `Revise PR #<n>`, `Revise branch <branch>`,
-  the same two for `Repair`, or `Resolve PR #<n>` (Resolve with no PR may work on any). The
-  callers set it with `run-name:`; without it those runs are tied to no PR. The "Running now" strip
-  above the table lists every such run (hidden when none), then (#216) each repo's CI and
+  the same two for `Repair`, or `Resolve PR #<n>` (Resolve with no PR may work on any). A
+  caller sets it with `run-name:` (this repo's don't yet, #259); without it those runs are tied
+  to no PR. The "Running now" strip above the table lists every such run (hidden when none), then (#216) each repo's CI and
   deploy runs in progress or queued on its default branch (`is_branch_run`, the one place for
   the filter: not the pipeline's own workflows, `PIPELINE_WORKFLOWS`, schedules, GitHub's
   dynamic CodeQL, CodeQL or Dependabot; the default branch read from `/repos/<repo>`), each
