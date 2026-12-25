@@ -1,7 +1,7 @@
 'use client';
 
-// The Agent button and its floating panel on Work (#63): owner only (the page renders this only
-// for the signed-in owner). The panel opens docked bottom-right, drags by its title bar and
+// The Chat button and its floating panel (#63; called Agent until #240): owner only (the page
+// renders this only for the signed-in owner). The panel opens docked bottom-right, drags by its title bar and
 // resizes from its corner; its place and size are remembered in this browser. Every page load
 // starts closed, and the first open shows a new conversation (#177; past ones are in
 // Conversations). Closing only hides it, so the conversation is still there when it's opened
@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { AgentChat, type BridgeStatus } from '@/components/agent-chat';
+import { RobotIcon } from '@/components/robot-icon';
 import { clamp_box, default_box, parse_box } from '@/lib/agent-panel.mjs';
 import { chat_href } from '@/lib/chat-tabs.mjs';
 import { section_of } from '@/lib/sidebar.mjs';
@@ -32,7 +33,7 @@ const BOX_KEY = 'agent-panel-box';
 // Keys this browser no longer uses (#177): whether the panel was open, and which conversation
 const STALE_KEYS = ['agent-panel-open', 'agent-conversation'];
 
-/** The title bar's line under "Agent": where Claude runs, and whether the bridge answers. */
+/** The title bar's line under "Chat": where Claude runs, and whether the bridge answers. */
 const STATUS_WORDS: Record<BridgeStatus, string> = {
     checking: 'Connecting to the Mac mini…',
     online: 'Claude on the Mac mini',
@@ -149,8 +150,8 @@ export function AgentPanel({ bridge }: { bridge: string }) {
                 hidden={onChat}
                 onClick={() => show(!open)}
             >
-                <RobotIcon />
-                Agent
+                <RobotIcon className="agent-icon" />
+                Chat
             </button>
             {started && (
                 <div
@@ -158,16 +159,16 @@ export function AgentPanel({ bridge }: { bridge: string }) {
                     ref={panel}
                     className="agent-panel"
                     role="dialog"
-                    aria-label="Agent"
+                    aria-label="Chat"
                     hidden={!open || onChat}
                     style={box ? { left: box.x, top: box.y, width: box.w, height: box.h } : undefined}
                 >
                     <div className="agent-bar" onPointerDown={drag}>
                         <span className="agent-badge">
-                            <RobotIcon />
+                            <RobotIcon className="agent-icon" />
                         </span>
                         <span className="agent-heading">
-                            <span className="agent-title">Agent</span>
+                            <span className="agent-title">Chat</span>
                             <span className="agent-sub">
                                 <span className={`agent-dot ${status}`} aria-hidden="true" />
                                 {STATUS_WORDS[status]}
@@ -208,23 +209,5 @@ export function AgentPanel({ bridge }: { bridge: string }) {
                 </div>
             )}
         </>
-    );
-}
-
-function RobotIcon() {
-    return (
-        <svg className="agent-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-            <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="4" y="8" width="16" height="12" rx="3" />
-                <path d="M12 8V4.5" />
-                <circle cx="12" cy="3.5" r="1" />
-                <path d="M2 13v3M22 13v3" />
-            </g>
-            <g fill="currentColor">
-                <circle cx="9" cy="13.5" r="1.4" />
-                <circle cx="15" cy="13.5" r="1.4" />
-                <rect x="9" y="16.6" width="6" height="1.4" rx="0.7" />
-            </g>
-        </svg>
     );
 }

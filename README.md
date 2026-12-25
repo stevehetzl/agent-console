@@ -21,10 +21,10 @@ a working showcase of the product it measures. (Called agent-evals until 2026-11
 
 ## Screenshots
 
-The sections (Evals, Work, About, and Chat, Library and Admin for the owner) are in a **left sidebar** that stays
-put while the page scrolls; its button at the foot collapses it to icons, and this browser
-remembers that. On a phone a menu button at the top opens the same sections. Sign in, the
-account menu and the Agent button sit at the top right of the page.
+The sections (Evals, Work and Docs; for the owner Evals, Chat, Work, Library, Docs and Admin) are
+in a **left sidebar** that stays put while the page scrolls; its button at the foot collapses it
+to icons, and this browser remembers that. On a phone a menu button at the top opens the same
+sections. Sign in, the account menu and the Chat button sit at the top right of the page.
 
 ### Work: every board in one view
 
@@ -60,11 +60,11 @@ waterfall of its steps), **Time to signal** (from issue to merged and deployed, 
 plus escaped defects) and **Judges** (the LLM judges' scores: pass rates, by week, and
 the failures with their reasoning).
 
-### The Agent panel: planning work with Claude
+### The Chat panel: planning work with Claude
 
-<img src="docs/screenshots/agent-panel.png" alt="The Agent panel: a floating chat, &quot;What should get done?&quot;" width="437">
+<img src="docs/screenshots/agent-panel.png" alt="The Chat panel: a floating chat, &quot;What should get done?&quot;" width="437">
 
-For the signed-in owner, the **Agent** button at the top right of every page opens a chat with Claude Code running
+For the signed-in owner, the **Chat** button at the top right of every page opens a chat with Claude Code running
 on the owner's Mac mini. Describe a change in any repo; Claude reads the code and the open
 issues, asks what it needs, and drafts issues for the agents. It only plans: it can read the
 repos but never edits code. It feels like the Claude Code CLI: conversations are kept and can
@@ -106,7 +106,7 @@ GitHub (boards, PRs, Actions logs) ──► collector (hourly) ──► Invoke
         │                                                          ▲
         └──────► board refresh (every minute, from the Mac mini) ──┘
 
-Agent panel (browser) ──► bridge on the Mac mini (Tailscale only) ──► claude -p, read-only tools
+Chat panel (browser)  ──► bridge on the Mac mini (Tailscale only) ──► claude -p, read-only tools
 ```
 
 - **The collector** (`npm run collect`, hourly in Actions) turns every agent job into a trace
@@ -119,7 +119,7 @@ Agent panel (browser) ──► bridge on the Mac mini (Tailscale only) ──�
   (`board_items`, `live_pipeline`) are copied into InvokeDB, so a Work load makes no GitHub
   call. A visit refreshes a copy over 15 s old in the background, and a small pinger on the
   Mac mini triggers a refresh every minute, so it's current when nobody is looking.
-- **The bridge** (`bridge/`) runs Claude Code on the Mac mini for the Agent panel, reachable
+- **The bridge** (`bridge/`) runs Claude Code on the Mac mini for the Chat panel, reachable
   only over the owner's Tailscale and with read-only tools.
 
 ## What's built
@@ -133,8 +133,8 @@ Agent panel (browser) ──► bridge on the Mac mini (Tailscale only) ──�
 | **Time to signal** | Issue → PR → CI → review → merge → deploy → E2E, median and p90 per gap |
 | **Escaped defects** | Merged agent PRs that needed fixing within 7 days, with the evidence |
 | **LLM as a judge** | Three versioned rubrics, pass rates, pass rates by week, failures with reasoning |
-| **Agent panel** | Plans work with Claude, CLI-style, with saved conversations; files the drafted issues across repos in one click, optionally handed to the agents |
-| **Chat** | The Agent panel's chat full size, for the owner: past conversations on the left, the open ones as tabs, each with its own link; `#` picks a ticket, mentioned tickets link to their pages, and a ticket page starts a chat about it |
+| **Chat panel** | Plans work with Claude, CLI-style, with saved conversations; files the drafted issues across repos in one click, optionally handed to the agents |
+| **Chat** | The Chat panel's chat full size, for the owner: past conversations on the left, the open ones as tabs, each with its own link; `#` picks a ticket, mentioned tickets link to their pages, and a ticket page starts a chat about it |
 | **Library** | For the owner: the private workspace repo's plans and handoffs, as a folder tree and rendered documents |
 | **Admin** | Whether the pinger, bridge, boards copy, collect and judges are alive |
 | **In the terminal** | `npm run status`: the Work view for a CLI session |
@@ -263,12 +263,12 @@ log), and `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (the report).
 | `GITHUB_READ_TOKEN` | A classic token with `repo` and `read:project`, to refresh the copy and to read the private workspace repo for the Library |
 | `BOARDS_REFRESH_SECRET` | 32+ random characters, the pinger's bearer secret |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUTH_SECRET`, `OWNER_LOGIN` | Sign in with GitHub, owner only (below) |
-| `NEXT_PUBLIC_BRIDGE_URL` | The bridge's Tailscale address, for the Agent panel and Chat |
+| `NEXT_PUBLIC_BRIDGE_URL` | The bridge's Tailscale address, for the Chat panel and page |
 
 Keys and tokens stay on the server; nothing secret is `NEXT_PUBLIC_*`.
 
 **Signing in:** the app is public and read-only. Only `OWNER_LOGIN` can sign in (GitHub OAuth;
-an encrypted, httpOnly session cookie for 7 days), which turns on the Agent panel and Chat, the `agent`
+an encrypted, httpOnly session cookie for 7 days), which turns on the Chat panel and page, the `agent`
 toggle on Work (it labels issues with the owner's token), the Library and Admin.
 Set up a GitHub OAuth App with the callback `https://console.stevehetzel.com/auth/callback`
 (and a second one with `http://localhost:3000/auth/callback` for local use), and put the four
@@ -280,4 +280,4 @@ sign-in vars in Vercel's Production environment.
   judges, the boards copy, the bridge), for people and agents changing this repo.
 - [`docs/PLAN.md`](docs/PLAN.md): the design. [`bridge/README.md`](bridge/README.md): the
   bridge and its security.
-- [About](https://console.stevehetzel.com/about): the glossary of every term the app uses.
+- [Docs](https://console.stevehetzel.com/about): the glossary of every term the app uses.

@@ -2,13 +2,13 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { entries, GROUPS } from '@/lib/glossary';
 
-export const metadata: Metadata = { title: 'About · agent-console' };
+export const metadata: Metadata = { title: 'Docs · agent-console' };
 
 /** What agent-console is, where its data comes from, the glossary and how a project is added. */
 export default function AboutPage() {
     return (
         <div className="prose">
-            <h1>About</h1>
+            <h1>Docs</h1>
             <p className="sub">
                 agent-console is the console for a team of AI coding agents: what they’re working
                 on across every board, and how they do it: how often they succeed, what they

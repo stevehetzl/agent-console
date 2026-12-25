@@ -128,7 +128,7 @@ summary:focus-visible,
 }
 
 /* Layout (#223): a left sidebar that stays in place, and the content column beside it, its
-   header holding the Agent button and the account. Collapsed (html[data-sidebar=collapsed],
+   header holding the Chat button and the account. Collapsed (html[data-sidebar=collapsed],
    lib/sidebar.mjs) it shows icons only, each naming itself in a tooltip. Up to 700px wide there
    is no sidebar: the header shows the brand and a menu button opening the same sections. */
 .shell {
@@ -237,6 +237,15 @@ main {
 .side-icon {
     flex: none;
 }
+/* An owner link's place until the server answers (#240): kept only in the owner's browser
+   (html[data-owner]) and blank, so the links around it don't move */
+.side-link.side-reserve {
+    display: none;
+}
+:root[data-owner] .side-link.side-reserve {
+    display: flex;
+    visibility: hidden;
+}
 .side-collapse {
     margin-top: auto;
     font-size: 12px;
@@ -337,7 +346,7 @@ main {
         padding: 20px 12px 48px;
     }
 }
-/* The content header's right side (#71, #223): the Agent button, then the login's menu */
+/* The content header's right side (#71, #223): the Chat button, then the login's menu */
 .account {
     display: flex;
     align-items: center;
@@ -1139,7 +1148,7 @@ button.hint:focus-visible {
     margin: 0 0 16px;
 }
 
-/* About (/about) */
+/* Docs (/about) */
 .prose {
     max-width: 720px;
 }
@@ -1736,7 +1745,7 @@ a.pager-link:hover {
     opacity: 0.55;
 }
 
-/* The Agent button (in the header since #71) and its floating panel (#63) */
+/* The Chat button (in the header since #71) and its floating panel (#63) */
 .agent-button {
     display: inline-flex;
     align-items: center;

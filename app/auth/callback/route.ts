@@ -9,6 +9,7 @@ import {
     state_ok
 } from '@/lib/auth.mjs';
 import { sign_in_config } from '@/lib/session';
+import { OWNER_COOKIE } from '@/lib/sidebar.mjs';
 
 /**
  * GitHub sends the browser back here (#38). Check `state`, trade the code for a token, read who
@@ -44,6 +45,13 @@ export async function GET(request: Request) {
     const res = back();
     res.cookies.set(SESSION_COOKIE, await seal_session({ login, token }, config.secret), {
         httpOnly: true,
+        secure: true,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: SESSION_SECONDS
+    });
+    // The sidebar's layout hint (#240), read by its inline script: it grants nothing
+    res.cookies.set(OWNER_COOKIE, '1', {
         secure: true,
         sameSite: 'lax',
         path: '/',
