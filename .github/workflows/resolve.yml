@@ -1,6 +1,8 @@
 # Merges main into conflicting agent and dependency PRs (stevehetzl/agent-pipeline's resolve
 # workflow).
 name: Resolve conflicts
+# agent-console reads the PR or branch from this exact format
+run-name: "${{ inputs.pr && format('Resolve PR #{0}', inputs.pr) || 'Resolve conflicts' }}"
 
 on:
   workflow_run:
