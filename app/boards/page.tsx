@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import { Term } from '@/components/term';
 import { Labels, PrLink, StageBadge, stages, type Badge, type Stage, type StageOf } from '@/components/work-stage';
 import {
+    chosen_boards,
     DONE_DAYS,
     finished_at,
     label_badges,
@@ -148,7 +149,6 @@ async function boards_view(read: BoardsRead, query: Awaited<Props['searchParams'
         );
     }
     const rows = read.rows;
-    const wanted = Number(one(query.board));
     // The live runs and open PRs come from the same copy (#81): no GitHub call on a load
     const live = read.live;
     // Needs you (#65): a PR waiting on the owner shows where it stands instead of its stage,
@@ -156,8 +156,14 @@ async function boards_view(read: BoardsRead, query: Awaited<Props['searchParams'
     const owner_of = owner_states(live);
     const all = work_view(rows, { owner_state: owner_of });
     const now = all.now;
-    const board = all.all_boards.some(b => b.board === wanted) ? wanted : null;
-    const view = board === null ? all : work_view(rows, { now, board, owner_state: owner_of });
+    // (#269) The boards the URL chooses; none, or every one, shows them all
+    const { ticked, filter } = chosen_boards(
+        query.board,
+        all.all_boards.map(b => b.board)
+    );
+    const view = filter.length
+        ? work_view(rows, { now, boards: filter, owner_state: owner_of })
+        : all;
     // (#234) A search keeps only the matching tickets, from every group and all of Done
     const q = search_text(one(query.q));
     const match = q ? (item: BoardItem) => matches_search(item, q) : null;
@@ -182,9 +188,9 @@ async function boards_view(read: BoardsRead, query: Awaited<Props['searchParams'
             <LiveRefresh fetched_at={read.fetched_at} />
             <WorkControls
                 boards={all.all_boards}
-                board={board}
+                ticked={ticked}
                 q={q}
-                note={q ? search_note(found, q, board !== null) : ''}
+                note={q ? search_note(found, q, filter.length) : ''}
             />
             {live.failed.length > 0 && (
                 <p className="live-note muted">
@@ -230,7 +236,7 @@ async function boards_view(read: BoardsRead, query: Awaited<Props['searchParams'
                         </p>
                     )}
                     {g.key === 'done' && g.page && g.page.pages > 1 && (
-                        <Pager page={g.page} count={g.count} board={board} />
+                        <Pager page={g.page} count={g.count} boards={ticked} />
                     )}
                 </WorkGroup>
             ))}
@@ -450,14 +456,14 @@ function Row({
 function Pager({
     page,
     count,
-    board
+    boards
 }: {
     page: NonNullable<Group['page']>;
     count: number;
-    board: number | null;
+    boards: number[];
 }) {
     const link = (n: number, label: string, rel: 'prev' | 'next') => (
-        <Link href={`${work_href(board, n)}#done`} rel={rel} scroll={false} className="pager-link">
+        <Link href={`${work_href(boards, n)}#done`} rel={rel} scroll={false} className="pager-link">
             {label}
         </Link>
     );

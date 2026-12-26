@@ -394,7 +394,7 @@ test('work_view: one board, and Needs you once per issue, PRs without a board in
     const all = work_view(rows, { now: NOW });
     assert.deepEqual(all.needs_you.map(r => r.item_id), ['pr:stevehetzl/invokedb#430', 'a', 'b']);
 
-    const one = work_view(rows, { now: NOW, board: 1 });
+    const one = work_view(rows, { now: NOW, boards: [1] });
     assert.deepEqual(one.boards.map(b => b.board), [1]);
     assert.deepEqual(one.needs_you.map(r => r.item_id), ['pr:stevehetzl/invokedb#430', 'b']);
     // Every board is still listed for the filter
@@ -694,10 +694,15 @@ test('work_view: a PR off the boards takes its repo board name and filter, else 
         ['pr:stevehetzl/dash#5', 'dash']
     ]);
     // Each board's filter lists its repo's PRs; a repo on no board only under All
-    assert.deepEqual(titles(work_view(rows, { now: NOW, board: 1 })), [
+    assert.deepEqual(titles(work_view(rows, { now: NOW, boards: [1] })), [
         ['pr:stevehetzl/invokedb#430', 'InvokeDB']
     ]);
-    assert.deepEqual(titles(work_view(rows, { now: NOW, board: 2 })), [
+    // Several boards list each of theirs
+    assert.deepEqual(titles(work_view(rows, { now: NOW, boards: [1, 2] })), [
+        ['pr:stevehetzl/invokedb#430', 'InvokeDB'],
+        ['pr:stevehetzl/agent-console#64', 'agent-console']
+    ]);
+    assert.deepEqual(titles(work_view(rows, { now: NOW, boards: [2] })), [
         ['pr:stevehetzl/agent-console#64', 'agent-console']
     ]);
     // The stored rows aren't changed

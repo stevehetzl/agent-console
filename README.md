@@ -41,8 +41,13 @@ for a person), then In Progress, Todo, Backlog and Done (the last two collapsed 
 (Queued, Implementing, In review, Waiting on owner…), its labels and its PR. It's read from a
 copy of the boards kept in InvokeDB and refreshed every minute, so it loads fast.
 
-The **search box** beside the boards finds a ticket as you type: by words of its title, in any
-order and any case, or by number (`224` or `#224`). It works with the board filter and looks in
+A **projects** dropdown above the table (the one Chat has) filters it to the projects you tick,
+one, several or all; with none ticked it shows every project, and the button says
+**All projects**. The table follows as you tick, and the choice is in the URL
+(`/boards?board=2&board=5`), so it survives a reload and can be bookmarked.
+
+The **search box** beside it finds a ticket as you type: by words of its title, in any
+order and any case, or by number (`224` or `#224`). It works with the projects filter and looks in
 every group, Backlog and all of Done's pages included (Done holds what finished in the last 14
 days). Groups with matches open and the others hide, the page says how many tickets match, and
 clearing the box puts the groups back as you had them. The search is in the URL

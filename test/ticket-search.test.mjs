@@ -51,10 +51,13 @@ test('search_text and number_query', () => {
     assert.equal(number_query(''), null);
 });
 
-test('work_href and search_href keep the board and Done page with the search', () => {
-    assert.equal(work_href(null), '/boards');
-    assert.equal(work_href(2, 3), '/boards?board=2&done=3');
-    assert.equal(work_href(2, 1, ' #12 '), '/boards?board=2&q=%2312');
+test('work_href and search_href keep the boards and Done page with the search', () => {
+    assert.equal(work_href([]), '/boards');
+    assert.equal(work_href([2], 3), '/boards?board=2&done=3');
+    assert.equal(work_href([2], 1, ' #12 '), '/boards?board=2&q=%2312');
+    assert.equal(work_href([2, 5], 2), '/boards?board=2&board=5&done=2');
+    assert.equal(search_href('?board=2&board=5&done=3', 'a'), '/boards?board=2&board=5&done=3&q=a');
+    assert.equal(search_href('?board=2&board=5&q=a', ''), '/boards?board=2&board=5');
     assert.equal(search_href('?board=2&done=3', 'a b'), '/boards?board=2&done=3&q=a+b');
     assert.equal(search_href('?board=2&q=old', ''), '/boards?board=2');
     assert.equal(search_href('?q=old', '  '), '/boards');
@@ -63,7 +66,9 @@ test('work_href and search_href keep the board and Done page with the search', (
 test('search_note says how many match, or that none do', () => {
     assert.equal(search_note(0, 'x'), 'No tickets match “x”.');
     assert.equal(search_note(1, 'x'), '1 ticket matches “x”.');
-    assert.equal(search_note(12, 'x', true), '12 tickets match “x” on this board.');
+    assert.equal(search_note(12, 'x', 1), '12 tickets match “x” on this board.');
+    assert.equal(search_note(12, 'x', 2), '12 tickets match “x” on these boards.');
+    assert.equal(search_note(0, 'x', 3), 'No tickets match “x” on these boards.');
 });
 
 test('follow_url: the box’s own searches leave the text, others replace it', () => {
@@ -147,10 +152,10 @@ test('work_groups with a search: every group, Backlog and every page of Done', (
 });
 
 test('work_groups with a search: with the board filter, by number, and what isn’t repeated', () => {
-    assert.equal(ticket_count(search('login', { board: 2 })), 1);
+    assert.equal(ticket_count(search('login', { boards: [2] })), 1);
     assert.deepEqual(numbers(search('#124')).done, [124]);
     // In Needs you, so not in Todo too
-    assert.deepEqual(numbers(search('1', { board: 1 })).todo, []);
+    assert.deepEqual(numbers(search('1', { boards: [1] })).todo, []);
     assert.equal(ticket_count(search('nothing like this')), 0);
 });
 

@@ -594,6 +594,9 @@ h2 {
 .seg a:focus-visible {
     outline-offset: -2px;
 }
+.seg.wrap {
+    flex-wrap: wrap;
+}
 /* Buttons are outlined: their text and border, no fill */
 select,
 input,
@@ -1189,12 +1192,42 @@ button.hint:focus-visible {
 }
 
 /* Work (#30): every board in one view */
-.seg.wrap {
-    flex-wrap: wrap;
+/* (#269) The projects dropdown and the search box stay side by side, at phone width too. The
+   dropdown keeps one width, so the box doesn't move as projects are ticked */
+.work-filters {
+    flex-wrap: nowrap;
 }
-/* (#234) The search box beside the boards, on its own line where there's no room */
+.work-projects {
+    position: relative;
+    flex: 0 1 240px;
+    min-width: 0;
+}
+.work-projects .projects-button {
+    padding: 6px 10px;
+}
+.work-projects button.projects-button {
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: left;
+}
+/* Inset: the row's overflow would clip a ring outside the full-width button */
+.work-projects button.projects-button:focus-visible {
+    outline-offset: -2px;
+}
+.work-projects .projects-menu {
+    top: 100%;
+    left: 0;
+    width: max-content;
+    min-width: 100%;
+    max-width: min(320px, calc(100vw - 28px));
+    max-height: min(360px, 60vh);
+}
+/* (#234) The search box beside it */
 .work-search {
     flex: 1 1 220px;
+    min-width: 0;
     max-width: 320px;
 }
 .work-search input {
@@ -2499,31 +2532,26 @@ a.pager-link:hover {
 .agent-chat:has(> .agent-input > .agent-slash) > .agent-projects {
     flex-shrink: 0;
 }
-/* The projects the # menu offers (#226, #243): a small button above the conversation, its list
-   over it. The list has no top, so it sits where it falls, under the button, and is at most
-   the chat's height */
-.agent-projects-row {
+/* The projects' dropdown (components/projects-dropdown.tsx), the chat's (#243) and Work's
+   (#269): an outlined button and its list of checkboxes, over what's below */
+.projects-row {
     position: relative;
     overflow: hidden;
-    padding: 6px 14px;
-    border-bottom: 1px solid var(--border);
 }
-.agent-projects-button {
+.projects-button {
     display: inline-block;
     max-width: 100%;
-    padding: 2px 8px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    font-size: 11px;
     white-space: nowrap;
     vertical-align: top;
 }
-.agent-projects-button[aria-expanded='true'],
-.agent-projects-button[aria-expanded='true']:hover {
+.projects-button[aria-expanded='true'],
+.projects-button[aria-expanded='true']:hover {
     border-color: var(--accent);
 }
 /* The full names' width, out of sight */
-.agent-projects-measure {
+.projects-measure {
     position: absolute;
     top: 0;
     left: 0;
@@ -2531,12 +2559,9 @@ a.pager-link:hover {
     max-width: none;
     visibility: hidden;
 }
-.agent-projects-menu {
+.projects-menu {
     position: absolute;
     z-index: 4;
-    left: 14px;
-    width: min(280px, calc(100% - 28px));
-    max-height: calc(100% - 48px);
     overflow-y: auto;
     margin-top: 2px;
     padding: 4px;
@@ -2545,7 +2570,7 @@ a.pager-link:hover {
     background: var(--surface);
     font-size: 12px;
 }
-.agent-projects-menu label {
+.projects-menu label {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -2553,23 +2578,38 @@ a.pager-link:hover {
     border-radius: var(--radius);
     cursor: pointer;
 }
-.agent-projects-menu label:hover {
+.projects-menu label:hover {
     background: var(--hover);
 }
-.agent-projects-menu input {
+.projects-menu input {
     flex: none;
     margin: 0;
 }
-.agent-projects-menu .agent-projects-all {
+.projects-menu .projects-all {
     border-top: 1px solid var(--border);
     border-top-left-radius: 0;
     border-top-right-radius: 0;
 }
-.agent-projects-hint {
+.projects-hint {
     margin: 0;
     padding: 6px 8px 4px;
     font-size: 11px;
     color: var(--ink-2);
+}
+/* The chat's (#226): a small button above the conversation. Its list has no top, so it sits
+   where it falls, under the button, and is at most the chat's height */
+.agent-projects .projects-row {
+    padding: 6px 14px;
+    border-bottom: 1px solid var(--border);
+}
+.agent-projects .projects-button {
+    padding: 2px 8px;
+    font-size: 11px;
+}
+.agent-projects .projects-menu {
+    left: 14px;
+    width: min(280px, calc(100% - 28px));
+    max-height: calc(100% - 48px);
 }
 /* What a command did (/clear), or that a /word isn't one */
 .agent-note-line {
