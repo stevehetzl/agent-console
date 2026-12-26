@@ -6,11 +6,14 @@ import {
     is_public_repo,
     project_of_repo,
     run_totals,
+    section_href,
     ticket_body,
     ticket_judgments,
     ticket_path,
     ticket_prs,
-    ticket_runs
+    ticket_runs,
+    ticket_section,
+    ticket_sections
 } from '../lib/ticket.mjs';
 
 const issue = { kind: 'issue', repo: 'stevehetzl/invoke-db', number: 531, pr: 540, title: 'A' };
@@ -143,4 +146,30 @@ test('a public repo’s body shows, empty as empty', () => {
     });
     assert.deepEqual(ticket_body(pub, { body: null }), { ok: true, body: '' });
     assert.deepEqual(ticket_body(pub, null), { ok: false, reason: 'error' });
+});
+
+const tabs_of = has => ticket_sections(has).map(s => s.tab);
+
+test('ticket_sections: in order; Runs and Judges for a project, Chats for the owner with a bridge', () => {
+    assert.deepEqual(tabs_of({ project: true, chats: true }), ['ticket', 'changes', 'runs', 'judges', 'chats']);
+    assert.deepEqual(tabs_of({ project: true, chats: false }), ['ticket', 'changes', 'runs', 'judges']);
+    assert.deepEqual(tabs_of({ project: false, chats: true }), ['ticket', 'changes', 'chats']);
+    assert.deepEqual(tabs_of({ project: false, chats: false }), ['ticket', 'changes']);
+});
+
+test('ticket_section: the URL’s tab, else the Ticket', () => {
+    const all = ticket_sections({ project: true, chats: true });
+    for (const tab of ['ticket', 'changes', 'runs', 'judges', 'chats']) assert.equal(ticket_section(tab, all), tab);
+    for (const unknown of [undefined, null, '', 'Runs', 'context', []]) {
+        assert.equal(ticket_section(unknown, all), 'ticket');
+    }
+    assert.equal(ticket_section(['runs', 'chats'], all), 'runs');
+    // One this viewer doesn't have
+    const signed_out = ticket_sections({ project: false, chats: false });
+    for (const tab of ['chats', 'runs', 'judges']) assert.equal(ticket_section(tab, signed_out), 'ticket');
+});
+
+test('section_href: the Ticket’s is the page itself', () => {
+    assert.equal(section_href('/boards/invoke-db/531', 'ticket'), '/boards/invoke-db/531');
+    assert.equal(section_href('/boards/invoke-db/531', 'runs'), '/boards/invoke-db/531?tab=runs');
 });

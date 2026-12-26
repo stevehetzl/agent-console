@@ -329,10 +329,22 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   At the top, a breadcrumb (#282): `Work > #<number>`, Work linking to `/boards`.
   `find_ticket` takes the row from the stored copy
   (`board_copy()` in `lib/data.ts`: the rows and the live pipeline, never refreshed), never
-  the sandbox's (`is_sandbox_row`): anything else is a 404 before any GitHub call. The header:
-  title, repo, number, `label_badges`, the stage (`stages` and the badges in
-  `components/work-stage.tsx`, shared with Work), the linked PR, "Open on GitHub" and, for the
-  owner, "Chat about this" (#226, below). Then
+  the sandbox's (`is_sandbox_row`): anything else is a 404 before any GitHub call. The header,
+  a card across the full width: title, repo, number, `label_badges`, the stage (`stages` and
+  the badges in `components/work-stage.tsx`, shared with Work), the linked PR, "Open on
+  GitHub", for the owner "Chat about this" (#226, below) and Request changes when it's shown.
+  Below it, **the section list** (#283) on the left and one section on the right, at phone
+  width a row above it that scrolls sideways (`<nav aria-label="Ticket sections">`,
+  `components/ticket-nav.tsx`): Ticket (the default), Changes, Runs, Judges, Chats (n). The
+  section is `?tab=changes|runs|judges|chats` (none for Ticket), the list links
+  (`scroll={false}`); which sections a viewer has and how `tab` is read are
+  `ticket_sections` / `ticket_section` (`lib/ticket-sections.mjs`, re-exported by
+  `lib/ticket.mjs`; no imports, since the list runs in the browser): Runs and Judges only for a repo
+  that is a project, Chats only for the signed-in owner with a bridge, anything else shows
+  Ticket. The breadcrumb, header and list are the route's `layout.tsx`, which doesn't get the
+  search params, so changing section renders only `page.tsx` (text typed in Request changes
+  stays); the page reads **only the open section's data**. Both read the ticket through
+  `read.ts`. A new section goes in `SECTIONS`.
   **Ticket**: the body as Markdown from `ticket_body_read` (`lib/github-live.ts`, cached a
   minute). **Never a private repo's content**: `GITHUB_READ_TOKEN` reads private repos and the
   page is public, so it reads `/repos/<repo>` first and the issue only when `is_public_repo`
@@ -347,7 +359,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   as text only. `LIMITS` caps files (100, the one page of files read), lines and characters; what
   is left out, a file with no patch and a failed read say so with a GitHub link. No PR: it
   says so.
-  With the repo's project (`project_of_repo`; none: only the Ticket and Changes),
+  With the repo's project (`project_of_repo`; none: no Runs or Judges),
   **Runs**: `ticket_runs` over its `runs` (naming the issue or any of `ticket_prs`: the
   board's linked PR and every work item naming the issue; a PR row, only its own), oldest
   first, each linking its trace, `run_totals` above, and any run in progress from the live
@@ -600,7 +612,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   older conversations read the same way) and returns them from `GET /conversations`; a ticket's
   page shows the signed-in owner a **Chats** section (`components/ticket-chats.tsx`,
   `ticket_chats`: newest first, each opening `/chat?c=<id>`, a one-line note when the bridge
-  can't be reached), read by the browser, never this app's server.
+  can't be reached), read by the browser, never this app's server: once for the page
+  (`TicketChatsRead`, in the layout), for both the section and its count in the section list
+  (#283), which shows no number until the bridge answers or when it can't be reached.
 - **Library** (#228, `app/library/`, its rules `lib/library.mjs`, pure and tested in
   `test/library.test.mjs`; the reads `lib/library-read.ts`, `server-only`): Markdown at
   `/library`, for the owner, read-only, in two tabs (#273). **Context** (the default): every
@@ -655,7 +669,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a

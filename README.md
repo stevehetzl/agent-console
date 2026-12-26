@@ -56,7 +56,11 @@ it.
 
 A row's title opens its **ticket page** (`/boards/<repo>/<number>`): the issue's (or PR's)
 description, what the agent changed, every agent run on it with its trace, count and total cost,
-and the judges' scores of its PR, in one place. **Changes** shows the linked PR's description,
+and the judges' scores of its PR, in one place. Under a header with its stage, labels and PR, a
+list on the left (a row on a phone) switches between **Ticket**, **Changes**, **Runs**,
+**Judges** and, for the signed-in owner, **Chats**, one at a time; the section is in the address
+(`?tab=runs`), so a reload, Back or a shared link keeps it. A repo that isn't a project here has
+no Runs or Judges. **Changes** shows the linked PR's description,
 state and size (`13 files · +928 −232`) and each changed file, which opens to its diff; very
 large diffs are cut and binary files have none, each saying so with a link to GitHub. Its
 `repo#n` still links GitHub. A private repo's text or PR is never shown.
