@@ -594,6 +594,9 @@ h2 {
 .seg a:focus-visible {
     outline-offset: -2px;
 }
+.seg.wrap {
+    flex-wrap: wrap;
+}
 /* Buttons are outlined: their text and border, no fill */
 select,
 input,
@@ -1208,6 +1211,10 @@ button.hint:focus-visible {
     overflow: hidden;
     text-overflow: ellipsis;
     text-align: left;
+}
+/* Inset: the row's overflow would clip a ring outside the full-width button */
+.work-projects button.projects-button:focus-visible {
+    outline-offset: -2px;
 }
 .work-projects .projects-menu {
     top: 100%;
