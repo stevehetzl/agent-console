@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { filter_label } from '../lib/agent-chat.mjs';
-import { chosen_boards, toggle_board, work_groups, work_view } from '../lib/boards.mjs';
+import { chosen_boards, toggle_choice, work_groups, work_view } from '../lib/boards.mjs';
 import { matches_search, work_href } from '../lib/ticket-search.mjs';
 
 const KNOWN = [2, 3, 5];
@@ -95,11 +95,11 @@ test('the URL of a choice reads back as that choice', () => {
     assert.equal(work_href([2, 5], 1, 'a b'), '/boards?board=2&board=5&q=a+b');
 });
 
-test('toggle_board ticks and unticks, in the boards’ order', () => {
-    assert.deepEqual(toggle_board([], 5, KNOWN), [5]);
-    assert.deepEqual(toggle_board([5], 2, KNOWN), [2, 5]);
-    assert.deepEqual(toggle_board([2, 5], 5, KNOWN), [2]);
-    assert.deepEqual(toggle_board([2], 2, KNOWN), []);
+test('toggle_choice ticks and unticks, in the choices’ order', () => {
+    assert.deepEqual(toggle_choice([], 5, KNOWN), [5]);
+    assert.deepEqual(toggle_choice([5], 2, KNOWN), [2, 5]);
+    assert.deepEqual(toggle_choice([2, 5], 5, KNOWN), [2]);
+    assert.deepEqual(toggle_choice([2], 2, KNOWN), []);
 });
 
 test('filter_label: All projects with none or every one, else the names or their count', () => {
@@ -107,4 +107,10 @@ test('filter_label: All projects with none or every one, else the names or their
     assert.equal(filter_label(['a', 'b', 'c'], 3, false), 'All projects');
     assert.equal(filter_label(['invoke-db', 'dash'], 3, true), 'invoke-db, dash');
     assert.equal(filter_label(['invoke-db', 'dash'], 3, false), '2 projects');
+    // Runs' other dropdowns count their own things (#271)
+    assert.equal(filter_label([], 3, true, 'status', 'statuses'), 'All statuses');
+    assert.equal(filter_label(['Running', 'Failed'], 3, false, 'status', 'statuses'), '2 statuses');
+    assert.equal(filter_label(['Failed'], 3, false, 'status', 'statuses'), '1 status');
+    assert.equal(filter_label(['review', 'repair'], 5, false, 'agent'), '2 agents');
+    assert.equal(filter_label(['review'], 1, true, 'agent'), 'All agents');
 });

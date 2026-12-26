@@ -1198,14 +1198,17 @@ button.hint:focus-visible {
     flex-wrap: nowrap;
 }
 .work-projects {
-    position: relative;
     flex: 0 1 240px;
+}
+/* A dropdown that filters a list (Work, #269; Runs, #271) */
+.list-filter {
+    position: relative;
     min-width: 0;
 }
-.work-projects .projects-button {
+.list-filter .projects-button {
     padding: 6px 10px;
 }
-.work-projects button.projects-button {
+.list-filter button.projects-button {
     display: block;
     width: 100%;
     overflow: hidden;
@@ -1213,10 +1216,10 @@ button.hint:focus-visible {
     text-align: left;
 }
 /* Inset: the row's overflow would clip a ring outside the full-width button */
-.work-projects button.projects-button:focus-visible {
+.list-filter button.projects-button:focus-visible {
     outline-offset: -2px;
 }
-.work-projects .projects-menu {
+.list-filter .projects-menu {
     top: 100%;
     left: 0;
     width: max-content;
@@ -1636,9 +1639,43 @@ a.label:hover {
     gap: 16px;
     align-items: start;
 }
+/* (#271) The status, project and agent dropdowns side by side, at phone width too */
+.runs-dropdowns {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 240px));
+    gap: 8px;
+    margin-bottom: 12px;
+}
+/* The last one's list opens leftwards, so it stays on the page */
+.runs-dropdowns .list-filter:last-child .projects-menu {
+    left: auto;
+    right: 0;
+}
+@media (max-width: 500px) {
+    .runs-dropdowns {
+        gap: 4px;
+    }
+    .runs-dropdowns .list-filter .projects-button {
+        padding: 6px 4px;
+        font-size: 11px;
+    }
+    /* Each list takes the row's width, under it */
+    .runs-dropdowns .list-filter {
+        position: static;
+    }
+    .runs-dropdowns .list-filter .projects-menu {
+        top: 100%;
+        left: 0;
+        right: 0;
+        width: auto;
+        max-width: none;
+    }
+}
 .runs-on {
     margin: 0 0 12px;
     font-size: 12px;
+    overflow-wrap: anywhere;
 }
 .runs-rows {
     list-style: none;
@@ -2585,7 +2622,8 @@ a.pager-link:hover {
     flex: none;
     margin: 0;
 }
-.projects-menu .projects-all {
+.projects-menu .projects-all,
+.projects-menu .projects-extra {
     border-top: 1px solid var(--border);
     border-top-left-radius: 0;
     border-top-right-radius: 0;

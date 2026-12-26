@@ -303,11 +303,20 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   runs from InvokeDB, newest first, a page at a time (`runs_feed`, cached; `?cursor=`), stored
   by the hourly collect (the page says so). `drop_finished` hides a live run already stored.
   Titles and ticket pages come from the boards' copy (`run_ticket`, `find_ticket`'s rule).
-  Filters as links (`?status=running|needs-you|succeeded|failed&project=&agent=`), said in words
-  with "Clear filters" (`filters_text`); **Needs you** is `work_view`'s group by number
-  (`needs_you_keys`: an item and an issue's linked PR), read with `runs_of_tickets` and paged in
-  memory (`page_runs`), never every run. Succeeded is outcome `success`, failed `error`. The
-  chosen run is `?run=` (a stored `run_id`, or a live run's workflow run id, which finds its
+  **The filters** (#271) are three of the multi-select dropdown (`components/runs-filters.tsx`,
+  `components/projects-dropdown.tsx`): status (Running, Succeeded, Failed), project and agent
+  (those of the chosen projects, `agents_of`; one none of them has is dropped), any of each,
+  and every one of the three together. Nothing ticked or everything means all (`filters_of`).
+  Under a line in the status menu, "Only tickets that need you" narrows the rest. The URL has a
+  parameter a box (`?status=failed&status=running&project=&agent=&needs=you`, old
+  `status=needs-you` still read, unknown values ignored: `parse_view`), replaced as boxes are
+  ticked (no history entry), back to the first page with no run chosen (`filter_href`); what's
+  on is said in words with "Clear filters" (`filters_text`). The finished runs are still read a
+  page at a time, with `in` filters on `agent` and `outcome` (`stored_query`; Running alone
+  reads none). **Needs you** is `work_view`'s group by number (`needs_you_keys`: an item and an
+  issue's linked PR), read with `runs_of_tickets` and paged in memory (`page_runs`), never
+  every run; without the boards the page says it can't tell. Succeeded is outcome `success`,
+  failed `error`. The chosen run is `?run=` (a stored `run_id`, or a live run's workflow run id, which finds its
   stored job once collected: `find_chosen`; one not on screen is read from InvokeDB, a live id's
   newest job by `job_of` over `run_ids`, then `run_by_id`). It reads the boards with
   `board_items()` and refreshes like Work (`LiveRefresh`, `KeepBoards`, one around the page for
@@ -534,8 +543,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   button above the conversation, "+ Add projects" or the chosen names (their count when they
   don't fit, `projects_label`), opens a multi-select of the repos on Work (`chat_repo_list`
   via `chat_repos()`, read when the chat first shows; each project is one repo and one board;
-  `project_choices`), with "All projects" (`toggle_all`) and a hint, in the dropdown Work
-  shares (`components/projects-dropdown.tsx`, #269); it stays open while
+  `project_choices`), with "All projects" (`toggle_all`) and a hint, in the dropdown Work and
+  Runs share (`components/projects-dropdown.tsx`, #269, #271); it stays open while
   ticking and closes on Esc or a press or focus outside (`components/use-dismiss.ts`, shared
   with the history menu: it takes Esc first, so a running reply goes on). `#` offers only the
   chosen repos' tickets, and a miss names them (`ticket_menu`, `no_ticket_note`); **none

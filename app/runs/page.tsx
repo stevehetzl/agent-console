@@ -6,6 +6,7 @@ import { KeepBoards, type RefreshFailure } from '@/components/keep-boards';
 import { LiveRefresh } from '@/components/live-refresh';
 import { Outcome } from '@/components/outcome';
 import { RunFocus } from '@/components/run-focus';
+import { RunsFilters } from '@/components/runs-filters';
 import { Term } from '@/components/term';
 import { relative_time } from '@/lib/boards.mjs';
 import { boards_error_kind } from '@/lib/boards-fetch.mjs';
@@ -25,9 +26,8 @@ import {
 import { agent_color, duration, money, project_path, repo_url, when } from '@/lib/format';
 import { elapsed } from '@/lib/pipeline-stage.mjs';
 import {
-    agents_of,
     drop_finished,
-    filter_href,
+    filters_of,
     filters_text,
     find_chosen,
     job_of,
@@ -37,8 +37,8 @@ import {
     parse_view,
     run_projects,
     run_ticket,
+    running_only,
     runs_href,
-    STATUSES,
     stored_entries,
     stored_query
 } from '@/lib/runs-feed.mjs';
@@ -66,9 +66,10 @@ interface Entry {
 }
 
 interface View {
-    status: string;
-    project: string;
-    agent: string;
+    status: string[];
+    project: string[];
+    agent: string[];
+    needs: boolean;
     run: string;
     cursor: string;
 }
@@ -186,6 +187,9 @@ async function Runs({ searchParams }: Pick<Props, 'searchParams'>) {
 
     const name_of = (slug: string) => projects.find(p => p.project === slug)?.name ?? slug;
     const on = filters_text(view, projects);
+    const { status } = filters_of(view, projects);
+    // Whether a run going now could be in the list
+    const wants_running = !status.length || status.includes('running');
     const failed_repos = (live?.failed ?? []).filter(repo =>
         projects.some(p => p.repo.toLowerCase() === repo.toLowerCase())
     );
@@ -193,7 +197,7 @@ async function Runs({ searchParams }: Pick<Props, 'searchParams'>) {
     const list = (
         <section className="card runs-list" aria-label="Runs">
             {boards?.ok && <LiveRefresh fetched_at={boards.fetched_at} what="runs" />}
-            {!live && view.status !== 'succeeded' && view.status !== 'failed' && !view.cursor && (
+            {!live && wants_running && !view.cursor && (
                 <p className="live-note muted">
                     Can’t tell what’s running right now, so no run going now is listed.
                 </p>
@@ -228,9 +232,9 @@ async function Runs({ searchParams }: Pick<Props, 'searchParams'>) {
                     ))}
                 </ul>
             ) : (
-                // Running without the live copy: the note above already says it can't tell
-                finished.ok && (live || view.status !== 'running') && (
-                    <p className="empty">{empty_note(view, on)}</p>
+                // Running alone without the live copy: the note above already says it can't tell
+                finished.ok && (live || !running_only(status)) && (
+                    <p className="empty">{empty_note(view, projects, on)}</p>
                 )
             )}
             {(view.cursor || (finished.ok && finished.next_cursor)) && (
@@ -283,7 +287,22 @@ async function Runs({ searchParams }: Pick<Props, 'searchParams'>) {
     const page = (
         <div className="runs-page" data-open={view.run ? '' : undefined}>
             <RunFocus run={view.run} />
-            <Filters view={view} projects={projects} on={on} />
+            <div className="runs-filters">
+                <RunsFilters
+                    view={{ status: view.status, project: view.project, agent: view.agent, needs: view.needs }}
+                    projects={projects.map(p => ({
+                        project: p.project,
+                        name: p.name,
+                        repo: p.repo,
+                        agent_workflows: p.agent_workflows
+                    }))}
+                />
+                {on && (
+                    <p className="runs-on">
+                        {on} <Link href="/runs">Clear filters</Link>
+                    </p>
+                )}
+            </div>
             <div className="runs-split">
                 {/* A failed refresh keeps what's on screen (#154), for the list and the run apart */}
                 <KeepBoards
@@ -309,77 +328,22 @@ async function read_finished(view: View, projects: Project[], needs: Set<string>
     if (query.kind === 'none') return { ok: true, entries: [], next_cursor: null };
     const page: { data: Run[]; next_cursor: string | null } =
         query.kind === 'page'
-            ? await runs_feed(query.projects ?? [], query.agent ?? '', query.outcome ?? '', view.cursor || null)
-            : page_runs(await runs_of_tickets(query.tickets ?? [], query.agent ?? ''), view.cursor, PAGE_SIZE);
+            ? await runs_feed(query.projects ?? [], query.agents ?? [], query.outcomes ?? [], view.cursor || null)
+            : page_runs(
+                  await runs_of_tickets(query.tickets ?? [], query.agents ?? [], query.outcomes ?? []),
+                  view.cursor,
+                  PAGE_SIZE
+              );
     return { ok: true, entries: stored_entries(page.data, projects) as Entry[], next_cursor: page.next_cursor };
 }
 
-function empty_note(view: View, on: string | null): string {
-    if (view.status === 'running') return 'No run is going now that matches.';
-    if (view.status === 'needs-you') return 'No runs for anything that needs you.';
+function empty_note(view: View, projects: Project[], on: string | null): string {
+    const { status, project, agent } = filters_of(view, projects);
+    if (running_only(status)) return 'No run is going now that matches.';
+    if (view.needs && !status.length && !project.length && !agent.length) {
+        return 'No runs for anything that needs you.';
+    }
     return on ? 'No runs match these filters.' : 'No agent runs yet.';
-}
-
-/** Status, project and agent as links that set the URL, then what's on in words. */
-function Filters({ view, projects, on }: { view: View; projects: Project[]; on: string | null }) {
-    const agents = agents_of(projects, view.project) as string[];
-    if (view.agent && !agents.includes(view.agent)) agents.push(view.agent);
-    const href = (change: Partial<View>) => filter_href(view, change, projects);
-    return (
-        <div className="runs-filters">
-            <div className="judgment-filters">
-                <Filter
-                    label="Status"
-                    current={view.status}
-                    options={STATUSES.map(s => ({ key: s.key, label: s.label, href: href({ status: s.key }) }))}
-                />
-                <Filter
-                    label="Project"
-                    current={view.project}
-                    options={[
-                        { key: '', label: 'All', href: href({ project: '' }) },
-                        ...projects.map(p => ({ key: p.project, label: p.name, href: href({ project: p.project }) }))
-                    ]}
-                />
-                <Filter
-                    label="Agent"
-                    current={view.agent}
-                    options={[
-                        { key: '', label: 'All', href: href({ agent: '' }) },
-                        ...agents.map(a => ({ key: a, label: a, href: href({ agent: a }) }))
-                    ]}
-                />
-            </div>
-            {on && (
-                <p className="runs-on">
-                    {on} <Link href="/runs">Clear filters</Link>
-                </p>
-            )}
-        </div>
-    );
-}
-
-function Filter({
-    label,
-    options,
-    current
-}: {
-    label: string;
-    options: { key: string; label: string; href: string }[];
-    current: string;
-}) {
-    return (
-        <div className="judgment-filter">
-            <span className="muted">{label}</span>
-            <nav className="seg wrap" aria-label={label}>
-                {options.map(o => (
-                    <Link key={o.key} href={o.href} scroll={false} aria-current={o.key === current ? 'true' : undefined}>
-                        {o.label}
-                    </Link>
-                ))}
-            </nav>
-        </div>
-    );
 }
 
 /** A running run's badge with its elapsed time, or a finished one's outcome. */

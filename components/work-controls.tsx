@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
 import { ProjectsDropdown } from '@/components/projects-dropdown';
 import { filter_label } from '@/lib/agent-chat.mjs';
-import { toggle_board } from '@/lib/boards.mjs';
+import { toggle_choice } from '@/lib/boards.mjs';
 import { follow_url, is_text_field, SEARCH_MAX, search_href, search_text, work_href } from '@/lib/ticket-search.mjs';
 
 /** How long typing pauses before the URL, and so the tickets, follow. */
@@ -105,7 +105,7 @@ export function WorkControls({
         <>
             <div className="controls work-filters">
                 <ProjectsDropdown
-                    className="work-projects"
+                    className="list-filter work-projects"
                     choices={boards.map(b => ({
                         key: String(b.board),
                         name: b.title,
@@ -123,7 +123,7 @@ export function WorkControls({
                         set_open(false);
                         button.current?.focus();
                     }}
-                    onToggle={key => choose(toggle_board(chosen, Number(key), known))}
+                    onToggle={key => choose(toggle_choice(chosen, Number(key), known))}
                     onAll={() => choose(chosen.length === known.length ? [] : known)}
                 />
                 <form
