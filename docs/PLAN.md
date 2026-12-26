@@ -241,7 +241,12 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   private and the console public: the page checks `session()` before any read, reads GitHub only
   on the server with `GITHUB_READ_TOKEN`, keeps nothing (no shared cache, InvokeDB or log), and
   opens only `.md` files of a repo's own tree, from the other repos only those above (anything
-  else gets a 404 card).
+  else gets a 404 card). Documents (not chat) also render (#274) `- [ ]` checklists, front
+  matter as a table, reference links, GitHub's heading ids (so `#section` links work) and the
+  repo's own images (PNG, JPEG, GIF, WebP, SVG) through `/library/image`, which checks
+  `session()` before anything, serves only an image in that repo's tree, `private, no-store`,
+  `nosniff` and a CSP that lets an SVG run nothing; an image on another site is only a link.
+  **Preview / Raw** (`&view=raw`) shows the file's text with a Copy button. No raw HTML.
 - **Admin** (`/admin`, #79, owner only, from the account menu): the health of the pinger, the
   boards copy, the bridge, the hourly collect and the judges (rules in
   `lib/admin-health.mjs`). Read-only to start.

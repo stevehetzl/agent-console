@@ -4,7 +4,7 @@
 // request), nothing is logged, and an error says only GitHub's status, never a path.
 import 'server-only';
 import { cache } from 'react';
-import { docs_of_tree, parse_times, times_query, type Doc, type Readers } from './library.mjs';
+import { docs_of_tree, images_of_tree, parse_times, times_query, type Doc, type Readers } from './library.mjs';
 
 const API = 'https://api.github.com';
 
@@ -42,11 +42,11 @@ async function github(path: string, init: RequestInit & { accept?: string } = {}
     return res;
 }
 
-/** A repo's documents, from its own tree; `truncated` when GitHub cut the tree short. */
-export const library_tree = cache(async (repo: string): Promise<{ docs: Doc[]; truncated: boolean }> => {
+/** A repo's documents and pictures, from its own tree; `truncated` when GitHub cut it short. */
+export const library_tree = cache(async (repo: string): Promise<{ docs: Doc[]; images: Doc[]; truncated: boolean }> => {
     const res = await github(`/repos/${repo}/git/trees/HEAD?recursive=1`);
     const tree = (await res.json()) as { tree: Parameters<typeof docs_of_tree>[0]; truncated?: boolean };
-    return { docs: docs_of_tree(tree.tree), truncated: Boolean(tree.truncated) };
+    return { docs: docs_of_tree(tree.tree), images: images_of_tree(tree.tree), truncated: Boolean(tree.truncated) };
 });
 
 /** When each of a repo's documents last changed, in one request; none when that read fails. */
@@ -71,6 +71,14 @@ export async function library_text(repo: string, sha: string): Promise<string> {
         accept: 'application/vnd.github.raw+json'
     });
     return res.text();
+}
+
+/** A picture's bytes as they come, by the blob the tree names (#274). */
+export async function library_bytes(repo: string, sha: string): Promise<ReadableStream<Uint8Array> | null> {
+    const res = await github(`/repos/${repo}/git/blobs/${encodeURIComponent(sha)}`, {
+        accept: 'application/vnd.github.raw+json'
+    });
+    return res.body;
 }
 
 /** When one document last changed, or null when that read fails. */

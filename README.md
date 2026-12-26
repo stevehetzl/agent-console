@@ -160,6 +160,18 @@ read, the page says what it answered (a wrong or expired token, a rate limit, a 
 see the repo), and one repo failing doesn't hide the others. Anyone else gets a card: nothing is
 read from GitHub and no name shows.
 
+A document reads much as it does on GitHub:
+
+- **Images** in the same repo (PNG, JPEG, GIF, WebP, SVG) show fitted to the width; a click opens
+  one full size. They come through the console (`/library/image`), for the owner only, never
+  cached, and an SVG can run nothing. An image on another site is only a link, so opening a
+  document contacts no one else; a missing one shows its alt text.
+- `- [ ]` and `- [x]` are read-only checkboxes, a leading `---` block (front matter) is a table,
+  reference links work, and each heading has GitHub's id, so `#section` links work.
+- **Preview / Raw**, at the top right: Raw is the file's text with a Copy button (`&view=raw`).
+
+No raw HTML is rendered: a tag shows as text.
+
 ## How it works
 
 ```

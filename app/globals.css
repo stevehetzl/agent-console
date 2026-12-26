@@ -3079,17 +3079,66 @@ a.pager-link:hover {
 }
 .library-doc-head {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 6px 14px;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
     padding-bottom: 10px;
     margin-bottom: 14px;
     border-bottom: 1px solid var(--border);
     font-size: 12px;
 }
+.library-doc-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 14px;
+    min-width: 0;
+}
+/* Preview / Raw (#274), at the top right */
+.library-view {
+    flex: none;
+}
+.library-view a {
+    padding: 2px 8px;
+    font-size: 12px;
+}
+.library-raw button {
+    display: block;
+    margin: 0 0 8px auto;
+    padding: 2px 8px;
+}
+.library-raw pre {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: inherit;
+    font-size: 12px;
+}
 .library-path {
     font-weight: 600;
     overflow-wrap: anywhere;
+}
+/* A document's images, checklists and front matter (#274) */
+.library-doc .plan-text.md {
+    overflow-wrap: anywhere;
+}
+.library-doc .plan-text.md img {
+    max-width: 100%;
+    height: auto;
+    vertical-align: top;
+}
+.library-doc .plan-text.md li.task {
+    position: relative;
+    list-style: none;
+}
+.library-doc .plan-text.md li.task > input {
+    position: absolute;
+    top: 0.25em;
+    left: -18px;
+    margin: 0;
+}
+.library-doc .plan-text.md .md-front td {
+    white-space: pre-wrap;
 }
 /* A document reads at its own heading levels, in a narrower column than the page */
 .library-doc .plan-text.md {
