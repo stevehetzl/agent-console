@@ -352,8 +352,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `agent-stuck` PR; with no rounds left (Revise takes a PR `ROUNDS_MAX` 2 times; used = comments
   containing `<!-- revise-round -->`); while an agent run on the PR or its issue is running,
   queued or pending, **or a Revise, Repair or Resolve run tied to no PR or branch** (a
-  dispatched or `workflow_run` one runs on the default branch, and its run-name doesn't say,
-  #250; `run_refusal`); or without an
+  dispatched or `workflow_run` one runs on the default branch, so only its run-name can say,
+  #250, #259; `run_refusal`); or without an
   active `revise.yml`. The text is required, at most `TEXT_MAX` (10,000) characters. The steps
   stop at the first failure, which says what was
   and wasn't done; sending again finishes it, and the comment isn't posted twice
@@ -386,8 +386,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `workflow_run` Revise, Repair or Resolve run is on the default branch too, so for those the
   run-name decides (#250, `run_target`): exactly `Revise PR #<n>`, `Revise branch <branch>`,
   the same two for `Repair`, or `Resolve PR #<n>` (Resolve with no PR may work on any). A
-  caller sets it with `run-name:` (this repo's don't yet, #259); without it those runs are tied
-  to no PR. The copy keeps security-fix and deps-update runs too (#252, `UNSTAGED_AGENTS`),
+  caller sets it with `run-name:` (every repo's callers and agent-pipeline's templates do, #259);
+  without it those runs are tied to no PR. The copy keeps security-fix and deps-update runs too (#252, `UNSTAGED_AGENTS`),
   which put no row in a stage. The "Running now" strip above the table lists every such run (hidden when none), then (#216) each repo's CI and
   deploy runs in progress or queued on its default branch (`is_branch_run`, the one place for
   the filter: not the pipeline's own workflows, `PIPELINE_WORKFLOWS`, schedules, GitHub's
