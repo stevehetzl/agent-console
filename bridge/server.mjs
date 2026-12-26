@@ -36,6 +36,7 @@ import {
     sync_commands
 } from './lib.mjs';
 import { file_lister } from './files.mjs';
+import { write_title } from './title.mjs';
 
 // bridge/.env (gitignored) holds BRIDGE_OWNER and any other BRIDGE_* settings for this Mac
 const env_file = fileURLToPath(new URL('./.env', import.meta.url));
@@ -126,6 +127,18 @@ function all_conversations() {
 }
 
 let busy = false;
+/** The turn in progress, which keeps its own copy of its conversation: `{ id, rename }`. */
+let current = null;
+
+/**
+ * Gives a conversation the title written for it (#270): into the running turn's copy, which saves
+ * over the file, else into the stored file, so neither overwrites the other.
+ */
+function rename_conversation(id, title) {
+    if (current?.id === id) return current.rename(title);
+    const stored = load_conversation(id);
+    if (stored) save_conversation({ ...stored, title });
+}
 
 function send_json(res, status, body, extra = {}) {
     res.writeHead(status, { 'content-type': 'application/json', ...extra });
@@ -207,10 +220,31 @@ const server = http.createServer(async (req, res) => {
     conv = begin_turn(conv, plan.prompt, Date.now(), plan.images.length, s.repos.keys());
     save_conversation(conv);
     busy = true;
+    // The title written for a new conversation (#270), and, once the stream is open, how to
+    // tell the console
+    let written = null;
+    let send = null;
+    current = {
+        id: conv.id,
+        rename(title) {
+            written = title;
+            conv = { ...conv, title };
+            save_conversation(conv);
+            send?.({ type: 'title', id: conv.id, title });
+        }
+    };
+    // Only a new conversation's first message is named, and only its text. Nothing waits for it
+    if (!plan.conversation_id && plan.prompt) {
+        const { id } = conv;
+        write_title(CLAUDE, s, plan.prompt)
+            .then(title => title && rename_conversation(id, title))
+            .catch(e => console.error(`${new Date().toISOString()} title ${id}: ${e.message}`));
+    }
     // Never read the copies while they're being reset: wait out a sync in progress (it stops
     // after the repo it's on, since busy is set)
     if (syncing) await syncing;
     if (res.destroyed) {
+        current = null;
         busy = false;
         return;
     }
@@ -246,12 +280,17 @@ const server = http.createServer(async (req, res) => {
     };
     // First, which conversation this turn is in (the console keeps it for the next turn)
     write({ type: 'conversation', id: conv.id, title: conv.title });
+    // A title written while waiting for the sync
+    if (written) write({ type: 'title', id: conv.id, title: written });
+    send = write;
     const finish = () => {
         if (finished) return;
         // A turn that ended without Claude's result (stopped, the browser went away) says so
         if (!got_result && !conv.turns.at(-1)?.error) conv = record_event(conv, { type: 'error', message: 'Stopped.' });
         save_conversation(conv);
         finished = true;
+        // This copy is saved for the last time: a later title goes into the file
+        current = null;
         clearTimeout(timer);
         if (child.exitCode === null && child.signalCode === null) {
             child.kill('SIGTERM');

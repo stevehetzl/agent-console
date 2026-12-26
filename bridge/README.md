@@ -42,6 +42,18 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   sign-in (#45). Claude never writes to GitHub.
 - One plan at a time (a second gets 429), 5 minutes at most per turn, prompts up to 8,000
   characters. Closing the browser stops the run.
+- **It names new conversations (#270).** When a conversation starts, a second `claude` runs
+  beside the reply (`bridge/title.mjs`): `BRIDGE_TITLE_MODEL` (default `claude-haiku-5-5`), one
+  turn, **no tools**, no MCP servers or settings, no session kept, only its own short system
+  prompt, stopped after `BRIDGE_TITLE_TIMEOUT_S` (default 30). The first message goes on its
+  stdin, never as an argument, marked as text to name, not instructions to follow. Its answer is
+  cleaned to one line of plain text, at most 40 characters (`clean_title`); anything empty or
+  odd (several lines, a sentence, a refusal) is dropped. The reply never waits for it, and it
+  doesn't count as busy. The title goes into the running turn's copy of the conversation, or
+  into its file once the reply has ended, and is sent as a `title` event if the reply is still
+  streaming. Until then, and if it fails, the title is the start of the message. Later messages
+  don't rename a conversation, older ones keep their titles, and a first message with only
+  images isn't named. Stopping the reply doesn't stop it.
 - **File names for `@` (#229):** `GET /files` lists the tracked files of its clones
   (`git ls-files`; `bridge/files.mjs`), by name. Paths only, never contents, with one exception:
   a Markdown file in `workspace` also gets its `title`, the text of its first heading. Symlinks
@@ -62,8 +74,8 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
 - **It keeps the conversations (#80)**, one JSON file each (`<id>.json`, mode 600) in
   `BRIDGE_CONVERSATIONS` (default `~/.console-bridge/conversations`, beside the empty work
   folder, never in it, and outside every repo, so Claude can't read them): the owner's
-  messages and Claude's replies with their steps, drafts and errors, the title (the first
-  line of the first message) and the Claude session to resume. Here rather than in InvokeDB
+  messages and Claude's replies with their steps, drafts and errors, the title (Claude's, else
+  the first line of the first message) and the Claude session to resume. Here rather than in InvokeDB
   because a conversation is only useful where its Claude session is (`--resume` needs this
   Mac), its text is what Claude read in private repos and stays on the tailnet, the console
   needs no InvokeDB key that writes, and it works from any of the owner's devices (the
@@ -94,7 +106,8 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   4, or one over 5 MB is a 400): a `conversation_id` continues that conversation, resuming its session
   (404 when there's none); without one a new conversation starts (resuming `session_id` when
   given) → server-sent events: `conversation` (`id`, `title`: first, the conversation to send
-  next turn), `session` (Claude's session id), `text` (`delta`), `tool` (`name`,
+  next turn), `title` (`id`, `title`: a new conversation's written title, #270; at any point of
+  the stream, or not at all), `session` (Claude's session id), `text` (`delta`), `tool` (`name`,
   `detail`), `denied`, `drafts` (`drafts: [{ repo, title, labels, body }]`), `result`
   (`session_id`, `text`, `is_error`, `cost_usd`: what the same tokens would cost on the API;
   on the subscription it's covered by its limits), `error`.
@@ -106,6 +119,7 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
    ```sh
    BRIDGE_OWNER=you@example.com
    # optional: BRIDGE_PORT=8787  BRIDGE_MODEL=...  BRIDGE_TIMEOUT_S=300
+   # BRIDGE_TITLE_MODEL=claude-haiku-5-5  BRIDGE_TITLE_TIMEOUT_S=30   (naming new conversations)
    # BRIDGE_CONVERSATIONS=/Users/you/.console-bridge/conversations   (where conversations are kept)
    # BRIDGE_REPOS=stevehetzl/invoke-db=/Users/you/.console-bridge/repos/invoke-db,...
    #   (default: the five repos, as the bridge's own clones in BRIDGE_MIRRORS)
@@ -128,4 +142,5 @@ Logs: `pm2 logs console-bridge`. Updating: `git pull`, then `pm2 restart console
 ## Changing it
 
 `bridge/` is a held path: an agent PR touching it waits for the owner, since it decides what
-runs on the Mac. Tests: `test/bridge.test.mjs` (`npm test`).
+runs on the Mac. Tests: `test/bridge.test.mjs`, `test/chat-files.test.mjs` and
+`test/chat-titles.test.mjs`, which runs the server with a stub `claude` (`npm test`).

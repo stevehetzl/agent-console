@@ -28,7 +28,8 @@ import {
     save_tabs,
     set_tab_id,
     tab_title,
-    ticket_tab
+    ticket_tab,
+    with_titles
 } from '@/lib/chat-tabs.mjs';
 import { PANEL_KEY, shared_turn } from '@/lib/turn-lock.mjs';
 
@@ -73,6 +74,9 @@ export function ChatPage({ bridge }: { bridge: string }) {
     // When the list was read: its "5 min ago" counts from then
     const [listedAt, setListedAt] = useState(0);
     const [listError, setListError] = useState('');
+    // The titles Claude wrote for new conversations, as their events arrived (#270)
+    const [named, setNamed] = useState<Record<string, string>>({});
+    const on_title = useCallback((id: string, title: string) => setNamed(n => ({ ...n, [id]: title })), []);
     const [status, setStatus] = useState<BridgeStatus>('checking');
     // The tab whose turn it is (Claude answering there), and the history menu open
     const [answering, setAnswering] = useState<string | null>(null);
@@ -194,7 +198,7 @@ export function ChatPage({ bridge }: { bridge: string }) {
     // /resume in a chat
     const resume = useCallback(() => show_history(true), [show_history]);
 
-    const sorted = list ? (newest_first(list) as Listed[]) : null;
+    const sorted = list ? (newest_first(with_titles(list, named)) as Listed[]) : null;
     return (
         <div className="chat-page">
             <div className="chat-head">
@@ -216,7 +220,7 @@ export function ChatPage({ bridge }: { bridge: string }) {
                             <div className="chat-tabs" role="tablist" aria-label="Open conversations">
                                 {state.tabs.map(t => {
                                     const shown = t.key === state.active;
-                                    const title = tab_title(t, list);
+                                    const title = tab_title(t, list, named);
                                     return (
                                         <div key={t.key} className={`chat-tab${shown ? ' current' : ''}`}>
                                             <button
@@ -270,6 +274,7 @@ export function ChatPage({ bridge }: { bridge: string }) {
                                     claim={claim}
                                     release={release}
                                     setId={set_id}
+                                    onTitle={on_title}
                                     onStatus={setStatus}
                                     onNew={add}
                                     onResume={resume}
@@ -291,6 +296,7 @@ function ChatTab({
     claim,
     release,
     setId,
+    onTitle,
     onStatus,
     onNew,
     onResume
@@ -301,6 +307,7 @@ function ChatTab({
     claim: (key: string, start: () => void) => boolean;
     release: (key: string) => void;
     setId: (key: string, id: string | null) => void;
+    onTitle: (id: string, title: string) => void;
     onStatus: (s: BridgeStatus) => void;
     onNew: () => void;
     onResume: () => void;
@@ -330,6 +337,7 @@ function ChatTab({
                 initial={initial}
                 lock={lock}
                 onConversation={onConversation}
+                onTitle={onTitle}
                 onStatus={shown ? onStatus : undefined}
                 onNew={onNew}
                 onResume={onResume}
