@@ -13,7 +13,6 @@ import { changes_prs } from '@/lib/changes.mjs';
 import {
     all_runs,
     eval_results,
-    projects,
     work_items,
     type BoardItem,
     type EvalResult,
@@ -26,16 +25,8 @@ import { parse_details } from '@/lib/eval-stats.mjs';
 import { agent_color, duration, money, project_path, repo_url, when } from '@/lib/format';
 import { pr_changes_read, ticket_body_read, type ChangesRead, type TicketBody } from '@/lib/github-live';
 import { elapsed, runs_for } from '@/lib/pipeline-stage.mjs';
-import {
-    project_of_repo,
-    run_totals,
-    ticket_judgments,
-    ticket_prs,
-    ticket_runs,
-    ticket_section,
-    ticket_sections
-} from '@/lib/ticket.mjs';
-import { read_ticket, viewer } from './read';
+import { run_totals, ticket_judgments, ticket_prs, ticket_runs, ticket_section } from '@/lib/ticket.mjs';
+import { read_sections, read_ticket, viewer } from './read';
 
 export const metadata: Metadata = { title: 'Ticket · Work · agent-console' };
 
@@ -83,15 +74,8 @@ async function Section({ params, tab }: { params: Props['params']; tab: string |
     const repo = item.repo;
     const { bridge } = await viewer();
 
-    let project: Project | null = null;
-    let unreadable = false;
-    try {
-        project = project_of_repo(await projects(), repo) as Project | null;
-    } catch {
-        unreadable = true;
-    }
-    // With the projects unreadable, an asked-for Runs or Judges says so instead of not existing
-    const open = ticket_section(tab, ticket_sections({ project: !!project || unreadable, chats: !!bridge }));
+    const { project, sections } = await read_sections(repo, !!bridge);
+    const open = ticket_section(tab, sections);
 
     if (open === 'changes') {
         return (

@@ -169,7 +169,7 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   shows the Ticket. The header and list are the route's layout, so changing section renders
   only the page, which reads only the open section's data. Only a row of the boards copy
   (never the sandbox's) has a page: anything else is a 404 without a GitHub call. A repo with
-  no project has no Runs or Judges.
+  no project has no Runs or Judges; with the projects unreadable, both stay listed and say so.
   **Changes** is what the agent did, so the owner can decide without opening GitHub: the PR's
   description (not repeated on a PR's own page), state, `13 files · +928 −232`, and each file
   with its status and counts, opening to its patch (closed by default; added and removed lines

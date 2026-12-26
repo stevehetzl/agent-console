@@ -8,7 +8,7 @@ import { TicketNav } from '@/components/ticket-nav';
 import { Labels, PrLink, StageBadge, stages, type Badge } from '@/components/work-stage';
 import { label_badges, pr_of } from '@/lib/boards.mjs';
 import { chat_about_href } from '@/lib/chat-tabs.mjs';
-import { projects, type BoardItem, type Project } from '@/lib/data';
+import { type BoardItem } from '@/lib/data';
 import { repo_url } from '@/lib/format';
 import {
     read_request_state,
@@ -18,8 +18,7 @@ import {
     type RequestState
 } from '@/lib/request-changes.mjs';
 import { type Session } from '@/lib/session';
-import { project_of_repo, ticket_sections } from '@/lib/ticket.mjs';
-import { read_ticket, viewer } from './read';
+import { read_sections, read_ticket, viewer } from './read';
 
 type Props = LayoutProps<'/boards/[repo]/[number]'>;
 
@@ -89,13 +88,7 @@ async function Ticket({ params, children }: { params: Props['params']; children:
     // "Request changes" (#227): for the signed-in owner, on a ticket with an open PR
     const requested = who ? request_pr(item, copy.live) : null;
 
-    let project: Project | null = null;
-    try {
-        project = project_of_repo(await projects(), repo) as Project | null;
-    } catch {
-        // InvokeDB's projects unreadable: no Runs or Judges
-    }
-    const sections = ticket_sections({ project: !!project, chats: !!bridge });
+    const { sections } = await read_sections(repo, !!bridge);
 
     return (
         <TicketChatsRead bridge={bridge} ticket={`${repo}#${Number(item.number)}`}>

@@ -157,6 +157,12 @@ test('ticket_sections: in order; Runs and Judges for a project, Chats for the ow
     assert.deepEqual(tabs_of({ project: false, chats: false }), ['ticket', 'changes']);
 });
 
+test('ticket_sections: with the projects unreadable, Runs and Judges stay listed and open', () => {
+    const has = { project: false, unreadable: true, chats: false };
+    assert.deepEqual(tabs_of(has), ['ticket', 'changes', 'runs', 'judges']);
+    for (const tab of ['runs', 'judges']) assert.equal(ticket_section(tab, ticket_sections(has)), tab);
+});
+
 test('ticket_section: the URL’s tab, else the Ticket', () => {
     const all = ticket_sections({ project: true, chats: true });
     for (const tab of ['ticket', 'changes', 'runs', 'judges', 'chats']) assert.equal(ticket_section(tab, all), tab);

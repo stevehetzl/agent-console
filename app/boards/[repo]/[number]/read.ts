@@ -2,12 +2,29 @@
 // both read, once a request.
 import 'server-only';
 import { cache } from 'react';
-import { board_copy, type BoardItem } from '@/lib/data';
+import { board_copy, projects, type BoardItem, type Project } from '@/lib/data';
 import { bridge_url } from '@/lib/plan-stream.mjs';
 import { session } from '@/lib/session';
-import { find_ticket } from '@/lib/ticket.mjs';
+import { find_ticket, project_of_repo, ticket_sections } from '@/lib/ticket.mjs';
 
 const copy_read = cache(board_copy);
+const projects_read = cache(projects);
+
+/**
+ * A ticket's project (null when its repo isn't one, or the projects can't be read) and the
+ * sections this viewer has on it: one rule for the layout's list and the page's open section,
+ * so the two agree.
+ */
+export async function read_sections(repo: string, chats: boolean) {
+    let project: Project | null = null;
+    let unreadable = false;
+    try {
+        project = project_of_repo(await projects_read(), repo) as Project | null;
+    } catch {
+        unreadable = true;
+    }
+    return { project, sections: ticket_sections({ project: !!project, unreadable, chats }) };
+}
 
 /**
  * The ticket the address names, with the boards' stored copy it came from; `item` is null for

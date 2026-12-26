@@ -340,8 +340,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   (`scroll={false}`); which sections a viewer has and how `tab` is read are
   `ticket_sections` / `ticket_section` (`lib/ticket-sections.mjs`, re-exported by
   `lib/ticket.mjs`; no imports, since the list runs in the browser): Runs and Judges only for a repo
-  that is a project, Chats only for the signed-in owner with a bridge, anything else shows
-  Ticket. The breadcrumb, header and list are the route's `layout.tsx`, which doesn't get the
+  that is a project (or when the projects can't be read, so they can say so), Chats only for the
+  signed-in owner with a bridge, anything else shows Ticket. The list and the page both take them
+  from `read_sections` (`read.ts`), so they agree. The breadcrumb, header and list are the route's `layout.tsx`, which doesn't get the
   search params, so changing section renders only `page.tsx` (text typed in Request changes
   stays); the page reads **only the open section's data**. Both read the ticket through
   `read.ts`. A new section goes in `SECTIONS`.
