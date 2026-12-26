@@ -1,10 +1,12 @@
 'use client';
 
-// The projects' multi-select dropdown, shared by the chat (components/chat-projects.tsx, #243)
-// and Work's filter (components/work-controls.tsx, #269): an outlined button and, under it, a
-// list of checkboxes with "All projects" below them. The button says `full`, or `short` where
-// that doesn't fit its row. What's chosen and whether the list is open are the caller's; it
-// closes on Esc and on a press or the focus going outside (components/use-dismiss.ts).
+// The multi-select dropdown, shared by the chat's projects (components/chat-projects.tsx, #243),
+// Work's filter (components/work-controls.tsx, #269) and Runs' three (components/runs-filters.tsx,
+// #271): an outlined button and, under it, a list of checkboxes with "All projects" (or
+// `allLabel`) below them, and under that one more box of the caller's (`extra`). The button says
+// `full`, or `short` where that doesn't fit its row. What's chosen and whether the list is open
+// are the caller's; it closes on Esc and on a press or the focus going outside
+// (components/use-dismiss.ts).
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useDismiss } from '@/components/use-dismiss';
 
@@ -25,6 +27,9 @@ export function ProjectsDropdown({
     tooltip,
     arrow = true,
     hint,
+    groupLabel = 'Projects',
+    allLabel = 'All projects',
+    extra,
     open,
     buttonRef,
     onOpen,
@@ -44,6 +49,11 @@ export function ProjectsDropdown({
     /** Whether the button ends in ▾ */
     arrow?: boolean;
     hint?: string;
+    /** The list's name for a screen reader, and the words of its "all" box */
+    groupLabel?: string;
+    allLabel?: string;
+    /** A box of its own under a line at the bottom, not one of the choices */
+    extra?: { label: string; checked: boolean; onChange: () => void };
     open: boolean;
     buttonRef: RefObject<HTMLButtonElement | null>;
     onOpen: (open: boolean) => void;
@@ -104,7 +114,7 @@ export function ProjectsDropdown({
                 </span>
             </div>
             {open && (
-                <div ref={menu} id={id} className="projects-menu" role="group" aria-label="Projects">
+                <div ref={menu} id={id} className="projects-menu" role="group" aria-label={groupLabel}>
                     {choices.map(c => (
                         <label key={c.key} title={c.title}>
                             <input type="checkbox" checked={c.checked} onChange={() => onToggle(c.key)} />
@@ -120,8 +130,14 @@ export function ProjectsDropdown({
                             }}
                             onChange={onAll}
                         />
-                        All projects
+                        {allLabel}
                     </label>
+                    {extra && (
+                        <label className="projects-extra">
+                            <input type="checkbox" checked={extra.checked} onChange={extra.onChange} />
+                            {extra.label}
+                        </label>
+                    )}
                     {hint && <p className="projects-hint">{hint}</p>}
                 </div>
             )}

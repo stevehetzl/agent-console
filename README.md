@@ -74,9 +74,10 @@ sending again finishes it without posting the comment twice.
 those going now at the top with how long they've run, then the finished ones, each with its issue
 or PR, project, agent, outcome and how long ago. Choosing one shows it beside the list: its ticket
 (linking to its page on Work), model, duration, turns and cost, with links to its full trace and
-to GitHub. Filter by status (Running, Needs you, Succeeded, Failed), project and agent; the
-filters and the chosen run are in the URL, so a view can be bookmarked. On a phone the list shows
-first and a run opens in its place. Finished runs are stored by the hourly collect, so one that
+to GitHub. Filter by status (Running, Succeeded, Failed), project and agent with three dropdowns,
+each taking several (nothing ticked means all); "Only tickets that need you", in the status one,
+narrows the rest. The filters and the chosen run are in the URL, so a view can be bookmarked. On a
+phone the list shows first and a run opens in its place. Finished runs are stored by the hourly collect, so one that
 just ended may be missing for up to an hour.
 
 ### Evals: how the agents are doing

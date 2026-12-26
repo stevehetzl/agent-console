@@ -430,8 +430,8 @@ const newest_first = [{ column: 'started_at', dir: 'desc' }];
 /** One page of several projects' runs, newest first, for the Runs page (#233). */
 export async function runs_feed(
     projects: string[],
-    agent: string,
-    outcome: string,
+    agents: string[],
+    outcomes: string[],
     cursor: string | null
 ): Promise<{ data: Run[]; next_cursor: string | null }> {
     'use cache';
@@ -440,8 +440,8 @@ export async function runs_feed(
     const where: { column: string; op: string; value: string | string[] }[] = [
         { column: 'project', op: 'in', value: projects }
     ];
-    if (agent) where.push({ column: 'agent', op: 'eq', value: agent });
-    if (outcome) where.push({ column: 'outcome', op: 'eq', value: outcome });
+    if (agents.length) where.push({ column: 'agent', op: 'in', value: agents });
+    if (outcomes.length) where.push({ column: 'outcome', op: 'in', value: outcomes });
     return await db().call('POST', 'query', TABLE.runs, {
         filters: where,
         sort: newest_first,
@@ -451,12 +451,14 @@ export async function runs_feed(
 }
 
 /**
- * Every run naming one of these tickets (its issue or its PR), for the Runs page's Needs you
- * filter (#233): two reads per project, so a run naming both comes back twice (`page_runs`).
+ * Every run naming one of these tickets (its issue or its PR), for the Runs page's "Only
+ * tickets that need you" (#233): two reads per project, so a run naming both comes back twice
+ * (`page_runs`).
  */
 export async function runs_of_tickets(
     tickets: { project: string; numbers: number[] }[],
-    agent: string
+    agents: string[],
+    outcomes: string[]
 ): Promise<Run[]> {
     'use cache';
     cacheLife('minutes');
@@ -467,7 +469,8 @@ export async function runs_of_tickets(
                 filters: [
                     in_project(t.project),
                     { column, op: 'in', value: t.numbers },
-                    ...(agent ? [{ column: 'agent', op: 'eq', value: agent }] : [])
+                    ...(agents.length ? [{ column: 'agent', op: 'in', value: agents }] : []),
+                    ...(outcomes.length ? [{ column: 'outcome', op: 'in', value: outcomes }] : [])
                 ]
             })
         )

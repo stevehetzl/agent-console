@@ -4,6 +4,7 @@ import {
     agents_of,
     drop_finished,
     filter_href,
+    filters_of,
     filters_text,
     find_chosen,
     job_of,
@@ -24,7 +25,7 @@ const projects = [
     { project: 'beta', name: 'Beta', repo: 'me/beta', agent_workflows: ['review', 'repair'] }
 ];
 
-const view = (o = {}) => ({ status: 'all', project: '', agent: '', run: '', cursor: '', ...o });
+const view = (o = {}) => ({ status: [], project: [], agent: [], needs: false, run: '', cursor: '', ...o });
 
 const live = (o = {}) => ({
     repo: 'me/alpha',
@@ -82,50 +83,146 @@ test('run_projects leaves out the replay project and the sandbox', () => {
     assert.deepEqual(run_projects(all).map(p => p.project), ['alpha', 'beta']);
 });
 
-test('agents_of: every agent once, or one project’s', () => {
+test('agents_of: every agent once, or the chosen projects’', () => {
     assert.deepEqual(agents_of(projects), ['implement', 'review', 'repair']);
-    assert.deepEqual(agents_of(projects, 'beta'), ['review', 'repair']);
+    assert.deepEqual(agents_of(projects, ['beta']), ['review', 'repair']);
+    assert.deepEqual(agents_of(projects, ['beta', 'alpha']), ['implement', 'review', 'repair']);
 });
 
-test('parse_view keeps only known values', () => {
+/** The query Next gives a page for a URL: a repeated parameter as a list. */
+const query_of = href => {
+    const q = new URL(href, 'https://x').searchParams;
+    return Object.fromEntries([...new Set(q.keys())].map(k => [k, q.getAll(k).length > 1 ? q.getAll(k) : q.get(k)]));
+};
+
+test('filters_of: none or every box ticked narrows nothing', () => {
+    const none = { status: [], project: [], agent: [] };
+    assert.deepEqual(filters_of(view(), projects), none);
+    const every = view({
+        status: ['running', 'succeeded', 'failed'],
+        project: ['alpha', 'beta'],
+        agent: ['implement', 'review', 'repair']
+    });
+    assert.deepEqual(filters_of(every, projects), none);
+    // Every agent of the chosen projects is all of them
+    assert.deepEqual(filters_of(view({ project: ['beta'], agent: ['review', 'repair'] }), projects), {
+        ...none,
+        project: ['beta']
+    });
+    assert.deepEqual(filters_of(view({ status: ['running', 'failed'], agent: ['review'] }), projects), {
+        status: ['running', 'failed'],
+        project: [],
+        agent: ['review']
+    });
+});
+
+test('parse_view reads repeated parameters, in the options’ order', () => {
     assert.deepEqual(parse_view({}, projects), view());
     assert.deepEqual(
         parse_view(
-            { status: 'failed', project: 'beta', agent: 'repair', run: '12-34', cursor: 'abc' },
+            {
+                status: ['failed', 'running', 'failed'],
+                project: ['beta', 'alpha'],
+                agent: ['repair', 'implement'],
+                needs: 'you',
+                run: '12-34',
+                cursor: 'abc'
+            },
             projects
         ),
-        view({ status: 'failed', project: 'beta', agent: 'repair', run: '12-34', cursor: 'abc' })
+        view({
+            status: ['running', 'failed'],
+            project: ['alpha', 'beta'],
+            agent: ['implement', 'repair'],
+            needs: true,
+            run: '12-34',
+            cursor: 'abc'
+        })
     );
+});
+
+test('parse_view keeps old links working', () => {
     assert.deepEqual(
-        parse_view({ status: 'x', project: 'replay', agent: 'nope', run: '../1', cursor: 'a'.repeat(501) }, projects),
+        parse_view({ status: 'failed', project: 'beta', agent: 'repair' }, projects),
+        view({ status: ['failed'], project: ['beta'], agent: ['repair'] })
+    );
+    assert.deepEqual(parse_view({ status: 'needs-you' }, projects), view({ needs: true }));
+    assert.deepEqual(parse_view({ status: 'all' }, projects), view());
+    assert.deepEqual(
+        parse_view({ status: ['needs-you', 'failed'] }, projects),
+        view({ status: ['failed'], needs: true })
+    );
+});
+
+test('parse_view ignores unknown values and agents no chosen project has', () => {
+    assert.deepEqual(
+        parse_view(
+            { status: 'x', project: 'replay', agent: 'nope', needs: 'them', run: '../1', cursor: 'a'.repeat(501) },
+            projects
+        ),
         view()
     );
+    assert.deepEqual(
+        parse_view({ status: ['x', 'failed'], project: ['nope', 'beta'], agent: ['implement', 'review'] }, projects),
+        view({ status: ['failed'], project: ['beta'], agent: ['review'] })
+    );
     assert.equal(parse_view({ run: ['77', '88'] }, projects).run, '77');
-    // Running is one page
+    // Running alone is one page; with a finished status it has more
     assert.equal(parse_view({ status: 'running', cursor: 'abc' }, projects).cursor, '');
+    assert.equal(parse_view({ status: ['running', 'failed'], cursor: 'abc' }, projects).cursor, 'abc');
 });
 
 test('runs_href round-trips through parse_view and leaves defaults out', () => {
     assert.equal(runs_href(view()), '/runs');
-    const v = view({ status: 'needs-you', project: 'alpha', agent: 'review', cursor: '50', run: '12-34' });
-    const q = Object.fromEntries(new URL(runs_href(v), 'https://x').searchParams);
-    assert.deepEqual(parse_view(q, projects), v);
+    const v = view({
+        status: ['running', 'failed'],
+        project: ['alpha', 'beta'],
+        agent: ['review'],
+        needs: true,
+        cursor: '50',
+        run: '12-34'
+    });
+    assert.equal(
+        runs_href(v),
+        '/runs?status=running&status=failed&project=alpha&project=beta&agent=review&needs=you&cursor=50&run=12-34'
+    );
+    assert.deepEqual(parse_view(query_of(runs_href(v)), projects), v);
 });
 
-test('filter_href starts the list over and drops an agent the project lacks', () => {
-    const v = view({ status: 'failed', agent: 'implement', cursor: 'abc', run: '1-2' });
-    assert.equal(filter_href(v, { status: 'all' }, projects), '/runs?agent=implement');
-    assert.equal(filter_href(v, { project: 'alpha' }, projects), '/runs?status=failed&project=alpha&agent=implement');
-    assert.equal(filter_href(v, { project: 'beta' }, projects), '/runs?status=failed&project=beta');
-    assert.equal(filter_href(v, { project: '' }, projects), '/runs?status=failed&agent=implement');
+test('filter_href starts the list over and drops an agent the projects lack', () => {
+    const v = view({ status: ['failed'], agent: ['implement'], cursor: 'abc', run: '1-2' });
+    assert.equal(filter_href(v, { status: [] }, projects), '/runs?agent=implement');
+    assert.equal(filter_href(v, { project: ['alpha'] }, projects), '/runs?status=failed&project=alpha&agent=implement');
+    assert.equal(filter_href(v, { project: ['beta'] }, projects), '/runs?status=failed&project=beta');
+    assert.equal(
+        filter_href(v, { project: ['alpha', 'beta'] }, projects),
+        '/runs?status=failed&project=alpha&project=beta&agent=implement'
+    );
+    assert.equal(filter_href(v, { needs: true }, projects), '/runs?status=failed&agent=implement&needs=you');
 });
 
 test('filters_text says what’s on', () => {
     assert.equal(filters_text(view({ run: '1-2', cursor: '50' }), projects), null);
-    assert.equal(filters_text(view({ status: 'failed' }), projects), 'Showing only failed runs.');
+    assert.equal(filters_text(view({ status: ['running', 'succeeded', 'failed'] }), projects), null);
+    assert.equal(filters_text(view({ status: ['failed'] }), projects), 'Showing only failed runs.');
+    assert.equal(filters_text(view({ status: ['running'] }), projects), 'Showing only runs going now.');
     assert.equal(
-        filters_text(view({ status: 'needs-you', project: 'beta', agent: 'review' }), projects),
-        'Showing only runs of tickets that need you by the review agent in Beta.'
+        filters_text(view({ status: ['running', 'failed'] }), projects),
+        'Showing only running or failed runs.'
+    );
+    assert.equal(filters_text(view({ needs: true }), projects), 'Showing only runs of tickets that need you.');
+    assert.equal(
+        filters_text(view({ needs: true, status: ['failed'], project: ['beta'], agent: ['review'] }), projects),
+        'Showing only failed runs of tickets that need you by the review agent in Beta.'
+    );
+    const three = [...projects, { project: 'gamma', name: 'Gamma', repo: 'me/g', agent_workflows: ['resolve'] }];
+    assert.equal(
+        filters_text(view({ project: ['alpha', 'beta'], agent: ['implement', 'review', 'repair'] }), three),
+        'Showing only runs in Alpha or Beta.'
+    );
+    assert.equal(
+        filters_text(view({ agent: ['implement', 'review', 'repair'] }), three),
+        'Showing only runs by the implement, review or repair agents.'
     );
 });
 
@@ -148,16 +245,24 @@ test('live_entries: the shown projects’ runs, newest first, under the filters'
     ];
     const all = live_entries(runs, projects);
     assert.deepEqual(all.map(e => [e.id, e.project, e.state]), [['101', 'beta', 'queued'], ['100', 'alpha', 'in_progress']]);
-    assert.deepEqual(live_entries(runs, projects, view({ project: 'alpha' })).map(e => e.id), ['100']);
-    assert.deepEqual(live_entries(runs, projects, view({ agent: 'review' })).map(e => e.id), ['101']);
-    assert.deepEqual(live_entries(runs, projects, view({ status: 'failed' })), []);
-    assert.deepEqual(live_entries(runs, projects, view({ status: 'succeeded' })), []);
-    assert.equal(live_entries(runs, projects, view({ status: 'running' })).length, 2);
+    const ids = (o, needs) => live_entries(runs, projects, view(o), needs).map(e => e.id);
+    assert.deepEqual(ids({ project: ['alpha'] }), ['100']);
+    assert.deepEqual(ids({ project: ['alpha', 'beta'] }), ['101', '100']);
+    assert.deepEqual(ids({ agent: ['review'] }), ['101']);
+    assert.deepEqual(ids({ agent: ['implement', 'review'] }), ['101', '100']);
+    assert.deepEqual(ids({ status: ['failed'] }), []);
+    assert.deepEqual(ids({ status: ['succeeded', 'failed'] }), []);
+    assert.deepEqual(ids({ status: ['running'] }), ['101', '100']);
+    assert.deepEqual(ids({ status: ['running', 'failed'] }), ['101', '100']);
+    assert.deepEqual(ids({ status: ['running', 'succeeded', 'failed'] }), ['101', '100']);
+    // Only tickets that need you narrows the rest, and none without the boards
     const needs = new Set(['me/beta#9']);
-    assert.deepEqual(live_entries(runs, projects, view({ status: 'needs-you' }), needs).map(e => e.id), ['101']);
-    assert.deepEqual(live_entries(runs, projects, view({ status: 'needs-you' }), null), []);
+    assert.deepEqual(ids({ needs: true }, needs), ['101']);
+    assert.deepEqual(ids({ needs: true }, null), []);
+    assert.deepEqual(ids({ needs: true, project: ['alpha'] }, needs), []);
+    assert.deepEqual(ids({ needs: true, status: ['failed'] }, needs), []);
     // Filters work together
-    assert.deepEqual(live_entries(runs, projects, view({ project: 'alpha', agent: 'review' })), []);
+    assert.deepEqual(ids({ project: ['alpha'], agent: ['review'] }), []);
 });
 
 test('a security-fix or deps-update run in progress is listed as going (#252)', async () => {
@@ -187,7 +292,7 @@ test('a security-fix or deps-update run in progress is listed as going (#252)', 
     // As the refresh reads GitHub and stores the copy, and the page reads it back
     const now = Date.parse('2026-12-25T10:01:00Z');
     const copy = live_from_rows(live_rows(await fetch_live(gh, ['me/alpha']), now), now);
-    const going = live_entries(copy.runs, projects, view({ status: 'running' }));
+    const going = live_entries(copy.runs, projects, view({ status: ['running'] }));
     assert.deepEqual(
         going.map(e => [e.agent, e.state, e.issue, e.pr]),
         [
@@ -228,28 +333,44 @@ test('drop_finished: a run already stored isn’t also running; a rerun is', () 
 });
 
 test('stored_query: a page, the Needs you tickets, or nothing', () => {
-    assert.deepEqual(stored_query(view({ status: 'running' }), projects, null), { kind: 'none' });
-    assert.deepEqual(stored_query(view(), projects, null), {
-        kind: 'page',
-        projects: ['alpha', 'beta'],
-        agent: '',
-        outcome: ''
-    });
-    assert.deepEqual(stored_query(view({ status: 'failed', project: 'beta', agent: 'repair' }), projects, null), {
+    const query = (o, needs = null) => stored_query(view(o), projects, needs);
+    const page = { kind: 'page', projects: ['alpha', 'beta'], agents: [], outcomes: [] };
+    assert.deepEqual(query({ status: ['running'] }), { kind: 'none' });
+    assert.deepEqual(query({}), page);
+    assert.deepEqual(
+        query({
+            status: ['running', 'succeeded', 'failed'],
+            project: ['alpha', 'beta'],
+            agent: ['implement', 'review', 'repair']
+        }),
+        page
+    );
+    assert.deepEqual(query({ status: ['failed'], project: ['beta'], agent: ['repair'] }), {
         kind: 'page',
         projects: ['beta'],
-        agent: 'repair',
-        outcome: 'error'
+        agents: ['repair'],
+        outcomes: ['error']
     });
-    assert.equal(stored_query(view({ status: 'succeeded' }), projects, null).outcome, 'success');
-    assert.deepEqual(stored_query(view({ status: 'needs-you' }), projects, null), { kind: 'unknown' });
+    assert.deepEqual(query({ status: ['succeeded', 'failed'] }).outcomes, ['success', 'error']);
+    // Running with a finished status reads that status too
+    assert.deepEqual(query({ status: ['running', 'succeeded'] }).outcomes, ['success']);
+    assert.deepEqual(query({ agent: ['implement', 'repair'] }).agents, ['implement', 'repair']);
+});
+
+test('stored_query: only tickets that need you narrows the other choices', () => {
+    const query = (o, needs) => stored_query(view({ needs: true, ...o }), projects, needs);
+    assert.deepEqual(query({}, null), { kind: 'unknown' });
+    // Said even when no finished run would be read
+    assert.deepEqual(query({ status: ['running'] }, null), { kind: 'unknown' });
     const needs = new Set(['me/alpha#6', 'me/alpha#5', 'me/gone#1']);
-    assert.deepEqual(stored_query(view({ status: 'needs-you', agent: 'review' }), projects, needs), {
+    assert.deepEqual(query({ status: ['failed'], agent: ['review'] }, needs), {
         kind: 'tickets',
         tickets: [{ project: 'alpha', numbers: [5, 6] }],
-        agent: 'review'
+        agents: ['review'],
+        outcomes: ['error']
     });
-    assert.deepEqual(stored_query(view({ status: 'needs-you', project: 'beta' }), projects, needs).tickets, []);
+    assert.deepEqual(query({ project: ['beta'] }, needs).tickets, []);
+    assert.deepEqual(query({ status: ['running'] }, needs), { kind: 'none' });
 });
 
 test('page_runs: each run once, newest first, a page at a time', () => {

@@ -144,9 +144,12 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   Left, the runs: those going now first (from the live copy, with elapsed time), then the
   finished ones from InvokeDB, newest first, 50 a page. Right, the chosen one: its ticket (and
   its page on Work), project, agent, model, outcome, duration, turns and cost, with links to its
-  trace and GitHub. Filters: status (running, needs you by Work's own rule, succeeded, failed),
-  project and agent, said in words with a way to clear them; they and the chosen run are in the
-  URL. Up to 900px wide a run opens in place of the list. Finished runs arrive with the hourly
+  trace and GitHub. Filters (#271): three multi-select dropdowns, the one Work has, for status
+  (running, succeeded, failed), project and agent (of the chosen projects), any of each and all
+  three together; nothing or everything ticked means all. "Only tickets that need you" (by Work's
+  own rule), under a line in the status menu, narrows the rest. They're said in words with a way
+  to clear them; they (a parameter a box) and the chosen run are in the URL, and old one-value
+  links still work. Up to 900px wide a run opens in place of the list. Finished runs arrive with the hourly
   collect, and the page says so. The live copy holds the stage agents (implement, review,
   revise, repair, resolve) and, since #252, security-fix and deps-update, which are listed as
   going here and on Work's "Running now" but put no row in a pipeline stage.
