@@ -87,7 +87,8 @@ export function Shell({ nav, account, children }: { nav: ReactNode; account: Rea
                     if ((e.target as Element).closest('a')) setMenu(false);
                 }}
             >
-                <Link href="/evals" className="brand side-brand" data-tip="agent-console">
+                {/* Home goes by the session (app/route.ts, #267), so never a prefetched answer */}
+                <Link href="/" prefetch={false} className="brand side-brand" data-tip="agent-console">
                     <BrandMark />
                     <span className="side-label">agent-console</span>
                 </Link>
@@ -143,7 +144,7 @@ export function Shell({ nav, account, children }: { nav: ReactNode; account: Rea
                             {menu ? <path d="M4.5 4.5l9 9M13.5 4.5l-9 9" /> : <path d="M3 5h12M3 9h12M3 13h12" />}
                         </svg>
                     </button>
-                    <Link href="/evals" className="brand phone-brand">
+                    <Link href="/" prefetch={false} className="brand phone-brand">
                         <BrandMark />
                         agent-console
                     </Link>

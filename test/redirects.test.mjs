@@ -33,3 +33,12 @@ test('the Runs page keeps its filters and chosen run', async () => {
 test('an old link to one run still reaches its page under Evals', async () => {
     assert.equal(await redirect_of('/runs/123-456'), '/evals/invokedb/runs/123-456');
 });
+
+test('/ is left to app/route.ts, which picks by the session (#267)', async () => {
+    assert.equal(await redirect_of('/'), null);
+});
+
+test('Work’s old links from / still reach it, with their query', async () => {
+    assert.equal(await redirect_of('/?board=2'), '/boards?board=2');
+    assert.equal(await redirect_of('/?done=3'), '/boards?done=3');
+});

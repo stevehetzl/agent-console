@@ -21,10 +21,13 @@ a working showcase of the product it measures. (Called agent-evals until 2026-11
 
 ## Screenshots
 
-The sections (Evals, Work, Runs and Docs; for the owner Evals, Chat, Work, Runs, Library, Docs and Admin) are
+The sections (Evals, Work, Runs and Docs; for the owner Chat, Evals, Work, Runs, Library, Docs and Admin) are
 in a **left sidebar** that stays put while the page scrolls; its button at the foot collapses it
 to icons, and this browser remembers that. On a phone a menu button at the top opens the same
 sections. Sign in, the account menu and the Chat button sit at the top right of the page.
+
+The console's home (`/`, and the name at the top of the sidebar) opens **Chat** for the signed-in
+owner and **Evals** for everyone else.
 
 ### Work: every board in one view
 
@@ -73,7 +76,7 @@ just ended may be missing for up to an hour.
 
 ### Evals: how the agents are doing
 
-The home page. **Evals** opens on every project at once, over all time by default (or 7, 30 or 90 days):
+The home page for visitors. **Evals** opens on every project at once, over all time by default (or 7, 30 or 90 days):
 tiles for runs, cost, success rate, agent PRs merged, median time to signal and escape rate;
 runs and cost per day or week stacked by project; the runs that succeeded and failed, and time
 to signal, over time; then a table with a row per project. Every chart says the dates it covers. Pick a

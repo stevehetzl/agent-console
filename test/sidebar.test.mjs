@@ -6,18 +6,50 @@ import {
     SECTIONS,
     SIDEBAR_ATTR,
     SIDEBAR_KEY,
+    home_path,
     owner_cookie,
     parse_collapsed,
     save_collapsed,
     section_of,
     sidebar_script
 } from '../lib/sidebar.mjs';
+import {
+    MIN_SECRET_LENGTH,
+    SESSION_SECONDS,
+    auth_config,
+    open_session,
+    seal_session
+} from '../lib/auth.mjs';
+
+// What `session()` reads: the session cookie, opened with the sign-in settings
+const config = auth_config({
+    GITHUB_CLIENT_ID: 'id',
+    GITHUB_CLIENT_SECRET: 'made-up',
+    AUTH_SECRET: 'x'.repeat(MIN_SECRET_LENGTH)
+});
+const NOW = Date.UTC(2026, 11, 26);
+const sealed = () => seal_session({ login: config.owner, token: 'made-up' }, config.secret, NOW);
+
+test('home_path: the signed-in owner gets Chat', async () => {
+    assert.equal(home_path(await open_session(await sealed(), config, NOW)), '/chat');
+});
+
+test('home_path: a visitor gets Evals, as does everyone without sign-in set up', async () => {
+    assert.equal(home_path(await open_session(undefined, config, NOW)), '/evals');
+    assert.equal(home_path(await open_session('v1.made.up', config, NOW)), '/evals');
+    assert.equal(home_path(await open_session(await sealed(), null, NOW)), '/evals');
+});
+
+test('home_path: an expired session gets Evals', async () => {
+    const later = NOW + SESSION_SECONDS * 1000;
+    assert.equal(home_path(await open_session(await sealed(), config, later)), '/evals');
+});
 
 test('section_of: each section and the pages under it', () => {
     assert.equal(section_of('/evals'), 'evals');
     assert.equal(section_of('/evals/invokedb'), 'evals');
     assert.equal(section_of('/evals/invokedb/runs/123'), 'evals');
-    assert.equal(section_of('/'), 'evals');
+    assert.equal(section_of('/'), null); // only redirects (#267)
     assert.equal(section_of('/boards'), 'work');
     assert.equal(section_of('/boards/agent-console/222'), 'work');
     assert.equal(section_of('/about'), 'about');
@@ -39,10 +71,10 @@ test('section_of: a query or hash is ignored; a lookalike or unknown path is non
     assert.equal(section_of(undefined), null);
 });
 
-test('SECTIONS for the owner: Evals, Chat, Work, Runs, Library, Docs, Admin', () => {
+test('SECTIONS for the owner: Chat, Evals, Work, Runs, Library, Docs, Admin', () => {
     assert.deepEqual(
         SECTIONS.map(s => s.label),
-        ['Evals', 'Chat', 'Work', 'Runs', 'Library', 'Docs', 'Admin']
+        ['Chat', 'Evals', 'Work', 'Runs', 'Library', 'Docs', 'Admin']
     );
     assert.deepEqual(
         SECTIONS.filter(s => s.owner).map(s => s.key),

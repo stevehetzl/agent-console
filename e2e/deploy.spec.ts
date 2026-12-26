@@ -39,7 +39,7 @@ test.describe('after a deploy', () => {
         await expect(page.locator('.chart-span').first()).not.toBeEmpty();
     });
 
-    test('the console opens on Evals, first in the sidebar and marked current', async ({ page }) => {
+    test('signed out, the console opens on Evals, marked current in the sidebar', async ({ page }) => {
         const res = await page.goto('/');
         expect(res?.ok()).toBe(true);
         await expect(page).toHaveURL(/\/evals$/);
@@ -47,7 +47,7 @@ test.describe('after a deploy', () => {
         const first = page.locator('nav.nav a').first();
         await expect(first).toHaveText('Evals');
         await expect(first).toHaveAttribute('aria-current', 'page');
-        // #240: signed out, the sidebar is Evals, Work, Runs (#233), Docs
+        // #240, #267: signed out, the sidebar is Evals, Work, Runs (#233), Docs, with no Chat
         await expect(page.locator('nav.nav a')).toHaveText(['Evals', 'Work', 'Runs', 'Docs']);
     });
 
