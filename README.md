@@ -138,16 +138,27 @@ project named in the message wins, and Claude can still read every repo. A ticke
 the **Chats** that mention it (for the owner, read by the browser from the bridge), each opening
 in Chat.
 
-### Library: the plans and handoffs
+### Library: the plans, handoffs and instructions
 
-For the signed-in owner, **Library** (`/library`, in the sidebar) reads the Markdown of the
-private `stevehetzl/workspace` repo, read-only. On the left, its files as a folder tree: folders
-collapse and say how many documents they hold, each document says how long ago it changed, and
-a box filters by name (on a phone the tree opens from a button). On the right, the chosen
-document, rendered, with its path, when it last changed and a link to it on GitHub.
-`/library?doc=<path>` opens one, so it can be bookmarked; relative links between documents open
-there too. **Chat about this** opens Chat on a new conversation with `workspace/<path>` in the
-box, not sent. Anyone else gets a card: nothing is read from GitHub and no name shows.
+For the signed-in owner, **Library** (`/library`, in the sidebar) reads Markdown from GitHub,
+read-only, in two tabs:
+
+- **Context** (the default): the handoffs and plans, every Markdown file of the private
+  `stevehetzl/workspace` repo but its instructions.
+- **Instructions**: what the agents are told, a folder per repo: the workspace's, each active
+  project's and agent-pipeline's `AGENTS.md` and skills (`.agents/skills/`), a `CLAUDE.md` that
+  says more than "import `AGENTS.md`", and what Chat is told (`bridge/planner-prompt.md`), shown
+  as **Chat**.
+
+On the left, the files as a folder tree: folders collapse and say how many documents they hold,
+each document says how long ago it changed, and a box filters by name (on a phone the tree opens
+from a button). On the right, the chosen document, rendered, with its path, when it last changed
+and a link to it on GitHub. The tab and the document are in the URL, so either can be
+bookmarked; relative links between a repo's documents open there too. **Chat about this** opens
+Chat on a new conversation with `<repo>/<path>` in the box, not sent. When GitHub refuses a
+read, the page says what it answered (a wrong or expired token, a rate limit, a token that can't
+see the repo), and one repo failing doesn't hide the others. Anyone else gets a card: nothing is
+read from GitHub and no name shows.
 
 ## How it works
 
@@ -186,7 +197,7 @@ Chat panel (browser)  ──► bridge on the Mac mini (Tailscale only) ──�
 | **LLM as a judge** | Three versioned rubrics, pass rates, pass rates by week, failures with reasoning |
 | **Chat panel** | Plans work with Claude, CLI-style, with saved conversations; files the drafted issues across repos in one click, optionally handed to the agents |
 | **Chat** | The Chat panel's chat full size, for the owner: the open conversations as tabs, each with its own link, past ones under a history button; `#` picks a ticket and `@` a file from the chosen projects, mentioned tickets link to their pages, and a ticket page starts a chat about it and lists the chats that mention it |
-| **Library** | For the owner: the private workspace repo's plans and handoffs, as a folder tree and rendered documents |
+| **Library** | For the owner: the private workspace repo's plans and handoffs, and every repo's instructions for agents, as folder trees and rendered documents |
 | **Admin** | Whether the pinger, bridge, boards copy, collect and judges are alive |
 | **In the terminal** | `npm run status`: the Work view for a CLI session |
 | **Deploy checks** | A Playwright test after every Vercel deploy; a failed deploy or test reported with its build log |
@@ -322,7 +333,7 @@ log), and `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (the report).
 | --- | --- |
 | `INVOKEDB_API_KEY`, `INVOKEDB_BASE` | A **read-only** InvokeDB key: the app only reads |
 | `INVOKEDB_BOARDS_KEY` | Read-write on the boards copy's tables only (`board_items`, `board_sync`, `live_pipeline`) |
-| `GITHUB_READ_TOKEN` | A classic token with `repo` and `read:project`, to refresh the copy and to read the private workspace repo for the Library |
+| `GITHUB_READ_TOKEN` | A classic token with `repo` and `read:project`, to refresh the copy and to read the Library’s files (the private workspace repo, and each repo’s instructions) |
 | `BOARDS_REFRESH_SECRET` | 32+ random characters, the pinger's bearer secret |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUTH_SECRET`, `OWNER_LOGIN` | Sign in with GitHub, owner only (below) |
 | `NEXT_PUBLIC_BRIDGE_URL` | The bridge's Tailscale address, for the Chat panel and page |

@@ -1,35 +1,71 @@
 'use client';
 
-// The Library's left side (#228, app/library/layout.tsx): the documents as a folder tree with a
-// filter by name (lib/library.mjs). Only the owner's page renders it, with the names and times
-// read on the server. Top-level folders and those holding the open document start open; a filter
-// opens them all. Up to 700px wide the tree opens from a button.
+// The Library's tabs and left side (#228, #273, app/library/layout.tsx): the shown tab's
+// documents as a folder tree with a filter by name (lib/library.mjs). Only the owner's page
+// renders them, with the names and times read on the server. Top-level folders and those
+// holding the open document start open; a filter opens them all. Up to 700px wide the tree
+// opens from a button.
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { doc_href, filter_tree, folders_of, type TreeFolder } from '@/lib/library.mjs';
+import {
+    doc_href,
+    filter_tree,
+    folders_of,
+    library_view,
+    path_of_href,
+    type Side,
+    type TreeFolder
+} from '@/lib/library.mjs';
 
-export function LibraryTree({ root, truncated }: { root: TreeFolder; truncated: boolean }) {
-    const current = useSearchParams().get('doc');
+/** The tab and document the URL names. */
+function useView() {
+    const params = useSearchParams();
+    return library_view({ tab: params.get('tab'), repo: params.get('repo'), doc: params.get('doc') });
+}
+
+const TABS = [
+    { key: 'context', label: 'Context', href: '/library' },
+    { key: 'instructions', label: 'Instructions', href: '/library?tab=instructions' }
+];
+
+export function LibraryTabs() {
+    const { tab } = useView();
+    return (
+        <nav className="tabs library-tabs" aria-label="Library">
+            {TABS.map(t => (
+                <Link key={t.key} href={t.href} aria-current={t.key === tab ? 'page' : undefined}>
+                    {t.label}
+                </Link>
+            ))}
+        </nav>
+    );
+}
+
+export function LibraryTree({ context, instructions }: { context: Side; instructions: Side }) {
+    const view = useView();
+    const { root, truncated, failures } = view.tab === 'instructions' ? instructions : context;
+    const href = view.doc ? doc_href(view.doc, view.repo) : null;
+    const current = root && path_of_href(root, href);
     const [query, setQuery] = useState('');
-    // The folders opened or closed by hand, by path
+    // The folders opened or closed by hand, by tab and path
     const [toggled, setToggled] = useState<Record<string, boolean>>({});
+    const toggle_key = (path: string) => `${view.tab}:${path}`;
     // The phone's button
     const [open, setOpen] = useState(false);
     // Another document (a link in one, Back): show where it is, and put the phone's tree away
-    const [shown, setShown] = useState(current);
-    if (shown !== current) {
-        setShown(current);
+    const [shown, setShown] = useState(href);
+    if (shown !== href) {
+        setShown(href);
         setOpen(false);
-        const holding = folders_of(current);
-        setToggled(t => Object.fromEntries(Object.entries(t).filter(([path]) => !holding.includes(path))));
+        const holding = folders_of(current).map(toggle_key);
+        setToggled(t => Object.fromEntries(Object.entries(t).filter(([key]) => !holding.includes(key))));
     }
 
     const filtering = query.trim() !== '';
-    const tree = filter_tree(root, query);
     const holding = folders_of(current);
     const is_open = (folder: TreeFolder, depth: number) =>
-        filtering || (toggled[folder.path] ?? (depth === 0 || holding.includes(folder.path)));
+        filtering || (toggled[toggle_key(folder.path)] ?? (depth === 0 || holding.includes(folder.path)));
 
     const list = (node: TreeFolder, depth: number) => (
         <ul>
@@ -42,7 +78,7 @@ export function LibraryTree({ root, truncated }: { root: TreeFolder; truncated: 
                             className="library-folder"
                             aria-expanded={unfolded}
                             disabled={filtering}
-                            onClick={() => setToggled(t => ({ ...t, [f.path]: !unfolded }))}
+                            onClick={() => setToggled(t => ({ ...t, [toggle_key(f.path)]: !unfolded }))}
                         >
                             <span aria-hidden="true">{unfolded ? '▾' : '▸'}</span>
                             <span className="library-name">{f.name}</span>
@@ -57,7 +93,7 @@ export function LibraryTree({ root, truncated }: { root: TreeFolder; truncated: 
             {node.files.map(f => (
                 <li key={f.path}>
                     <Link
-                        href={doc_href(f.path)}
+                        href={f.href}
                         className="library-file"
                         aria-current={f.path === current ? 'page' : undefined}
                         onClick={() => setOpen(false)}
@@ -74,35 +110,47 @@ export function LibraryTree({ root, truncated }: { root: TreeFolder; truncated: 
         </ul>
     );
 
+    const tree = root && filter_tree(root, query);
+    // Nothing to list isn't worth saying when a failure already says why
+    const empty = filtering ? 'No name matches.' : failures.length ? '' : 'No documents.';
+
     return (
         <aside className="card library-side" aria-label="Documents" data-open={open ? '' : undefined}>
-            <button
-                type="button"
-                className="library-toggle"
-                aria-expanded={open}
-                aria-controls="library-tree"
-                onClick={() => setOpen(o => !o)}
-            >
-                Documents ({root.count})
-            </button>
-            <div id="library-tree" className="library-tree">
-                <input
-                    type="search"
-                    className="library-filter"
-                    placeholder="Filter by name"
-                    aria-label="Filter by name"
-                    value={query}
-                    onChange={e => setQuery(e.target.value)}
-                />
-                {tree.count ? (
-                    list(tree, 0)
-                ) : (
-                    <p className="muted library-note">{filtering ? 'No name matches.' : 'No documents.'}</p>
-                )}
-                {truncated && (
-                    <p className="muted library-note">GitHub cut the list short, so some documents are missing.</p>
-                )}
-            </div>
+            {/* Outside the tree, so a phone shows them without opening it */}
+            {failures.map(failure => (
+                <p key={failure} className="library-note library-failure" role="alert">
+                    {failure}
+                </p>
+            ))}
+            {root && tree && (
+                <>
+                    <button
+                        type="button"
+                        className="library-toggle"
+                        aria-expanded={open}
+                        aria-controls="library-tree"
+                        onClick={() => setOpen(o => !o)}
+                    >
+                        Documents ({root.count})
+                    </button>
+                    <div id="library-tree" className="library-tree">
+                        <input
+                            type="search"
+                            className="library-filter"
+                            placeholder="Filter by name"
+                            aria-label="Filter by name"
+                            value={query}
+                            onChange={e => setQuery(e.target.value)}
+                        />
+                        {tree.count ? list(tree, 0) : empty && <p className="muted library-note">{empty}</p>}
+                        {truncated && (
+                            <p className="muted library-note">
+                                GitHub cut the list short, so some documents are missing.
+                            </p>
+                        )}
+                    </div>
+                </>
+            )}
         </aside>
     );
 }

@@ -59,8 +59,8 @@ export default function AboutPage() {
                         <Link href="/library">Library</Link> (owner only)
                     </dt>
                     <dd>
-                        The documents of the owner’s private workspace repo, as a folder tree and
-                        rendered pages. Read-only.
+                        The plans and handoffs of the owner’s private workspace repo, and each repo’s
+                        instructions for agents, as folder trees and rendered pages. Read-only.
                     </dd>
                     <dt>
                         <Link href="/about">Docs</Link>
