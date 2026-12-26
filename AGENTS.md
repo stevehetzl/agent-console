@@ -529,10 +529,13 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   conversation to open), `onConversation` / `onRunning`, `onNew` / `onResume` (/new, /resume
   and the links go to the page's own history and tabs; the panel's list is left out) and a
   `TurnLock`. The chat fills the width: the conversations opened here are tabs (`open_tab`,
-  `new_tab`, `close_tab`, `set_tab_id`; × closes one, never deleting the conversation; + a new
-  chat), each its own `AgentChat` kept mounted (hidden when not shown), so switching never
-  stops a reply. Past ones are under a history (clock) button at the right end of the tab row
-  (#243, `components/chat-history.tsx`; the tabs scroll, + and the button stay in view): a
+  `add_tab`, `new_tab`, `close_tab`, `set_tab_id`; × closes one, never deleting the
+  conversation), each its own `AgentChat` kept mounted (hidden when not shown), so switching
+  never stops a reply. **+** (#287) always adds a new empty tab at the end and shows it, its
+  message box focused (the `focus` prop), even with an empty one already open; `/new` and
+  "Chat about this" (`new_tab`) show an idle empty chat instead when there is one. Past ones
+  are under a history (clock) button at the right end of the tab row (#243,
+  `components/chat-history.tsx`; the tabs scroll, + and the button stay in view): a
   menu of the bridge's conversations, newest activity first (`newest_first`), read again when
   opened (and by `/resume`); ↑ / ↓ move, a choice opens its tab or shows the open one, and it
   closes on a choice, Esc or a click outside. One reply at a time: the tabs and the Chat panel (still

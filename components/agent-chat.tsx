@@ -273,6 +273,8 @@ export interface AgentChatProps {
     draft?: string;
     /** The projects chosen as a new conversation starts (#226) */
     working?: string[];
+    /** Focus the box once it shows (the Chat page's +, #287) */
+    focus?: boolean;
     /** Ticket links open in a new browser tab (the Chat page, where leaving cuts a reply off) */
     ticketsInNewTab?: boolean;
 }
@@ -289,15 +291,17 @@ export function AgentChat({
     onResume,
     draft = '',
     working = [],
+    focus = false,
     ticketsInNewTab = false
 }: AgentChatProps) {
     const [status, setStatus] = useState<BridgeStatus>('checking');
     const [why, setWhy] = useState('');
     const [attempt, setAttempt] = useState(0);
     const [prompt, setPrompt] = useState(draft);
-    // Where the caret is in the box, for the `#` and `@` menus, and where to put it after a pick
+    // Where the caret is in the box, for the `#` and `@` menus, and where to put it (focusing the
+    // box) after a pick, or once the box first shows with a draft or `focus`
     const [caret, setCaret] = useState(draft.length);
-    const placeCaret = useRef<number | null>(draft ? draft.length : null);
+    const placeCaret = useRef<number | null>(draft || focus ? draft.length : null);
     // The repos on Work (null until read), the references with a ticket page, the projects chosen
     // in the dropdown, and the tickets the `#` menu offers
     const [repos, setRepos] = useState<string[] | null>(null);

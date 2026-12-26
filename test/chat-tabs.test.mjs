@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
     MAX_TABS,
     active_tab,
+    add_tab,
     chat_href,
     close_tab,
     fresh_tabs,
@@ -139,6 +140,18 @@ test('new_tab: shows an open new chat, else adds one at the end', () => {
     });
     const none = { tabs: [{ key: 'a', id: A }], active: 'a' };
     assert.deepEqual(new_tab(none, keys()), { tabs: [{ key: 'a', id: A }, { key: 'k1', id: null }], active: 'k1' });
+});
+
+test('add_tab: a new chat at the end, shown, even with an empty one open', () => {
+    const state = { tabs: [{ key: 'n', id: null }, { key: 'a', id: A }], active: 'n' };
+    const added = { tabs: [...state.tabs, { key: 'k1', id: null }], active: 'k1' };
+    // The empty one is shown
+    assert.deepEqual(add_tab(state, keys()), added);
+    // It isn't: another tab is
+    assert.deepEqual(add_tab({ ...state, active: 'a' }, keys()), added);
+    // The only tab is an empty chat
+    const only = { tabs: [{ key: 'n', id: null }], active: 'n' };
+    assert.deepEqual(add_tab(only, keys()), { tabs: [{ key: 'n', id: null }, { key: 'k1', id: null }], active: 'k1' });
 });
 
 test('close_tab: the next tab shows, else the one before; the last leaves a new chat', () => {
