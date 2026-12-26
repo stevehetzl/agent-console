@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
+import { CopyButton } from '@/components/copy-button';
+import { HashScroll } from '@/components/hash-scroll';
 import { Markdown } from '@/components/markdown';
 import { chat_doc_href } from '@/lib/chat-tabs.mjs';
 import { projects } from '@/lib/data';
@@ -14,8 +16,10 @@ import {
     allowed_docs,
     doc_github_url,
     doc_href,
+    doc_link,
     find_doc,
     github_failure,
+    image_href,
     is_doc_path,
     library_sources,
     library_view,
@@ -31,9 +35,9 @@ export const metadata: Metadata = { title: 'Library · agent-console' };
 type Props = PageProps<'/library'>;
 
 /**
- * The Library (#228): one document rendered, for the owner only
- * (`/library?doc=<path>`, and for instructions `?tab=instructions&repo=<name>&doc=<path>`, #273;
- * the trees beside it are app/library/layout.tsx). Read-only. Nothing is read before
+ * The Library (#228): one document, rendered or (`&view=raw`, #274) as its text, for the owner
+ * only (`/library?doc=<path>`, and for instructions `?tab=instructions&repo=<name>&doc=<path>`,
+ * #273; the trees beside it are app/library/layout.tsx). Read-only. Nothing is read before
  * `session()` says the owner is asking; anyone else gets a card.
  */
 export default function LibraryPage({ searchParams }: Props) {
@@ -49,7 +53,7 @@ async function Document({ searchParams }: Pick<Props, 'searchParams'>) {
     if (!(await session())) {
         return <div className="card empty">Only the owner can see this page. Sign in first.</div>;
     }
-    const { doc, repo, tab } = await searchParams;
+    const { doc, repo, tab, view: shown_as } = await searchParams;
     if (doc === undefined) return <div className="card empty">Choose a document to read it here.</div>;
     // Not a document's path at all (`..`, not `.md`, given twice): no document, without asking GitHub
     if (!is_doc_path(doc) || Array.isArray(repo)) return <NoDocument />;
@@ -88,29 +92,53 @@ async function Document({ searchParams }: Pick<Props, 'searchParams'>) {
     if (read.text === null) return <Failed why={read.why} />;
 
     const paths = new Set(docs.map(d => d.path));
-    const resolve = (href: string) => {
-        const target = resolve_doc_link(found.path, href, paths);
-        return target ? doc_href(target, source.key) : null;
+    const pictures = new Set(tree.images.map(i => i.path));
+    const resolve = (href: string) => doc_link(found.path, href, paths, source.key);
+    const image = (src: string) => {
+        const target = resolve_doc_link(found.path, src, pictures);
+        return target ? image_href(target, source.key) : null;
     };
+    const raw = shown_as === 'raw';
+    const address = doc_href(found.path, source.key);
     const chat = Boolean(bridge_url(process.env.NEXT_PUBLIC_BRIDGE_URL));
     const full = `${source.key}/${found.path}`;
 
     return (
         <article className="card library-doc">
             <header className="library-doc-head">
-                {source.chat && found.path === CHAT_PATH && <strong>{CHAT_NAME}</strong>}
-                <code className="library-path">{view.tab === 'instructions' ? full : found.path}</code>
-                {changed && (
-                    <span className="muted">
-                        Changed <time dateTime={changed}>{when(changed)} UTC</time> ({ago(changed)})
-                    </span>
-                )}
-                <a href={doc_github_url(found.path, source.repo)} target="_blank" rel="noopener noreferrer">
-                    Open on GitHub
-                </a>
-                {chat && <Link href={chat_doc_href(found.path, source.repo)}>Chat about this</Link>}
+                <div className="library-doc-meta">
+                    {source.chat && found.path === CHAT_PATH && <strong>{CHAT_NAME}</strong>}
+                    <code className="library-path">{view.tab === 'instructions' ? full : found.path}</code>
+                    {changed && (
+                        <span className="muted">
+                            Changed <time dateTime={changed}>{when(changed)} UTC</time> ({ago(changed)})
+                        </span>
+                    )}
+                    <a href={doc_github_url(found.path, source.repo)} target="_blank" rel="noopener noreferrer">
+                        Open on GitHub
+                    </a>
+                    {chat && <Link href={chat_doc_href(found.path, source.repo)}>Chat about this</Link>}
+                </div>
+                <nav className="seg library-view" aria-label="View">
+                    <Link href={address} aria-current={raw ? undefined : 'true'}>
+                        Preview
+                    </Link>
+                    <Link href={`${address}&view=raw`} aria-current={raw ? 'true' : undefined}>
+                        Raw
+                    </Link>
+                </nav>
             </header>
-            <Markdown text={read.text} resolve={resolve} />
+            {raw ? (
+                <div className="library-raw">
+                    <CopyButton key={full} text={read.text} />
+                    <pre>{read.text}</pre>
+                </div>
+            ) : (
+                <>
+                    <Markdown text={read.text} resolve={resolve} image={image} />
+                    <HashScroll doc={full} />
+                </>
+            )}
         </article>
     );
 }

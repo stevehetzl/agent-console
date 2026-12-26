@@ -631,10 +631,20 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   it), so choosing a document re-renders only the page. Times: one GraphQL request a repo
   (`times_query`, the paths as variables, `MAX_TIMED` at most; failed or slow, the tree shows
   none); the open document's own is one `commits?path=` call. The page renders it with
-  `Markdown`'s `resolve` prop (`resolve_doc_link`: a relative link to another document of the
-  same repo opens in the Library, whichever tab; other relative links stay text; headings keep
-  their levels; hand-wrapped lines are joined, breaking only after two trailing spaces or a
-  backslash), its path, last change, a GitHub link and **Chat about this** (`chat_doc_href`,
+  `Markdown`'s `resolve` prop (`doc_link`, `resolve_doc_link`: a relative link to another
+  document of the same repo opens in the Library, whichever tab, keeping its `#section`; other
+  relative links stay text; headings keep their levels; hand-wrapped lines are joined, breaking
+  only after two trailing spaces or a backslash). **Only documents** (#274: `parse_markdown`
+  with a resolver; chat, tickets and PR descriptions have none of it) get `- [ ]` checklists
+  (read-only boxes), leading front matter as a table, reference links, GitHub's heading ids
+  (`components/hash-scroll.tsx` scrolls to `#section` within the open document) and images:
+  one on another site is a link with its alt text, a missing one its alt text, and one of the
+  repo's own tree (`images_of_tree`; PNG, JPEG, GIF, WebP, SVG) comes from
+  `/library/image?repo=&path=` (`app/library/image/route.ts`; its rules `image_response`:
+  `session()` before anything, only an image of the tree, `private, no-store`, `nosniff`,
+  `IMAGE_CSP` so an SVG runs nothing; never `next/image`, never raw HTML). At the top right,
+  **Preview / Raw** (`&view=raw`: the file's text, with Copy). With it go the document's path,
+  last change, a GitHub link and **Chat about this** (`chat_doc_href`,
   `/chat?doc=<path>`, with `repo=<name>` outside the workspace; with a bridge address): the Chat
   page opens a new tab (`doc_tab`) with `<repo>/<path>` in the box, not sent. In the sidebar for
   the owner.
@@ -644,7 +654,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
