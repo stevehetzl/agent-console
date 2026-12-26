@@ -2289,7 +2289,7 @@ a.pager-link:hover {
     font-weight: 600;
 }
 .agent-welcome-text {
-    max-width: 300px;
+    max-width: 340px;
     margin: 0 auto;
     color: var(--ink-2);
     font-size: 12px;

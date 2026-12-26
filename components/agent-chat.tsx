@@ -1004,10 +1004,7 @@ export function AgentChat({
                 {turns.length === 0 && !note && (
                     <li className="agent-welcome">
                         <p className="agent-welcome-title">What should get done?</p>
-                        <p className="agent-welcome-text">
-                            Describe a change in any of your repos. Claude reads the code and the open issues, asks what
-                            it needs, then drafts issues for the agents.
-                        </p>
+                        <p className="agent-welcome-text">Describe a change. Claude drafts the issues.</p>
                     </li>
                 )}
                 {turns.map((t, i) => {
