@@ -1347,10 +1347,66 @@ button.hint:focus-visible {
     font-weight: 400;
 }
 .ticket-head h1 {
-    margin-bottom: 6px;
+    margin: 0 0 6px;
+    overflow-wrap: anywhere;
 }
+/* At every width: `.work-sub` alone is Work's, hidden in its table above phone width */
 .ticket-head .work-sub {
-    margin-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+/* The owner's Request changes, the header card's last part */
+.ticket-request {
+    margin: 12px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+}
+/* (#283) The section list beside the open section; at phone width a row above it */
+.ticket-body {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+}
+.ticket-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+.ticket-nav a {
+    padding: 6px 10px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    color: var(--ink);
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.ticket-nav a:hover {
+    background: var(--hover);
+}
+.ticket-nav a[aria-current='page'] {
+    border-color: var(--accent);
+}
+/* Inside the link, so the row that scrolls doesn't cut it off */
+.ticket-nav a:focus-visible {
+    outline-offset: -3px;
+}
+@media (max-width: 700px) {
+    .ticket-body {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+    .ticket-nav {
+        flex-direction: row;
+        overflow-x: auto;
+    }
+    .ticket-nav a {
+        padding: 6px 8px;
+    }
 }
 .ticket-section {
     margin-bottom: 16px;

@@ -156,14 +156,20 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 - **A ticket's page** (`/boards/<repo short name>/<number>`, #222, rules in `lib/ticket.mjs`):
   a row's title on Work opens it (its `repo#n` still links GitHub; drafts stay plain). A
   breadcrumb, `Work > #<number>` (#282), leads back. One
-  issue's or PR's story, public and (but for Request changes, below) read-only: its title, repo, labels, pipeline stage, linked
-  PR and GitHub link; the **Ticket** (its body as Markdown, read from GitHub and cached a
-  minute, only from a public repo); the **Changes** of its linked PR (#232, rules in
-  `lib/changes.mjs`); the **Runs** naming it or its PRs, oldest first, each
-  linking its trace, with the count and total cost (and any run in progress from the live
-  copy); and the **Judges**' judgments of its PRs at the current versions. Only a row of the
-  boards copy (never the sandbox's) has a page: anything else is a 404 without a GitHub call.
-  A repo with no project shows only the Ticket and Changes.
+  issue's or PR's story, public and (but for Request changes, below) read-only. A header card
+  across the page (title, repo, labels, pipeline stage, linked PR, GitHub link, and for the
+  owner "Chat about this" and Request changes), then a list of sections beside the open one
+  (#283; at phone width a row above it): the **Ticket** (the default: its body as Markdown,
+  read from GitHub and cached a minute, only from a public repo); the **Changes** of its
+  linked PR (#232, rules in `lib/changes.mjs`); the **Runs** naming it or its PRs, oldest
+  first, each linking its trace, with the count and total cost (and any run in progress from
+  the live copy); the **Judges**' judgments of its PRs at the current versions; and, for the
+  owner, **Chats** (#229, below) with their count. The section is in the URL
+  (`?tab=changes|runs|judges|chats`); one that's unknown, or that this viewer doesn't have,
+  shows the Ticket. The header and list are the route's layout, so changing section renders
+  only the page, which reads only the open section's data. Only a row of the boards copy
+  (never the sandbox's) has a page: anything else is a 404 without a GitHub call. A repo with
+  no project has no Runs or Judges; with the projects unreadable, both stay listed and say so.
   **Changes** is what the agent did, so the owner can decide without opening GitHub: the PR's
   description (not repeated on a PR's own page), state, `13 files · +928 −232`, and each file
   with its status and counts, opening to its patch (closed by default; added and removed lines
