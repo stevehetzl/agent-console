@@ -73,12 +73,15 @@ export async function library_text(repo: string, sha: string): Promise<string> {
     return res.text();
 }
 
-/** A picture's bytes as they come, by the blob the tree names (#274). */
-export async function library_bytes(repo: string, sha: string): Promise<ReadableStream<Uint8Array> | null> {
+/**
+ * A picture's bytes, by the blob the tree names (#274). Read whole here: the timeout covers the
+ * body too, so passing GitHub's stream on would also time the browser's download and cut it off.
+ */
+export async function library_bytes(repo: string, sha: string): Promise<ArrayBuffer> {
     const res = await github(`/repos/${repo}/git/blobs/${encodeURIComponent(sha)}`, {
         accept: 'application/vnd.github.raw+json'
     });
-    return res.body;
+    return res.arrayBuffer();
 }
 
 /** When one document last changed, or null when that read fails. */
