@@ -1321,7 +1321,31 @@ button.hint:focus-visible {
     font-size: 12px;
     white-space: nowrap;
 }
-/* A ticket's page (#222) */
+/* A ticket's page (#222), under its breadcrumb (#282) */
+.breadcrumb ol {
+    display: flex;
+    gap: 8px;
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+    font-size: 15px;
+    font-weight: 600;
+}
+.breadcrumb li {
+    display: flex;
+    gap: 8px;
+}
+.breadcrumb a {
+    color: var(--ink);
+}
+.breadcrumb a:hover,
+.breadcrumb a:focus-visible {
+    text-decoration: underline;
+}
+.crumb-sep {
+    color: var(--ink-2);
+    font-weight: 400;
+}
 .ticket-head h1 {
     margin-bottom: 6px;
 }

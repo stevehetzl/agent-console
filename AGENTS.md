@@ -326,6 +326,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `lib/ticket.mjs`, pure and tested): `/boards/<repo short name>/<number>` (`ticket_path`),
   opened by a row's title on Work; the row's `repo#n` still links GitHub, and drafts stay
   plain. Public like Work, and read-only but for the owner's Request changes (#227, below).
+  At the top, a breadcrumb (#282): `Work > #<number>`, Work linking to `/boards`.
   `find_ticket` takes the row from the stored copy
   (`board_copy()` in `lib/data.ts`: the rows and the live pipeline, never refreshed), never
   the sandbox's (`is_sandbox_row`): anything else is a 404 before any GitHub call. The header:
