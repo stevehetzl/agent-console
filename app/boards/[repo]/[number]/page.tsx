@@ -61,13 +61,36 @@ type Props = PageProps<'/boards/[repo]/[number]'>;
 export default function TicketPage({ params }: Props) {
     return (
         <>
-            <p className="page-note">
-                <Link href="/boards">← Work</Link>
-            </p>
+            <nav aria-label="Breadcrumb" className="breadcrumb">
+                <ol>
+                    <li>
+                        <Link href="/boards">Work</Link>
+                    </li>
+                    <li>
+                        <span className="crumb-sep" aria-hidden="true">
+                            &gt;
+                        </span>
+                        {/* The last thing on the line, so nothing moves when it arrives */}
+                        <Suspense fallback={null}>
+                            <CrumbNumber params={params} />
+                        </Suspense>
+                    </li>
+                </ol>
+            </nav>
             <Suspense fallback={<p className="empty">Loading the ticket…</p>}>
                 <Ticket params={params} />
             </Suspense>
         </>
+    );
+}
+
+/** The breadcrumb's last part: the page you're on, so not a link. */
+async function CrumbNumber({ params }: Pick<Props, 'params'>) {
+    const { number } = await params;
+    return (
+        <span className="num" aria-current="page">
+            #{number}
+        </span>
     );
 }
 

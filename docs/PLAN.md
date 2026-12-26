@@ -154,7 +154,8 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   revise, repair, resolve) and, since #252, security-fix and deps-update, which are listed as
   going here and on Work's "Running now" but put no row in a pipeline stage.
 - **A ticket's page** (`/boards/<repo short name>/<number>`, #222, rules in `lib/ticket.mjs`):
-  a row's title on Work opens it (its `repo#n` still links GitHub; drafts stay plain). One
+  a row's title on Work opens it (its `repo#n` still links GitHub; drafts stay plain). A
+  breadcrumb, `Work > #<number>` (#282), leads back. One
   issue's or PR's story, public and (but for Request changes, below) read-only: its title, repo, labels, pipeline stage, linked
   PR and GitHub link; the **Ticket** (its body as Markdown, read from GitHub and cached a
   minute, only from a public repo); the **Changes** of its linked PR (#232, rules in
