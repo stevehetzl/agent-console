@@ -116,6 +116,10 @@ another tab shows), + for a new one, and a history button at the right end of th
 lists the past ones, newest first; `/chat?c=<id>` opens one, so it survives a reload or a
 bookmark. The panel links its conversation there ("Open in Chat") and is hidden on that page.
 
+A new conversation is named by Claude: at first its tab shows the start of the message, and a
+few seconds later a short title ("Mobile sign-out button"), which the history menu and a ticket
+page's list of chats show too. If that doesn't work, the start of the message stays.
+
 To bring a ticket into the conversation, type **`#`** at the start of a word: a menu lists
 Work's tickets (open first, then the recently finished), filtered as you type by number or
 title, and picking one (↑/↓ and Enter or Tab, or a click) puts its full reference,

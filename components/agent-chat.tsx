@@ -75,6 +75,7 @@ import {
     step_view,
     take_queued,
     ticket_menu,
+    title_event,
     ticket_ref,
     toggle_all,
     toggle_working,
@@ -262,6 +263,8 @@ export interface AgentChatProps {
     initial?: string | null;
     onConversation?: (id: string | null) => void;
     onRunning?: (running: boolean) => void;
+    /** The title Claude wrote for a new conversation arrived (#270) */
+    onTitle?: (id: string, title: string) => void;
     lock?: TurnLock;
     /** Given, /new and /resume call these, and the panel's own list and links are left out */
     onNew?: () => void;
@@ -280,6 +283,7 @@ export function AgentChat({
     initial = null,
     onConversation,
     onRunning,
+    onTitle,
     lock,
     onNew,
     onResume,
@@ -569,7 +573,12 @@ export function AgentChat({
                 for (const e of parser.feed(value)) {
                     // Nothing from a turn that was stopped or left
                     if (c.signal.aborted || generation.current !== mine) break;
-                    if (e.type === 'conversation' && typeof e.id === 'string') {
+                    const named = title_event(e);
+                    if (named) {
+                        onTitle?.(named.id, named.title);
+                        // The panel's list, if it's open meanwhile
+                        setListing(l => l && l.map(c => (c.id === named.id ? { ...c, title: named.title } : c)));
+                    } else if (e.type === 'conversation' && typeof e.id === 'string') {
                         // A new conversation keeps what was ticked before its first message
                         if (e.id !== conversation.current) save_working(e.id, tickedRef.current);
                         setConversation(e.id);

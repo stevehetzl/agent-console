@@ -210,6 +210,12 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   On `/chat` the floating panel is hidden; elsewhere it links its conversation ("Open in Chat",
   waiting while a reply streams). Conversation text goes only between the browser and the
   bridge.
+- **Titles for new chats** (#270, `bridge/`): when a conversation starts, the bridge runs a
+  second, short `claude` beside the reply (`claude-haiku-5-5`, one turn, no tools, no session,
+  30 s) that names it from the first message, given on stdin as text to name. Until then, and if
+  it fails or answers oddly, the title is the start of the message. The title is kept on the
+  conversation and, while the reply runs, sent as a `title` event, so the tab changes at once.
+  Only a first message with text is named.
 - **Tickets in the chat** (#226, panel and Chat; rules in `lib/agent-chat.mjs`, Server Actions
   `lib/chat-actions.ts`): `#` at a word's start lists Work's tickets from the stored boards copy
   (open first, then recently finished, never the sandbox), filtered by number or title and by

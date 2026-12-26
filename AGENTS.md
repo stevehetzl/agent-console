@@ -495,6 +495,18 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   (`images` on the owner's turn), so a reloaded conversation says "N screenshots". It's not part of the Next.js app or Vercel; pm2
   runs it as `console-bridge`. **`bridge/` is a held path**: it decides what runs on the Mac.
   Never loosen its tool lists or checks without the owner.
+- **Chat titles** (#270; the bridge's rules in `bridge/lib.mjs`, its run `bridge/title.mjs`,
+  tested with a stub `claude` in `test/chat-titles.test.mjs`): when a **new** conversation
+  starts with text, the bridge runs a second `claude` beside the reply (`title_args`:
+  `claude-haiku-5-5`, setting `BRIDGE_TITLE_MODEL`; one turn, **no tools**, no session, none of
+  the planner's prompt; 30 s), the message on stdin marked as text to name (`title_stdin`).
+  `clean_title` keeps one line of plain text, 40 characters at most, and drops anything empty or
+  odd; then, and until it answers, the title is the start of the message. The reply never waits
+  and the bridge isn't busy for it. The title goes into the running turn's copy of the
+  conversation (`current` in `server.mjs`, so neither save overwrites the other), else into the
+  file, and as a `title` event while a reply streams; the console takes it from the event
+  (`title_event`, `with_titles`: a list read earlier can't put the old one back) and works
+  without it. Later messages never rename a conversation.
 - **Chat** (#225, `app/chat/page.tsx`, `components/chat-page.tsx`, the tabs' rules
   `lib/chat-tabs.mjs`, pure and tested): the Chat panel's chat full size at `/chat`, for the
   owner (the page checks `session()`; anyone else gets Admin's kind of card, and the bridge's
