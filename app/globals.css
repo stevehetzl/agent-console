@@ -1665,6 +1665,10 @@ a.label:hover {
 .runs-ticket {
     margin: 0 0 16px;
 }
+/* A running run's note sits below its facts, not under a heading like other card notes */
+.runs-detail .card-note {
+    margin: 12px 0 0;
+}
 .runs-links {
     display: flex;
     flex-wrap: wrap;

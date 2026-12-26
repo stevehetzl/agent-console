@@ -692,7 +692,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `/evals`. Every read in `lib/data.ts` filters on the project (`board_items()`, every
   board, reads InvokeDB's copy of the boards, not one project's rows), and a run of another project reads as not found. `next.config.ts`
   redirects the old URLs permanently: `/p/<project>/*` → `/evals/<project>/*`
-  and the pre-#11 `/runs` URLs to InvokeDB's.
+  and a pre-#11 run's `/runs/<id>` to InvokeDB's (`/runs` itself is the Runs page). Redirects run
+  before pages, and `test/redirects.test.mjs` fails if one takes a sidebar section's address
+  (#264).
 - **Look** (#224, the app's one look, no style switcher): a **terminal** style, all in
   `app/globals.css`'s tokens and shared rules; a new page uses them, never its own values.
   Type: `--font-mono` (`ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`, a system
