@@ -625,7 +625,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - **The sidebar** (#223, `components/sidebar.tsx` `Shell`, the sections `components/nav.tsx`,
   the rules `lib/sidebar.mjs`, pure and tested): every page has a left sidebar, sticky as the
   page scrolls: the brand, then each section with a small inline SVG icon and its label
-  (`SECTIONS`, in order: Evals, Chat (#225), Work, Runs (#233), Library (#228), Docs, Admin;
+  (`SECTIONS`, in order: Chat (#225), Evals, Work, Runs (#233), Library (#228), Docs, Admin;
   its `owner` entries, Chat, Library and Admin, only for the signed-in owner, so anyone else
   sees Evals, Work, Runs, Docs.
   A new section goes between Work and Docs: Docs stays right above Admin, #240. Each owner link
@@ -643,9 +643,15 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   is up to 1440px wide (`.prose` keeps 720px) and its header (`.page-top`) holds the Chat
   button, Sign in and the account menu (`components/account.tsx`) at the right. Up to 700px
   wide there's no sidebar: that header shows the brand and a menu button opening the same
-  sections, closed by Esc, a tap outside or a choice.
-- Routes (#49; nav: the sidebar, #223: Evals · Chat · Work · Runs · Library · Docs · Admin, Chat, Library and Admin for the owner only, #112, #225, #228, #240; `/chat` is Chat, `/runs` Runs and `/library` the Library, all above): `/` redirects to `/evals`, the page the
-  console opens on (with `?board=` or `?done=`, Work's old links, to `/boards`). `/boards` is Work
+  sections, closed by Esc, a tap outside or a choice. The brand, in both, links home (`/`,
+  with `prefetch={false}`, since where it goes depends on who's asking).
+- **Home** (#267, `app/route.ts`, its rule `home_path` in `lib/sidebar.mjs`): `/` opens `/chat`
+  for the signed-in owner and `/evals` for everyone else, sign-in not set up or a session
+  expired included, decided by `session()`, never the `sidebar-owner` hint. The redirect is
+  temporary (307) and `Cache-Control: private, no-store`. `next.config.ts` must not redirect a
+  plain `/` (it would run first).
+- Routes (#49; nav: the sidebar, #223: Chat · Evals · Work · Runs · Library · Docs · Admin, Chat, Library and Admin for the owner only, #112, #225, #228, #240; `/chat` is Chat, `/runs` Runs and `/library` the Library, all above): `/` is home, above
+  (with `?board=` or `?done=`, Work's old links, to `/boards`). `/boards` is Work
   (#30: every board of the owner, below); `/boards/<repo>/<number>` is a ticket's
   page (#222, above). For the signed-in owner, a **Chat** button at the top right of the content (every page,
   left of the login menu, #71, #223) opens a floating, draggable, resizable chat with Claude on the
@@ -683,7 +689,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   id), newest first, each with its cases and a link to the comparison, or how to seed and run
   one; for the `replay` project itself it redirects to `/evals/replay`), `/evals/replay`
   (#107, two replay labels compared, above), `/auth/login`,
-  `/auth/callback` and `/auth/logout` (#38, sign in, below; the callback returns to `/boards`;
+  `/auth/callback` and `/auth/logout` (#38, sign in, below; sign in and out end at `/`, a
+  refused or failed sign in at `/boards?signin=…`, which says so;
   `/plan`, the Chat panel's first home, redirects to `/boards`), `/admin` (#79, owner only, below)
   and `/about`
   (Docs, called About until #240: the data's source, the glossary, adding a project). Every Evals page opens with

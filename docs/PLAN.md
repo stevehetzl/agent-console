@@ -84,10 +84,12 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 ## The app (Next.js)
 
 - Server side only talks to InvokeDB (API key in env, never in the browser).
-- Nav (#49, ordered since #240): Evals (`/evals`, the home page: `/` redirects to it) · Chat ·
+- Nav (#49, ordered since #240, Chat first since #267): Chat · Evals (`/evals`) ·
   Work (`/boards`) · Runs (`/runs`, #233) · Library · Docs (`/about`) · Admin, with Chat,
   Library and Admin for the owner only, so anyone else sees Evals · Work · Runs · Docs (a new
-  section goes between Work and Docs). So nothing moves as the page loads, each owner link streams into its own place, held
+  section goes between Work and Docs). Home (`/`, `app/route.ts`, and the brand) goes by
+  `session()`: the owner to `/chat`, everyone else to `/evals`, a temporary redirect that is
+  never stored. So nothing moves as the page loads, each owner link streams into its own place, held
   meanwhile by a blank row only where the browser has the `sidebar-owner` hint cookie (set at
   sign in, cleared at sign out, never trusted). Since #223 a left sidebar (`components/sidebar.tsx`, its rules
   `lib/sidebar.mjs`): the brand, each section with an icon and its label, the current one
