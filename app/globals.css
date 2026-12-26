@@ -2980,6 +2980,16 @@ a.pager-link:hover {
 
 /* The Library (#228): the documents' tree on the left, the chosen one beside it. Up to 700px
    wide the tree opens from a button, above the document */
+/* Its two tabs (#273), above both */
+.library-tabs {
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+}
+/* What GitHub refused, above the tree and shown at phone width too */
+.library-failure {
+    color: var(--critical-text);
+    overflow-wrap: anywhere;
+}
 .library {
     display: flex;
     align-items: flex-start;

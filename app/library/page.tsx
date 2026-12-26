@@ -4,8 +4,24 @@ import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { Markdown } from '@/components/markdown';
 import { chat_doc_href } from '@/lib/chat-tabs.mjs';
+import { projects } from '@/lib/data';
 import { when } from '@/lib/format';
-import { ago, doc_github_url, doc_href, find_doc, is_doc_path, resolve_doc_link } from '@/lib/library.mjs';
+import {
+    CHAT_NAME,
+    CHAT_PATH,
+    LIBRARY_REPO,
+    ago,
+    allowed_docs,
+    doc_github_url,
+    doc_href,
+    find_doc,
+    github_failure,
+    is_doc_path,
+    library_sources,
+    library_view,
+    resolve_doc_link,
+    status_of
+} from '@/lib/library.mjs';
 import { can_read_library, library_changed, library_text, library_tree } from '@/lib/library-read';
 import { bridge_url } from '@/lib/plan-stream.mjs';
 import { session } from '@/lib/session';
@@ -15,9 +31,10 @@ export const metadata: Metadata = { title: 'Library · agent-console' };
 type Props = PageProps<'/library'>;
 
 /**
- * The Library (#228): one document of the private workspace repo, rendered, for the owner only
- * (`/library?doc=<path>`; the tree beside it is app/library/layout.tsx). Read-only. Nothing is
- * read before `session()` says the owner is asking; anyone else gets a card.
+ * The Library (#228): one document rendered, for the owner only
+ * (`/library?doc=<path>`, and for instructions `?tab=instructions&repo=<name>&doc=<path>`, #273;
+ * the trees beside it are app/library/layout.tsx). Read-only. Nothing is read before
+ * `session()` says the owner is asking; anyone else gets a card.
  */
 export default function LibraryPage({ searchParams }: Props) {
     return (
@@ -32,56 +49,74 @@ async function Document({ searchParams }: Pick<Props, 'searchParams'>) {
     if (!(await session())) {
         return <div className="card empty">Only the owner can see this page. Sign in first.</div>;
     }
-    const { doc } = await searchParams;
+    const { doc, repo, tab } = await searchParams;
     if (doc === undefined) return <div className="card empty">Choose a document to read it here.</div>;
     // Not a document's path at all (`..`, not `.md`, given twice): no document, without asking GitHub
-    if (!is_doc_path(doc)) return <NoDocument />;
+    if (!is_doc_path(doc) || Array.isArray(repo)) return <NoDocument />;
     if (!can_read_library()) {
         return <div className="card empty">GITHUB_READ_TOKEN isn’t set, so there are no documents here.</div>;
     }
+    const view = library_view({ tab, repo, doc });
+    // The workspace needs no list of projects
+    let source = library_sources([])[0];
+    let listed = true;
+    if (view.repo !== source.key) {
+        const list = await projects().catch(() => null);
+        listed = list !== null;
+        const found = library_sources(list ?? []).find(s => s.key === view.repo);
+        if (!found) return listed ? <NoDocument /> : <Unlisted />;
+        source = found;
+    }
+    const name = source.repo === LIBRARY_REPO ? undefined : source.repo;
     let tree: Awaited<ReturnType<typeof library_tree>>;
     try {
-        tree = await library_tree();
-    } catch {
-        return <Failed />;
+        tree = await library_tree(source.repo);
+    } catch (error) {
+        return <Failed why={github_failure(status_of(error), name)} />;
     }
-    // Only a file of the repo's own tree is ever read
-    const found = find_doc(tree.docs, doc);
-    if (!found) return <NoDocument />;
-    const [text, changed] = await Promise.all([
-        library_text(found.sha).catch(() => null),
-        library_changed(found.path)
+    // Only a file of the repo's own tree is ever read, and of another repo only its instructions
+    const docs = allowed_docs(source, tree.docs);
+    const found = find_doc(docs, doc);
+    if (!found) return listed ? <NoDocument /> : <Unlisted />;
+    const [read, changed] = await Promise.all([
+        library_text(source.repo, found.sha).then(
+            text => ({ text, why: null }),
+            error => ({ text: null, why: github_failure(status_of(error), name) })
+        ),
+        library_changed(source.repo, found.path)
     ]);
-    if (text === null) return <Failed />;
+    if (read.text === null) return <Failed why={read.why} />;
 
-    const paths = new Set(tree.docs.map(d => d.path));
+    const paths = new Set(docs.map(d => d.path));
     const resolve = (href: string) => {
         const target = resolve_doc_link(found.path, href, paths);
-        return target ? doc_href(target) : null;
+        return target ? doc_href(target, source.key) : null;
     };
     const chat = Boolean(bridge_url(process.env.NEXT_PUBLIC_BRIDGE_URL));
+    const full = `${source.key}/${found.path}`;
 
     return (
         <article className="card library-doc">
             <header className="library-doc-head">
-                <code className="library-path">{found.path}</code>
+                {source.chat && found.path === CHAT_PATH && <strong>{CHAT_NAME}</strong>}
+                <code className="library-path">{view.tab === 'instructions' ? full : found.path}</code>
                 {changed && (
                     <span className="muted">
                         Changed <time dateTime={changed}>{when(changed)} UTC</time> ({ago(changed)})
                     </span>
                 )}
-                <a href={doc_github_url(found.path)} target="_blank" rel="noopener noreferrer">
+                <a href={doc_github_url(found.path, source.repo)} target="_blank" rel="noopener noreferrer">
                     Open on GitHub
                 </a>
-                {chat && <Link href={chat_doc_href(found.path)}>Chat about this</Link>}
+                {chat && <Link href={chat_doc_href(found.path, source.repo)}>Chat about this</Link>}
             </header>
-            <Markdown text={text} resolve={resolve} />
+            <Markdown text={read.text} resolve={resolve} />
         </article>
     );
 }
 
 /**
- * A path that isn't one of the repo's documents. Returned, not `notFound()`: Next's not-found
+ * A path that isn't one of the Library's documents. Returned, not `notFound()`: Next's not-found
  * boundary resets only when the pathname changes, and every document's is `/library`, so its
  * card would stay up over the next one chosen.
  */
@@ -93,10 +128,19 @@ function NoDocument() {
     );
 }
 
-function Failed() {
+/** A project repo's document, when the projects can't be read to say it is one. */
+function Unlisted() {
     return (
         <div className="card empty error-box" role="alert">
-            Couldn’t read it from GitHub just now. Reload to try again.
+            Couldn’t read the projects from InvokeDB just now. Reload to try again.
+        </div>
+    );
+}
+
+function Failed({ why }: { why: string | null }) {
+    return (
+        <div className="card empty error-box" role="alert">
+            {why}
         </div>
     );
 }

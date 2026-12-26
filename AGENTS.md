@@ -589,35 +589,50 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `ticket_chats`: newest first, each opening `/chat?c=<id>`, a one-line note when the bridge
   can't be reached), read by the browser, never this app's server.
 - **Library** (#228, `app/library/`, its rules `lib/library.mjs`, pure and tested in
-  `test/library.test.mjs`; the reads `lib/library-read.ts`, `server-only`): the Markdown of the
-  owner's **private** `stevehetzl/workspace` (`LIBRARY_REPO`) at `/library`, for the owner,
-  read-only. **The repo is private and the console public**: `layout.tsx` and `page.tsx` each
-  call `session()` before any read (anyone else gets Admin's kind of card, no GitHub call, no
-  names); GitHub is read on the server with `GITHUB_READ_TOKEN`; never `'use cache'`, InvokeDB
-  or a log for its contents or names (`cache: 'no-store'`, React's `cache` for one request; an
-  error names only GitHub's status); tests, docs and PRs use made-up documents, never its text
-  or names. Only a `.md` file of the repo's own tree opens (`is_doc_path`, then `find_doc` in
-  `docs_of_tree`, which leaves out symlinks and submodules; the text is read by the tree's blob
-  sha): any other path gets a 404 card (the page returns it, not `notFound()`, whose boundary
-  would stay up over the next `?doc=`; the status is 200, the response already streaming). The **layout** holds the tree
-  (`components/library-tree.tsx`: `folder_tree`, `filter_tree`, folders with their document
-  count, top-level ones and the open document's open, a button at phone width), so choosing a
-  document re-renders only the page. Times: one GraphQL request for every document
+  `test/library.test.mjs`; the reads `lib/library-read.ts`, `server-only`): Markdown at
+  `/library`, for the owner, read-only, in two tabs (#273). **Context** (the default): every
+  `.md` file of the owner's **private** `stevehetzl/workspace` (`LIBRARY_REPO`) but its
+  instructions. **Instructions**: what the agents are told (`is_instruction_path`: a root
+  `AGENTS.md` or `CLAUDE.md`, and `.agents/skills/**/*.md`; a `CLAUDE.md` that only imports
+  `AGENTS.md` is left out, `only_imports_agents`), a folder per repo: the workspace, each active
+  project's (never the sandbox) and agent-pipeline (`library_sources`); and `bridge/planner-prompt.md`
+  of this repo, shown as **Chat**. A repo with none isn't shown; one that can't be read says so
+  and the others still show (`instructions_side`; without the projects, InvokeDB down, a note and
+  the other repos). **The workspace is private, others may be, and the console is public**:
+  `layout.tsx` and `page.tsx` each call `session()` before any read (anyone else gets Admin's
+  kind of card, no GitHub call, no tabs or names); GitHub is read on the server with
+  `GITHUB_READ_TOKEN`; never `'use cache'`, InvokeDB or a log for contents or names
+  (`cache: 'no-store'`, React's `cache` for one request; an error carries only GitHub's status);
+  tests, docs and PRs use made-up documents, never the workspace's text or names. A refused read
+  says why (`github_failure`: 401, 403, 404 with the classic `repo` scope it needs, else the
+  status), never the token or a path. Only a `.md` file of a repo's own tree opens
+  (`is_doc_path`, then `find_doc` in `docs_of_tree`, which leaves out symlinks and submodules;
+  the text is read by the tree's blob sha), and of a repo other than the workspace only those
+  paths (`allowed_docs`): any other path gets a 404 card (the page returns it, not `notFound()`,
+  whose boundary would stay up over the next `?doc=`; the status is 200, the response already
+  streaming). **Addresses** (`doc_href`, `library_view`): a Context document is
+  `/library?doc=<path>`, an instruction `?tab=instructions&repo=<name>&doc=<path>` (no `repo`
+  for the workspace); the document decides the tab, so an old `?doc=` link still lands. The
+  **layout** reads both tabs' trees (it gets no search params) and holds the tabs and the shown
+  tree (`components/library-tree.tsx`: `folder_tree`, `filter_tree`, folders with their document
+  count, top-level ones and the open document's open, a button at phone width, failures above
+  it), so choosing a document re-renders only the page. Times: one GraphQL request a repo
   (`times_query`, the paths as variables, `MAX_TIMED` at most; failed or slow, the tree shows
   none); the open document's own is one `commits?path=` call. The page renders it with
-  `Markdown`'s `resolve` prop (`resolve_doc_link`: a relative link to another document opens in
-  the Library; other relative links stay text; headings keep their levels; hand-wrapped lines
-  are joined, breaking only after two trailing spaces or a backslash), its path, last
-  change, a GitHub link and **Chat about this** (`chat_doc_href`, `/chat?doc=<path>`; with a
-  bridge address): the Chat page opens a new tab (`doc_tab`) with `workspace/<path>` in the box,
-  not sent. In the sidebar for the owner.
+  `Markdown`'s `resolve` prop (`resolve_doc_link`: a relative link to another document of the
+  same repo opens in the Library, whichever tab; other relative links stay text; headings keep
+  their levels; hand-wrapped lines are joined, breaking only after two trailing spaces or a
+  backslash), its path, last change, a GitHub link and **Chat about this** (`chat_doc_href`,
+  `/chat?doc=<path>`, with `repo=<name>` outside the workspace; with a bridge address): the Chat
+  page opens a new tab (`doc_tab`) with `<repo>/<path>` in the box, not sent. In the sidebar for
+  the owner.
 
 ## Code
 
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a

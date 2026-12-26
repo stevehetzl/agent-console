@@ -10,7 +10,8 @@
 // a message sent while another tab or the panel answers waits, and the answering tab is marked. Everything here talks to the
 // bridge from the browser; no conversation text reaches this app's server. A ticket page's "Chat
 // about this" (#226) comes as `?ticket=owner/name#123`: a new tab with the reference in its box;
-// a Library document's (#228) as `?doc=<path>`, the box holding `workspace/<path>`.
+// a Library document's (#228) as `?doc=<path>` (and `?repo=<name>` outside the workspace,
+// #273), the box holding `<repo>/<path>`.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AgentChat, type BridgeStatus, type TurnLock } from '@/components/agent-chat';
 import { ChatHistory, type Listed } from '@/components/chat-history';
@@ -106,7 +107,7 @@ export function ChatPage({ bridge }: { bridge: string }) {
             // reference in its box
             const saved = initial_tabs(load(), params.get('c'), make_key) as Tabs;
             const tabs = ticket_tab(saved, params.get('ticket'), make_key) as Tabs;
-            setState(doc_tab(tabs, params.get('doc'), make_key) as Tabs);
+            setState(doc_tab(tabs, params.get('doc'), make_key, null, params.get('repo')) as Tabs);
             void load_list();
         });
         return () => cancelAnimationFrame(frame);

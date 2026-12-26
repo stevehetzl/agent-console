@@ -226,15 +226,22 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   mention, and a ticket page lists those conversations for the owner ("Chats"), read by the
   browser from the bridge.
 - **Library** (`/library`, #228, owner only, read-only; `app/library/`, rules in
-  `lib/library.mjs`, reads in `lib/library-read.ts`): the Markdown of the private
-  `stevehetzl/workspace` repo. Left, its `.md` files as a folder tree (folders collapse and count
-  their documents, each document says how long ago it changed, a filter by name; at phone width
-  it opens from a button); right, the chosen one (`?doc=<path>`) rendered, with its path, last
-  change, a GitHub link and "Chat about this" (a new Chat conversation with `workspace/<path>` in
-  the box). Relative links between documents stay in the Library. The repo is private and the
-  console public: the page checks `session()` before any read, reads GitHub only on the server
-  with `GITHUB_READ_TOKEN`, keeps nothing (no shared cache, InvokeDB or log), and opens only
-  `.md` files of the repo's own tree (anything else gets a 404 card).
+  `lib/library.mjs`, reads in `lib/library-read.ts`), in two tabs (#273): **Context**, the
+  Markdown of the private `stevehetzl/workspace` repo but its instructions, and
+  **Instructions**, a folder per repo (the workspace, each active project but the sandbox, and
+  agent-pipeline) with its `AGENTS.md`, `.agents/skills/**/*.md` and a `CLAUDE.md` that does more
+  than import `AGENTS.md`, plus this repo's `bridge/planner-prompt.md` as "Chat". Left, the tree
+  (folders collapse and count their documents, each document says how long ago it changed, a
+  filter by name; at phone width it opens from a button); right, the chosen one rendered, with
+  its path, last change, a GitHub link and "Chat about this" (a new Chat conversation with
+  `<repo>/<path>` in the box). The tab and document are in the URL (`?doc=<path>`, and
+  `?tab=instructions&repo=<name>&doc=<path>`; old `?doc=` links keep working). Relative links
+  between a repo's documents stay in the Library. A refused read says what GitHub answered (401,
+  403, 404, or the status), and one repo failing doesn't hide the others. The workspace is
+  private and the console public: the page checks `session()` before any read, reads GitHub only
+  on the server with `GITHUB_READ_TOKEN`, keeps nothing (no shared cache, InvokeDB or log), and
+  opens only `.md` files of a repo's own tree, from the other repos only those above (anything
+  else gets a 404 card).
 - **Admin** (`/admin`, #79, owner only, from the account menu): the health of the pinger, the
   boards copy, the bridge, the hourly collect and the judges (rules in
   `lib/admin-health.mjs`). Read-only to start.
