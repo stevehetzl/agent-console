@@ -34,7 +34,7 @@ owner and **Evals** for everyone else.
 ![Work: Running now, Needs you, In Progress and Todo](docs/screenshots/work.webp)
 
 **Running now** lists the agent runs going this minute (here, the implement run on
-#256), then the CI and deploy runs on each repo's default branch, so you can see a merged change
+#275), then the CI and deploy runs on each repo's default branch, so you can see a merged change
 build and go live. Below it, every repo's project board in one table: **Needs you** first (PRs held for the
 owner, each with its state, such as Ready to merge or Changes requested, and issues labelled
 for a person), then In Progress, Todo, Backlog and Done (the last two collapsed until opened). Each row shows its **pipeline stage**
