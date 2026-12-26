@@ -6,8 +6,8 @@ const nextConfig: NextConfig = {
     async redirects() {
         // The first match wins, so the specific ones come before the /p catch-all
         return [
-            // Links from before projects (#11) were all InvokeDB's
-            { source: '/runs', destination: '/evals/invokedb/runs', permanent: true },
+            // Links to one run from before projects (#11) were all InvokeDB's. /runs itself is
+            // the Runs page (#233): a redirect runs before pages, so none may name a page
             { source: '/runs/:id', destination: '/evals/invokedb/runs/:id', permanent: true },
             // The repo and its project were agent-evals until 2026-11-29
             { source: '/p/agent-evals', destination: '/evals/agent-console', permanent: true },
