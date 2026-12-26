@@ -2,7 +2,7 @@
 
 // The Chat page (#225, app/chat/page.tsx): the Agent panel's chat full size. The conversations
 // opened here are tabs, each its own AgentChat (components/agent-chat.tsx, the panel's), all kept
-// mounted so switching tabs never cuts a reply off; + starts a new chat, and the history button
+// mounted so switching tabs never cuts a reply off; + adds a new chat, and the history button
 // at the right end of the row lists the bridge's conversations, newest activity first
 // (components/chat-history.tsx, #243). The tabs (lib/chat-tabs.mjs) are remembered
 // in this browser, and the shown one is in the URL (`?c=<id>`), so a reload or a bookmark opens
@@ -19,6 +19,7 @@ import { parse_conversation_list } from '@/lib/agent-chat.mjs';
 import {
     CHAT_TABS_KEY,
     active_tab,
+    add_tab,
     chat_href,
     close_tab,
     doc_tab,
@@ -40,6 +41,8 @@ interface Tab {
     /** "Chat about this" (#226, #228): the box's first text and the projects chosen */
     draft?: string;
     working?: string[];
+    /** Added by + (#287): its box takes the focus */
+    focus?: boolean;
 }
 interface Tabs {
     tabs: Tab[];
@@ -171,7 +174,17 @@ export function ChatPage({ bridge }: { bridge: string }) {
         const busy = shared_turn.busy();
         setState(s => (s ? (open_tab(s, id, make_key, busy) as Tabs) : s));
     }
-    const add = useCallback(() => {
+    // The + button: always another new chat, ready to type in
+    function add() {
+        setState(s => {
+            if (!s) return s;
+            const next = add_tab(s, make_key) as Tabs;
+            return { ...next, tabs: next.tabs.map(t => (t.key === next.active ? { ...t, focus: true } : t)) };
+        });
+        setHistoryOpen(false);
+    }
+    // /new in a chat: an idle empty chat is reused
+    const start_new = useCallback(() => {
         const busy = shared_turn.busy();
         setState(s => (s ? (new_tab(s, make_key, busy) as Tabs) : s));
         setHistoryOpen(false);
@@ -277,7 +290,7 @@ export function ChatPage({ bridge }: { bridge: string }) {
                                     setId={set_id}
                                     onTitle={on_title}
                                     onStatus={setStatus}
-                                    onNew={add}
+                                    onNew={start_new}
                                     onResume={resume}
                                 />
                             ))}
@@ -323,6 +336,7 @@ function ChatTab({
     const [initial] = useState(tab.id);
     const [draft] = useState(tab.draft);
     const [working] = useState(tab.working);
+    const [focus] = useState(tab.focus);
     return (
         <div
             className="chat-panel agent-body"
@@ -344,6 +358,7 @@ function ChatTab({
                 onResume={onResume}
                 draft={draft}
                 working={working}
+                focus={focus}
                 ticketsInNewTab
             />
         </div>
