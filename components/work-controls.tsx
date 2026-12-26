@@ -1,12 +1,15 @@
 'use client';
 
-// Work's board filter and search box (#234). The search is in the URL (`?q=`), replaced as the
-// owner types (no history entry per letter), and the server filters the tickets by it. The text
-// lives here, so the 15 s refresh keeps it and the focus. The board links are here too: they
-// carry what's in the box, even before the URL has caught up. Its rules: lib/ticket-search.mjs.
-import Link from 'next/link';
+// Work's projects filter (#269, the dropdown the chat has) and search box (#234). Both are in the
+// URL (`?board=2&board=5&q=`), replaced as the owner ticks or types (no history entry for each),
+// and the server filters the tickets by them. The text and the open list live here, so the 15 s
+// refresh keeps them and the focus. A change of projects carries what's in the box, even before
+// the URL has caught up. The rules: lib/boards.mjs, lib/ticket-search.mjs.
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
+import { ProjectsDropdown } from '@/components/projects-dropdown';
+import { filter_label } from '@/lib/agent-chat.mjs';
+import { toggle_board } from '@/lib/boards.mjs';
 import { follow_url, is_text_field, SEARCH_MAX, search_href, search_text, work_href } from '@/lib/ticket-search.mjs';
 
 /** How long typing pauses before the URL, and so the tickets, follow. */
@@ -14,12 +17,13 @@ const TYPING_MS = 200;
 
 export function WorkControls({
     boards,
-    board,
+    ticked,
     q,
     note
 }: {
     boards: { board: number; title: string }[];
-    board: number | null;
+    /** The boards the URL chooses; none shows them all. */
+    ticked: number[];
     /** The URL's search, which the tickets on screen were filtered by. */
     q: string;
     /** How many match, or that none do; '' while not searching. */
@@ -33,10 +37,26 @@ export function WorkControls({
     if (next !== state) set_state(next);
     const input = useRef<HTMLInputElement>(null);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    // The boxes show a tick at once; the URL has it once the page has followed
+    const [chosen, set_chosen] = useOptimistic(ticked);
+    const [open, set_open] = useState(false);
+    const button = useRef<HTMLButtonElement | null>(null);
+    // The query of the last address asked for, while the page is still on its way to it
+    const asked = useRef<string | null>(null);
+    useEffect(() => {
+        if (!pending) asked.current = null;
+    }, [pending]);
 
     const cancel = () => {
         if (timer.current) clearTimeout(timer.current);
         timer.current = null;
+    };
+    const go = (href: string, ticks?: number[]) => {
+        asked.current = new URL(href, window.location.origin).search;
+        start(() => {
+            if (ticks) set_chosen(ticks);
+            router.replace(href, { scroll: false });
+        });
     };
     const apply = (text: string) => {
         cancel();
@@ -45,7 +65,15 @@ export function WorkControls({
         const wanted = search_text(text);
         if (wanted === (next.sent.at(-1) ?? next.seen)) return;
         set_state(s => ({ ...s, sent: [...s.sent, wanted] }));
-        start(() => router.replace(search_href(window.location.search, wanted), { scroll: false }));
+        // A tick that hasn't reached the address yet is kept
+        go(search_href(asked.current ?? window.location.search, wanted));
+    };
+    // Another choice of projects: Done's first page, the same search
+    const choose = (ticks: number[]) => {
+        cancel();
+        const wanted = search_text(next.text);
+        if (wanted !== (next.sent.at(-1) ?? next.seen)) set_state(s => ({ ...s, sent: [...s.sent, wanted] }));
+        go(work_href(ticks, 1, wanted), ticks);
     };
     const type = (text: string) => {
         set_state(s => ({ ...s, text }));
@@ -69,19 +97,35 @@ export function WorkControls({
         return () => document.removeEventListener('keydown', on_key);
     }, []);
 
-    const board_link = (n: number | null, title: string) => (
-        <Link key={n ?? 'all'} href={work_href(n, 1, next.text)} onClick={cancel} aria-current={board === n ? 'true' : undefined}>
-            {title}
-        </Link>
-    );
+    const known = boards.map(b => b.board);
+    const names = boards.filter(b => chosen.includes(b.board)).map(b => b.title);
+    const full = filter_label(names, known.length, true);
 
     return (
         <>
-            <div className="controls">
-                <nav className="seg wrap" aria-label="Boards">
-                    {board_link(null, 'All')}
-                    {boards.map(b => board_link(b.board, b.title))}
-                </nav>
+            <div className="controls work-filters">
+                <ProjectsDropdown
+                    className="work-projects"
+                    choices={boards.map(b => ({
+                        key: String(b.board),
+                        name: b.title,
+                        title: b.title,
+                        checked: chosen.includes(b.board)
+                    }))}
+                    full={full}
+                    short={filter_label(names, known.length, false)}
+                    label={full === 'All projects' ? full : `Projects: ${full}`}
+                    tooltip={full}
+                    open={open}
+                    buttonRef={button}
+                    onOpen={set_open}
+                    onEscape={() => {
+                        set_open(false);
+                        button.current?.focus();
+                    }}
+                    onToggle={key => choose(toggle_board(chosen, Number(key), known))}
+                    onAll={() => choose(chosen.length === known.length ? [] : known)}
+                />
                 <form
                     role="search"
                     className="work-search"

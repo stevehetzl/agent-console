@@ -220,7 +220,13 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   merge, else In review; Ready to merge sorts first (`work_view`'s `owner_state`, the live
   one in Work and `npm run status`). Such a PR, on no board, takes its repo's
   home board (#143, `home_boards`: the board with most of the repo's items) for its Project
-  name and board filter; a repo on no board shows its short name, under All only. The page (#36) is one
+  name and projects filter; a repo on no board shows its short name, under All only.
+  **The projects filter** (#269) is Chat's dropdown (`components/projects-dropdown.tsx`, shared
+  with `chat-projects.tsx`), a board a project: nothing ticked shows every one, and every one
+  ticked is the same (`chosen_boards`: `ticked` for the boxes, `filter` for `work_view`'s
+  `boards`); the button says "All projects", else the names or their count (`filter_label`). The
+  choice is the URL's `board`, once each (`?board=2&board=5`; unknown ones ignored); a change
+  replaces the URL, keeps the search and goes to Done's first page. The page (#36) is one
   table grouped Needs you / In Progress / Todo / Backlog / Done (an item in Needs you isn't repeated;
   Done newest first, 10 a page: `?done=<n>`, Newer / Older, `page_of`, #75), labels coloured by `label_tone`.
   Each group collapses, and which are open is remembered in this browser (#132,
@@ -237,10 +243,10 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   The search is the URL's `q` (`work_href`, `search_href`); the server filters the stored copy's
   rows (no GitHub call): `work_groups`' `match` keeps the matches of every group and all of
   Done's, unpaged (`ticket_count`, `search_note` say how many, or that none do).
-  `components/work-controls.tsx` (the board links and the box) holds the text, so the 15 s
-  refresh keeps it and the focus; it replaces the URL after a 200 ms pause (`router.replace`, no
-  history entries), tells its own searches from a link's or Back's (`follow_url`), and its board
-  links carry what's typed. `/` focuses the box unless a text field has focus (`is_text_field`);
+  `components/work-controls.tsx` (the projects dropdown, #269, and the box) holds the text, so the
+  15 s refresh keeps it and the focus; it replaces the URL after a 200 ms pause (`router.replace`,
+  no history entries), tells its own searches from a link's or Back's (`follow_url`), and a change
+  of projects carries what's typed. `/` focuses the box unless a text field has focus (`is_text_field`);
   Esc clears it. While searching, a group with matches is open and one without is `hidden`;
   one the owner closes stays closed only until the search changes (`follow_search` in
   `lib/work-groups.mjs`), and nothing about them is saved (`components/work-group.tsx`).
@@ -528,7 +534,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   button above the conversation, "+ Add projects" or the chosen names (their count when they
   don't fit, `projects_label`), opens a multi-select of the repos on Work (`chat_repo_list`
   via `chat_repos()`, read when the chat first shows; each project is one repo and one board;
-  `project_choices`), with "All projects" (`toggle_all`) and a hint; it stays open while
+  `project_choices`), with "All projects" (`toggle_all`) and a hint, in the dropdown Work
+  shares (`components/projects-dropdown.tsx`, #269); it stays open while
   ticking and closes on Esc or a press or focus outside (`components/use-dismiss.ts`, shared
   with the history menu: it takes Esc first, so a running reply goes on). `#` offers only the
   chosen repos' tickets, and a miss names them (`ticket_menu`, `no_ticket_note`); **none
