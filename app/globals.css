@@ -3150,6 +3150,21 @@ span.agent-open-chat {
     grid-column: 1 / -1;
     grid-row: 2;
 }
+/* A ticket's section list in a row above the section, and its chats box as tall, as on a phone */
+:root[data-drawer-narrow] .ticket-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+}
+:root[data-drawer-narrow] .ticket-nav {
+    flex-direction: row;
+    overflow-x: auto;
+}
+:root[data-drawer-narrow] .ticket-nav a {
+    padding: 6px 8px;
+}
+:root[data-drawer-narrow] .ticket-chats .chat-main {
+    height: clamp(360px, 100dvh - 400px, 720px);
+}
 :root[data-drawer-narrow] .library {
     display: block;
 }

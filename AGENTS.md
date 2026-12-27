@@ -378,11 +378,11 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   changes when it's shown: "PR #N" (to GitHub) and the rounds used, the reason it isn't
   offered on a line of its own.
   Below it, **the section list** (#283) on the left and one section on the right, at phone
-  width a row above it that scrolls sideways (`<nav aria-label="Ticket sections">`,
-  `components/ticket-nav.tsx`): Ticket (the default), Changes, Runs, Judges, Chats (n). The
-  section is `?tab=changes|runs|judges|chats` (none for Ticket), the list links
-  (`scroll={false}`); which sections a viewer has and how `tab` is read are
-  `ticket_sections` / `ticket_section` (`lib/ticket-sections.mjs`, re-exported by
+  width, and on a page the Chat drawer narrows (`data-drawer-narrow`, #319), a row above it
+  that scrolls sideways (`<nav aria-label="Ticket sections">`, `components/ticket-nav.tsx`):
+  Ticket (the default), Changes, Runs, Judges, Chats (n). The section is
+  `?tab=changes|runs|judges|chats` (none for Ticket), the list links (`scroll={false}`); which
+  sections a viewer has and how `tab` is read are `ticket_sections` / `ticket_section` (`lib/ticket-sections.mjs`, re-exported by
   `lib/ticket.mjs`; no imports, since the list runs in the browser): Runs and Judges only for a repo
   that is a project (or when the projects can't be read, so they can say so), Chats only for the
   signed-in owner with a bridge, anything else shows Ticket. The list and the page both take them
@@ -832,8 +832,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `MIN_W` wins); it's fitted again as the window or sidebar changes, the chosen width kept.
   Media queries don't see the pushed page, so under 700px `<html data-drawer-narrow>` stacks
   what wouldn't fit (tiles, `.grid-2`, the Library's tree, Work's columns, Runs' two panes, a
-  trace's bars): a new multi-column layout needs a rule there. Mode and width are in
-  localStorage `agent-panel-mode` and `agent-panel-width`, apart from the floating box:
+  trace's bars, a ticket page's section list): a new multi-column layout needs a rule there.
+  Mode and width are in localStorage `agent-panel-mode` and `agent-panel-width`, apart from the
+  floating box:
   `components/agent-panel.tsx`, its geometry `lib/agent-panel.mjs`, the chat
   `components/agent-chat.tsx` (its rules `lib/agent-chat.mjs`, #80); the browser streams from the bridge at `NEXT_PUBLIC_BRIDGE_URL`,
   never the server; see `bridge/README.md`. `/evals` is Evals' All, the console's front page across every
