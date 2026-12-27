@@ -230,6 +230,8 @@ export interface BoardItem {
     closed_at: string | null;
     /** Set by `work_view` on a quiet board's done items older than DONE_DAYS (#166) */
     older?: boolean;
+    /** Set by `work_view` on an issue's Needs you row that stands for its PR too (#315) */
+    owner_pr?: BoardItem;
 }
 
 export interface LiveRun {

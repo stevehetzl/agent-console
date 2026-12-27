@@ -237,6 +237,14 @@ test('needs_you_keys follows Work’s Needs you, with an issue’s linked PR', (
     assert.deepEqual([...keys].sort(), ['me/alpha#5', 'me/alpha#6', 'me/beta#9']);
 });
 
+test('needs_you_keys has both numbers of an issue and its PR waiting on the owner (#315)', () => {
+    const keys = needs_you_keys([
+        row({ pr: 6, pr_state: 'open' }),
+        row({ item_id: 'p', board: null, kind: 'pr', number: 6, labels: 'hold' })
+    ]);
+    assert.deepEqual([...keys].sort(), ['me/alpha#5', 'me/alpha#6']);
+});
+
 test('live_entries: the shown projects’ runs, newest first, under the filters', () => {
     const runs = [
         live(),

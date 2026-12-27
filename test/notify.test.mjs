@@ -130,6 +130,16 @@ test('an item newly in Needs you is sent with why and its link; again after it l
     assert.equal(back.messages.length, 1);
 });
 
+test('a PR newly needing the owner is one message, not another for its issue (#315)', () => {
+    const issue = item({ number: 290, labels: 'agent', pr: 312, pr_state: 'open' });
+    const pr = item({ kind: 'pr', board: null, number: 312, title: 'The PR', labels: 'agent-pr' });
+    const out = tick([issue, pr], [issue, { ...pr, labels: 'agent-pr, needs-owner' }]);
+    assert.equal(out.messages.length, 1);
+    assert.match(out.messages[0], /^⚠️ invoke-db#312 The PR: needs you: PR #312 needs-owner/);
+    assert.doesNotMatch(out.messages[0], /#290/);
+    assert.deepEqual(out.state.needs, ['stevehetzl/invoke-db#312']);
+});
+
 test('stuck agent work and an issue labelled you are sent', () => {
     const a = item({ labels: 'agent' });
     const b = item({ title: 'Decide' });

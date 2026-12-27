@@ -10,6 +10,7 @@ import {
     finished_at,
     label_badges,
     owner_pr_state,
+    owner_row,
     pr_of,
     relative_time,
     ticket_count,
@@ -247,10 +248,12 @@ async function boards_view(read: BoardsRead, query: Awaited<Props['searchParams'
 /**
  * Where each PR waiting on the owner stands (#65): Ready to merge, In review, Changes requested,
  * Checks failing or Conflicts (#175), from its live labels, CI and mergeable state (else its
- * row's labels); null for other rows.
+ * row's labels); null for other rows. An issue's row that stands for its PR too (#315) says the
+ * PR's.
  */
 function owner_states(live: LivePipeline): StageOf {
-    return item => {
+    return row => {
+        const item = owner_row(row) as BoardItem;
         const fresh = item.repo && item.number ? live.prs[item.repo]?.[item.number] : undefined;
         const state = owner_pr_state(item, {
             labels: fresh?.labels ?? null,
@@ -397,7 +400,8 @@ function Row({
         ) : null;
     const all_badges = label_badges(item) as Badge[];
     const badges = toggle ? all_badges.filter(b => b.name !== AGENT_LABEL) : all_badges;
-    const pr = pr_of(item);
+    // (#315) The PR an issue's row stands for is open, whatever the issue's row last read
+    const pr = pr_of(owner_row(item));
     const when = done ? finished_at(item) : parse_db_date(item.updated_at);
     const iso = Number.isFinite(when) ? new Date(when).toISOString() : undefined;
     const labels = badges.length || toggle ? <Labels badges={badges} toggle={toggle} /> : null;
