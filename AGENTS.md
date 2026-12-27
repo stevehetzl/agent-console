@@ -563,7 +563,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   opened (and by `/resume`); ↑ / ↓ move, a choice opens its tab or shows the open one, and it
   closes on a choice, Esc or a click outside. One reply at a time: the tabs and the Chat panel (still
   mounted, hidden, on `/chat`) share one turn (`shared_turn` in `lib/turn-lock.mjs`, pure and
-  tested: `claim` / `release`, `PANEL_KEY` for the panel), a message sent while another tab or
+  tested: `claim` / `release`, `PANEL_KEY` for the panel, `TICKET_KEY` for a ticket's chat,
+  #292), a message sent while another tab or
   the panel answers waits as pending and goes when that turn ends, the answering tab is marked
   (the panel's turn by a note above the tabs); closing a tab answering asks first (closing
   stops the turn), as does closing one with a message waiting. Opening a conversation or a new
@@ -638,10 +639,20 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   references in the owner's messages on each conversation (`mentioned_tickets`, its repos only,
   older conversations read the same way) and returns them from `GET /conversations`; a ticket's
   page shows the signed-in owner a **Chats** section (`components/ticket-chats.tsx`,
-  `ticket_chats`: newest first, each opening `/chat?c=<id>`, a one-line note when the bridge
-  can't be reached), read by the browser, never this app's server: once for the page
-  (`TicketChatsRead`, in the layout), for both the section and its count in the section list
-  (#283), which shows no number until the bridge answers or when it can't be reached.
+  `ticket_chats`: newest first, a one-line note when the bridge can't be reached), read by the
+  browser, never this app's server: once for the page (`TicketChatsRead`, in the layout), for
+  both the section and its count in the section list (#283), which shows no number until the
+  bridge answers or when it can't be reached.
+- **The ticket's chat** (#292, `components/ticket-chats.tsx`): the section shows the newest
+  conversation itself, live (an `AgentChat` with `initial`: the owner replies there, and draft
+  cards keep Create), its messages scrolling inside. With two or more, a native `<select>`
+  above it (newest first: title, last active, messages) shows another; with one, those are
+  plain text. `shown_chat` (`lib/chat-tabs.mjs`) is the rule: the chosen one while it's listed,
+  else the newest; what's shown is kept as chosen, so it never switches by itself. "Open in
+  Chat" goes to its `chat_href`. It takes the shared turn as `TICKET_KEY`; while it answers,
+  the dropdown is disabled and the link gives way to a note, and switching with a message
+  waiting asks first. Leaving the section stops the reply. Ticket links open a new tab, `/new`
+  goes to `chat_about_href`, and `/resume` focuses the dropdown (without one, goes to `/chat`).
 - **Library** (#228, `app/library/`, its rules `lib/library.mjs`, pure and tested in
   `test/library.test.mjs`; the reads `lib/library-read.ts`, `server-only`): Markdown at
   `/library`, for the owner, read-only, in two tabs (#273). **Context** (the default): every

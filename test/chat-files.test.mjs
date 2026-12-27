@@ -40,7 +40,7 @@ import {
     insert_ticket,
     parse_files
 } from '../lib/agent-chat.mjs';
-import { ticket_chats } from '../lib/chat-tabs.mjs';
+import { shown_chat, ticket_chats } from '../lib/chat-tabs.mjs';
 
 const S = settings({ BRIDGE_OWNER: 'owner@example.com' });
 const DB = 'stevehetzl/invoke-db';
@@ -276,6 +276,19 @@ test('ticket_chats: the conversations that mention the ticket, newest first', ()
         ['new', 'old']
     );
     assert.deepEqual(ticket_chats(null, `${DB}#4`), []);
+});
+
+test('shown_chat: the chosen one while it is listed, else the newest, else none', () => {
+    const old = { id: 'old', updated_at: '2026-12-01T10:00:00Z' };
+    const fresh = { id: 'fresh', updated_at: '2026-12-03T10:00:00Z' };
+    assert.equal(shown_chat([old, fresh], null), fresh);
+    assert.equal(shown_chat([fresh, old], 'old'), old);
+    // A newer one arriving never moves the chosen one
+    const newer = { id: 'newer', updated_at: '2026-12-04T10:00:00Z' };
+    assert.equal(shown_chat([newer, fresh, old], 'fresh'), fresh);
+    assert.equal(shown_chat([old, fresh], 'gone'), fresh);
+    assert.equal(shown_chat([], 'old'), null);
+    assert.equal(shown_chat([], null), null);
 });
 
 test('at_query: an @ starting a word, never an email address', () => {

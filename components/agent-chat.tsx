@@ -24,7 +24,8 @@
 // conversation list itself (`onResume`, `onNew` take /resume, /new and the links), and shares a
 // `lock` (lib/turn-lock.mjs) between its tabs and the panel so only one answers at a time: a
 // message sent while another tab or the panel answers waits as pending and goes once that
-// turn ends.
+// turn ends. A ticket's page (#292, components/ticket-chats.tsx) shows one of its chats the
+// same way, on the same lock.
 //
 // Tickets (#226): `#` at the start of a word lists Work's tickets (components/chat-tickets.ts,
 // read when the menu first opens), filtered by number or title and by the projects chosen in the
@@ -1268,7 +1269,7 @@ export function AgentChat({
                             running
                                 ? 'Claude is working; what you send goes next'
                                 : waiting
-                                  ? 'Claude is answering in another tab or the Chat panel; what you send waits'
+                                  ? 'Claude is answering in another chat; what you send waits'
                                 : turns.length
                                   ? 'Answer, or ask for changes'
                                   : 'Describe what you want done… (paste a screenshot to attach)'

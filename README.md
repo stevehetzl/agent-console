@@ -142,9 +142,10 @@ always, the owner's notes in `workspace` (first, each with its title), asked of 
 you type. Picking one puts `name/path` (e.g. `invoke-db/AGENTS.md`) in the box. With no project
 chosen it offers only the notes, and a line that opens the dropdown. Secret files are never
 listed. The chosen projects also go with each message, so "what's left to do?" means them; a
-project named in the message wins, and Claude can still read every repo. A ticket's page lists
-the **Chats** that mention it (for the owner, read by the browser from the bridge), each opening
-in Chat.
+project named in the message wins, and Claude can still read every repo. A ticket's page shows
+the **Chats** that mention it (for the owner, read by the browser from the bridge): the latest
+one itself, to read and reply to there, with a dropdown for the others and a link to open it in
+Chat.
 
 ### Library: the plans, handoffs and instructions
 
@@ -216,7 +217,7 @@ Chat panel (browser)  ──► bridge on the Mac mini (Tailscale only) ──�
 | **Escaped defects** | Merged agent PRs that needed fixing within 7 days, with the evidence |
 | **LLM as a judge** | Three versioned rubrics, pass rates, pass rates by week, failures with reasoning |
 | **Chat panel** | Plans work with Claude, CLI-style, with saved conversations; files the drafted issues across repos in one click, optionally handed to the agents |
-| **Chat** | The Chat panel's chat full size, for the owner: the open conversations as tabs, each with its own link, past ones under a history button; `#` picks a ticket and `@` a file from the chosen projects, mentioned tickets link to their pages, and a ticket page starts a chat about it and lists the chats that mention it |
+| **Chat** | The Chat panel's chat full size, for the owner: the open conversations as tabs, each with its own link, past ones under a history button; `#` picks a ticket and `@` a file from the chosen projects, mentioned tickets link to their pages, and a ticket page starts a chat about it and shows the chats that mention it |
 | **Library** | For the owner: the private workspace repo's plans and handoffs, and every repo's instructions for agents, as folder trees and rendered documents |
 | **Admin** | Whether the pinger, bridge, boards copy, collect and judges are alive |
 | **In the terminal** | `npm run status`: the Work view for a CLI session |
