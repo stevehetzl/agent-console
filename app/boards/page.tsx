@@ -62,7 +62,12 @@ function one(v: string | string[] | undefined): string {
 export default function WorkPage({ searchParams }: Props) {
     return (
         <>
-            <h1>Work</h1>
+            <div className="page-head">
+                <h1>Work</h1>
+                <Suspense fallback={null}>
+                    <NewProjectLink />
+                </Suspense>
+            </div>
             <p className="page-note">
                 Every <Term id="board">board</Term>’s issues and PRs by status, with each one’s{' '}
                 <Term id="pipeline_stage">pipeline stage</Term>. Updated from GitHub every minute.
@@ -71,6 +76,17 @@ export default function WorkPage({ searchParams }: Props) {
                 <Work searchParams={searchParams} />
             </Suspense>
         </>
+    );
+}
+
+/** "New project" (#334), for the signed-in owner only; its page checks the session itself. */
+async function NewProjectLink() {
+    await connection();
+    if (!(await session())) return null;
+    return (
+        <Link href="/projects/new" className="button-link" prefetch={false}>
+            New project
+        </Link>
     );
 }
 
