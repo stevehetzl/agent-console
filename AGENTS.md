@@ -777,9 +777,13 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `DENIED` and `is_secret_path`, so change them there), refuses a repo it doesn't hold, and `q`
   never reaches a shell or a path. **Ticked projects**: every `POST /plan` sends `repos` (those
   the bridge holds); `working_note` adds them to that turn's system prompt as context, never a
-  limit, and nothing with none ticked. Every planning turn passes `--system-prompt-snapshot
-  off` (#345, `claude_args`): a resumed session would else send its first turn's system prompt,
-  so ticks or `planner-prompt.md` edits made since wouldn't reach it. **Chats**: the bridge keeps the `owner/name#n`
+  limit, and nothing with none ticked. The bridge's list changes while a page is open, so
+  (#342, `send_with_projects` in `lib/agent-chat.mjs`) the chat reads `/health` again before
+  sending when a ticked one is missing from the list it has, and when `/plan` refuses one, after
+  which it sends once more. A message that goes without a ticked project names it. Every
+  planning turn passes `--system-prompt-snapshot off` (#345, `claude_args`): a resumed session
+  would else send its first turn's system prompt, so ticks or `planner-prompt.md` edits made
+  since wouldn't reach it. **Chats**: the bridge keeps the `owner/name#n`
   references in the owner's messages on each conversation (`mentioned_tickets`, its repos only,
   older conversations read the same way) and the tickets filed from its drafts
   (`created_tickets`, #317, the bridge above), and returns both from `GET /conversations`; a

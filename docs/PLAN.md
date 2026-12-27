@@ -252,8 +252,10 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 - **Files, ticked projects and a ticket's chats** (#229): `@` lists file names the bridge finds
   (`GET /files`) in the chosen projects and the owner's notes, and inserts `name/path`. The
   chosen projects go with each message, and the bridge tells Claude that turn that the owner is
-  working with them (context, not a limit). The bridge reads the tickets the owner's messages
-  mention, and keeps those filed from a conversation's drafts, which the console's browser sends
+  working with them (context, not a limit). Only those the bridge holds are sent; its list
+  changes, so the chat reads it again when a chosen one is missing or refused (one more send),
+  and a message names the projects it went without (#342). The bridge reads the tickets the
+  owner's messages mention, and keeps those filed from a conversation's drafts, which the console's browser sends
   it (#317, `POST /conversations/<id>/tickets`, kept apart as `created_tickets`); a ticket page
   shows the owner those conversations ("Chats"), read by the browser from the bridge: the Chat page's tabs (#309, one shared component, `components/chat-tabs.tsx`),
   live and on the shared turn, starting with the ticket's newest chat (with none, a new one),

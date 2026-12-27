@@ -37,7 +37,8 @@
 // owner types, straight from the browser) in the chosen projects and the owner's notes, the notes
 // with their titles; with no project chosen only the notes, and a line leading to the dropdown. A
 // pick puts `name/path` in the box. The chosen projects also go with every message (`repos`), so
-// Claude knows which ones the owner means. Only those the bridge holds (GET /health) are sent.
+// Claude knows which ones the owner means. Only those the bridge holds (GET /health) are sent; its
+// list is read again when one is missing or refused, and a message names those it went without.
 //
 // Screenshots (#99): images pasted or dropped on the box are attached to the message (at most
 // 4, 5 MB each, checked by check_images) and sent to the bridge as base64 with it; the turn
@@ -55,6 +56,7 @@ import {
     file_ref,
     files_url,
     hash_query,
+    health_repos,
     held_by_bridge,
     history_entries,
     history_step,
@@ -73,6 +75,7 @@ import {
     remember,
     returned_text,
     screenshots,
+    send_with_projects,
     slash_menu,
     SLASH_COMMANDS,
     step_view,
@@ -91,6 +94,7 @@ import {
     working_of,
     WORKING_KEY
 } from '@/lib/agent-chat.mjs';
+import { short_repo } from '@/lib/boards.mjs';
 import type { ChatTicket } from '@/lib/chat-actions';
 import { ChatProjects } from '@/components/chat-projects';
 import { load_repos, load_tickets } from '@/components/chat-tickets';
@@ -117,6 +121,8 @@ interface Turn {
     // The owner's screenshots, during the session; a stored turn has only their count
     images?: Image[];
     image_count?: number;
+    // The chosen projects this message went without, since the bridge doesn't hold them (#342)
+    left_out?: string[];
     error?: string;
     done: boolean;
     // A reply streamed into this chat, and one the bridge refused (#302, merge_turns)
@@ -390,11 +396,10 @@ export function AgentChat({
                     setWhy(body.error || '');
                     return setStatus('refused');
                 }
-                const health = r.ok ? await r.json() : null;
-                const repos: unknown[] = Array.isArray(health?.repos) ? health.repos : [];
-                heldRef.current = repos.filter((x): x is string => typeof x === 'string');
+                const repos = health_repos(r.ok ? await r.json() : null);
+                heldRef.current = repos ?? [];
                 setHeld(heldRef.current);
-                setStatus(health?.ok ? 'online' : 'offline');
+                setStatus(repos ? 'online' : 'offline');
             })
             .catch(() => setStatus('offline'))
             .finally(() => clearTimeout(timer));
@@ -629,10 +634,30 @@ export function AgentChat({
         });
     };
 
+    /** The bridge's repos read again (#342), since its list changes; null when they can't be. */
+    async function read_held(signal: AbortSignal): Promise<string[] | null> {
+        const c = new AbortController();
+        const give_up = () => c.abort();
+        signal.addEventListener('abort', give_up);
+        const timer = setTimeout(give_up, 8000);
+        try {
+            const r = await fetch(`${bridge}/health`, { signal: c.signal });
+            const repos = health_repos(r.ok ? await r.json() : null);
+            if (repos) {
+                heldRef.current = repos;
+                setHeld(repos);
+            }
+            return repos;
+        } catch {
+            return null;
+        } finally {
+            clearTimeout(timer);
+            signal.removeEventListener('abort', give_up);
+        }
+    }
+
     /** POST /plan; a bridge still finishing a stopped turn says busy (429) for a moment. */
-    async function post_plan(text: string, images: Image[], signal: AbortSignal): Promise<Response> {
-        // The projects chosen as the message goes (#229), so a change counts from the next one
-        const repos = held_by_bridge(tickedRef.current, heldRef.current);
+    async function post_plan(text: string, images: Image[], repos: string[], signal: AbortSignal): Promise<Response> {
         for (let tries = 0; ; tries++) {
             const res = await fetch(`${bridge}/plan`, {
                 method: 'POST',
@@ -661,7 +686,7 @@ export function AgentChat({
         const mine = generation.current;
         asked.current++;
         setRunning(true);
-        const you: Turn = { role: 'you', text, tools: [], drafts: [], ...(images.length ? { images } : {}), done: true };
+        let you: Turn = { role: 'you', text, tools: [], drafts: [], ...(images.length ? { images } : {}), done: true };
         // The reply as it stands, and whether the bridge took the turn
         let reply: Turn = { role: 'claude', text: '', tools: [], drafts: [], done: false, here: true };
         let reached = false;
@@ -675,7 +700,19 @@ export function AgentChat({
         abort.current = c;
         let lost = false;
         try {
-            const res = await post_plan(text, images, c.signal);
+            // The projects chosen as the message goes (#229), so a change counts from the next one
+            const { res, left_out } = await send_with_projects({
+                ticked: tickedRef.current,
+                held: heldRef.current,
+                read_held: () => read_held(c.signal),
+                post: repos => post_plan(text, images, repos, c.signal)
+            });
+            if (left_out.length && generation.current === mine) {
+                const sent = you;
+                const named: Turn = { ...sent, left_out };
+                you = named;
+                setTurns(all => all.map(t => (t === sent ? named : t)));
+            }
             if (!res.ok || !res.body) {
                 // The bridge no longer has this conversation: the next message starts a new one
                 if (res.status === 404 && generation.current === mine) {
@@ -1067,6 +1104,12 @@ export function AgentChat({
                                     <div className="plan-shots">{screenshots(t.image_count)}</div>
                                 ) : null}
                                 {t.text && <Markdown text={t.text} tickets={links} />}
+                                {t.left_out?.length ? (
+                                    <p className="plan-left-out" role="status">
+                                        Sent without {t.left_out.map(short_repo).join(', ')}: the bridge doesn’t
+                                        hold {t.left_out.length === 1 ? 'it' : 'them'}.
+                                    </p>
+                                ) : null}
                             </li>
                         );
                     }
