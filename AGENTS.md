@@ -44,6 +44,24 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `INVOKEDB_BASE`. Never put a `FACTORY_*` token in a repo secret, or interpolate an input into
   a `run:` script (`test/new-project.test.mjs` holds this). It runs no Claude, so its runs
   aren't agent runs (not on Runs or in Evals). Agents can't run it.
+- **The New project page** (#334, `app/projects/new/page.tsx`, its rules `lib/new-project.mjs`,
+  tested in `test/new-project-page.test.mjs`; the Server Action `app/new-project-actions.ts`;
+  `components/new-project-form.tsx`, `new-project-progress.tsx`): `/projects/new`, owner only
+  (the page checks `session()`; anyone else gets Admin's kind of card), opened by **New
+  project** beside Work's title, shown only to the owner; no sidebar entry. A form (name,
+  one-line description, "Deploy to Vercel", on) whose action (`start_project`) calls
+  `session()` again, checks the name (`SLUG`, the workflow's rule) and the description (at most
+  `DESCRIPTION_MAX`, 200), refuses a repo that exists under the owner (read with the owner's
+  token **and** `GITHUB_READ_TOKEN`, since `public_repo` can't see a private repo; without that
+  token nothing starts) or a run for the name still going, then dispatches `new-project.yml` on
+  `main` with the owner's token and a random `request_id`. A dispatch is never retried: with no
+  clear answer the run is looked for by its id first. The URL (`?request=<id>&name=<name>`)
+  keeps the view over a reload: the run is found by its run name (`run_title`: **change it
+  with the workflow's `run-name`**) and read on the server (`read_progress`), its jobs and steps
+  listed; `router.refresh()` every 5 s while it goes and the tab is visible, at most
+  `MISSING_FOR_MS` (2 min) for a run GitHub never lists. On success: the repo, its live site
+  (the repo's homepage) and its board (GraphQL with the read token: a linked one, else the
+  owner's of that name), never read from logs; on failure the failed step and the run.
 - Without `agent_pr_label`, a project has runs but no work items. The work-item rules
   (`lib/signal.mjs`: the `agent` label on the issue, `review-ok`/`review-changes`) are InvokeDB's
   conventions; another repo's may need options there.
@@ -291,7 +309,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   mount, kept through the 15 s refresh; nothing saved or no storage, each group's default,
   #144: Done and Backlog (#160) closed, the rest open, and Done open on its later pages so a pager link lands on it). It's read-only
   (owner's call, 2026-11-29) but for the owner's writes, the `agent` toggle (#39), Create (#45)
-  and Request changes (#227), below; this app is meant to become the pipeline's console.
+  and Request changes (#227), below; this app is meant to become the pipeline's console. Beside
+  its title the owner has **New project** (#334, above).
 - **Search on Work** (#234, `lib/ticket-search.mjs`, the one place for the matching rule, pure
   and tested in `test/ticket-search.test.mjs`): `matches_search`: a number (`224`, `#224`) goes
   by the ticket's number, those starting with it; anything else by the title, which must have
@@ -505,8 +524,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUTH_SECRET` (32+ characters), `OWNER_LOGIN`;
   without the first three there's no Sign in link and the app is read-only as before. The
   token never reaches a client component or a log. A write must call `session()` itself,
-  never trust the header; there are three: the `agent` toggle (#39) and Request changes (#227),
-  above, and Create (below).
+  never trust the header; there are four: the `agent` toggle (#39), Request changes (#227) and
+  the New project page's workflow dispatch (#334), above, and Create (below).
 - **Create** (#45, `lib/issue-create.mjs` pure and tested, the Server Action
   `lib/issue-actions.ts`, the cards `components/draft-batch.tsx`): each draft card in the Chat
   panel has two buttons, Create and Create and Assign Agent (adds `agent`, #125) and, with
@@ -852,7 +871,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `new-project.mjs` (#333),
+  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `new-project.mjs` (#333; #334: but its `start_project` and `read_progress`, given a `fetch`),
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
@@ -906,7 +925,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Routes (#49; nav: the sidebar, #223: Chat · Evals · Work · Runs · Library · Docs · Admin, Chat, Library and Admin for the owner only, #112, #225, #228, #240; `/chat` is Chat, `/runs` Runs and `/library` the Library, all above): `/` is home, above
   (with `?board=` or `?done=`, Work's old links, to `/boards`). `/boards` is Work
   (#30: every board of the owner, below); `/boards/<repo>/<number>` is a ticket's
-  page (#222, above). For the signed-in owner, a **Chat** button at the top right of the content (every page,
+  page (#222, above); `/projects/new` is the New project page (#334, above; owner only). For the signed-in owner, a **Chat** button at the top right of the content (every page,
   left of the login menu, #71, #223) opens a floating, draggable, resizable chat with Claude on the
   Mac mini, #63 (its title bar shows whether the bridge answers; it drags by that bar and resizes
   from any of its four corners, #318, the opposite one staying put, at the minimum size and the

@@ -1386,6 +1386,76 @@ button.hint:focus-visible {
     font-size: 12px;
     white-space: nowrap;
 }
+/* (#334) A title with its action at the right, and a link that looks like a button */
+.page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+}
+.button-link {
+    padding: 2px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--ink);
+    font-size: 11px;
+    line-height: 20px;
+    white-space: nowrap;
+}
+.button-link:hover {
+    border-color: var(--ink-2);
+    text-decoration: none;
+}
+/* (#334) New project: the form, then the run's jobs and steps */
+.new-project,
+.new-project-run {
+    max-width: 720px;
+    overflow-wrap: anywhere;
+}
+.new-project {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.new-project label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.new-project label input:not([type='checkbox']) {
+    width: 100%;
+}
+.new-project label.new-project-check {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+}
+.new-project p {
+    margin: 0;
+}
+.new-project-run h3 {
+    font-size: 13px;
+    margin: 16px 0 6px;
+}
+.run-job ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.run-job li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+/* One width, so the steps' names line up */
+.run-job li .label {
+    flex: none;
+    justify-content: center;
+    width: 84px;
+}
+
 /* A ticket's page (#222), under its breadcrumb (#282) */
 .breadcrumb ol {
     display: flex;

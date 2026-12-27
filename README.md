@@ -283,6 +283,11 @@ to a person. Turn on `dry_run` first to create nothing and read the plan in the 
 gh workflow run new-project.yml -f name=my-app -f description='What it is' -f dry_run=true
 ```
 
+The owner can also start it from the console: **New project** on Work (`/projects/new`) takes a
+name, a one-line description and whether to deploy to Vercel, refuses a repo that already
+exists, then shows the run's jobs and steps as they go, and at the end links the repo, its board
+and the live site. A run that stopped part way is started again from Actions.
+
 The name is lower-case letters, digits and hyphens, 40 at most. A failed run can be started
 again with the same name: what's done is skipped. It needs, and stops naming what's missing:
 
@@ -435,8 +440,8 @@ Keys and tokens stay on the server; nothing secret is `NEXT_PUBLIC_*`.
 
 **Signing in:** the app is public and read-only. Only `OWNER_LOGIN` can sign in (GitHub OAuth;
 an encrypted, httpOnly session cookie for 7 days), which turns on the Chat panel and page, the `agent`
-toggle on Work (it labels issues with the owner's token), Request changes on a ticket's page, the
-Library and Admin.
+toggle on Work (it labels issues with the owner's token), Request changes on a ticket's page, New
+project, the Library and Admin.
 Set up a GitHub OAuth App with the callback `https://console.stevehetzel.com/auth/callback`
 (and a second one with `http://localhost:3000/auth/callback` for local use), and put the four
 sign-in vars in Vercel's Production environment.

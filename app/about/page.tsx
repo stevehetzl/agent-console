@@ -163,6 +163,10 @@ export default function AboutPage() {
                         to the agents with the owner’s comment; “Chat about this”; and the list of
                         chats that mention the ticket or filed it.
                     </li>
+                    <li>
+                        On Work, “New project”, which starts the workflow that makes a public repo
+                        for the agents, with its board and workflows, and shows its steps.
+                    </li>
                 </ul>
                 <p>Every change to GitHub made from here is written as the owner.</p>
             </section>
