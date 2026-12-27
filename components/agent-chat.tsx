@@ -25,7 +25,8 @@
 // `lock` (lib/turn-lock.mjs) between its tabs and the panel so only one answers at a time: a
 // message sent while another tab or the panel answers waits as pending and goes once that
 // turn ends. A ticket's page (#292, components/ticket-chats.tsx) shows one of its chats the
-// same way, on the same lock.
+// same way, on the same lock. Next keeps a left page hidden (#295): shown again, a chat has its
+// box and screenshots as they were, and reads its conversation again in case it went on elsewhere.
 //
 // Tickets (#226): `#` at the start of a word lists Work's tickets (components/chat-tickets.ts,
 // read when the menu first opens), filtered by number or title and by the projects chosen in the
@@ -265,6 +266,8 @@ export interface AgentChatProps {
     initial?: string | null;
     onConversation?: (id: string | null) => void;
     onRunning?: (running: boolean) => void;
+    /** Whether the chat holds text, screenshots or messages (the Chat page never takes it then) */
+    onFilled?: (filled: boolean) => void;
     /** The title Claude wrote for a new conversation arrived (#270) */
     onTitle?: (id: string, title: string) => void;
     lock?: TurnLock;
@@ -277,6 +280,8 @@ export interface AgentChatProps {
     working?: string[];
     /** Focus the box once it shows (the Chat page's +, #287) */
     focus?: boolean;
+    /** False while its tab is hidden: the box is sized once it shows */
+    shown?: boolean;
     /** Ticket links open in a new browser tab (the Chat page, where leaving cuts a reply off) */
     ticketsInNewTab?: boolean;
 }
@@ -287,6 +292,7 @@ export function AgentChat({
     initial = null,
     onConversation,
     onRunning,
+    onFilled,
     onTitle,
     lock,
     onNew,
@@ -294,6 +300,7 @@ export function AgentChat({
     draft = '',
     working = [],
     focus = false,
+    shown = true,
     ticketsInNewTab = false
 }: AgentChatProps) {
     const [status, setStatus] = useState<BridgeStatus>('checking');
@@ -352,6 +359,8 @@ export function AgentChat({
     const abort = useRef<AbortController | null>(null);
     // Bumped whenever another conversation is shown, so a turn still finishing changes nothing
     const generation = useRef(0);
+    // How many turns /clear took out of the view, so they don't come back as new ones
+    const cleared = useRef(0);
     const list = useRef<HTMLOListElement | null>(null);
     const box = useRef<HTMLTextAreaElement | null>(null);
     const form = useRef<HTMLFormElement | null>(null);
@@ -398,7 +407,8 @@ export function AgentChat({
     // The message box grows with its text, from 2 lines to 10, then scrolls
     useLayoutEffect(() => {
         const el = box.current;
-        if (!el) return;
+        // A hidden box (another tab's) has no height to measure
+        if (!el || !el.getClientRects().length) return;
         const css = getComputedStyle(el);
         const line = parseFloat(css.lineHeight) || 20;
         const padding = (parseFloat(css.paddingTop) || 0) + (parseFloat(css.paddingBottom) || 0);
@@ -413,7 +423,7 @@ export function AgentChat({
             el.focus();
             el.setSelectionRange(at, at);
         }
-    }, [prompt, status, listing]);
+    }, [prompt, status, listing, shown]);
 
     // The queue and the open conversation are read when a turn ends, so they're kept in refs too
     const queued = useRef<Queued[]>([]);
@@ -476,6 +486,7 @@ export function AgentChat({
     const show = useCallback(
         (id: string | null, shown: Turn[]) => {
             generation.current++;
+            cleared.current = 0;
             abort.current?.abort();
             abort.current = null;
             let_go();
@@ -506,8 +517,13 @@ export function AgentChat({
         [bridge]
     );
 
+    // What the Chat page must not lose when a link opens something else (#295)
+    const filled = !!prompt.trim() || attached.length > 0 || queue.length > 0 || turns.length > 0;
+    useEffect(() => onFilled?.(filled), [filled, onFilled]);
+
     // The Chat page's tab opens its conversation once the bridge answers; one the bridge doesn't
-    // have leaves a new chat saying so
+    // have leaves a new chat saying so. One that couldn't be read is tried again when the page
+    // shows again.
     const opened = useRef(false);
     useEffect(() => {
         if (status !== 'online' || !initial || opened.current) return;
@@ -522,8 +538,36 @@ export function AgentChat({
                 }
                 setOpening('done');
             })
-            .catch(err => setOpening(err instanceof TypeError ? LOST : err instanceof Error ? err.message : String(err)));
+            .catch(err => {
+                opened.current = false;
+                setOpening(err instanceof TypeError ? LOST : err instanceof Error ? err.message : String(err));
+            });
     }, [status, initial, fetch_conversation, show]);
+
+    // Shown again after its page was left (#295): the conversation may have gone on meanwhile
+    // (the panel, another device), so it's read again, and shown if it has more than is here
+    const left = useRef(false);
+    useEffect(() => {
+        const id = conversation.current;
+        const mine = generation.current;
+        if (left.current && id) {
+            fetch_conversation(id)
+                .then(stored => {
+                    // Not over a turn running, or another conversation shown meanwhile
+                    if (!stored || generation.current !== mine || abort.current) return;
+                    setTurns(all => {
+                        if (stored.length <= all.length + cleared.current) return all;
+                        cleared.current = 0;
+                        return stored;
+                    });
+                })
+                // What's here stays
+                .catch(() => {});
+        }
+        return () => {
+            left.current = true;
+        };
+    }, [fetch_conversation]);
 
     // A chat that goes away (its tab closed, or its section or page left) stops its turn, lets the
     // others go on, and sends nothing more (#293): the queue is emptied here, before the stopped
@@ -667,6 +711,7 @@ export function AgentChat({
         }
         else if (name === 'clear') {
             // The view empties and the conversation goes on (a turn still running stays)
+            cleared.current += turns.length - (running ? Math.min(turns.length, 2) : 0);
             setTurns(all => (running ? all.slice(-2) : []));
             setNote('View cleared; the conversation goes on.');
         }

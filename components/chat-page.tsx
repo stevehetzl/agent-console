@@ -11,7 +11,8 @@
 // bridge from the browser; no conversation text reaches this app's server. A ticket page's "Chat
 // about this" (#226) comes as `?ticket=owner/name#123`: a new tab with the reference in its box;
 // a Library document's (#228) as `?doc=<path>` (and `?repo=<name>` outside the workspace,
-// #273), the box holding `<repo>/<path>`.
+// #273), the box holding `<repo>/<path>`. Next keeps a left page hidden: shown again, it keeps its
+// tabs, so each chat's box and screenshots are as they were (#295).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AgentChat, type BridgeStatus, type TurnLock } from '@/components/agent-chat';
 import { ChatHistory, type Listed } from '@/components/chat-history';
@@ -22,15 +23,14 @@ import {
     add_tab,
     chat_href,
     close_tab,
-    doc_tab,
-    initial_tabs,
+    linked_tabs,
     new_tab,
     newest_first,
     open_tab,
+    parse_tabs,
     save_tabs,
     set_tab_id,
     tab_title,
-    ticket_tab,
     with_titles
 } from '@/lib/chat-tabs.mjs';
 import { PANEL_KEY, shared_turn } from '@/lib/turn-lock.mjs';
@@ -86,6 +86,12 @@ export function ChatPage({ bridge }: { bridge: string }) {
     const [answering, setAnswering] = useState<string | null>(null);
     const [historyOpen, setHistoryOpen] = useState(false);
     const panels = useRef<HTMLDivElement | null>(null);
+    // The tabs whose chat holds something (text, screenshots, messages), as each chat says
+    const filled = useRef(new Set<string>());
+    const set_filled = useCallback((key: string, has: boolean) => {
+        if (has) filled.current.add(key);
+        else filled.current.delete(key);
+    }, []);
 
     const load_list = useCallback(async () => {
         try {
@@ -109,12 +115,20 @@ export function ChatPage({ bridge }: { bridge: string }) {
         // Read now, not in the frame: coming back to a preserved page (cacheComponents), the
         // effect below runs before the frame and rewrites the URL to the old tab's
         const params = new URLSearchParams(window.location.search);
+        // "Chat about this" (#226 `?ticket=`, #228 `?doc=`) opens a new chat with the reference
+        // in its box
+        const named = {
+            c: params.get('c'),
+            ticket: params.get('ticket'),
+            doc: params.get('doc'),
+            repo: params.get('repo')
+        };
         const frame = requestAnimationFrame(() => {
-            // "Chat about this" (#226 `?ticket=`, #228 `?doc=`) opens a new chat with the
-            // reference in its box
-            const saved = initial_tabs(load(), params.get('c'), make_key) as Tabs;
-            const tabs = ticket_tab(saved, params.get('ticket'), make_key) as Tabs;
-            setState(doc_tab(tabs, params.get('doc'), make_key, null, params.get('repo')) as Tabs);
+            const saved = load();
+            const keep = [...shared_turn.busy(), ...filled.current];
+            // Shown again (#295), the page has its tabs: reading the saved ones would start every
+            // chat afresh
+            setState(s => linked_tabs(s ?? (parse_tabs(saved, make_key) as Tabs), named, make_key, keep) as Tabs);
             void load_list();
         });
         return () => cancelAnimationFrame(frame);
@@ -199,6 +213,7 @@ export function ChatPage({ bridge }: { bridge: string }) {
                   : null;
         if (message && !window.confirm(message)) return;
         shared_turn.drop(key);
+        filled.current.delete(key);
         setState(s => (s ? (close_tab(s, key, make_key) as Tabs) : s));
     }
     // Opening it reads the list again, so its times and counts are current
@@ -288,6 +303,7 @@ export function ChatPage({ bridge }: { bridge: string }) {
                                     claim={claim}
                                     release={release}
                                     setId={set_id}
+                                    setFilled={set_filled}
                                     onTitle={on_title}
                                     onStatus={setStatus}
                                     onNew={start_new}
@@ -310,6 +326,7 @@ function ChatTab({
     claim,
     release,
     setId,
+    setFilled,
     onTitle,
     onStatus,
     onNew,
@@ -321,6 +338,7 @@ function ChatTab({
     claim: (key: string, start: () => void) => boolean;
     release: (key: string) => void;
     setId: (key: string, id: string | null) => void;
+    setFilled: (key: string, has: boolean) => void;
     onTitle: (id: string, title: string) => void;
     onStatus: (s: BridgeStatus) => void;
     onNew: () => void;
@@ -332,6 +350,7 @@ function ChatTab({
         [claim, release, key]
     );
     const onConversation = useCallback((id: string | null) => setId(key, id), [setId, key]);
+    const onFilled = useCallback((has: boolean) => setFilled(key, has), [setFilled, key]);
     // The conversation to open is the tab's when it was opened; later ids come from the chat
     const [initial] = useState(tab.id);
     const [draft] = useState(tab.draft);
@@ -352,6 +371,7 @@ function ChatTab({
                 initial={initial}
                 lock={lock}
                 onConversation={onConversation}
+                onFilled={onFilled}
                 onTitle={onTitle}
                 onStatus={shown ? onStatus : undefined}
                 onNew={onNew}
@@ -359,6 +379,7 @@ function ChatTab({
                 draft={draft}
                 working={working}
                 focus={focus}
+                shown={shown}
                 ticketsInNewTab
             />
         </div>

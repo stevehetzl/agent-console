@@ -576,8 +576,16 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `open_tab` / `new_tab`), so a waiting message is never lost.
   The open tabs are in localStorage `chat-tabs` (`CHAT_TABS_KEY`, `parse_tabs`, `save_tabs`: ids
   only, at most `MAX_TABS`); the shown one is in the URL, `/chat?c=<id>` (`chat_href`,
-  `initial_tabs`: it opens on top of the saved tabs), kept by `history.replaceState`; an id the
-  bridge lacks says so and leaves a new chat. On `/chat` the floating Chat button and panel are
+  `linked_tabs`: what the URL names opens on top of the tabs), kept by `history.replaceState`;
+  an id the bridge lacks says so and leaves a new chat.
+  **Coming back** (#295): Next keeps a left page hidden, so the page shown again keeps the tabs
+  it has (never reading the saved ones), each chat's unsent text and screenshots with them; a
+  reload, or Next dropping the page (it keeps 3 routes), still clears them. A link never takes a
+  new chat that holds anything (`onFilled`), and an empty one it takes starts again under a new
+  key, since a chat reads its `draft` only as it starts. Each kept chat reads its conversation
+  again and shows the bridge's if it has more turns (the panel may have gone on with it); one
+  that couldn't be opened is tried again. A hidden box isn't sized until it shows (`shown`).
+  On `/chat` the floating Chat button and panel are
   hidden (still mounted: `section_of` is `chat`); elsewhere the panel's title bar has "Open in
   Chat" to `chat_href` of its conversation, replaced while a reply streams by a note (leaving
   would cut it off). In the sidebar for the owner (`SECTIONS`' `owner` entries: Chat, Library,

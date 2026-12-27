@@ -7,7 +7,7 @@ import {
     chat_href,
     close_tab,
     fresh_tabs,
-    initial_tabs,
+    linked_tabs,
     is_conversation_id,
     new_tab,
     newest_first,
@@ -214,17 +214,60 @@ test('newest_first: by updated_at, unreadable last, the input untouched', () => 
     assert.equal(list[0].id, 'old');
 });
 
-test('initial_tabs: the URL’s conversation opens on top of the saved tabs', () => {
+test('linked_tabs: on a first load, the URL’s conversation opens on top of the saved tabs', () => {
     const raw = JSON.stringify({ ids: [A, B], active: A });
-    assert.equal(active_tab(initial_tabs(raw, B, keys())).id, B);
-    const s = initial_tabs(raw, C, keys());
+    const load = (saved, c) => {
+        const make_key = keys();
+        return linked_tabs(parse_tabs(saved, make_key), { c }, make_key);
+    };
+    assert.equal(active_tab(load(raw, B)).id, B);
+    const s = load(raw, C);
     assert.deepEqual(
         s.tabs.map(t => t.id),
         [A, C, B]
     );
     assert.equal(active_tab(s).id, C);
     // Nothing saved: the URL's conversation takes the new chat
-    assert.deepEqual(initial_tabs(null, A, keys()).tabs.map(t => t.id), [A]);
+    assert.deepEqual(load(null, A).tabs.map(t => t.id), [A]);
     // A bad id is ignored
-    assert.equal(active_tab(initial_tabs(raw, '../x', keys())).id, A);
+    assert.equal(active_tab(load(raw, '../x')).id, A);
+});
+
+// The page shown again (#295): the tabs it has, so each chat (named by its key) stays
+const kept = { tabs: [{ key: 'a', id: A }, { key: 'n', id: null }], active: 'n' };
+
+test('linked_tabs: nothing named keeps every tab and key, new chats too', () => {
+    assert.equal(linked_tabs(kept, {}, keys()), kept);
+    assert.equal(linked_tabs(kept, { c: null, ticket: null, doc: null, repo: null }, keys(), ['n']), kept);
+});
+
+test('linked_tabs: an open conversation is shown, its tab as it was', () => {
+    assert.deepEqual(linked_tabs(kept, { c: A }, keys(), ['n']), { tabs: kept.tabs, active: 'a' });
+});
+
+test('linked_tabs: a conversation never takes a new chat with something in it', () => {
+    assert.deepEqual(linked_tabs(kept, { c: B }, keys(), ['n']).tabs, [...kept.tabs, { key: 'k1', id: B }]);
+    // An untouched one gives way
+    assert.deepEqual(linked_tabs(kept, { c: B }, keys()).tabs, [kept.tabs[0], { key: 'k1', id: B }]);
+});
+
+test('linked_tabs: a ticket or document never takes a new chat with something in it', () => {
+    for (const named of [{ ticket: 'stevehetzl/dash#3' }, { doc: 'README.md' }]) {
+        const next = linked_tabs(kept, named, keys(), ['n']);
+        assert.deepEqual(next.tabs.slice(0, 2), kept.tabs);
+        assert.equal(next.tabs.length, 3);
+        assert.equal(active_tab(next).id, null);
+        assert.ok(active_tab(next).draft);
+    }
+});
+
+test('linked_tabs: an untouched new chat starts again with a link’s draft, under a new key', () => {
+    for (const named of [{ ticket: 'stevehetzl/dash#3' }, { doc: 'README.md' }]) {
+        const next = linked_tabs(kept, named, keys());
+        assert.equal(next.tabs.length, 2);
+        // A chat reads its draft only as it starts, so the key must change
+        assert.notEqual(next.active, 'n');
+        assert.ok(active_tab(next).draft);
+        assert.deepEqual(next.tabs[0], kept.tabs[0]);
+    }
 });
