@@ -8,6 +8,7 @@ import { Markdown } from '@/components/markdown';
 import { chat_doc_href } from '@/lib/chat-tabs.mjs';
 import { projects } from '@/lib/data';
 import { when } from '@/lib/format';
+import { highlight_code } from '@/lib/highlight.mjs';
 import {
     CHAT_NAME,
     CHAT_PATH,
@@ -131,11 +132,14 @@ async function Document({ searchParams }: Pick<Props, 'searchParams'>) {
             {raw ? (
                 <div className="library-raw">
                     <CopyButton key={full} text={read.text} />
-                    <pre>{read.text}</pre>
+                    {/* In <code>: a file's leading newline isn't lost after <pre> */}
+                    <pre>
+                        <code>{highlight_code(read.text, 'markdown')}</code>
+                    </pre>
                 </div>
             ) : (
                 <>
-                    <Markdown text={read.text} resolve={resolve} image={image} />
+                    <Markdown text={read.text} resolve={resolve} image={image} highlight={highlight_code} />
                     <HashScroll doc={full} />
                 </>
             )}

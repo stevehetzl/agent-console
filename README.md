@@ -175,7 +175,8 @@ read-only, in two tabs:
 On the left, the files as a folder tree: folders collapse and say how many documents they hold,
 each document says how long ago it changed, and a box filters by name (on a phone the tree opens
 from a button). On the right, the chosen document, rendered, with its path, when it last changed
-and a link to it on GitHub. The tab and the document are in the URL, so either can be
+and a link to it on GitHub. Code blocks that name a language are syntax-coloured, and so is the
+Markdown in the **Raw** view. The tab and the document are in the URL, so either can be
 bookmarked; relative links between a repo's documents open there too. **Chat about this** opens
 Chat on a new conversation with `<repo>/<path>` in the box, not sent. When GitHub refuses a
 read, the page says what it answered (a wrong or expired token, a rate limit, a token that can't
