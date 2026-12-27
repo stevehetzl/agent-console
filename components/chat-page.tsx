@@ -92,6 +92,9 @@ export function ChatPage({ bridge }: { bridge: string }) {
         if (has) filled.current.add(key);
         else filled.current.delete(key);
     }, []);
+    // The tabs a conversation opened from elsewhere never takes (#295, #298): answering or with a
+    // message waiting for the turn, or holding something
+    const kept = useCallback(() => [...shared_turn.busy(), ...filled.current], []);
 
     const load_list = useCallback(async () => {
         try {
@@ -125,14 +128,14 @@ export function ChatPage({ bridge }: { bridge: string }) {
         };
         const frame = requestAnimationFrame(() => {
             const saved = load();
-            const keep = [...shared_turn.busy(), ...filled.current];
+            const keep = kept();
             // Shown again (#295), the page has its tabs: reading the saved ones would start every
             // chat afresh
             setState(s => linked_tabs(s ?? (parse_tabs(saved, make_key) as Tabs), named, make_key, keep) as Tabs);
             void load_list();
         });
         return () => cancelAnimationFrame(frame);
-    }, [load_list]);
+    }, [load_list, kept]);
 
     // Remember the tabs, and keep the shown conversation in the URL
     const shownId = state ? active_tab(state).id : null;
@@ -183,10 +186,10 @@ export function ChatPage({ bridge }: { bridge: string }) {
         [load_list]
     );
 
+    // A conversation chosen from the history
     function open(id: string) {
-        // Never take a tab answering or with a message waiting for the turn (it would be lost)
-        const busy = shared_turn.busy();
-        setState(s => (s ? (open_tab(s, id, make_key, busy) as Tabs) : s));
+        const keep = kept();
+        setState(s => (s ? (open_tab(s, id, make_key, keep) as Tabs) : s));
     }
     // The + button: always another new chat, ready to type in
     function add() {
