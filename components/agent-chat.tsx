@@ -54,6 +54,7 @@ import { check_files, data_bytes, file_size, read_attachment } from '@/lib/attac
 import {
     add_attachments,
     apply_event,
+    ask_files,
     at_query,
     check_images,
     composer_height,
@@ -726,28 +727,31 @@ export function AgentChat({
      * The bridge's health read again: its repos (#342), since its list changes, and whether it
      * takes files (#359). Null when they can't be read.
      */
-    async function read_health(signal: AbortSignal): Promise<string[] | null> {
-        const c = new AbortController();
-        const give_up = () => c.abort();
-        signal.addEventListener('abort', give_up);
-        const timer = setTimeout(give_up, 8000);
-        try {
-            const r = await fetch(`${bridge}/health`, { signal: c.signal });
-            const health = r.ok ? await r.json() : null;
-            const repos = health_repos(health);
-            if (repos) {
-                takesFiles.current = health_takes_files(health);
-                heldRef.current = repos;
-                setHeld(repos);
+    const read_health = useCallback(
+        async (signal: AbortSignal): Promise<string[] | null> => {
+            const c = new AbortController();
+            const give_up = () => c.abort();
+            signal.addEventListener('abort', give_up);
+            const timer = setTimeout(give_up, 8000);
+            try {
+                const r = await fetch(`${bridge}/health`, { signal: c.signal });
+                const health = r.ok ? await r.json() : null;
+                const repos = health_repos(health);
+                if (repos) {
+                    takesFiles.current = health_takes_files(health);
+                    heldRef.current = repos;
+                    setHeld(repos);
+                }
+                return repos;
+            } catch {
+                return null;
+            } finally {
+                clearTimeout(timer);
+                signal.removeEventListener('abort', give_up);
             }
-            return repos;
-        } catch {
-            return null;
-        } finally {
-            clearTimeout(timer);
-            signal.removeEventListener('abort', give_up);
-        }
-    }
+        },
+        [bridge]
+    );
 
     /** POST /plan; a bridge still finishing a stopped turn says busy (429) for a moment. */
     async function post_plan(
@@ -966,7 +970,8 @@ export function AgentChat({
     const at = menu.length || hash ? null : at_query(prompt, caret);
     const atOpen = at !== null && `@${at.start}` !== dismissed;
     const fileRepos = held_by_bridge(ticked, held) as string[];
-    const fileUrl = atOpen ? files_url(bridge, at.query, fileRepos) : null;
+    const fileQuery = atOpen ? at.query : '';
+    const fileUrl = atOpen ? files_url(bridge, fileQuery, fileRepos) : null;
     const fileMenu = atOpen
         ? file_menu({
               files: fileResult?.files ?? null,
@@ -989,8 +994,15 @@ export function AgentChat({
         if (!fileUrl) return;
         const c = new AbortController();
         const timer = setTimeout(() => {
-            fetch(fileUrl, { signal: c.signal })
+            // A refused project has the list read again, and the new address asked (#362)
+            ask_files({
+                url: fileUrl,
+                url_for: held => files_url(bridge, fileQuery, held_by_bridge(tickedRef.current, held)),
+                read_held: () => read_health(c.signal),
+                get: url => fetch(url, { signal: c.signal })
+            })
                 .then(async r => {
+                    if (!r) return;
                     if (r.status === 404) throw new Error('The bridge can’t list files yet: restart it.');
                     if (!r.ok) throw new Error(`the bridge answered ${r.status}`);
                     setFileResult({ url: fileUrl, files: parse_files(await r.json()), error: '' });
@@ -1005,7 +1017,7 @@ export function AgentChat({
             clearTimeout(timer);
             c.abort();
         };
-    }, [fileUrl]);
+    }, [fileUrl, fileQuery, bridge, read_health]);
 
     // The repos on Work (#226), the dropdown's choices, and which references have a ticket page;
     // read again when a `#` or `@` menu opens and they couldn't be read

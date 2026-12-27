@@ -791,7 +791,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   limit, and nothing with none ticked. The bridge's list changes while a page is open, so
   (#342, `send_with_projects` in `lib/agent-chat.mjs`) the chat reads `/health` again before
   sending when a ticked one is missing from the list it has, and when `/plan` refuses one, after
-  which it sends once more. A message that goes without a ticked project names it. Every
+  which it sends once more. A message that goes without a ticked project names it. The `@`
+  search does the same when `GET /files` refuses a repo (#362, `ask_files`): the list read
+  changes the search's address, which is then asked; if it doesn't, the refusal shows. Every
   planning turn passes `--system-prompt-snapshot off` (#345, `claude_args`): a resumed session
   would else send its first turn's system prompt, so ticks or `planner-prompt.md` edits made
   since wouldn't reach it. **Chats**: the bridge keeps the `owner/name#n`
