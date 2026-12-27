@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   revise:
-    uses: stevehetzl/agent-pipeline/.github/workflows/revise.yml@v1
+    uses: stevehetzl/agent-pipeline/.github/workflows/revise.yml@da01b18ef72f3a9dd85e2e54d256cfcc3306be2e # until v1 has agent-pipeline#44
     with:
       pr: ${{ inputs.pr }}
       node_version: '22'
