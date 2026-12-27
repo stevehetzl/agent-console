@@ -266,6 +266,35 @@ npm run judge [-- --limit 20]                  # judge finished agent PRs (needs
 npm run status [-- --board 2 | --all | --json] # Needs you, In Progress, the next Todo items
 ```
 
+### New project
+
+Actions → **New project** → Run workflow (from `main`) stands up a project for the agent
+pipeline: it runs [agent-pipeline](https://github.com/stevehetzl/agent-pipeline)'s bootstrap
+from `v1` to make the repo (public) with a Next.js starter, its board, workflows, ruleset and
+secrets, a Vercel project with its first deploy (`vercel`, on by default), and the row that
+makes agent-console measure it. The run's summary links what was made and lists the steps left
+to a person. Turn on `dry_run` first to create nothing and read the plan in the log.
+
+```sh
+gh workflow run new-project.yml -f name=my-app -f description='What it is' -f dry_run=true
+```
+
+The name is lower-case letters, digits and hyphens, 40 at most. A failed run can be started
+again with the same name: what's done is skipped. It needs, and stops naming what's missing:
+
+| Where | Name | What |
+| --- | --- | --- |
+| `factory` environment, secret | `FACTORY_GITHUB_TOKEN` | A classic token with `repo`, `workflow` and `project` |
+| `factory` environment, secret | `FACTORY_VERCEL_TOKEN` | A token for the team `steve-cfd0` (only with `vercel`) |
+| `factory` environment, secret | `FACTORY_PROJECTS_TOKEN` | Optional: a classic token with `project`, set on the new repo as `PROJECTS_TOKEN` |
+| `factory` environment, variable | `CLAUDE_INSTALLATION_ID`, `VERCEL_INSTALLATION_ID` | The GitHub apps' installation ids |
+| Repo secret | `CLAUDE_CODE_OAUTH_TOKEN` | Set on the new repo for its agents |
+| Repo secret | `INVOKEDB_API_KEY`, `INVOKEDB_BASE` | Registers the project (the read-write key) |
+
+Limit the `factory` environment to the `main` branch, and keep the `FACTORY_*` tokens out of
+the repo's secrets, where a workflow on any branch could read them
+([#328](https://github.com/stevehetzl/agent-console/issues/328) has the steps).
+
 ### Replaying cases
 
 Before a `v1` move that changes behaviour, a model switch or a big Claude Code release, replay a

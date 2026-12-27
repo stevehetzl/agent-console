@@ -1,0 +1,212 @@
+# Stands up a new project for the agent pipeline (#333): agent-pipeline's `bin/new-project.mjs`
+# (the repo, its board, caller workflows, ruleset, secrets, a Vercel project and the row in
+# agent-console's `projects` table), run on Actions instead of from a Mac. Its runs aren't agent
+# runs: nothing here runs Claude.
+#
+# Start it from the Actions tab (New project → Run workflow), or:
+#   gh workflow run new-project.yml -f name=my-app -f description='What it is' -f dry_run=true
+#
+# Run it from `main`. `dry_run` only says what would be done. A failed run can be started again
+# with the same name: the bootstrap skips what's done.
+#
+# Two jobs, so the npm packages that make the app never see a token: `starter` builds it with no
+# secrets and hands it on as an artifact; `create` (the `factory` environment, limited to `main`)
+# pushes it and never runs any of it.
+#
+# The `factory` environment (set up in #328):
+#   secrets    FACTORY_GITHUB_TOKEN (classic: repo, workflow, project), FACTORY_VERCEL_TOKEN (with
+#              `vercel`), FACTORY_PROJECTS_TOKEN (optional: the new repo's PROJECTS_TOKEN)
+#   variables  CLAUDE_INSTALLATION_ID, VERCEL_INSTALLATION_ID (the GitHub apps' installations)
+# Repo secrets: CLAUDE_CODE_OAUTH_TOKEN, INVOKEDB_API_KEY and INVOKEDB_BASE.
+name: New project
+# The console finds its run by this name (#334): keep it exactly
+run-name: New project ${{ inputs.name }}${{ inputs.request_id && format(' [{0}]', inputs.request_id) || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: The project's and repo's name (lower-case letters, digits and hyphens, 40 at most)
+        required: true
+        type: string
+      description:
+        description: One line about it
+        required: false
+        type: string
+      vercel:
+        description: Make a Vercel project and deploy it
+        type: boolean
+        default: true
+      dry_run:
+        description: Only say what would be done; create nothing
+        type: boolean
+        default: false
+      request_id:
+        description: Set by the console to find its run (leave empty)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: new-project
+  cancel-in-progress: false
+
+jobs:
+  # No secrets and no environment: this job runs whatever create-next-app and npm bring in
+  starter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NAME: ${{ inputs.name }}
+      DESCRIPTION: ${{ inputs.description }}
+    steps:
+      - name: Check the name
+        run: |
+          export LC_ALL=C
+          if ! [[ "$NAME" =~ ^[a-z0-9][a-z0-9-]{0,62}$ ]]; then
+            echo "::error::name must be lower-case letters, digits and hyphens, not starting with a hyphen."
+            exit 1
+          fi
+          # A longer name would get a repo and a board, then fail to register (lib/projects.mjs, SLUG)
+          if [ "${#NAME}" -gt 40 ]; then
+            echo "::error::name is over 40 characters, the longest agent-console can register."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          repository: stevehetzl/agent-pipeline
+          ref: v1
+          path: agent-pipeline
+          persist-credentials: false
+      - name: Check that v1 has the starter
+        run: |
+          if [ ! -f agent-pipeline/bin/starter.mjs ]; then
+            echo "::error::agent-pipeline@v1 has no bin/starter.mjs yet: move v1 (stevehetzl/agent-console#328, step 1)."
+            exit 1
+          fi
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: agent-pipeline/templates/starters/nextjs/.nvmrc
+          package-manager-cache: false
+      - name: Make the app
+        run: node agent-pipeline/bin/starter.mjs "$RUNNER_TEMP/starter" --name "$NAME" --description "$DESCRIPTION"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: starter
+          path: ${{ runner.temp }}/starter
+          include-hidden-files: true # .github/, .nvmrc, .gitignore
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  create:
+    needs: starter
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: factory
+    env:
+      NAME: ${{ inputs.name }}
+      DESCRIPTION: ${{ inputs.description }}
+      VERCEL: ${{ inputs.vercel }}
+      DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      # First, so a missing token stops the run before anything is made
+      - name: Check the branch and secrets
+        env:
+          FACTORY_GITHUB_TOKEN: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+          FACTORY_VERCEL_TOKEN: ${{ secrets.FACTORY_VERCEL_TOKEN }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          INVOKEDB_API_KEY: ${{ secrets.INVOKEDB_API_KEY }}
+          CLAUDE_INSTALLATION_ID: ${{ vars.CLAUDE_INSTALLATION_ID }}
+          VERCEL_INSTALLATION_ID: ${{ vars.VERCEL_INSTALLATION_ID }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Run this workflow from main: the factory's tokens are only for main."
+            exit 1
+          fi
+          missing=()
+          [ -n "$FACTORY_GITHUB_TOKEN" ] || missing+=(FACTORY_GITHUB_TOKEN)
+          if [ "$VERCEL" = true ] && [ -z "$FACTORY_VERCEL_TOKEN" ]; then missing+=(FACTORY_VERCEL_TOKEN); fi
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || missing+=(CLAUDE_CODE_OAUTH_TOKEN)
+          [ -n "$INVOKEDB_API_KEY" ] || missing+=(INVOKEDB_API_KEY)
+          [[ "$CLAUDE_INSTALLATION_ID" =~ ^[0-9]+$ ]] || missing+=(CLAUDE_INSTALLATION_ID)
+          [[ "$VERCEL_INSTALLATION_ID" =~ ^[0-9]+$ ]] || missing+=(VERCEL_INSTALLATION_ID)
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing: ${missing[*]}. Nothing was created. See the comment at the top of new-project.yml and stevehetzl/agent-console#328."
+            exit 1
+          fi
+      - uses: actions/checkout@v7
+        with:
+          repository: stevehetzl/agent-pipeline
+          ref: v1
+          path: agent-pipeline
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          path: console
+          persist-credentials: false
+      # No npm cache: the starter job, which runs other people's packages, could have written it
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+        working-directory: console
+      - name: Set git up as the token's owner
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          login=$(gh api user --jq .login)
+          id=$(gh api user --jq .id)
+          git config --global user.name "$login"
+          git config --global user.email "$id+$login@users.noreply.github.com"
+      # Outside the workspace, and only read: nothing in it is run in this job
+      - uses: actions/download-artifact@v6
+        with:
+          name: starter
+          path: ${{ runner.temp }}/starter
+      - name: Write the secrets file
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          PROJECTS_TOKEN: ${{ secrets.FACTORY_PROJECTS_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          file="$RUNNER_TEMP/new-project.env"
+          printf 'CLAUDE_CODE_OAUTH_TOKEN=%s\n' "$CLAUDE_CODE_OAUTH_TOKEN" > "$file"
+          if [ -n "$PROJECTS_TOKEN" ]; then printf 'PROJECTS_TOKEN=%s\n' "$PROJECTS_TOKEN" >> "$file"; fi
+      # The InvokeDB key is for `--evals`, which registers the project (scripts/projects.mjs)
+      - name: Run the bootstrap
+        id: bootstrap
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_GITHUB_TOKEN }}
+          VERCEL_TOKEN: ${{ inputs.vercel && secrets.FACTORY_VERCEL_TOKEN || '' }}
+          INVOKEDB_API_KEY: ${{ secrets.INVOKEDB_API_KEY }}
+          INVOKEDB_BASE: ${{ secrets.INVOKEDB_BASE }}
+          CLAUDE_INSTALLATION_ID: ${{ vars.CLAUDE_INSTALLATION_ID }}
+          VERCEL_INSTALLATION_ID: ${{ vars.VERCEL_INSTALLATION_ID }}
+        run: |
+          set -euo pipefail
+          args=("$NAME" --description "$DESCRIPTION"
+            --from "$RUNNER_TEMP/starter"
+            --node-file .nvmrc
+            --required-check check
+            --evals "$GITHUB_WORKSPACE/console"
+            --app-installation "claude=$CLAUDE_INSTALLATION_ID"
+            --app-installation "vercel=$VERCEL_INSTALLATION_ID"
+            --secrets-file "$RUNNER_TEMP/new-project.env"
+            --summary "$RUNNER_TEMP/new-project.json")
+          if [ "$VERCEL" = true ]; then args+=(--vercel --vercel-team steve-cfd0); fi
+          if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
+          node agent-pipeline/bin/new-project.mjs "${args[@]}"
+      - name: Delete the secrets file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/new-project.env"
+      # Also after a failure part way: what was made, and what's left to a person
+      - name: Summary
+        if: always() && steps.bootstrap.outcome != 'skipped'
+        run: node console/scripts/new-project-summary.mjs "$RUNNER_TEMP/new-project.json" "$NAME" >> "$GITHUB_STEP_SUMMARY"
