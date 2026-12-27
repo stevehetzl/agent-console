@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { JUDGES } from '../lib/judges.mjs';
 import {
+    closed_issues,
     find_ticket,
     is_public_repo,
     project_of_repo,
@@ -26,6 +27,24 @@ test('ticket_path: an issue or PR by its repo short name; none for a draft', () 
     assert.equal(ticket_path(pr_row), '/boards/invoke-db/540');
     assert.equal(ticket_path(draft), null);
     assert.equal(ticket_path({ kind: 'issue', repo: 'a/b', number: null }), null);
+});
+
+test('closed_issues: a PR’s page links the issues the copy says it closes, once each', () => {
+    const rows = [
+        { ...issue, number: 533 },
+        issue,
+        { ...issue },
+        { ...issue, number: 532, pr: 541 },
+        { ...issue, number: 534, repo: 'stevehetzl/dash' },
+        pr_row,
+        draft
+    ];
+    assert.deepEqual(closed_issues(pr_row, rows), [
+        { number: 531, path: '/boards/invoke-db/531' },
+        { number: 533, path: '/boards/invoke-db/533' }
+    ]);
+    assert.deepEqual(closed_issues({ ...pr_row, number: 999 }, rows), []);
+    assert.deepEqual(closed_issues(issue, rows), []);
 });
 
 test('find_ticket: only a row of the stored copy, never the sandbox', () => {

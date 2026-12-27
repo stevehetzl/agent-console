@@ -353,9 +353,17 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `find_ticket` takes the row from the stored copy
   (`board_copy()` in `lib/data.ts`: the rows and the live pipeline, never refreshed), never
   the sandbox's (`is_sandbox_row`): anything else is a 404 before any GitHub call. The header,
-  a card across the full width: title, repo, number, `label_badges`, the stage (`stages` and
-  the badges in `components/work-stage.tsx`, shared with Work), the linked PR, "Open on
-  GitHub", for the owner "Chat about this" (#226, below) and Request changes when it's shown.
+  a card across the full width (#301), has three parts. The title and number, with "Open on
+  GitHub" ("Open PR on GitHub" on a PR's page) and, for the owner, "Chat about this" (#226,
+  below) as two small buttons at the right (under the title on a narrow screen). The facts on
+  one centre line: repo, the stage (`stages` and the badges in `components/work-stage.tsx`,
+  shared with Work), `label_badges`, and an issue's linked PR ("PR #N", to GitHub) or, on a PR's
+  page, "Closes #N" to each issue's ticket page that the copy knows (`closed_issues`). The
+  stage's reason follows its badge on the same line, left out when a label shown says it and
+  kept otherwise (`header_detail` in `lib/pipeline-stage.mjs`: an issue whose PR is stuck says
+  "PR #N agent stuck", the PR linked; Work's table keeps it under the badge). Then Request
+  changes when it's shown: "PR #N" (to GitHub) and the rounds used, the reason it isn't
+  offered on a line of its own.
   Below it, **the section list** (#283) on the left and one section on the right, at phone
   width a row above it that scrolls sideways (`<nav aria-label="Ticket sections">`,
   `components/ticket-nav.tsx`): Ticket (the default), Changes, Runs, Judges, Chats (n). The
