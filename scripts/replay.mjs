@@ -19,11 +19,11 @@
 // (it still reads the cases, and the sandbox's workflows when `gh` can).
 //
 // `--ref` is resolved to its full commit once, at the start, and the callers are pinned to it, so
-// every case runs the same pipeline however `main` or `v1` move meanwhile. The commit is kept in
-// InvokeDB's `replays` table (#289), for `replay:baseline`.
+// every case runs the same pipeline however `main` or `v1` move meanwhile. The commit and `--model`
+// are kept in InvokeDB's `replays` table (#289), for `replay:baseline`.
 //
 // Reads INVOKEDB_API_KEY from .env.local (the read-write key: with a read-only one the replay
-// runs, but its commit isn't recorded); GitHub through `gh`.
+// runs, but its commit and model aren't recorded); GitHub through `gh`.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
@@ -291,22 +291,23 @@ if (!args.dry_run) {
 
 let recorded = false;
 let record_failed = false;
-/** The commits `replays` listed for the label when last read; null: never read */
-let listed = /** @type {string[] | null} */ (null);
+/** What `replays` listed for the label when last read; null: never read */
+let listed = /** @type {{ commits: string[], models: string[] } | null} */ (null);
 /**
- * Keeps the commit this label runs under, when the run's first case starts (#289); after a
+ * Keeps the commit and `--model` this label runs under, when the run's first case starts (#289); after a
  * failed write, the next case tries again
  */
 async function record_commit() {
     if (recorded || !commit) return;
     try {
         const had = await db.query_all(TABLE.replays, { filters: [{ column: 'label', op: 'eq', value: label }] });
-        listed = replay_record(had, label).commits;
+        listed = replay_record(had, label);
         const write = commit_record(had, {
             label,
             dataset: /** @type {string} */ (args.dataset),
             ref,
             commit,
+            model: args.model,
             earlier
         });
         if ('insert' in write) await db.insert(TABLE.replays, [write.insert]);
@@ -420,7 +421,10 @@ async function replay(c) {
         );
         console.log(`  issue     "${issue.title}" in ${SANDBOX_REPO}, labelled agent (${issue.body.length} characters, ending \`${replay_marker(label, c.case_id)}\`)`);
         console.log(`  dispatch  implement.yml on ${branch} with issue=<the new issue>`);
-        console.log(`  record    that ${label} runs under agent-pipeline ${commit ?? '(unresolved)'}`);
+        console.log(
+            `  record    that ${label} runs under agent-pipeline ${commit ?? '(unresolved)'}, ` +
+                (args.model ? `model ${args.model}` : 'no --model')
+        );
         console.log(`  wait      for implement, then the review of its PR, up to ${args.timeout_min} min`);
         console.log('  close     its PR once reviewed, with a comment, so the judges score it');
         console.log('');
@@ -496,7 +500,7 @@ for (const row of rows) {
     if (!args.dry_run || result.error) console.log(case_line(result));
 }
 if (record_failed && !recorded) {
-    const text = unrecorded_warning(label, /** @type {string} */ (commit), listed);
+    const text = unrecorded_warning(label, /** @type {string} */ (commit), listed, args.model);
     if (text) warn(text);
 }
 if (failed) process.exitCode = 1;

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JUDGES } from "../lib/judges.mjs";
 import {
+  NO_MODEL,
   UNKNOWN_COMMIT,
   against_pair,
   baseline_before,
@@ -824,7 +825,7 @@ const check = (input) =>
   });
 
 test("check_mark takes a finished label run under v1's commit (#289)", () => {
-  assert.deepEqual(check(), { cases: 2, datasets: ["replay-v1"], commit: SHA });
+  assert.deepEqual(check(), { cases: 2, datasets: ["replay-v1"], commit: SHA, model: null });
   // stuck and held PRs are finished outcomes
   assert.equal(check({ work_items: both("try", "stuck") }).cases, 2);
 });
@@ -868,6 +869,7 @@ test("check_mark needs the override for a label with no recorded commit (#289)",
     cases: 2,
     datasets: ["replay-v1"],
     commit: null,
+    model: null,
   });
   const partly = [{ label: "try", commits: `${UNKNOWN_COMMIT} ${SHA}` }];
   assert.match(check({ records: partly }).error, /cases with no recorded commit/);
@@ -875,35 +877,71 @@ test("check_mark needs the override for a label with no recorded commit (#289)",
   assert.match(check({ records: partly, without_commit: true, v1: OTHER }).error, /but v1 is/);
 });
 
-test("commit_record keeps every commit a label ran under (#289)", () => {
+test("check_mark takes a --model replay only when asked, never a mixed one (#289)", () => {
+  const ran = (models) => [{ label: "try", commits: SHA, models }];
+  assert.equal(check({ records: ran(NO_MODEL) }).model, null);
+  assert.match(
+    check({ records: ran("claude-x") }).error,
+    /ran with --model claude-x.*--allow-model/,
+  );
+  assert.equal(check({ records: ran("claude-x"), allow_model: true }).model, "claude-x");
+  for (const models of [`${NO_MODEL} claude-x`, "claude-x claude-y"])
+    assert.match(
+      check({ records: ran(models), allow_model: true }).error,
+      /more than one --model/,
+    );
+});
+
+test("commit_record keeps every commit and model a label ran under (#289)", () => {
   const run = { label: "try", dataset: "replay-v1", ref: "main", commit: SHA };
   assert.deepEqual(commit_record([], run), {
-    insert: { label: "try", ref: "main", commits: SHA, dataset: "replay-v1" },
+    insert: {
+      label: "try",
+      ref: "main",
+      commits: SHA,
+      models: NO_MODEL,
+      dataset: "replay-v1",
+    },
   });
+  assert.equal(commit_record([], { ...run, model: "claude-x" }).insert.models, "claude-x");
   assert.equal(
     commit_record([], { ...run, earlier: true }).insert.commits,
     `${UNKNOWN_COMMIT} ${SHA}`,
   );
-  const had = [{ _id: "1", label: "try", commits: SHA, dataset: "replay-v1" }];
+  const had = [
+    { _id: "1", label: "try", commits: SHA, models: NO_MODEL, dataset: "replay-v1" },
+  ];
+  assert.equal(
+    commit_record(had, { ...run, model: "claude-x" }).update.models,
+    `${NO_MODEL} claude-x`,
+  );
   // the same commit again, its branches there already: nothing unknown about them
   assert.equal(commit_record(had, { ...run, earlier: true }).update.commits, SHA);
   assert.deepEqual(commit_record(had, { ...run, commit: OTHER }).update, {
     _id: "1",
     ref: "main",
     commits: `${SHA} ${OTHER}`,
+    models: NO_MODEL,
     dataset: "replay-v1",
   });
 });
 
 test("unrecorded_warning says when a label's record is incomplete (#289)", () => {
-  const say = (listed) => unrecorded_warning("try", SHA, listed);
-  assert.match(say([]), /will need --without-commit$/);
-  for (const listed of [[OTHER], [UNKNOWN_COMMIT]]) {
+  const row = (commits, models = [NO_MODEL]) => ({ commits, models });
+  const say = (listed, model) => unrecorded_warning("try", SHA, listed, model);
+  assert.match(say(row([], [])), /will need --without-commit$/);
+  for (const listed of [row([OTHER]), row([UNKNOWN_COMMIT])]) {
     assert.match(say(listed), /incomplete: don't mark it/);
     assert.doesNotMatch(say(listed), /--without-commit/);
   }
   assert.match(say(null), /if replays already has a row/);
-  assert.equal(say([SHA]), null);
+  assert.equal(say(row([SHA])), null);
+  // the same commit under another --model is missing from the row too
+  assert.match(say(row([SHA]), "claude-x"), /incomplete: don't mark it/);
+  assert.equal(say(row([SHA], ["claude-x"]), "claude-x"), null);
+  // with no row, the model can't be checked
+  assert.match(say(row([], []), "claude-x"), /unless v1 runs that model/);
+  assert.match(say(null, "claude-x"), /unless v1 runs that model/);
 });
 
 test("mark_record marks the label's row, or makes one (#289)", () => {
@@ -920,9 +958,11 @@ test("parse_baseline_args (#289)", () => {
   assert.deepEqual(parse_baseline_args(["--label", "try", "--without-commit"]), {
     label: "try",
     without_commit: true,
+    allow_model: false,
     dry_run: false,
     help: false,
   });
+  assert.equal(parse_baseline_args(["--label=try", "--allow-model"]).allow_model, true);
   assert.equal(parse_baseline_args(["--label=try", "--dry-run"]).dry_run, true);
   assert.match(parse_baseline_args([]).error, /--label is required/);
   assert.match(parse_baseline_args(["--label"]).error, /needs a value/);

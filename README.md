@@ -264,9 +264,9 @@ npm run replay -- --dataset replay-v1 --label <name> --ref <ref>       # then re
 ```
 
 `--ref` is resolved to its full commit at the start: every case runs that commit, however `main`
-or `v1` move meanwhile, and it's recorded in InvokeDB (the `replays` table) for marking the
-replay as a baseline (that needs the read-write key; with a read-only one the replay warns and
-runs on).
+or `v1` move meanwhile, and it's recorded with `--model` in InvokeDB (the `replays` table) for
+marking the replay as a baseline (that needs the read-write key; with a read-only one the replay
+warns and runs on).
 
 Each case, one at a time, gets a branch `replay/<label>/<case>` in the sandbox (the source repo's
 tree at the case's base commit as one fresh commit, without its workflows or `.env*` files, with
@@ -313,8 +313,10 @@ npm run replay:baseline -- --label <label>             # mark it (needs the read
 Move `v1` first: marking refuses a label whose recorded commit isn't the one `v1` points to, an
 unknown label, and a label without a finished PR for every case of its dataset (a one-case or
 unfinished replay; collect it first). A replay from before commits were recorded needs
-`--without-commit`, if you know it ran what `v1` is. The marked label keeps its name and counts
-as the newest baseline from the moment it's marked: the next replay is compared with it by
+`--without-commit`, if you know it ran what `v1` is. A model trial isn't what `v1` runs, so a label
+replayed with `--model` is refused unless you add `--allow-model` (once the repos' callers set that
+model), and one whose cases ran with different `--model` values is always refused. The marked label
+keeps its name and counts as the newest baseline from the moment it's marked: the next replay is compared with it by
 default, on `/evals/replay`, the Replays tab, in `replay:report` and in the Replay workflow. To
 take a mark back, set `baseline` to 0 on its row in the `replays` table. Replay `v1` itself only
 when it moved to a commit that wasn't replayed.

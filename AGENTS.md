@@ -99,8 +99,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   owner (before a `v1` move that changes behaviour, a model switch, after a big Claude Code
   release; not scheduled). It resolves `--ref` to its full commit once, at the start, and the
   callers are pinned to that commit, so every case runs the same pipeline however `main` or `v1`
-  move meanwhile; when its first case starts it records the commit in `replays` (#289,
-  `commit_record`; this needs the read-write key, else it warns and runs on). After a failed
+  move meanwhile; when its first case starts it records the commit and `--model` in `replays`
+  (#289, `commit_record`; this needs the read-write key, else it warns and runs on). After a failed
   write the next case tries again; if none gets through, the run ends saying whether the
   label's record is incomplete (`unrecorded_warning`: then don't mark it). It reads the
   dataset's `eval_cases` and, per case in turn, pushes the source tree at the case's base commit (`read_case`: the
@@ -172,13 +172,16 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - **Baseline marks** (#289; `scripts/replay-baseline.mjs`, its rules in `lib/replay.mjs`): a
   replay that passed becomes the baseline once `v1` moves to its commit, without replaying it
   again or renaming its label (branches and issue markers carry it): `npm run replay:baseline --
-  --label <label> [--without-commit] [--dry-run]`, run by the owner (read-write key). It's kept
-  in **`replays`**, one row a label: `commits` (the agent-pipeline commits its cases ran under,
-  from the runner; `unknown` for cases that ran before any was recorded), `dataset`, `ref`,
+  --label <label> [--without-commit] [--allow-model] [--dry-run]`, run by the owner (read-write
+  key). It's kept in **`replays`**, one row a label: `commits` (the agent-pipeline commits its
+  cases ran under, from the runner; `unknown` for cases that ran before any was recorded),
+  `models` (the `--model` values they ran with, `none` without one), `dataset`, `ref`,
   `baseline` 1 and `marked_at`. `check_mark` refuses an unknown label, one without a PR for
   every case of its datasets or with one still open, one run under more than one commit, and one
   whose commit isn't what `v1` points to; `--without-commit` allows a label with no recorded
-  commit (an older replay), never a different one. A marked label counts as a baseline
+  commit (an older replay), never a different one. It also refuses a label run with more than one
+  `--model` value, and one run with `--model` (a model trial `v1` may not run) unless
+  `--allow-model` (the repos' callers set that model now). A marked label counts as a baseline
   everywhere a `v1…` one does (the page, the Replays tab, `replay:report` and so the Replay
   workflow; `baseline_marks`), and as newest **from when it was marked**: the next replay
   compares with it even if a `v1…` label was replayed after it, while a label replayed before

@@ -2,11 +2,12 @@
 // Marks a replay label as a baseline (#289), so a replay that passed stands for `v1` once `v1`
 // moves to the commit it ran under, without replaying it again or renaming it.
 //
-//   npm run replay:baseline -- --label <label> [--without-commit] [--dry-run]
+//   npm run replay:baseline -- --label <label> [--without-commit] [--allow-model] [--dry-run]
 //
 // Refuses (lib/replay.mjs `check_mark`) an unknown label, one without a finished PR for every
-// case of its dataset, and one whose recorded agent-pipeline commit isn't the one `v1` points to;
-// --without-commit allows a label with no recorded commit (an older replay). Marking a marked
+// case of its dataset, one whose recorded agent-pipeline commit isn't the one `v1` points to, and
+// one replayed with `--model`; --without-commit allows a label with no recorded commit (an older
+// replay), --allow-model one whose cases all ran with the same `--model`. Marking a marked
 // label again makes it the newest baseline again (after `v1` moves back, say).
 // Reads INVOKEDB_API_KEY (writing needs the read-write key) from .env.local; `v1` through `gh`.
 
@@ -60,14 +61,16 @@ try {
         cases,
         records,
         v1: v1_commit(),
-        without_commit: args.without_commit
+        without_commit: args.without_commit,
+        allow_model: args.allow_model
     });
     if ('error' in checked) throw new Error(checked.error);
 
-    const { datasets, commit } = checked;
+    const { datasets, commit, model } = checked;
     const about =
         `${label} (${checked.cases} cases of ${datasets.join(', ')}, ` +
-        `${commit ? `commit ${commit}, which is v1` : 'no recorded commit'})`;
+        `${commit ? `commit ${commit}, which is v1` : 'no recorded commit'}` +
+        `${model ? `, model ${model}` : ''})`;
     if (args.dry_run) console.log(`Would mark ${about} as a baseline; --dry-run, so nothing is written`);
     else {
         const write = mark_record(records, { label, datasets, marked_at: new Date().toISOString() });

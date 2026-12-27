@@ -38,7 +38,7 @@ and date columns), so the schema is code. Relations are plain id columns (`run_i
 | `eval_cases`   | case in a dataset                     | `case_id`, `dataset`, `input`, `expected`, `tags`                                                                                                                                                                    |
 | `eval_results` | (case or work item) × judge           | `result_id`, `subject` (case id or PR), `judge`, `score`, `passed`, `reasoning`, `judge_model`, `judged_at`, `cost_usd`                                                                                              |
 | `judges`       | rubric                                | `judge`, `version`, `rubric`, `model`, `scale`                                                                                                                                                                       |
-| `replays`      | replay label (#289)                   | `label`, `dataset`, `ref`, `commits` (the agent-pipeline commits it ran under), `baseline` (1 once marked), `marked_at`                                                                                              |
+| `replays`      | replay label (#289)                   | `label`, `dataset`, `ref`, `commits` (the agent-pipeline commits it ran under), `models` (its `--model` values), `baseline` (1 once marked), `marked_at`                                                                                              |
 
 ## Time to signal
 
