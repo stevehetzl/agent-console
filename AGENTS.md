@@ -599,8 +599,10 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   view** (#302, `merge_turns`), since after a stop it can be poorer: a message on screen stays,
   with its screenshots (its text and their count say which of the bridge's it is); a reply
   streamed here keeps its `parts` and "Stopped.", gets drafts it lacks, and gives way only when
-  the owner didn't stop it and the bridge's has more (never less text or fewer steps); a reply
-  that was read from the bridge takes the newer read; a message the bridge never kept stays; ones
+  the owner didn't stop it and the bridge's has more (never less text or fewer steps); one cut
+  off here that the bridge finished, whose stored text is only its last message, keeps what
+  streamed and gets the missed steps and that text after it (`finish_reply`); a reply that was
+  read from the bridge takes the newer read; a message the bridge never kept stays; ones
   sent elsewhere are added where they happened; and what `/clear` took off stays off. A hidden
   box isn't sized until it shows (`shown`).
   On `/chat` the floating Chat button and panel are

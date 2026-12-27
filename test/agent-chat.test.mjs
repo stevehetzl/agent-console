@@ -171,6 +171,39 @@ test('merge_turns: a reply cut off by a lost connection gives way only to one th
     assert.equal(merge_turns(shown, whole)[1], whole[1]);
 });
 
+test('merge_turns: a reply cut off here gets the bridge’s final text, even a shorter one', () => {
+    const before = [delta('Let me look through the whole repo first. '), read];
+    const shown = [said('Plan it'), streamed(before, { error: 'Lost the connection' })];
+    const stored = kept(['Plan it', { text: 'Drafted.', tools: ['Read /a.md', 'Grep x'], drafts: [draft] }]);
+    const merged = merge_turns(shown, stored);
+    assert.equal(merged[1].error, undefined);
+    assert.deepEqual(merged[1].drafts, [draft]);
+    assert.deepEqual(turn_parts(merged[1]), [
+        ...turn_parts(shown[1]),
+        { kind: 'step', text: 'Grep x' },
+        { kind: 'text', text: 'Drafted.' }
+    ]);
+    // The same the next time
+    assert.deepEqual(merge_turns(merged, stored), merged);
+    // Cut off in the final message, or after it: it's there once
+    for (const got of ['Draf', 'Drafted.']) {
+        const cut = [said('Plan it'), streamed([...before, delta(got)], { error: 'Lost the connection' })];
+        const done = merge_turns(cut, kept(['Plan it', { text: 'Drafted.', tools: ['Read /a.md'] }]))[1];
+        assert.equal(done.error, undefined);
+        assert.deepEqual(
+            turn_parts(done).map(p => p.text),
+            ['Let me look through the whole repo first. ', 'Read /a.md', 'Drafted.']
+        );
+    }
+    // One that ended in an error says that instead
+    const failed = kept(['Plan it', { text: 'Too long.', tools: ['Read /a.md'], error: 'Claude stopped with an error' }]);
+    assert.equal(merge_turns(shown, failed)[1].error, 'Claude stopped with an error');
+    // A stopped one stays as it was
+    const stopped = [said('Plan it'), streamed(before, { error: STOPPED })];
+    assert.equal(merge_turns(stopped, stored)[1].error, STOPPED);
+    assert.deepEqual(turn_parts(merge_turns(stopped, stored)[1]), turn_parts(stopped[1]));
+});
+
 test('merge_turns: turns added elsewhere show up where they happened', () => {
     const a = [said('One'), streamed([delta('1')])];
     const c = [said('Three'), streamed([delta('3')])];
