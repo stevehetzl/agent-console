@@ -59,11 +59,9 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   single-label name, `.local`, `.internal`, `.ts.net`, `.lan`, `.localdomain` or `.home.arpa`,
   and no link with a username or password; at most `MAX_WEB_HOSTS` (10), the latest messages
   first. With any, a turn adds `WebFetch` to `--tools`, one `WebFetch(domain:<host>)` rule a
-  host to `--allowedTools` (never a bare `WebFetch` or a `*`), `Agent(web-fetch)` to
-  `--disallowedTools` (Claude fetches itself, not through Claude Code's subagent), and
-  `--system-prompt-snapshot off` (a resumed session would else keep its first turn's system
-  prompt, maybe without the rules below). With none, the command is as before. No WebSearch,
-  and the title run keeps no tools.
+  host to `--allowedTools` (never a bare `WebFetch` or a `*`), and `Agent(web-fetch)` to
+  `--disallowedTools` (Claude fetches itself, not through Claude Code's subagent). With none,
+  there's no web tool. No WebSearch, and the title run keeps no tools.
   - **A hook checks each fetch** (`--settings`; `web-guard.mjs`, a `PreToolUse` hook). The
     rules alone aren't enough: Claude Code allows a built-in list of documentation domains
     without one, even under `dontAsk`. The hook refuses any host that wasn't linked, and a
@@ -119,7 +117,11 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
 - **The ticked projects (#229):** a turn may name the projects ticked in the chat (`repos`).
   The bridge adds them to that turn's system prompt, as what the owner means when a message
   names no project. It's context, not a limit: Claude's tools and permissions don't change.
-  With none, the command is as before.
+  With none, nothing is added.
+- **Each turn sends the current system prompt (#345):** every planning turn passes
+  `--system-prompt-snapshot off`. With Claude Code's default, a resumed session sends the
+  system prompt recorded on its first request, so a change of ticked projects, an edit of
+  `planner-prompt.md` or its rules for web pages wouldn't reach a conversation already started.
 - **Screenshots (#99):** a message may carry up to 4 images (PNG, JPEG, GIF or WebP, 5 MB
   each decoded, Claude's per-image limit), so a request body may be up to 28 MB
   (`MAX_BODY`: 4 × 5 MB as base64 plus the prompt). A turn with images runs `claude` with

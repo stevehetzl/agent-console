@@ -495,11 +495,13 @@ export function claude_args({ session_id, images, repos, hosts = [] }, s, system
         '',
         '--strict-mcp-config',
         '--append-system-prompt',
-        system_prompt.replaceAll('{repos}', repo_list(s)) + working_note(repos)
+        system_prompt.replaceAll('{repos}', repo_list(s)) + working_note(repos),
+        // A resumed session would else keep its first turn's system prompt (#345): not the
+        // projects ticked now, an edited planner prompt or its rules for web pages
+        '--system-prompt-snapshot',
+        'off'
     ];
-    // A resumed session would else keep its first turn's system prompt, maybe without the rules
-    // for web pages
-    if (web) args.push('--settings', JSON.stringify(web_settings(hosts)), '--system-prompt-snapshot', 'off');
+    if (web) args.push('--settings', JSON.stringify(web_settings(hosts)));
     if (s.model) args.push('--model', s.model);
     if (session_id) args.push('--resume', session_id);
     return args;

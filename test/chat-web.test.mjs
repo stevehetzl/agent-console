@@ -129,7 +129,7 @@ test('linked_hosts: at most MAX_WEB_HOSTS, the latest messages first', () => {
     assert.equal(hosts_of(many.map(t => t.text).join(' ')).length, MAX_WEB_HOSTS);
 });
 
-test('claude_args: without links, the command is as it was', () => {
+test('claude_args: without links, no web tool and no hook', () => {
     const plan = { prompt: 'x', images: [], session_id: null };
     const args = claude_args({ ...plan, hosts: [] }, S, 'P');
     assert.deepEqual(args, claude_args(plan, S, 'P'));
@@ -151,7 +151,9 @@ test('claude_args: without links, the command is as it was', () => {
         '',
         '--strict-mcp-config',
         '--append-system-prompt',
-        'P'
+        'P',
+        '--system-prompt-snapshot',
+        'off'
     ]);
 });
 
@@ -171,7 +173,6 @@ test('claude_args: with links, WebFetch for those hosts alone', () => {
     assert.ok(!args.some(a => a.includes('WebSearch')));
     assert.equal(after('--permission-mode'), 'dontAsk');
     assert.equal(after('--setting-sources'), '');
-    assert.equal(after('--system-prompt-snapshot'), 'off');
     assert.deepEqual(JSON.parse(after('--settings')), web_settings(hosts));
     // The title run keeps no tools
     const title = title_args(S);

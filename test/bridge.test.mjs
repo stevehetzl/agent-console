@@ -201,6 +201,22 @@ test('claude_args: read-only tools, nothing asked, no settings or MCP, resume wh
     assert.equal(resumed[resumed.indexOf('--model') + 1], 'm');
 });
 
+test('claude_args: every turn turns the system prompt snapshot off (#345)', () => {
+    const img = { media_type: 'image/png', data: 'aGk=' };
+    const turns = {
+        new: { session_id: null },
+        resumed: { session_id: ID },
+        'with images': { session_id: ID, images: [img] },
+        'with ticked projects': { session_id: ID, repos: ['me/app'] },
+        'with a linked site': { session_id: ID, hosts: ['example.com'] }
+    };
+    for (const [name, turn] of Object.entries(turns)) {
+        const args = claude_args(turn, S, 'P');
+        assert.equal(args.filter(a => a === '--system-prompt-snapshot').length, 1, name);
+        assert.equal(args[args.indexOf('--system-prompt-snapshot') + 1], 'off', name);
+    }
+});
+
 test('the default repos are the bridge\'s own clones, workspace among them as notes (#103)', () => {
     const d = settings({ BRIDGE_OWNER: 'a@b.c', BRIDGE_MIRRORS: '/m/' });
     assert.equal(d.mirrors, '/m');
