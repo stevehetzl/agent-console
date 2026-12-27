@@ -176,6 +176,33 @@ test('Raw: bold steps over a mark inside code, a link or a comment to its own cl
     }
 });
 
+test('Raw: nothing before a fence takes its opening line', () => {
+    const texts = [
+        'Delete the *.log files:\n```sh\nrm logs*\n```',
+        'Globs like **/*.md match:\n```sh\nls lib/**\n```',
+        'Names like _tmp:\n```sh\nls a_\n```',
+        'Set __name:\n```py\nx__\n```',
+        'A stray ` here:\n~~~\na ` b\n~~~',
+        'A [stray\n~~~\nx](y)\n~~~',
+        '**a `x`\n  ```sh\n  ls **\n  ```',
+        '- ```sh\n  ls\n  ```',
+        '1. ```sh\n   ls\n   ```',
+        'The *.log files:\n- ```sh\n  ls a*\n  ```'
+    ];
+    for (const written of texts) {
+        for (const text of [`${written}\n\n# Next`, `${written}\n\n# Next`.replaceAll('\n', '\r\n')]) {
+            const found = spans(highlight_code(text, 'md'));
+            const fences = found.filter(([c, t]) => c === 'hljs-code' && /^(```|~~~)/.test(t));
+            assert.equal(fences.length, 1, text);
+            assert.ok(!found.some(([c]) => c === 'hljs-strong' || c === 'hljs-emphasis'), text);
+            assert.ok(
+                found.some(([c, t]) => c === 'hljs-section' && t.startsWith('# Next')),
+                text
+            );
+        }
+    }
+});
+
 test('Raw: CRLF, leading and trailing blank lines and tabs are kept', () => {
     for (const text of ['\n\n# A\n\n', '---\r\na: 1\r\n---\r\n\r\n## B\r\n', '\t- x  \n', '```\nunclosed']) {
         assert.equal(shown(highlight_code(text, 'md')), text);
@@ -186,7 +213,9 @@ test('Raw: awkward Markdown of the largest size is quick', () => {
     const units = ['[a](', '[', '*a ', ' _a', 'a_b ', '**a ', '__a ', '`', '``a`', '<!--', '<a ', '(', '> ', 'a\n'];
     // And what bold's lookahead steps over, or can't
     units.push('**a ](', '**a [x](', '**a [', '**a <!--', '**a <a ', '**a `', '__a https://', '**a\\');
-    const repeat = unit => unit.repeat(Math.ceil(MAX_MARKDOWN / unit.length)).slice(0, MAX_MARKDOWN);
+    // And what a fence's line is looked for in
+    units.push('- ', '1. ', '```', '- ``` ` ', ' ', '*a\n- - ');
+    const repeat = unit =>unit.repeat(Math.ceil(MAX_MARKDOWN / unit.length)).slice(0, MAX_MARKDOWN);
     // One long bold span, and one that never closes
     const open = ['a `b` [c](d) <e> ', 'word '].map(unit => `**${repeat(unit).slice(0, MAX_MARKDOWN - 5)}`);
     const texts = [...units.map(repeat), ...open, ...open.map(text => `${text}x**`)];
