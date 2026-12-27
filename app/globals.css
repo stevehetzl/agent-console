@@ -127,6 +127,16 @@ a {
 a:hover {
     text-decoration: underline;
 }
+/* "GitHub" and its new-tab icon (#349), on one line, the icon centred on the word */
+.github-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+.github-link svg {
+    flex: none;
+}
 ::selection {
     background: color-mix(in srgb, var(--accent) 30%, transparent);
 }
@@ -2285,8 +2295,24 @@ a.pager-link:hover {
     font-size: 12px;
     color: var(--ink-2);
     margin: 0;
-    max-height: 320px;
+    line-height: 1.5;
+    /* Folded (#350): the first 6 lines as they wrap (FOLD_LINES in lib/draft-fold.mjs), with
+       nothing that scrolls */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+    overflow: hidden;
+}
+/* Open: all of it, scrolling only past the conversation's visible height (100cqh, the list being
+   a size container), and never shorter than folded */
+.draft-body[data-open] {
+    display: block;
+    max-height: max(100cqh, 9em);
     overflow-y: auto;
+}
+.draft-more {
+    margin-top: 4px;
+    font-size: 12px;
 }
 .draft-title-input,
 .draft-body-input {
@@ -2581,6 +2607,8 @@ a.pager-link:hover {
     line-height: 1;
 }
 .agent-chat .plan-turns {
+    /* An open draft's body is at most as tall as the conversation (#350) */
+    container-type: size;
     flex: 1;
     min-height: 0;
     overflow-y: auto;

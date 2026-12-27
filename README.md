@@ -141,8 +141,11 @@ title, and picking one (↑/↓ and Enter or Tab, or a click) puts its full refe
 **+ Add projects** button above the conversation, a multi-select dropdown with "All
 projects"; with none chosen it offers no tickets, and its one line, "Pick a project first",
 opens the dropdown. The choice is remembered per conversation in this browser. A ticket's
-page has **Chat about this**, which opens Chat on a new conversation with that reference in
-the box and its project chosen, not sent. Any `owner/name#123` or GitHub
+page has **Chat about this**, which opens the Chat panel over the ticket, floating or docked as
+you last had it, on a new chat with that reference in the box and its project chosen, not sent.
+The panel's other chats stay as they are (a reply there goes on), and pressing it again shows
+the chat it started. Cmd/Ctrl-click or a middle click opens it on the Chat page instead. Any
+`owner/name#123` or GitHub
 link to an issue or PR in the conversation links to its ticket page when it has one (it's on a
 board, or it's the linked PR of an issue there; on the Chat page, in a new browser tab so a
 reply isn't cut off), else to GitHub.
@@ -178,7 +181,8 @@ from a button). On the right, the chosen document, rendered, with its path, when
 and a link to it on GitHub. Code blocks that name a language are syntax-coloured, and so is the
 Markdown in the **Raw** view. The tab and the document are in the URL, so either can be
 bookmarked; relative links between a repo's documents open there too. **Chat about this** opens
-Chat on a new conversation with `<repo>/<path>` in the box, not sent. When GitHub refuses a
+the Chat panel on a new chat with `<repo>/<path>` in the box, not sent, as on a ticket's page.
+When GitHub refuses a
 read, the page says what it answered (a wrong or expired token, a rate limit, a token that can't
 see the repo), and one repo failing doesn't hide the others. Anyone else gets a card: nothing is
 read from GitHub and no name shows.

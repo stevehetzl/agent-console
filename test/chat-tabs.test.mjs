@@ -2,13 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     MAX_TABS,
+    about_of_href,
+    about_tab,
     active_tab,
     add_tab,
+    chat_about_href,
+    chat_doc_href,
     chat_href,
     close_tab,
     fresh_tabs,
     linked_tabs,
     is_conversation_id,
+    is_plain_click,
     new_tab,
     newest_first,
     open_tab,
@@ -300,5 +305,110 @@ test('linked_tabs: an untouched new chat starts again with a link’s draft, und
         assert.notEqual(next.active, 'n');
         assert.ok(active_tab(next).draft);
         assert.deepEqual(next.tabs[0], kept.tabs[0]);
+    }
+});
+
+test('about_of_href: what a “Chat about this” link names', () => {
+    assert.deepEqual(about_of_href(chat_about_href('stevehetzl/dash', 3)), {
+        ticket: 'stevehetzl/dash#3',
+        doc: null,
+        repo: null
+    });
+    assert.deepEqual(about_of_href(chat_doc_href('notes/a b&c.md')), {
+        ticket: null,
+        doc: 'notes/a b&c.md',
+        repo: null
+    });
+    assert.deepEqual(about_of_href(chat_doc_href('AGENTS.md', 'stevehetzl/dash')), {
+        ticket: null,
+        doc: 'AGENTS.md',
+        repo: 'dash'
+    });
+});
+
+test('is_plain_click: the main button alone; anything else is the browser’s', () => {
+    const click = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false };
+    assert.equal(is_plain_click(click), true);
+    const others = [
+        { button: 1 },
+        { button: 2 },
+        { metaKey: true },
+        { ctrlKey: true },
+        { shiftKey: true },
+        { altKey: true }
+    ];
+    for (const other of others) {
+        assert.equal(is_plain_click({ ...click, ...other }), false, JSON.stringify(other));
+    }
+});
+
+const TICKET = { ticket: 'stevehetzl/dash#3' };
+const DOC = { doc: 'README.md' };
+
+test('about_tab: an untouched new chat gives way to one with the reference, under a new key', () => {
+    const next = about_tab(fresh_tabs(() => 'n'), TICKET, keys());
+    assert.equal(next.tabs.length, 1);
+    assert.notEqual(next.active, 'n');
+    assert.deepEqual(active_tab(next), {
+        key: next.active,
+        id: null,
+        draft: 'stevehetzl/dash#3',
+        working: ['stevehetzl/dash']
+    });
+    // A document's chat has no project chosen
+    const doc = active_tab(about_tab(fresh_tabs(() => 'n'), DOC, keys()));
+    assert.equal(doc.draft, 'workspace/README.md');
+    assert.equal(doc.working, undefined);
+});
+
+test('about_tab: a tab answering, waiting or holding something is never taken', () => {
+    for (const named of [TICKET, DOC]) {
+        const next = about_tab(kept, named, keys(), ['a', 'n']);
+        assert.deepEqual(next.tabs.slice(0, 2), kept.tabs);
+        assert.equal(next.tabs.length, 3);
+        assert.equal(next.active, next.tabs[2].key);
+    }
+});
+
+test('about_tab: asked again, the chat already started for it is shown and focused', () => {
+    for (const named of [TICKET, DOC]) {
+        const make_key = keys();
+        const first = about_tab(fresh_tabs(make_key), named, make_key);
+        const held = [first.active];
+        const away = add_tab(first, make_key);
+        const again = about_tab(away, named, make_key, held);
+        assert.equal(again.tabs.length, 2);
+        assert.equal(again.active, first.active);
+        assert.deepEqual(active_tab(again), { ...active_tab(first), refocus: 1 });
+        assert.equal(active_tab(about_tab(again, named, make_key, held)).refocus, 2);
+    }
+});
+
+test('about_tab: another ticket, or one with a conversation by now, gets its own chat', () => {
+    const make_key = keys();
+    const first = about_tab(fresh_tabs(make_key), TICKET, make_key);
+    const held = [first.active];
+    const other = about_tab(first, { ticket: 'stevehetzl/dash#4' }, make_key, held);
+    assert.equal(other.tabs.length, 2);
+    assert.equal(active_tab(other).draft, 'stevehetzl/dash#4');
+    const sent = set_tab_id(first, first.active, A);
+    const next = about_tab(sent, TICKET, make_key, held);
+    assert.equal(next.tabs.length, 2);
+    assert.equal(active_tab(next).id, null);
+    assert.equal(active_tab(next).draft, 'stevehetzl/dash#3');
+});
+
+test('about_tab: one emptied since gives way and starts with the reference again', () => {
+    const make_key = keys();
+    const first = about_tab(fresh_tabs(make_key), TICKET, make_key);
+    const again = about_tab(first, TICKET, make_key);
+    assert.equal(again.tabs.length, 1);
+    assert.notEqual(again.active, first.active);
+    assert.equal(active_tab(again).draft, 'stevehetzl/dash#3');
+});
+
+test('about_tab: nothing usable named changes nothing', () => {
+    for (const named of [{}, { ticket: '#3' }, { doc: '../x.md' }, { doc: 'a.md', repo: '..' }]) {
+        assert.equal(about_tab(kept, named, keys()), kept, JSON.stringify(named));
     }
 });

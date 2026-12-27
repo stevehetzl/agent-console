@@ -4,6 +4,7 @@
 
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const MAX_PROMPT = 8000; // characters
 /** Screenshots a message may carry (#99): these types, at most MAX_IMAGES, each MAX_IMAGE_BYTES decoded. */
@@ -28,7 +29,10 @@ export const DEFAULT_ORIGINS = ['https://console.stevehetzel.com', 'http://local
  */
 export const DEFAULT_MIRRORS = path.join(os.homedir(), '.console-bridge', 'repos');
 
-/** The repos Claude may read, by default each a clone under the mirrors folder. */
+/**
+ * The repos Claude may read, by default each a clone under the mirrors folder. These never leave
+ * the list; the owner's repos with the pipeline's topic join them (#329, `found_repos`).
+ */
 export const DEFAULT_REPO_NAMES = ['invoke-db', 'agent-console', 'agent-pipeline', 'dash', 'workspace'].map(
     n => `stevehetzl/${n}`
 );
@@ -43,6 +47,80 @@ export const NOTES_REPOS = new Set(['stevehetzl/workspace']);
 /** The repos a draft may name: every repo but the notes. */
 export const draft_repos = s => [...s.repos.keys()].filter(r => !NOTES_REPOS.has(r));
 
+// New pipeline repos (#329): unless BRIDGE_REPOS says which repos, the owner's repos with the
+// topic agent-pipeline's bootstrap sets are cloned and listed beside the defaults
+
+/** Whose repos are looked up: no other owner's is ever cloned. */
+export const REPO_OWNER = 'stevehetzl';
+/** The topic every repo the pipeline's bootstrap sets up has. */
+export const REPO_TOPIC = 'agent-pipeline';
+/** How often they're looked up. */
+export const DISCOVER_MS = 5 * 60_000;
+
+/** The `gh` arguments of the lookup (without `--limit` it would stop at 30 repos). */
+export function discover_args() {
+    return [
+        'repo',
+        'list',
+        REPO_OWNER,
+        '--topic',
+        REPO_TOPIC,
+        '--no-archived',
+        '--source',
+        '--limit',
+        '100',
+        '--json',
+        'nameWithOwner'
+    ];
+}
+
+/**
+ * The repos in the lookup's output that may be cloned: names matching `REPO`, of `REPO_OWNER`.
+ * Throws when the output isn't a list, so the lookup counts as failed.
+ * @returns {string[]}
+ */
+export function found_repos(output) {
+    const list = JSON.parse(output);
+    if (!Array.isArray(list)) throw new Error('gh repo list gave no list');
+    return list
+        .map(r => r?.nameWithOwner)
+        .filter(n => typeof n === 'string' && REPO.test(n) && n.split('/')[0].toLowerCase() === REPO_OWNER);
+}
+
+/**
+ * The found repos that aren't defaults, each with its clone's folder (the repo's name, in the
+ * mirrors folder), in name order. One whose folder another repo already uses is left out (in any
+ * case, since the Mac's disk ignores it).
+ * @param {string[]} names from `found_repos`
+ * @returns {Map<string, string>}
+ */
+export function found_mirrors(names, s) {
+    const repos = new Set([...s.defaults.keys()].map(r => r.toLowerCase()));
+    const folders = new Set([...s.defaults.values()].map(d => d.toLowerCase()));
+    const out = new Map();
+    for (const repo of [...names].sort()) {
+        const dir = path.join(s.mirrors, repo.slice(repo.indexOf('/') + 1));
+        if (repos.has(repo.toLowerCase()) || folders.has(dir.toLowerCase())) continue;
+        repos.add(repo.toLowerCase());
+        folders.add(dir.toLowerCase());
+        out.set(repo, dir);
+    }
+    return out;
+}
+
+/**
+ * The list the bridge should hold now: every default, and each repo of the last successful lookup
+ * that is listed already or whose first clone has succeeded. The server swaps it in only between
+ * turns.
+ * @param {Map<string, string>} found from `found_mirrors`
+ * @param {Set<string>} cloned
+ * @returns {Map<string, string>}
+ */
+export function listed_repos(s, found, cloned) {
+    const joined = [...found].filter(([repo]) => s.repos.has(repo) || cloned.has(repo));
+    return new Map([...s.defaults, ...joined]);
+}
+
 /** The model that names a new conversation (#270): the smallest. */
 export const DEFAULT_TITLE_MODEL = 'claude-haiku-5-5';
 
@@ -51,7 +129,8 @@ export const DEFAULT_TITLE_MODEL = 'claude-haiku-5-5';
  * BRIDGE_OWNER: the Tailscale login allowed to call it (required).
  * BRIDGE_ORIGINS: comma-separated origins (default DEFAULT_ORIGINS).
  * BRIDGE_REPOS: comma-separated owner/name=path (default DEFAULT_REPO_NAMES, each in the
- * mirrors folder). Only paths in the mirrors folder are synced; others are left alone.
+ * mirrors folder, and then the repos with the topic are looked up too: `discover`, #329).
+ * Only paths in the mirrors folder are synced; others are left alone.
  * BRIDGE_MIRRORS: the folder of the bridge's own clones (default DEFAULT_MIRRORS, #103).
  * BRIDGE_SYNC_SECONDS: how often they're reset to GitHub (default 60, at least 15).
  * BRIDGE_PORT (default 8787), BRIDGE_MODEL (optional), BRIDGE_TIMEOUT_S (default 300).
@@ -75,10 +154,14 @@ export function settings(env = process.env) {
               return [pair.slice(0, at).trim(), pair.slice(at + 1).trim()];
           })
         : DEFAULT_REPO_NAMES.map(r => [r, path.join(mirrors, r.split('/')[1])]);
+    const defaults = new Map(repos.map(([r, p]) => [r, path.resolve(p)]));
     return {
         owner: String(env.BRIDGE_OWNER || '').trim(),
         origins: env.BRIDGE_ORIGINS ? list(env.BRIDGE_ORIGINS) : DEFAULT_ORIGINS,
-        repos: new Map(repos.map(([r, p]) => [r, path.resolve(p)])),
+        // The list in use, which the repos found by the lookup join and leave; `defaults` stay
+        repos: new Map(defaults),
+        defaults,
+        discover: !env.BRIDGE_REPOS,
         mirrors,
         sync_ms: Math.max(15, Number(env.BRIDGE_SYNC_SECONDS) || 60) * 1000,
         workdir: path.resolve(
@@ -180,11 +263,11 @@ export function plan_request(body) {
 const under = (tool, dir) => `${tool}(/${dir.replace(/\/+$/, '')}/**)`;
 
 /**
- * The tools Claude gets: reading the repos' checkouts and listing or viewing issues, nothing
- * else. Every turn runs in an empty folder (`workdir`), and the file tools are allowed only
- * under each repo's checkout, by absolute path: a bare `Read` would allow any file on the Mac
- * mini (`~/.ssh`, other projects' secrets), and dontAsk denies what isn't allowed. Shell reads
- * (`cat`) follow the same Read rules.
+ * The tools Claude gets (plus WebFetch for sites the owner linked, #331: `claude_args`): reading
+ * the repos' checkouts and listing or viewing issues, nothing else. Every turn runs in an empty folder (`workdir`), and the file tools are allowed
+ * only under each repo's checkout, by absolute path: a bare `Read` would allow any file on the
+ * Mac mini (`~/.ssh`, other projects' secrets), and dontAsk denies what isn't allowed. Shell
+ * reads (`cat`) follow the same Read rules.
  */
 export const TOOLS = ['Read', 'Grep', 'Glob', 'Bash'];
 export const BASH_ALLOWED = ['Bash(gh issue list:*)', 'Bash(gh issue view:*)'];
@@ -290,13 +373,104 @@ export function working_note(repos = []) {
     ].join('\n');
 }
 
+// Web pages (#331): Claude may fetch only from the sites the owner linked in the conversation,
+// since a page could tell it to put what it read here (the owner's private notes) into a URL.
+
+/** The most sites a turn may fetch from: the most recently linked. */
+export const MAX_WEB_HOSTS = 10;
+// An address in a message, up to a space, a quote or a bracket
+const LINK = /(?<![A-Za-z0-9+.-])https?:\/\/[^\s<>"'`()[\]{}|]+/gi;
+// What a sentence or Markdown may put right after an address
+const LINK_END = /[.,;:!?*_~…”’»]+$/;
+const HOST_LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+// A public top-level domain is letters (or punycode), so no IP address ends in one
+const TOP_LABEL = /^([a-z]{2,63}|xn--[a-z0-9-]{1,59})$/;
+const PRIVATE_DOMAINS = ['localhost', 'local', 'internal', 'ts.net', 'lan', 'localdomain', 'home.arpa'];
+
+/**
+ * A link's host, when Claude may be allowed to fetch from it: an `http` or `https` address of a
+ * plain public host name, with no username or password; lower case, without a trailing dot. Null
+ * for anything else: an IP address however it's written, `localhost`, a single-label name, a
+ * private domain (`PRIVATE_DOMAINS`), or a `*`, which a permission rule would read as a wildcard.
+ * @returns {string | null}
+ */
+export function web_host(link) {
+    let url;
+    try {
+        url = new URL(link);
+    } catch {
+        return null;
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    if (url.username || url.password) return null;
+    const host = url.hostname.toLowerCase().replace(/\.$/, '');
+    const labels = host.split('.');
+    if (host.length > 253 || labels.length < 2) return null;
+    if (!labels.every(l => HOST_LABEL.test(l)) || !TOP_LABEL.test(labels.at(-1))) return null;
+    return PRIVATE_DOMAINS.some(d => host === d || host.endsWith(`.${d}`)) ? null : host;
+}
+
+/**
+ * The hosts of the links in the owner's messages (`turns`, the one being sent included), newest
+ * message first, each once, at most `max`. Never from Claude's replies or steps, so never from
+ * anything it read.
+ * @returns {string[]}
+ */
+export function linked_hosts(turns, max = MAX_WEB_HOSTS) {
+    const hosts = new Set();
+    for (const t of [...turns].reverse()) {
+        if (t?.role !== 'you') continue;
+        for (const [link] of String(t.text || '').matchAll(LINK)) {
+            if (hosts.size >= max) return [...hosts];
+            const host = web_host(link.replace(LINK_END, ''));
+            if (host) hosts.add(host);
+        }
+    }
+    return [...hosts];
+}
+
+/** The script of the hook that checks each fetch (`web_settings`). */
+const WEB_GUARD = fileURLToPath(new URL('./web-guard.mjs', import.meta.url));
+
+const shell_quote = v => `'${String(v).replaceAll("'", `'\\''`)}'`;
+
+/**
+ * The `--settings` of a turn with linked hosts: a hook run before every WebFetch
+ * (bridge/web-guard.mjs) that refuses any other host. The permission rules aren't enough alone:
+ * Claude Code allows a built-in list of documentation domains without a rule. A hook that fails
+ * would let the call go on, so any failure (`|| exit 2`) refuses it instead.
+ * @param {string[]} hosts from `linked_hosts`
+ */
+export function web_settings(hosts) {
+    const command = `${[process.execPath, WEB_GUARD, ...hosts].map(shell_quote).join(' ')} || exit 2`;
+    return { hooks: { PreToolUse: [{ matcher: 'WebFetch', hooks: [{ type: 'command', command }] }] } };
+}
+
+/**
+ * Why the hook refuses a WebFetch, or null to leave it to the permission rules.
+ * @param {string} input the hook's stdin: Claude Code's JSON with `tool_input.url`
+ * @param {string[]} hosts the linked hosts
+ * @returns {string | null}
+ */
+export function fetch_refusal(input, hosts) {
+    let url;
+    try {
+        url = JSON.parse(input)?.tool_input?.url;
+    } catch {}
+    const host = typeof url === 'string' ? web_host(url) : null;
+    if (host && hosts.includes(host)) return null;
+    return 'Only pages on sites the owner linked in this chat can be fetched. Ask the owner for a link.';
+}
+
 /**
  * The `claude` arguments for a planning turn (a new conversation, or `--resume` of one). The
  * prompt is not among them: it goes on stdin (`claude_stdin`), so a prompt starting with `-` (a
  * Markdown list) can't be read as an option. A turn with images (#99) reads its stdin as
  * stream-json: one user message.
  */
-export function claude_args({ session_id, images, repos }, s, system_prompt) {
+export function claude_args({ session_id, images, repos, hosts = [] }, s, system_prompt) {
+    // With sites the owner linked (`linked_hosts`, #331), WebFetch for those alone
+    const web = hosts.length > 0;
     const args = [
         '-p',
         '--output-format',
@@ -305,11 +479,14 @@ export function claude_args({ session_id, images, repos }, s, system_prompt) {
         '--include-partial-messages',
         ...(images?.length ? ['--input-format', 'stream-json'] : []),
         '--tools',
-        TOOLS.join(','),
+        (web ? [...TOOLS, 'WebFetch'] : TOOLS).join(','),
         '--allowedTools',
         ...allowed_tools(s),
+        ...hosts.map(h => `WebFetch(domain:${h})`),
         '--disallowedTools',
         ...DENIED,
+        // Claude fetches itself, never through Claude Code's web-fetch subagent
+        ...(web ? ['Agent(web-fetch)'] : []),
         // Anything not allowed is denied, never asked about (there's no one to ask)
         '--permission-mode',
         'dontAsk',
@@ -320,6 +497,9 @@ export function claude_args({ session_id, images, repos }, s, system_prompt) {
         '--append-system-prompt',
         system_prompt.replaceAll('{repos}', repo_list(s)) + working_note(repos)
     ];
+    // A resumed session would else keep its first turn's system prompt, maybe without the rules
+    // for web pages
+    if (web) args.push('--settings', JSON.stringify(web_settings(hosts)), '--system-prompt-snapshot', 'off');
     if (s.model) args.push('--model', s.model);
     if (session_id) args.push('--resume', session_id);
     return args;
@@ -390,11 +570,14 @@ export function stream_events(line) {
     return [];
 }
 
-/** A short, safe description of a tool call: the file, pattern or command, clipped. */
+/**
+ * A short, safe description of a tool call: the file, pattern, command or address, clipped. An
+ * address is clipped later, since it's what left this Mac (#331).
+ */
 function tool_detail(block) {
     const i = block.input || {};
-    const v = i.file_path || i.pattern || i.command || i.path || '';
-    return String(v).slice(0, 120);
+    const v = i.file_path || i.pattern || i.command || i.path;
+    return v ? String(v).slice(0, 120) : String(i.url || '').slice(0, 500);
 }
 
 /**

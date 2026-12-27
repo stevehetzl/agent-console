@@ -388,10 +388,11 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `find_ticket` takes the row from the stored copy
   (`board_copy()` in `lib/data.ts`: the rows and the live pipeline, never refreshed), never
   the sandbox's (`is_sandbox_row`): anything else is a 404 before any GitHub call. The header,
-  a card across the full width (#301), has three parts. The title and number, with "Open on
-  GitHub" ("Open PR on GitHub" on a PR's page) and, for the owner, "Chat about this" (#226,
-  below) as two small buttons at the right (under the title on a narrow screen). The facts on
-  one centre line: repo, the stage (`stages` and the badges in `components/work-stage.tsx`,
+  a card across the full width (#301), has three parts. The title and number, with "GitHub"
+  (a new tab; `components/github-link.tsx`, #349: the word, a new-tab icon and an accessible
+  name saying what it opens, shared with the Library's document header) and, for the owner,
+  "Chat about this" (#226, below) as two small buttons at the right (under the title on a
+  narrow screen). The facts on one centre line: repo, the stage (`stages` and the badges in `components/work-stage.tsx`,
   shared with Work), `label_badges`, and an issue's linked PR ("PR #N", to GitHub) or, on a PR's
   page, "Closes #N" to each issue's ticket page that the copy knows (`closed_issues`). The
   stage's reason follows its badge on the same line, left out when a label shown says it and
@@ -516,9 +517,21 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   issue with the owner's token, never retried, after looking for an open issue of the same
   title the owner opened that day (returned instead, so a lost answer doesn't file it twice, after adding any asked-for
   label it lacks, `agent` included).
+  A card's body is folded (#350, `DraftBody`; its rules `lib/draft-fold.mjs`, pure and tested):
+  the first `FOLD_LINES` (6) lines as they wrap (a CSS line clamp, nothing in it scrolls), then
+  "More…" / "Less" when there's more, measured again as the card changes size or is shown; open,
+  it scrolls only past the conversation's visible height (`.plan-turns` is a size container),
+  with no `overscroll-behavior`. Each card's state lasts as long as the chat, nothing is saved,
+  and Create files the whole body.
   Results show per card; a failure doesn't stop the rest and a retry skips those created. A
   body's `#draft-N` (the planner prompt asks for it) becomes `owner/name#number` once draft N
-  is created; a draft linking to one not created yet waits. A created draft stays shown as
+  is created. **Only a dependency line makes a draft wait** (#330, `blocked_by`): a line
+  starting "Blocked by" or "After" (a list marker, bold or a colon allowed), then the list of
+  drafts and issues right after it (commas, "and", `&`, a note in brackets after one). Any
+  other mention of a draft not created yet is filled with its current title in quotes ("draft N"
+  if it isn't in the plan), so no `#draft-N` reaches GitHub. A dependency line naming the draft
+  itself, one not in the plan, one not created yet, or drafts that block each other in a loop
+  (the error names them) stops that draft's Create (`fill_refs`). A created draft stays shown as
   created in this browser after a reload (#130, `lib/draft-created.mjs`: localStorage
   `agent-created`, keyed by the conversation, the draft's repo and its original title, with the
   filled body, the newest 200); on another device the buttons show again, and Create returns
@@ -548,8 +561,22 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   only for `BRIDGE_OWNER`. Claude gets read-only tools over the bridge's own clones of the
   repos' `main` (#103: `~/.console-bridge/repos`, reset every minute, never `~/dev`; with the
   owner's notes, `stevehetzl/workspace`, read but never drafted into) (no
-  writes, no secret files; it also lists file names for the chat's `@`, #229), works out the repo
-  from the request, and returns draft issues
+  writes, no secret files; it also lists file names for the chat's `@`, #229). **Web pages**
+  (#331): it may `WebFetch` only the hosts of `http(s)` links in the owner's own messages of
+  the conversation (`linked_hosts`, never from Claude's replies or anything it read; plain
+  public host names, at most `MAX_WEB_HOSTS`), a `domain:` rule each, plus a `PreToolUse` hook
+  (`bridge/web-guard.mjs`) that refuses every other host, Claude Code's own preapproved
+  documentation domains too; with no links the command is as before. No WebSearch, and the
+  title run keeps no tools. A fetch's URL shows in the reply's steps. The risks that remain: a
+  linked site can still receive what Claude puts in a URL on it, and the allowed
+  `gh issue list/view` take another host (`--repo HOST/OWNER/REPO`), which the hook doesn't
+  check, so an injected page could still reach an unlinked server (#347). Unless
+  `BRIDGE_REPOS` is set, the owner's repos with the topic `agent-pipeline` join the default ones
+  (#329; looked up with `gh` every 5 minutes; `found_repos`, `found_mirrors`, `listed_repos` in
+  `bridge/lib.mjs`, tested in `test/bridge-discovery.test.mjs`): only `stevehetzl`'s, each after
+  its first clone, the list changed only between turns; one that loses the topic leaves, a
+  default never does. Claude works out the
+  repo from the request, and returns draft issues
   naming their repo; the console files them (#45). **Conversations** (#80) are kept by the
   bridge, one JSON file each in `~/.console-bridge/conversations` (`BRIDGE_CONVERSATIONS`),
   beside the Claude session they resume (owner's ask: there or InvokeDB; there, since a
@@ -703,10 +730,19 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   links and other addresses stay as they are. In the panel a ticket link navigates in place
   (the panel stays mounted, so its reply goes on); on Chat it opens a new browser tab
   (`ticketsInNewTab`), since leaving `/chat` would cut a reply off. **Chat about this** on a
-  ticket's page (owner signed in and `NEXT_PUBLIC_BRIDGE_URL` set): `chat_about_href`,
-  `/chat?ticket=owner%2Fname%23123`; the Chat page opens a new tab (`ticket_tab`) with the
-  reference in its box (`draft`, not sent) and its repo chosen (`working`), and the URL drops
-  the parameter. The hint by the box says `#` tickets.
+  ticket's page (owner signed in and `NEXT_PUBLIC_BRIDGE_URL` set; `components/chat-about-link.tsx`,
+  the Library's too): a plain click opens the Chat panel over the page, floating or docked as
+  last used (#348; one already open stays as it is), on a new chat with the reference in its box
+  (`draft`, not sent, the box focused) and its repo chosen (`working`; none for a document). The
+  link asks through `lib/panel-requests.mjs` (`shared_panel`; pure, tested); the request waits
+  for the panel's tabs on its first open and is used once; `about_tab` (`lib/chat-tabs.mjs`)
+  says which tab it gets: `linked_tabs`' rules with the panel's keys and `kept()` (only an
+  untouched empty tab gives way), but a tab already started for the same ticket or document,
+  with no conversation yet and still holding something, is shown again as it was left. The link's
+  `href` stays `chat_about_href`, `/chat?ticket=owner%2Fname%23123`, so Cmd/Ctrl-click, middle
+  click (`is_plain_click`), a click before hydration or with no panel listening opens the Chat
+  page, which opens a new tab (`ticket_tab`) the same way, and the URL drops the parameter. The
+  hint by the box says `#` tickets.
 - **Files, the ticked projects and a ticket's chats** (#229; the bridge's rules in
   `bridge/lib.mjs`, its listing `bridge/files.mjs`, the console's in `lib/agent-chat.mjs` and
   `lib/chat-tabs.mjs`, tested in `test/chat-files.test.mjs`). **`@` picker**, in the panel and
@@ -803,17 +839,18 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   a character would change. **Server only**: just the Library's page imports it, and passes it to
   `Markdown`'s `highlight` prop (the chat runs `components/markdown.tsx` in the browser, so
   that never imports it; a test holds this). With it go the document's path,
-  last change, a GitHub link and **Chat about this** (`chat_doc_href`,
-  `/chat?doc=<path>`, with `repo=<name>` outside the workspace; with a bridge address): the Chat
-  page opens a new tab (`doc_tab`) with `<repo>/<path>` in the box, not sent. In the sidebar for
-  the owner.
+  last change, a GitHub link and **Chat about this** (with a bridge address): as on a ticket's
+  page (#348, above), a plain click opens the Chat panel on a new chat with `<repo>/<path>` in
+  its box, not sent, and no project chosen; the link's `href` (`chat_doc_href`,
+  `/chat?doc=<path>`, with `repo=<name>` outside the workspace) is for the other clicks, where
+  the Chat page opens the new tab (`doc_tab`). In the sidebar for the owner.
 
 ## Code
 
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `new-project.mjs` (#333),
+  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `new-project.mjs` (#333),
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
@@ -1025,6 +1062,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `eval_results.result_id`, to `agent-console`).
 - The agent runs: one per job whose `claude-code-action` step ran. A job's log names its PR,
   issue or branch in `PR:`/`ISSUE:`/`BRANCH:` env lines; the rest comes from the PRs' links.
+- A PR's linked issue is always of its own repo (#338, `normalize_pr` in `lib/collect.mjs`):
+  closing issues of other repos are dropped, with their labels, reopen dates and bodies, and a
+  branch named after one's number links no issue (`link_maps`).
 
 ## Schema
 
