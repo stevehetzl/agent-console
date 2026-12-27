@@ -32,6 +32,7 @@ import {
     FILES_SHOWN,
     PICK_FILES,
     REF_JOIN,
+    ask_files,
     at_query,
     file_matches,
     file_menu,
@@ -409,6 +410,74 @@ test('a project missing from the list is looked for again, and named while it is
     await send(bridge, ['StevEhetzl/Dash'], [DB, DASH]);
     await send(bridge, [], []);
     assert.equal(bridge.reads, reads);
+});
+
+// The `@` menu's search as the chat makes it: `held` is the list it has, which reading it again
+// replaces, and `GET /files` refuses as the real one does (file_query)
+function file_search(bridge_repos, ticked, held) {
+    const chat = { held, asked: [], reads: 0, read: () => bridge_repos };
+    const url_for = list => files_url('https://mac:8443', 'agents', held_by_bridge(ticked, list));
+    chat.url = () => url_for(chat.held);
+    chat.search = () =>
+        ask_files({
+            url: chat.url(),
+            url_for,
+            async read_held() {
+                chat.reads++;
+                const list = chat.read();
+                if (list) chat.held = list;
+                return list;
+            },
+            async get(url) {
+                chat.asked.push(url);
+                try {
+                    file_query(new URL(url).searchParams, { repos: new Map(bridge_repos.map(r => [r, r])) });
+                } catch (e) {
+                    return Response.json({ error: e.message }, { status: 400 });
+                }
+                return Response.json({ files: [] });
+            }
+        });
+    return chat;
+}
+
+test('a refused file search: the list is read again and the projects still held are searched', async () => {
+    // The page was opened before dash left the bridge's list
+    const chat = file_search([DB, NOTES], [DB, DASH], [DB, NOTES, DASH]);
+    const stale = chat.url();
+    assert.equal(await chat.search(), null);
+    assert.equal(chat.reads, 1);
+    // The new list makes a new address, which the menu asks in the old one's place
+    assert.notEqual(chat.url(), stale);
+    assert.equal((await chat.search()).status, 200);
+    assert.deepEqual(new URL(chat.asked.at(-1)).searchParams.getAll('repo'), [DB]);
+    assert.equal(chat.asked.length, 2);
+    assert.equal(chat.reads, 1);
+});
+
+test('a refused file search that the list doesn’t change, or that can’t be read, shows the refusal', async () => {
+    // Its /health still lists what /files refuses, or doesn't answer
+    for (const read of [[DB, DASH], null]) {
+        const chat = file_search([DB], [DB, DASH], [DB, DASH]);
+        chat.read = () => read;
+        assert.equal((await chat.search()).status, 400);
+        assert.equal(chat.asked.length, 1);
+        assert.equal(chat.reads, 1);
+    }
+});
+
+test('any other answer to a file search reads nothing again', async () => {
+    for (const status of [200, 400, 404, 500]) {
+        let reads = 0;
+        const res = await ask_files({
+            url: 'a',
+            url_for: () => 'b',
+            read_held: async () => (reads++, []),
+            get: async () => Response.json({ error: 'no' }, { status })
+        });
+        assert.equal(res.status, status);
+        assert.equal(reads, 0);
+    }
 });
 
 test('not_held names what was chosen; health_repos reads only a healthy answer', () => {
