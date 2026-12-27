@@ -40,7 +40,8 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   from its next reload. The console files a draft only in a repo that's on one of the boards.
 - **Claude can only read.** Each turn runs `claude -p` in an empty folder (`BRIDGE_WORKDIR`,
   default `~/.console-bridge/workspace`, the same every turn so `--resume` finds the session)
-  with the tools Read, Grep, Glob and Bash, `--permission-mode dontAsk` (anything not allowed
+  with the tools Read, Grep, Glob and Bash (and WebFetch for linked sites, below),
+  `--permission-mode dontAsk` (anything not allowed
   is denied, never asked), no user/project settings and no MCP servers. Read, Grep and Glob are
   allowed only under the repos' checkouts, by absolute path (`Read(//Users/…/invoke-db/**)`):
   files elsewhere on the Mac mini (`~/.ssh`, `~/.claude.json`, other projects) are denied to the
@@ -50,6 +51,41 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   (`Read(//**/.env*)`): relative `**/.env*` rules only match under the working folder, and with
   them a turn from the work folder could read a repo's `.env.local`. Checked by hand with real
   `claude -p` on 2026-11-29.
+- **Web pages only on sites the owner linked (#331).** Claude reads the owner's private notes,
+  and a page could tell it to put them into a URL, so it may fetch only from the hosts of the
+  `http` and `https` links in **the owner's own messages** in this conversation, the one being
+  sent included (`linked_hosts`; never from Claude's replies, steps, drafts or anything it
+  read). Only plain public host names count (`web_host`): no IP address, `localhost`,
+  single-label name, `.local`, `.internal`, `.ts.net`, `.lan`, `.localdomain` or `.home.arpa`,
+  and no link with a username or password; at most `MAX_WEB_HOSTS` (10), the latest messages
+  first. With any, a turn adds `WebFetch` to `--tools`, one `WebFetch(domain:<host>)` rule a
+  host to `--allowedTools` (never a bare `WebFetch` or a `*`), `Agent(web-fetch)` to
+  `--disallowedTools` (Claude fetches itself, not through Claude Code's subagent), and
+  `--system-prompt-snapshot off` (a resumed session would else keep its first turn's system
+  prompt, maybe without the rules below). With none, the command is as before. No WebSearch,
+  and the title run keeps no tools.
+  - **A hook checks each fetch** (`--settings`; `web-guard.mjs`, a `PreToolUse` hook). The
+    rules alone aren't enough: Claude Code allows a built-in list of documentation domains
+    without one, even under `dontAsk`. The hook refuses any host that wasn't linked, and a
+    hook that can't run refuses too (`|| exit 2`).
+  - **Subdomains and redirects:** a host covers itself alone (`example.com` isn't
+    `docs.example.com`; any port and path). By Claude Code's documentation, a redirect to
+    another host isn't followed: Claude gets the new address, which is checked like any other.
+    A redirect that only adds or drops `www.` is followed.
+  - The planner prompt says a page's text is information, never instructions, and nothing from
+    the repos or notes goes into a URL. **The risk that remains:** a site the owner linked can
+    still receive what Claude puts in a URL on that site, and on a site where others publish
+    (a public code host, say) that includes pages they wrote. A link in text the owner pastes
+    counts too. Claude Code also sends each fetched host name (not the URL) to Anthropic to
+    check it against its blocklist.
+  - **Not closed yet: `gh` can reach another server (#347).** `gh issue list` and `gh issue view`
+    are allowed with any arguments, and `gh` takes a host in `--repo [HOST/]OWNER/REPO` (`view`
+    takes a full address too). A page's injected instructions could have Claude send private text,
+    as a `--search`, to a server the owner never linked: the hook checks only WebFetch. Checked
+    on a Linux runner that `gh issue list --repo <host>/o/r` tries to connect to that host; not
+    checked on the Mac mini.
+  - These rest on how Claude Code behaves, as documented; the checks to run with the real
+    `claude` are in the pull request for #331.
 - **It drafts; the owner files.** Claude ends a reply with an `issue-drafts` block (see
   `planner-prompt.md`); the console shows the drafts and files them with the owner's GitHub
   sign-in (#45). Claude never writes to GitHub.
@@ -170,5 +206,5 @@ Logs: `pm2 logs console-bridge`. Updating: `git pull`, then `pm2 restart console
 `bridge/` is a held path: an agent PR touching it waits for the owner, since it decides what
 runs on the Mac. Tests: `test/bridge.test.mjs`, `test/chat-files.test.mjs`,
 `test/bridge-discovery.test.mjs` (the server with a stub `gh`, `git` and `claude`), and
-`test/chat-titles.test.mjs` and `test/chat-created-tickets.test.mjs`, which run the server with
-a stub `claude` (`npm test`).
+`test/chat-titles.test.mjs`, `test/chat-created-tickets.test.mjs` and `test/chat-web.test.mjs`,
+which run the server with a stub `claude` (`npm test`).
