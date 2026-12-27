@@ -4,9 +4,10 @@
 // renders this only for the signed-in owner). The panel opens docked bottom-right, drags by its title bar and
 // resizes from any of its four corners, the opposite one staying put (#318); its place and size
 // are remembered in this browser. At 560px and narrower it's a fixed sheet along the bottom,
-// with no corner handles. Every page load starts closed, and the first open shows a new conversation (#177; past ones are in
-// Conversations). Closing only hides it, so the conversation is still there when it's opened
-// again without a reload (moving between pages included).
+// with no corner handles. Every page load starts closed, and the first open shows a new
+// conversation (#177; past ones are in Conversations). Closing only hides it, so the
+// conversation is still there when it's opened again without a reload (moving between pages
+// included).
 //
 // On the Chat page (#225) the button and the panel are hidden (still mounted, so a reply in it
 // goes on), so there aren't two chats on one page. Elsewhere the title bar links its
