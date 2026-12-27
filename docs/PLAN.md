@@ -220,7 +220,7 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   panel answers waits, the answering tab is marked, the panel's turn noted above the tabs).
   `/chat?c=<id>` opens and shows a conversation (an id the bridge lacks says so and starts a new
   chat). The page checks `session()`; anyone else gets a card and never the bridge's address.
-  On `/chat` the floating panel is hidden; elsewhere it links its conversation ("Open in Chat",
+  On `/chat` the panel (floating, or docked as a side drawer, #319) is hidden; elsewhere it links its conversation ("Open in Chat",
   waiting while a reply streams). Conversation text goes only between the browser and the
   bridge.
 - **Titles for new chats** (#270, `bridge/`): when a conversation starts, the bridge runs a

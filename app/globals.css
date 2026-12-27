@@ -2439,7 +2439,8 @@ a.pager-link:hover {
 .agent-dot.refused {
     background: var(--critical);
 }
-.agent-close {
+.agent-close,
+.agent-dock {
     display: grid;
     place-items: center;
     flex: none;
@@ -2453,7 +2454,8 @@ a.pager-link:hover {
     color: var(--ink-2);
     cursor: pointer;
 }
-.agent-close:hover {
+.agent-close:hover,
+.agent-dock:hover {
     background: var(--hover);
     color: var(--ink);
 }
@@ -3038,8 +3040,100 @@ a.pager-link:hover {
     font-size: 11px;
     white-space: nowrap;
 }
-.agent-open-chat + .agent-close {
+/* Short of room, the note about a running reply is cut off, not the buttons */
+span.agent-open-chat {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.agent-open-chat + .agent-dock,
+.agent-dock + .agent-close {
     margin-left: 0;
+}
+
+/* The panel as a side drawer (#319): full height on the right, its left edge the width handle.
+   The width is the inline style; lib/agent-panel.mjs has its limits and goes by these widths.
+   The phone keeps its sheet, with no dock button */
+.agent-edge {
+    display: none;
+}
+@media (min-width: 561px) {
+    .agent-panel[data-docked] {
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: auto;
+        height: auto;
+        max-width: none;
+        max-height: none;
+        border-width: 0 0 0 1px;
+        border-radius: 0;
+    }
+    .agent-panel[data-docked] .agent-bar {
+        cursor: default;
+    }
+    .agent-edge {
+        display: block;
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 10;
+        width: 6px;
+        cursor: ew-resize;
+        user-select: none;
+        touch-action: none;
+    }
+    .agent-edge:hover {
+        background: var(--hover);
+    }
+    .agent-edge:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+    }
+}
+@media (max-width: 560px) {
+    .agent-dock {
+        display: none;
+    }
+}
+/* Above 900px the page moves over for an open drawer, which sets --drawer-w */
+@media (min-width: 901px) {
+    .shell {
+        padding-right: var(--drawer-w, 0px);
+    }
+}
+/* A page pushed narrower than 700px: the media queries only see the window, so the columns
+   that wouldn't fit stack by this attribute instead, set by the drawer */
+:root[data-drawer-narrow] .tiles {
+    grid-template-columns: 1fr 1fr;
+}
+:root[data-drawer-narrow] .grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+}
+/* Work's table as on a phone: the labels and PR under the title */
+:root[data-drawer-narrow] .work-table .wide {
+    display: none;
+}
+:root[data-drawer-narrow] .work-table .c-project {
+    width: 34%;
+}
+:root[data-drawer-narrow] .work-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 4px;
+    font-size: 12px;
+}
+:root[data-drawer-narrow] .library {
+    display: block;
+}
+:root[data-drawer-narrow] .library-side {
+    position: static;
+    width: auto;
+    max-height: 40vh;
+    margin-bottom: 12px;
 }
 
 /* The Chat page (#225): the open conversations as tabs, the chat under them filling the width,

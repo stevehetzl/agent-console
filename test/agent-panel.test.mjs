@@ -4,12 +4,23 @@ import {
     CORNERS,
     DEFAULT_H,
     DEFAULT_W,
+    DRAWER_STEP,
+    DRAWER_W,
     MARGIN,
     MIN_H,
+    MIN_PAGE_W,
     MIN_W,
+    NARROW_PAGE,
+    PUSH_FROM,
     clamp_box,
     default_box,
+    drawer_key_width,
+    drawer_limits,
+    drawer_squeezes,
+    fit_drawer,
     parse_box,
+    parse_mode,
+    parse_width,
     resize_box
 } from '../lib/agent-panel.mjs';
 
@@ -97,4 +108,57 @@ test('parse_box reads back only a well-formed stored box', () => {
     assert.equal(parse_box('{"x":1,"y":2,"w":3}'), null);
     assert.equal(parse_box('{"x":"1","y":2,"w":3,"h":4}'), null);
     assert.equal(parse_box('{"x":1,"y":2,"w":3,"h":null}'), null);
+});
+
+test('a drawer that pushes the page leaves the sidebar and a usable page beside it', () => {
+    assert.deepEqual(drawer_limits(1440, 208), { min: MIN_W, max: 1440 - 208 - MIN_PAGE_W });
+    // A collapsed sidebar leaves more room
+    assert.deepEqual(drawer_limits(1440, 57), { min: MIN_W, max: 1440 - 57 - MIN_PAGE_W });
+    assert.equal(fit_drawer(DRAWER_W, 1440, 208), DRAWER_W);
+    assert.equal(fit_drawer(9999, 1440, 208), 1440 - 208 - MIN_PAGE_W);
+    assert.equal(fit_drawer(10, 1440, 208), MIN_W);
+    assert.equal(fit_drawer(500.6, 1440, 208), 501);
+    // The window shrank: a wide drawer is fitted again
+    assert.equal(fit_drawer(700, 1100, 208), 1100 - 208 - MIN_PAGE_W);
+});
+
+test('a drawer keeps its minimum where the window has no room for both', () => {
+    assert.deepEqual(drawer_limits(PUSH_FROM, 208), { min: MIN_W, max: MIN_W });
+    assert.equal(fit_drawer(DRAWER_W, PUSH_FROM, 208), MIN_W);
+});
+
+test('a drawer that covers the page leaves a strip of it in sight', () => {
+    assert.deepEqual(drawer_limits(PUSH_FROM - 1, 208), { min: MIN_W, max: PUSH_FROM - 1 - MARGIN });
+    assert.equal(fit_drawer(DRAWER_W, 561, 0), DRAWER_W);
+    assert.equal(fit_drawer(9999, 561, 0), 561 - MARGIN);
+    // Narrower than the minimum, it fits the window
+    assert.deepEqual(drawer_limits(300, 0), { min: 300 - MARGIN, max: 300 - MARGIN });
+});
+
+test('drawer_squeezes says when a pushed page has to stack its columns', () => {
+    assert.equal(drawer_squeezes(DRAWER_W, 1440, 208), false);
+    assert.equal(drawer_squeezes(1440 - 208 - NARROW_PAGE, 1440, 208), false);
+    assert.equal(drawer_squeezes(1440 - 208 - NARROW_PAGE + 1, 1440, 208), true);
+    assert.equal(drawer_squeezes(MIN_W, PUSH_FROM, 208), true);
+    // A drawer that covers the page leaves its layout alone
+    assert.equal(drawer_squeezes(DRAWER_W, PUSH_FROM - 1, 208), false);
+});
+
+test('drawer_key_width moves the left edge with the arrow keys, within the limits', () => {
+    const widest = 1440 - 208 - MIN_PAGE_W;
+    assert.equal(drawer_key_width('ArrowLeft', 420, 1440, 208), 420 + DRAWER_STEP);
+    assert.equal(drawer_key_width('ArrowRight', 420, 1440, 208), 420 - DRAWER_STEP);
+    assert.equal(drawer_key_width('ArrowRight', MIN_W, 1440, 208), MIN_W);
+    assert.equal(drawer_key_width('ArrowLeft', widest, 1440, 208), widest);
+    assert.equal(drawer_key_width('ArrowUp', 420, 1440, 208), null);
+    assert.equal(drawer_key_width('Enter', 420, 1440, 208), null);
+});
+
+test('parse_mode and parse_width read back only what was stored well', () => {
+    assert.equal(parse_mode('drawer'), 'drawer');
+    for (const value of ['float', 'DRAWER', '', null, undefined]) assert.equal(parse_mode(value), 'float');
+    assert.equal(parse_width('512'), 512);
+    for (const value of [null, undefined, '', 'wide', '-5', '0', 'Infinity', 'NaN']) {
+        assert.equal(parse_width(value), DRAWER_W);
+    }
 });

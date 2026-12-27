@@ -820,7 +820,19 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   Mac mini, #63 (its title bar shows whether the bridge answers; it drags by that bar and resizes
   from any of its four corners, #318, the opposite one staying put, at the minimum size and the
   window's margins too, `resize_box`; its box is kept in localStorage `agent-panel-box`; at 560px
-  and narrower it's a fixed sheet along the bottom, with no handles):
+  and narrower it's a fixed sheet along the bottom, with no handles). **The drawer** (#319): a
+  button left of Close, "Dock to side" / "Float", puts the same element (so the chat never
+  remounts) at full height on the right, with no title-bar drag or corners; its left edge is a
+  `role="separator"` that changes the width by pointer or ← / →. Above 900px wide it pushes the
+  page (`--drawer-w` on `<html>`, the right padding of `.shell`), from 561px to 900px it covers
+  it, and the sheet has no dock button; closed or on `/chat`, the page is full width. The width
+  is `DRAWER_W` (420px), at least `MIN_W`, and when it pushes at most what leaves the sidebar
+  and `MIN_PAGE_W` (480px) of page (`drawer_limits`; where both can't fit, just above 900px,
+  `MIN_W` wins); it's fitted again as the window or sidebar changes, the chosen width kept.
+  Media queries don't see the pushed page, so under 700px `<html data-drawer-narrow>` stacks
+  what wouldn't fit (tiles, `.grid-2`, the Library's tree, Work's columns): a new multi-column
+  layout needs a rule there. Mode and width are in localStorage `agent-panel-mode` and
+  `agent-panel-width`, apart from the floating box:
   `components/agent-panel.tsx`, its geometry `lib/agent-panel.mjs`, the chat
   `components/agent-chat.tsx` (its rules `lib/agent-chat.mjs`, #80); the browser streams from the bridge at `NEXT_PUBLIC_BRIDGE_URL`,
   never the server; see `bridge/README.md`. `/evals` is Evals' All, the console's front page across every

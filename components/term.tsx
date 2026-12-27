@@ -54,7 +54,10 @@ function Tip({
         const t = trigger.current.getBoundingClientRect();
         const w = tip.current.offsetWidth;
         const h = tip.current.offsetHeight;
-        const vw = document.documentElement.clientWidth;
+        // Less the room the page leaves the Chat panel's drawer (#319)
+        const shell = document.querySelector('.shell');
+        const drawer = shell ? parseFloat(getComputedStyle(shell).paddingRight) || 0 : 0;
+        const vw = document.documentElement.clientWidth - drawer;
         const left = Math.min(Math.max(MARGIN, t.left), Math.max(MARGIN, vw - w - MARGIN));
         const below = t.bottom + 6;
         const top = below + h > window.innerHeight - MARGIN && t.top - h - 6 > MARGIN ? t.top - h - 6 : below;
