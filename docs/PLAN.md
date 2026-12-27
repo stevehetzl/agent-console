@@ -100,7 +100,8 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   inline script on `<html data-sidebar>`. It stays in place as the page scrolls; the content
   beside it is up to 1440px wide (prose keeps 720px), its header holding the Chat button and
   the account. Up to 700px wide: no sidebar, a top bar with a menu button opening the same
-  sections (closes on Esc, a tap outside or a choice).
+  sections (closes on Esc, a tap outside or a choice). There the brand stays on one line from
+  360px (#306), and up to 400px the Chat button shows its icon alone.
 - Evals pages, under `/evals`: All, the front page across every project (#185: over All, 7,
   30 or 90 days, tiles for runs, cost, success, agent PRs merged, median time to signal and
   escape rate; runs and cost per day or week stacked by project, the runs succeeded and failed
