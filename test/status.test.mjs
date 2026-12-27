@@ -164,3 +164,23 @@ test('format_status prints the age, the warning and each section', () => {
         /No board 9 in the copy\. Boards: 2 \(agent-console\)\./
     );
 });
+
+test('status_view shows an issue and its PR waiting on the owner once (#315)', () => {
+    const rows = [
+        item({ number: 290, title: 'The issue', status: 'In Progress', labels: 'agent', pr: 312, pr_state: 'open' }),
+        item({ number: 312, kind: 'pr', board: null, board_title: null, title: 'The PR', labels: 'agent-pr, hold, review-ok' })
+    ];
+    const repo = rows[0].repo;
+    const s = status_view(rows, { fetched_at: NOW }, { now: NOW });
+    assert.equal(s.needs_you.length, 1);
+    assert.deepEqual(s.in_progress, []);
+    assert.equal(
+        item_line(s.needs_you[0]),
+        `${repo}#290 The issue [agent, hold, review-ok] — PR #312 Ready to merge`
+    );
+    assert.doesNotMatch(format_status(s), /The PR/);
+    // where the PR stands comes from the PR's live copy
+    const live = { prs: { [repo]: { 312: { labels: ['hold', 'review-ok'], ci: 'failure' } } } };
+    const failing = status_view(rows, { fetched_at: NOW }, { now: NOW, live });
+    assert.equal(failing.needs_you[0].owner_pr_state, 'Checks failing');
+});

@@ -24,6 +24,7 @@ import {
     QUIET_DONE_SHOWN,
     relative_time,
     short_repo,
+    ticket_count,
     work_groups,
     work_view
 } from '../lib/boards.mjs';
@@ -707,4 +708,104 @@ test('work_view: a PR off the boards takes its repo board name and filter, else 
     ]);
     // The stored rows aren't changed
     assert.equal(rows[2].board_title, null);
+});
+
+// (#315) An issue and the open PR that closes it, waiting on the owner
+const issue_of_pr = (over = {}) =>
+    row({ item_id: 'i290', number: 290, title: 'Issue', status: 'In Progress', pr: 312, pr_state: 'open', ...over });
+const waiting_pr = (over = {}) =>
+    row({
+        item_id: 'pr312',
+        board: null,
+        board_title: null,
+        kind: 'pr',
+        number: 312,
+        labels: 'agent-pr, needs-owner, review-ok',
+        updated_at: '2026-11-29T11:00:00Z',
+        ...over
+    });
+const ids_by_group = view =>
+    Object.fromEntries(work_groups(view).map(g => [g.key, g.rows.map(r => r.item_id)]));
+const needs_ids = (rows, o = {}) =>
+    work_view(rows, { now: NOW, ...o }).needs_you.map(r => r.item_id);
+
+test('work_view: an issue and its PR waiting on the owner are one row, the issue’s (#315)', () => {
+    const issue = issue_of_pr({ labels: 'agent' });
+    // whichever of the two comes first
+    for (const rows of [
+        [issue, waiting_pr()],
+        [waiting_pr(), issue]
+    ]) {
+        const view = work_view(rows, { now: NOW });
+        assert.equal(view.needs_you.length, 1);
+        const [r] = view.needs_you;
+        assert.deepEqual(
+            [r.item_id, r.number, r.title, r.url, r.board_title],
+            ['i290', 290, 'Issue', issue.url, 'agent-console']
+        );
+        assert.equal(r.owner_pr.number, 312);
+        assert.equal(pr_of(r).number, 312);
+        assert.equal(r.updated_at, '2026-11-29T11:00:00Z');
+        // the issue's labels and the PR's that say why, the meaningful ones first
+        assert.deepEqual(label_badges(r).map(b => b.name), ['needs-owner', 'review-ok', 'agent']);
+        const groups = ids_by_group(view);
+        assert.deepEqual(groups.needs_you, ['i290']);
+        assert.deepEqual(groups.in_progress, []);
+        assert.equal(work_groups(view).find(g => g.key === 'in_progress').count, 0);
+        assert.equal(ticket_count(work_groups(view)), 1);
+    }
+});
+
+test('work_view: the pair sorts by where the PR stands, and parts once it needs nobody (#315)', () => {
+    const newer = row({ item_id: 'you', number: 5, labels: 'you', updated_at: '2026-11-29T11:30:00Z' });
+    assert.deepEqual(needs_ids([newer, issue_of_pr(), waiting_pr()]), ['i290', 'you']);
+    const changes = waiting_pr({ labels: 'hold, review-changes' });
+    assert.deepEqual(needs_ids([newer, issue_of_pr(), changes]), ['you', 'i290']);
+
+    const after = ids_by_group(work_view([issue_of_pr()], { now: NOW }));
+    assert.deepEqual(after.needs_you, []);
+    assert.deepEqual(after.in_progress, ['i290']);
+});
+
+test('work_view: one row when the issue needs the owner too, and for a PR on a board (#315)', () => {
+    assert.deepEqual(needs_ids([issue_of_pr({ labels: 'you' }), waiting_pr()]), ['i290']);
+
+    // the PR is a board item itself: not repeated in its column either
+    const on_board = waiting_pr({ board: 2, status: 'In Progress' });
+    const groups = ids_by_group(work_view([issue_of_pr(), on_board], { now: NOW }));
+    assert.deepEqual(groups.needs_you, ['i290']);
+    assert.deepEqual(groups.in_progress, []);
+});
+
+test('work_view: a PR keeps its own row without an open issue on a board linking it (#315)', () => {
+    assert.deepEqual(needs_ids([waiting_pr()]), ['pr312']);
+    assert.deepEqual(needs_ids([issue_of_pr({ pr: 99 }), waiting_pr()]), ['pr312']);
+    // the same number in another repo is another PR
+    assert.deepEqual(needs_ids([issue_of_pr({ repo: 'stevehetzl/invokedb' }), waiting_pr()]), ['pr312']);
+    // a closed issue stays in Done
+    const closed = issue_of_pr({ state: 'closed', closed_at: '2026-11-28T00:00:00Z' });
+    assert.deepEqual(needs_ids([closed, waiting_pr()]), ['pr312']);
+    assert.deepEqual(ids_by_group(work_view([closed, waiting_pr()], { now: NOW })).done, ['i290']);
+    // pairs: false keeps them apart, as the Telegram messages need
+    assert.deepEqual(needs_ids([issue_of_pr({ labels: 'you' }), waiting_pr()], { pairs: false }), [
+        'pr312',
+        'i290'
+    ]);
+});
+
+test('work_view: the pair follows the issue’s board; a search finds it by either (#315)', () => {
+    const rows = [
+        issue_of_pr({ board: 3, board_title: 'other' }),
+        waiting_pr(),
+        ...[2, 3, 4].map(number => row({ item_id: `h${number}`, number }))
+    ];
+    assert.deepEqual(needs_ids(rows, { boards: [3] }), ['i290']);
+    // the issue's board not shown: the PR alone, under its repo's home board, as before
+    assert.deepEqual(needs_ids(rows, { boards: [2] }), ['pr312']);
+
+    const view = work_view([issue_of_pr(), waiting_pr()], { now: NOW });
+    for (const number of [290, 312]) {
+        const found = work_groups(view, { match: r => r.number === number });
+        assert.deepEqual(found[0].rows.map(r => r.item_id), ['i290']);
+    }
 });

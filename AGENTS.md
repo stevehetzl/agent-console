@@ -244,6 +244,17 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   one in Work and `npm run status`). Such a PR, on no board, takes its repo's
   home board (#143, `home_boards`: the board with most of the repo's items) for its Project
   name and projects filter; a repo on no board shows its short name, under All only.
+  **An issue and its PR are one row** (#315, `work_view`): an open issue on a board whose linked
+  PR (`pr`) is open and needs the owner is listed once in Needs you, as the issue (title,
+  number, link and ticket page) with the PR as `owner_pr`: the PR column links it, the badge
+  says where it stands (`owner_row`, what `owner_pr_state` and the live lookup go by), Labels
+  adds the PR's `needs-owner`, `agent-stuck`, `hold`, `you` and review labels (`shown_labels`),
+  and Updated is the later of the two. Neither is repeated in another group; the issue returns to
+  its group once the PR no longer needs the owner. One row too when the issue needs the owner
+  itself; a PR closing several such issues shows with each. A PR with no linked issue, a closed
+  one, or one on no board (under the projects filter, on no chosen board) keeps its own row. A
+  search finds the pair by either. `npm run status` shows it once (`— PR #n Ready to merge`,
+  `pr` in `--json`); Telegram keeps them apart (`pairs: false`), one message a PR.
   **The projects filter** (#269) is Chat's dropdown (`components/projects-dropdown.tsx`, shared
   with `chat-projects.tsx`), a board a project: nothing ticked shows every one, and every one
   ticked is the same (`chosen_boards`: `ticked` for the boxes, `filter` for `work_view`'s
@@ -284,7 +295,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   held, so the pinger also searches GitHub for the repos' owners' `agent-pr` PRs merged in the
   last day, `merged_prs_query`, with `GITHUB_READ_TOKEN`, else `GITHUB_TOKEN` or the `gh`
   login; without a token it skips them, and a failed search keeps what was sent); ⚠️ an item newly in Work's Needs you, with its
-  labels and where a PR stands. Each with its link; up to `NOTIFY_SHOWN` (5) a message, then
+  labels and where a PR stands (one message a PR, never a second for the issue whose row on
+  Work stands for it, #315). Each with its link; up to `NOTIFY_SHOWN` (5) a message, then
   "and N more". The first tick, or one over an hour after the last, only records (a restart
   doesn't replay); an item is sent again only after it left and came back; an empty read
   changes nothing; the sandbox never notifies. A failed read or send only logs.
@@ -337,7 +349,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   on is said in words with "Clear filters" (`filters_text`). The finished runs are still read a
   page at a time, with `in` filters on `agent` and `outcome` (`stored_query`; Running alone
   reads none). **Needs you** is `work_view`'s group by number (`needs_you_keys`: an item and an
-  issue's linked PR), read with `runs_of_tickets` and paged in memory (`page_runs`), never
+  issue's linked PR, so a PR that needs the owner counts with its issue, #315), read with `runs_of_tickets` and paged in memory (`page_runs`), never
   every run; without the boards the page says it can't tell. Succeeded is outcome `success`,
   failed `error`. The chosen run is `?run=` (a stored `run_id`, or a live run's workflow run id, which finds its
   stored job once collected: `find_chosen`; one not on screen is read from InvokeDB, a live id's
