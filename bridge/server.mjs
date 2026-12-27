@@ -2,7 +2,8 @@
 // The bridge (#43): lets the console's "Plan with Claude" panel use Claude Code on this Mac
 // (the owner's subscription). Listens on 127.0.0.1 only; `tailscale serve` makes it reachable
 // from the owner's tailnet over HTTPS and adds the Tailscale-User-Login header it checks.
-// Claude gets read-only tools; it drafts issues, it never writes. See bridge/README.md.
+// Claude gets read-only tools (and web pages only on sites the owner linked); it drafts issues,
+// it never writes. See bridge/README.md.
 //
 //   BRIDGE_OWNER=<tailscale login> node bridge/server.mjs
 
@@ -25,6 +26,7 @@ import {
     file_query,
     held_repos,
     is_conversation_id,
+    linked_hosts,
     new_conversation,
     parse_conversation,
     plan_request,
@@ -248,6 +250,8 @@ const server = http.createServer(async (req, res) => {
         conv = { ...new_conversation(randomUUID(), Date.now()), session_id: plan.session_id };
     }
     conv = begin_turn(conv, plan.prompt, Date.now(), plan.images.length, s.repos.keys());
+    // The sites this turn may fetch from (#331): those linked in the owner's messages
+    plan = { ...plan, hosts: linked_hosts(conv.turns) };
     save_conversation(conv);
     busy = true;
     // The title written for a new conversation (#270), and, once the stream is open, how to
