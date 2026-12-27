@@ -368,10 +368,11 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `find_ticket` takes the row from the stored copy
   (`board_copy()` in `lib/data.ts`: the rows and the live pipeline, never refreshed), never
   the sandbox's (`is_sandbox_row`): anything else is a 404 before any GitHub call. The header,
-  a card across the full width (#301), has three parts. The title and number, with "Open on
-  GitHub" ("Open PR on GitHub" on a PR's page) and, for the owner, "Chat about this" (#226,
-  below) as two small buttons at the right (under the title on a narrow screen). The facts on
-  one centre line: repo, the stage (`stages` and the badges in `components/work-stage.tsx`,
+  a card across the full width (#301), has three parts. The title and number, with "GitHub"
+  (a new tab; `components/github-link.tsx`, #349: the word, a new-tab icon and an accessible
+  name saying what it opens, shared with the Library's document header) and, for the owner,
+  "Chat about this" (#226, below) as two small buttons at the right (under the title on a
+  narrow screen). The facts on one centre line: repo, the stage (`stages` and the badges in `components/work-stage.tsx`,
   shared with Work), `label_badges`, and an issue's linked PR ("PR #N", to GitHub) or, on a PR's
   page, "Closes #N" to each issue's ticket page that the copy knows (`closed_issues`). The
   stage's reason follows its badge on the same line, left out when a label shown says it and

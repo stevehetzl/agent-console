@@ -127,6 +127,16 @@ a {
 a:hover {
     text-decoration: underline;
 }
+/* "GitHub" and its new-tab icon (#349), on one line, the icon centred on the word */
+.github-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+}
+.github-link svg {
+    flex: none;
+}
 ::selection {
     background: color-mix(in srgb, var(--accent) 30%, transparent);
 }
