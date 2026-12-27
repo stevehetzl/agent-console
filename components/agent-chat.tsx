@@ -364,7 +364,7 @@ export function AgentChat({
     const generation = useRef(0);
     // What was last seen of the conversation on the bridge (null: not read yet), the latest read
     // asked for, and whether this chat is the one ending a turn
-    const seen = useRef<ReturnType<typeof turns_mark> | null>(initial ? null : turns_mark([]));
+    const seen = useRef<string | null>(initial ? null : turns_mark([]));
     const asked = useRef(0);
     const releasing = useRef(false);
     const list = useRef<HTMLOListElement | null>(null);
@@ -558,15 +558,15 @@ export function AgentChat({
     // /clear, and a turn that never reached the bridge, stay while it hasn't.
     const read_again = useCallback(() => {
         const id = conversation.current;
-        if (!id || !seen.current) return;
+        if (!id || seen.current === null) return;
         const mine = ++asked.current;
         fetch_conversation(id)
             .then(stored => {
                 // Not over a turn running; nor a read overtaken by another, a turn sent or
                 // another conversation shown
-                if (!stored || !seen.current || asked.current !== mine || abort.current) return;
+                if (!stored || asked.current !== mine || abort.current) return;
                 const mark = turns_mark(stored);
-                if (mark.count === seen.current.count && mark.last === seen.current.last) return;
+                if (mark === seen.current) return;
                 seen.current = mark;
                 setTurns(stored);
             })
@@ -584,7 +584,8 @@ export function AgentChat({
     }, [read_again]);
 
     // And when another chat's turn ends: it may have been in this conversation, and a read made
-    // while it ran has only part of the reply. This chat's own turns are already here
+    // while it ran has only part of the reply. This chat's own turns are already here; `run` reads
+    // again after the last of them
     useEffect(
         () =>
             lock?.on_free(() => {
@@ -702,8 +703,8 @@ export function AgentChat({
         } finally {
             change(t => ({ ...t, done: true }));
             if (generation.current === mine) {
-                // The bridge has these two now; if its reply differs, the next read shows its
-                if (reached && seen.current) seen.current = turns_mark([you, reply], seen.current.count);
+                // The bridge has these two now; if it says otherwise, a read shows its version
+                if (reached && seen.current !== null) seen.current += turns_mark([you, reply]);
                 abort.current = null;
                 setRunning(false);
                 if (lost || !queued.current.length) let_go();
@@ -715,6 +716,10 @@ export function AgentChat({
                     const next = take_queued(queued.current);
                     setQueued(next.rest);
                     void run(next.prompt, next.images as Image[]);
+                } else if (reached) {
+                    // A turn ahead may have been read half written, and the read made as it
+                    // ended dropped for this one (#295)
+                    read_again();
                 }
             }
         }

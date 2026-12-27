@@ -88,13 +88,23 @@ test('turns_mark: what was streamed matches what the bridge kept, and a change s
         ]
     });
     const mark = turns_mark([you, reply]);
-    assert.deepEqual(turns_mark(stored), mark);
-    assert.deepEqual(turns_mark([you, reply], 4), { ...mark, count: 6 });
+    assert.equal(turns_mark(stored), mark);
     // A reply read half written, then finished: as many turns, another mark
     for (const later of [{ text: 'Hello there' }, { tools: [] }, { drafts: [{}] }, { error: 'Stopped.' }]) {
-        assert.notEqual(turns_mark([you, { ...reply, ...later }]).last, mark.last);
+        assert.notEqual(turns_mark([you, { ...reply, ...later }]), mark);
     }
-    assert.deepEqual(turns_mark([]), { count: 0, last: '' });
+    assert.equal(turns_mark([]), '');
+});
+
+test('turns_mark: a turn read half written still differs after the chat’s own turns (#295)', () => {
+    const you = { role: 'you', text: 'Hi', tools: [], drafts: [], done: true };
+    const whole = { ...empty, text: 'Hello there', done: true };
+    const own = [you, { ...empty, text: 'Sure', done: true }];
+    // What a chat that read "Hello" holds after its own turn, against what the bridge has then
+    const seen = turns_mark([you, { ...whole, text: 'Hello' }]) + turns_mark(own);
+    assert.notEqual(turns_mark([you, whole, ...own]), seen);
+    // Read whole, its own turn added: the same, so the view stays
+    assert.equal(turns_mark([you, whole, ...own]), turns_mark([you, whole]) + turns_mark(own));
 });
 
 test('take_queued sends what was typed meanwhile as one turn, as much as fits', () => {
