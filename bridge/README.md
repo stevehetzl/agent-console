@@ -25,6 +25,19 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   `stevehetzl/workspace` (`AGENTS.md`, `HANDOFF.md`) is read at the start of a conversation,
   and its `projects/<project>/` (that project's `<NAME>_HANDOFF.md` and planning docs) once
   Claude knows which repo it's about; it's never drafted into (`NOTES_REPOS`). `/health` gives each copy's `synced_at` and `error`.
+- **New pipeline repos join by themselves (#329).** Unless `BRIDGE_REPOS` is set, the bridge
+  asks at start and every 5 minutes for the owner's repos with the topic `agent-pipeline` (which
+  agent-pipeline's bootstrap sets), with its own `gh` sign-in:
+  `gh repo list stevehetzl --topic agent-pipeline --no-archived --source --limit 100 --json
+  nameWithOwner` (`execFile`, no shell). The list is the default repos and those found: only a
+  plain `owner/name` of `stevehetzl`, cloned into `BRIDGE_MIRRORS` under the repo's name (one
+  whose folder another repo uses is left out). A found repo joins once its first clone succeeds,
+  and the list only changes between turns, never during one, so a turn's tools and prompt agree.
+  A repo that loses the topic (or is archived) leaves the list; its clone stays on disk. A
+  default never leaves. A failed lookup is logged and changes nothing; a failed clone is logged,
+  shown in `/health`'s `mirrors` and tried again at the next lookup. An added clone is read like
+  any other, with the same denied files. A page already open searches and ticks an added repo
+  from its next reload. The console files a draft only in a repo that's on one of the boards.
 - **Claude can only read.** Each turn runs `claude -p` in an empty folder (`BRIDGE_WORKDIR`,
   default `~/.console-bridge/workspace`, the same every turn so `--resume` finds the session)
   with the tools Read, Grep, Glob and Bash (and WebFetch for linked sites, below),
@@ -169,7 +182,8 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
    # BRIDGE_TITLE_MODEL=claude-haiku-5-5  BRIDGE_TITLE_TIMEOUT_S=30   (naming new conversations)
    # BRIDGE_CONVERSATIONS=/Users/you/.console-bridge/conversations   (where conversations are kept)
    # BRIDGE_REPOS=stevehetzl/invoke-db=/Users/you/.console-bridge/repos/invoke-db,...
-   #   (default: the five repos, as the bridge's own clones in BRIDGE_MIRRORS)
+   #   (default: the five repos, as the bridge's own clones in BRIDGE_MIRRORS, and every
+   #   repo with the topic agent-pipeline; with BRIDGE_REPOS set, nothing is looked up)
    # BRIDGE_MIRRORS=/Users/you/.console-bridge/repos   BRIDGE_SYNC_SECONDS=60
    ```
 
@@ -183,12 +197,14 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
    console.stevehetzel.com may reach devices on your local network: allow it (a public page
    calling a tailnet address). The bridge answers Chrome's private-network preflight.
 
-`claude` must be signed in on the Mac (it is when Claude Code works in a terminal there).
+`claude` must be signed in on the Mac (it is when Claude Code works in a terminal there), and
+`gh` too (the issue lists, and finding new repos).
 Logs: `pm2 logs console-bridge`. Updating: `git pull`, then `pm2 restart console-bridge`.
 
 ## Changing it
 
 `bridge/` is a held path: an agent PR touching it waits for the owner, since it decides what
-runs on the Mac. Tests: `test/bridge.test.mjs`, `test/chat-files.test.mjs`, and
+runs on the Mac. Tests: `test/bridge.test.mjs`, `test/chat-files.test.mjs`,
+`test/bridge-discovery.test.mjs` (the server with a stub `gh`, `git` and `claude`), and
 `test/chat-titles.test.mjs`, `test/chat-created-tickets.test.mjs` and `test/chat-web.test.mjs`,
 which run the server with a stub `claude` (`npm test`).

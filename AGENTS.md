@@ -537,7 +537,12 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   title run keeps no tools. A fetch's URL shows in the reply's steps. The risks that remain: a
   linked site can still receive what Claude puts in a URL on it, and the allowed
   `gh issue list/view` take another host (`--repo HOST/OWNER/REPO`), which the hook doesn't
-  check, so an injected page could still reach an unlinked server (#347). Claude works out the
+  check, so an injected page could still reach an unlinked server (#347). Unless
+  `BRIDGE_REPOS` is set, the owner's repos with the topic `agent-pipeline` join the default ones
+  (#329; looked up with `gh` every 5 minutes; `found_repos`, `found_mirrors`, `listed_repos` in
+  `bridge/lib.mjs`, tested in `test/bridge-discovery.test.mjs`): only `stevehetzl`'s, each after
+  its first clone, the list changed only between turns; one that loses the topic leaves, a
+  default never does. Claude works out the
   repo from the request, and returns draft issues
   naming their repo; the console files them (#45). **Conversations** (#80) are kept by the
   bridge, one JSON file each in `~/.console-bridge/conversations` (`BRIDGE_CONVERSATIONS`),

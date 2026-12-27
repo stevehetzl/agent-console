@@ -29,7 +29,10 @@ export const DEFAULT_ORIGINS = ['https://console.stevehetzel.com', 'http://local
  */
 export const DEFAULT_MIRRORS = path.join(os.homedir(), '.console-bridge', 'repos');
 
-/** The repos Claude may read, by default each a clone under the mirrors folder. */
+/**
+ * The repos Claude may read, by default each a clone under the mirrors folder. These never leave
+ * the list; the owner's repos with the pipeline's topic join them (#329, `found_repos`).
+ */
 export const DEFAULT_REPO_NAMES = ['invoke-db', 'agent-console', 'agent-pipeline', 'dash', 'workspace'].map(
     n => `stevehetzl/${n}`
 );
@@ -44,6 +47,80 @@ export const NOTES_REPOS = new Set(['stevehetzl/workspace']);
 /** The repos a draft may name: every repo but the notes. */
 export const draft_repos = s => [...s.repos.keys()].filter(r => !NOTES_REPOS.has(r));
 
+// New pipeline repos (#329): unless BRIDGE_REPOS says which repos, the owner's repos with the
+// topic agent-pipeline's bootstrap sets are cloned and listed beside the defaults
+
+/** Whose repos are looked up: no other owner's is ever cloned. */
+export const REPO_OWNER = 'stevehetzl';
+/** The topic every repo the pipeline's bootstrap sets up has. */
+export const REPO_TOPIC = 'agent-pipeline';
+/** How often they're looked up. */
+export const DISCOVER_MS = 5 * 60_000;
+
+/** The `gh` arguments of the lookup (without `--limit` it would stop at 30 repos). */
+export function discover_args() {
+    return [
+        'repo',
+        'list',
+        REPO_OWNER,
+        '--topic',
+        REPO_TOPIC,
+        '--no-archived',
+        '--source',
+        '--limit',
+        '100',
+        '--json',
+        'nameWithOwner'
+    ];
+}
+
+/**
+ * The repos in the lookup's output that may be cloned: names matching `REPO`, of `REPO_OWNER`.
+ * Throws when the output isn't a list, so the lookup counts as failed.
+ * @returns {string[]}
+ */
+export function found_repos(output) {
+    const list = JSON.parse(output);
+    if (!Array.isArray(list)) throw new Error('gh repo list gave no list');
+    return list
+        .map(r => r?.nameWithOwner)
+        .filter(n => typeof n === 'string' && REPO.test(n) && n.split('/')[0].toLowerCase() === REPO_OWNER);
+}
+
+/**
+ * The found repos that aren't defaults, each with its clone's folder (the repo's name, in the
+ * mirrors folder), in name order. One whose folder another repo already uses is left out (in any
+ * case, since the Mac's disk ignores it).
+ * @param {string[]} names from `found_repos`
+ * @returns {Map<string, string>}
+ */
+export function found_mirrors(names, s) {
+    const repos = new Set([...s.defaults.keys()].map(r => r.toLowerCase()));
+    const folders = new Set([...s.defaults.values()].map(d => d.toLowerCase()));
+    const out = new Map();
+    for (const repo of [...names].sort()) {
+        const dir = path.join(s.mirrors, repo.slice(repo.indexOf('/') + 1));
+        if (repos.has(repo.toLowerCase()) || folders.has(dir.toLowerCase())) continue;
+        repos.add(repo.toLowerCase());
+        folders.add(dir.toLowerCase());
+        out.set(repo, dir);
+    }
+    return out;
+}
+
+/**
+ * The list the bridge should hold now: every default, and each repo of the last successful lookup
+ * that is listed already or whose first clone has succeeded. The server swaps it in only between
+ * turns.
+ * @param {Map<string, string>} found from `found_mirrors`
+ * @param {Set<string>} cloned
+ * @returns {Map<string, string>}
+ */
+export function listed_repos(s, found, cloned) {
+    const joined = [...found].filter(([repo]) => s.repos.has(repo) || cloned.has(repo));
+    return new Map([...s.defaults, ...joined]);
+}
+
 /** The model that names a new conversation (#270): the smallest. */
 export const DEFAULT_TITLE_MODEL = 'claude-haiku-5-5';
 
@@ -52,7 +129,8 @@ export const DEFAULT_TITLE_MODEL = 'claude-haiku-5-5';
  * BRIDGE_OWNER: the Tailscale login allowed to call it (required).
  * BRIDGE_ORIGINS: comma-separated origins (default DEFAULT_ORIGINS).
  * BRIDGE_REPOS: comma-separated owner/name=path (default DEFAULT_REPO_NAMES, each in the
- * mirrors folder). Only paths in the mirrors folder are synced; others are left alone.
+ * mirrors folder, and then the repos with the topic are looked up too: `discover`, #329).
+ * Only paths in the mirrors folder are synced; others are left alone.
  * BRIDGE_MIRRORS: the folder of the bridge's own clones (default DEFAULT_MIRRORS, #103).
  * BRIDGE_SYNC_SECONDS: how often they're reset to GitHub (default 60, at least 15).
  * BRIDGE_PORT (default 8787), BRIDGE_MODEL (optional), BRIDGE_TIMEOUT_S (default 300).
@@ -76,10 +154,14 @@ export function settings(env = process.env) {
               return [pair.slice(0, at).trim(), pair.slice(at + 1).trim()];
           })
         : DEFAULT_REPO_NAMES.map(r => [r, path.join(mirrors, r.split('/')[1])]);
+    const defaults = new Map(repos.map(([r, p]) => [r, path.resolve(p)]));
     return {
         owner: String(env.BRIDGE_OWNER || '').trim(),
         origins: env.BRIDGE_ORIGINS ? list(env.BRIDGE_ORIGINS) : DEFAULT_ORIGINS,
-        repos: new Map(repos.map(([r, p]) => [r, path.resolve(p)])),
+        // The list in use, which the repos found by the lookup join and leave; `defaults` stay
+        repos: new Map(defaults),
+        defaults,
+        discover: !env.BRIDGE_REPOS,
         mirrors,
         sync_ms: Math.max(15, Number(env.BRIDGE_SYNC_SECONDS) || 60) * 1000,
         workdir: path.resolve(

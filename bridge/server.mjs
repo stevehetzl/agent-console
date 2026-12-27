@@ -14,6 +14,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+    DISCOVER_MS,
     MAX_BODY,
     add_created_ticket,
     begin_turn,
@@ -21,12 +22,16 @@ import {
     claude_stdin,
     conversation_list,
     cors_headers,
+    discover_args,
     draft_repos,
     extract_drafts,
     file_query,
+    found_mirrors,
+    found_repos,
     held_repos,
     is_conversation_id,
     linked_hosts,
+    listed_repos,
     new_conversation,
     parse_conversation,
     plan_request,
@@ -81,20 +86,84 @@ function sync_mirrors() {
     syncing = sync_all().finally(() => (syncing = null));
 }
 
+/** Clones a repo, or brings its clone up to date. False when git failed. */
+async function sync_repo(repo, dir) {
+    const commands = sync_commands(repo, dir, s, existsSync(path.join(dir, '.git')));
+    if (!commands.length) return true;
+    let ok = true;
+    try {
+        for (const args of commands) await git(args);
+        mirrors[repo] = { synced_at: new Date().toISOString(), error: null };
+    } catch (e) {
+        ok = false;
+        mirrors[repo] = { synced_at: mirrors[repo]?.synced_at ?? null, error: e.message };
+        console.error(`${new Date().toISOString()} sync ${repo}: ${e.message}`);
+    }
+    files.forget(repo);
+    return ok;
+}
+
 async function sync_all() {
     for (const [repo, dir] of s.repos) {
         // A turn that started meanwhile is waiting: stop between repos, the rest sync next time
         if (busy) return;
-        const commands = sync_commands(repo, dir, s, existsSync(path.join(dir, '.git')));
-        if (!commands.length) continue;
-        try {
-            for (const args of commands) await git(args);
-            mirrors[repo] = { synced_at: new Date().toISOString(), error: null };
-        } catch (e) {
-            mirrors[repo] = { synced_at: mirrors[repo]?.synced_at ?? null, error: e.message };
-            console.error(`${new Date().toISOString()} sync ${repo}: ${e.message}`);
+        await sync_repo(repo, dir);
+    }
+}
+
+// The repos with the pipeline's topic (#329): those of the last successful lookup (beside the
+// defaults), and which of them have had their first clone succeed
+let found = new Map();
+const cloned = new Set();
+let discovering = false;
+
+const gh = args =>
+    new Promise((resolve, reject) =>
+        execFile('gh', args, { timeout: 60_000, env: { ...process.env, GH_PROMPT_DISABLED: '1' } }, (e, out, err) =>
+            e ? reject(new Error(String(err || e.message).trim().slice(0, 300))) : resolve(out)
+        )
+    );
+
+/** Swaps in the list as it should be now; only between turns, so a turn's tools and prompt agree. */
+function update_repos() {
+    if (busy) return;
+    const next = listed_repos(s, found, cloned);
+    const added = [...next.keys()].filter(r => !s.repos.has(r));
+    const gone = [...s.repos.keys()].filter(r => !next.has(r));
+    s.repos = next;
+    for (const repo of gone) files.forget(repo);
+    if (added.length) console.log(`${new Date().toISOString()} repos added: ${added.join(', ')}`);
+    if (gone.length) console.log(`${new Date().toISOString()} repos removed: ${gone.join(', ')}`);
+}
+
+/**
+ * Looks the repos up and makes the first clone of each new one, which joins the list once that
+ * succeeds (a failed one is tried again at the next lookup). A turn never waits for this: it
+ * can't read a folder that isn't listed.
+ */
+async function discover() {
+    if (discovering) return;
+    discovering = true;
+    try {
+        found = found_mirrors(found_repos(await gh(discover_args())), s);
+        // One that lost the topic is synced afresh if it comes back; its clone stays on disk
+        for (const repo of cloned) if (!found.has(repo)) cloned.delete(repo);
+        for (const repo of Object.keys(mirrors)) {
+            if (!found.has(repo) && !s.defaults.has(repo)) delete mirrors[repo];
         }
-        files.forget(repo);
+        update_repos();
+        for (const [repo, dir] of found) {
+            if (s.repos.has(repo) || cloned.has(repo)) continue;
+            if (await sync_repo(repo, dir)) {
+                cloned.add(repo);
+                update_repos();
+            }
+        }
+    } catch (e) {
+        // The list stays as it is
+        console.error(`${new Date().toISOString()} repo lookup: ${e.message}`);
+    } finally {
+        discovering = false;
     }
 }
 
@@ -131,6 +200,11 @@ function all_conversations() {
 }
 
 let busy = false;
+/** The turn is over: free for the next, after any change to the repos that waited for this. */
+function free() {
+    busy = false;
+    update_repos();
+}
 /** The turn in progress, which keeps its own copy of its conversation: `{ id, rename, add_ticket }`. */
 let current = null;
 
@@ -286,7 +360,7 @@ const server = http.createServer(async (req, res) => {
     if (syncing) await syncing;
     if (res.destroyed) {
         current = null;
-        busy = false;
+        free();
         return;
     }
 
@@ -372,7 +446,7 @@ const server = http.createServer(async (req, res) => {
         // claude couldn't start, so there's no close to wait for
         write({ type: 'error', message: `couldn't start claude: ${e.message}` });
         finish();
-        busy = false;
+        free();
     });
     child.on('close', (code, signal) => {
         if (code !== 0) {
@@ -383,7 +457,7 @@ const server = http.createServer(async (req, res) => {
         );
         clearTimeout(kill_timer);
         finish();
-        busy = false;
+        free();
     });
 });
 
@@ -392,3 +466,7 @@ server.listen(s.port, '127.0.0.1', () => {
 });
 sync_mirrors();
 setInterval(sync_mirrors, s.sync_ms);
+if (s.discover) {
+    discover();
+    setInterval(discover, DISCOVER_MS);
+}
