@@ -2634,9 +2634,57 @@ a.pager-link:hover {
     font-size: 11px;
     line-height: 1;
 }
-.agent-image-error {
+.agent-attach-error {
     margin: 0 0 6px;
     font-size: 11px;
+}
+/* Attached files (#359): a chip each with name, size and ×, where the thumbnails sit */
+.agent-chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    max-width: 100%;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.agent-input > .agent-chips {
+    justify-content: flex-start;
+    margin-bottom: 6px;
+}
+.agent-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    min-width: 0;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 11px;
+}
+.agent-chip-name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.agent-chip-size {
+    flex: none;
+    color: var(--ink-2);
+}
+.agent-chip button {
+    flex: none;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: var(--ink-2);
+    font-size: 13px;
+    line-height: 1;
+}
+.agent-chip button:hover {
+    color: var(--ink);
 }
 /* The chosen projects a message went without (#342) */
 .plan-left-out {
@@ -2755,6 +2803,22 @@ a.pager-link:hover {
     font-size: 13px;
     line-height: 1.45;
     resize: none;
+}
+.agent-attach {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: none;
+    color: var(--ink-2);
+}
+.agent-attach:hover {
+    background: var(--hover);
+    color: var(--ink);
 }
 .agent-send {
     display: grid;

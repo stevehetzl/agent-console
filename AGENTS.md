@@ -630,7 +630,18 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   and sent as `images: [{ media_type, data }]` (base64) with the prompt, which may then be
   empty; the bridge checks them again (`plan_images`, a 400; `MAX_BODY` 28 MB), runs a turn
   with images with `--input-format stream-json` (`claude_stdin`) and keeps only their count
-  (`images` on the owner's turn), so a reloaded conversation says "N screenshots". It's not part of the Next.js app or Vercel; pm2
+  (`images` on the owner's turn), so a reloaded conversation says "N screenshots". **Files**
+  (#359; the console's rules `lib/attachments.mjs`, the bridge's `plan_files`, the same limits,
+  in `bridge/README.md`; tested in `test/chat-attachments.test.mjs`): PDFs and text files (by
+  content, not extension) from the owner's computer are pasted, dropped or picked with the
+  attach button by the box, up to 8 a message (a PDF 10 MB, a text file 200 KB, images and
+  files together 20 MB); a secret name (`SECRET_NAMES`) is refused in both places. They go as
+  `files: [{ name, media_type, data }]` and to Claude in the images' stream-json message (a PDF
+  a `document` block, a text file marked text; never the last block, which Claude Code reads as
+  typed). Each is a chip (name, size, ×), and queued or returned messages keep theirs
+  (`add_attachments`). The bridge writes none to disk and keeps only their names (`files` on
+  the owner's turn), which a reloaded conversation shows. The console sends none to a bridge
+  whose `/health` lacks `attachments: true`. It's not part of the Next.js app or Vercel; pm2
   runs it as `console-bridge`. **`bridge/` is a held path**: it decides what runs on the Mac.
   Never loosen its tool lists or checks without the owner.
 - **Chat titles** (#270; the bridge's rules in `bridge/lib.mjs`, its run `bridge/title.mjs`,
@@ -875,7 +886,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `new-project.mjs` (#333; #334: but its `start_project` and `read_progress`, given a `fetch`),
+  `agent-chat.mjs` (#226: the chat's tickets too), `attachments.mjs` (#359), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `new-project.mjs` (#333; #334: but its `start_project` and `read_progress`, given a `fetch`),
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a

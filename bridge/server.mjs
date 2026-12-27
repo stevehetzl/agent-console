@@ -265,7 +265,9 @@ const server = http.createServer(async (req, res) => {
     if (why) return send_json(res, 403, { error: why }, cors);
 
     if (req.method === 'GET' && url.pathname === '/health') {
-        return send_json(res, 200, { ok: true, busy, repos: [...s.repos.keys()], mirrors }, cors);
+        // `attachments`: POST /plan takes files (#359); the console sends none to a bridge without it
+        const health = { ok: true, busy, repos: [...s.repos.keys()], mirrors, attachments: true };
+        return send_json(res, 200, health, cors);
     }
     if (req.method === 'GET' && url.pathname === '/conversations') {
         const list = conversation_list(all_conversations(), undefined, s.repos.keys());
@@ -323,7 +325,9 @@ const server = http.createServer(async (req, res) => {
     } else {
         conv = { ...new_conversation(randomUUID(), Date.now()), session_id: plan.session_id };
     }
-    conv = begin_turn(conv, plan.prompt, Date.now(), plan.images.length, s.repos.keys());
+    // Attached files (#359) go to Claude on stdin and are never written here: only their names
+    const names = plan.files.map(f => f.name);
+    conv = begin_turn(conv, plan.prompt, Date.now(), plan.images.length, s.repos.keys(), names);
     // The sites this turn may fetch from (#331): those linked in the owner's messages
     plan = { ...plan, hosts: linked_hosts(conv.turns) };
     save_conversation(conv);
@@ -376,7 +380,8 @@ const server = http.createServer(async (req, res) => {
         stdio: ['pipe', 'pipe', 'pipe'],
         env: { ...process.env, CLAUDE_CODE_ENTRYPOINT: 'bridge' }
     });
-    // The prompt (and any images, #99) goes on stdin, never as an argument (claude_args says why)
+    // The prompt (and any images, #99, and files, #359) goes on stdin, never as an argument
+    // (claude_args says why)
     child.stdin.on('error', () => {});
     child.stdin.end(claude_stdin(plan));
 
