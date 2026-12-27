@@ -24,6 +24,26 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - **Add a project:** `node scripts/projects.mjs add <slug> --repo owner/name --workflows a,b`
   (plus `--agent-pr-label`, `--ci`, `--deploy`, `--e2e` if the repo has them), then
   `npm run collect`. Change or turn one off (`active` 0) in its InvokeDB row.
+- **The New project workflow** (#333; `.github/workflows/new-project.yml`, `workflow_dispatch`
+  only) runs agent-pipeline's `bin/new-project.mjs` from `v1` on Actions: the repo, board,
+  callers, ruleset, secrets, Vercel project and `projects` row of a new project. Inputs `name`
+  (its regex and at most 40 characters, `SLUG`'s limit, or it couldn't be registered),
+  `description`, `vercel`, `dry_run` (creates nothing; the plan is in the log) and `request_id`.
+  Its run name is exactly `New project <name>[ [<request_id>]]`, which the console finds it by
+  (#334). Two jobs, one run at a time: **`starter`** (no secrets, no environment) makes the app
+  with `bin/starter.mjs`, which runs other people's npm packages, and uploads it for a day;
+  **`create`** (`environment: factory`) stops unless it's on `main` with every secret (named if
+  missing, before anything is made), then runs the bootstrap with the app as `--from`, never
+  running any of it, and writes the run's summary (`lib/new-project.mjs`
+  `summary_markdown`, `scripts/new-project-summary.mjs`), after a failure too. A failed run is
+  started again with the same name. In the `factory` environment (limited to `main`, #328):
+  secrets `FACTORY_GITHUB_TOKEN` (classic: `repo`, `workflow`, `project`),
+  `FACTORY_VERCEL_TOKEN` (only needed with `vercel`) and `FACTORY_PROJECTS_TOKEN` (optional,
+  the new repo's `PROJECTS_TOKEN`); variables `CLAUDE_INSTALLATION_ID` and
+  `VERCEL_INSTALLATION_ID`. Repo secrets: `CLAUDE_CODE_OAUTH_TOKEN`, `INVOKEDB_API_KEY`,
+  `INVOKEDB_BASE`. Never put a `FACTORY_*` token in a repo secret, or interpolate an input into
+  a `run:` script (`test/new-project.test.mjs` holds this). It runs no Claude, so its runs
+  aren't agent runs (not on Runs or in Evals). Agents can't run it.
 - Without `agent_pr_label`, a project has runs but no work items. The work-item rules
   (`lib/signal.mjs`: the `agent` label on the issue, `review-ok`/`review-changes`) are InvokeDB's
   conventions; another repo's may need options there.
@@ -830,7 +850,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `new-project.mjs` (#333),
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
@@ -1103,8 +1123,9 @@ The workflows in `.github/workflows/` other than `ci.yml` and `collect.yml` are 
 - **The hourly collector** (`.github/workflows/collect.yml`, #6) runs `npm run collect` in
   Actions with the repo secrets `INVOKEDB_API_KEY` (the read-write key) and `INVOKEDB_BASE`, and
   reads GitHub with the workflow token or `COLLECT_GITHUB_TOKEN` (optional, for another repo's
-  job logs if the workflow token can't read them). It's the only workflow with an InvokeDB key;
-  the agent workflows have none. Without the secrets it leaves a notice and stops.
+  job logs if the workflow token can't read them). The Replay and New project workflows (above)
+  are the only others with an InvokeDB key; the agent workflows have none. Without the secrets
+  it leaves a notice and stops.
 - Rows: `POST /api/v1/query`, `/count`, `/create`, `PUT /api/v1/update`, `POST /api/v1/delete`
   (bearer key). See `~/dev/invoke-db/AGENTS.md` ("Richer queries", "MCP server") and the per-table
   API docs in the app.
