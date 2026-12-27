@@ -652,20 +652,30 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   references in the owner's messages on each conversation (`mentioned_tickets`, its repos only,
   older conversations read the same way) and returns them from `GET /conversations`; a ticket's
   page shows the signed-in owner a **Chats** section (`components/ticket-chats.tsx`,
-  `ticket_chats`: newest first, a one-line note when the bridge can't be reached), read by the
-  browser, never this app's server: once for the page (`TicketChatsRead`, in the layout), for
-  both the section and its count in the section list (#283), which shows no number until the
-  bridge answers or when it can't be reached.
+  `ticket_chats`: newest first, a one-line note when the bridge can't be reached, and then no new
+  chat), read by the browser, never this app's server: for the page (`TicketChatsRead`, in the
+  layout), for both the section and its count in the section list (#283), which shows no number
+  until the bridge answers or when it can't be reached, and again as the section's chat gets a
+  new conversation, a title or a reply's end (a later read that fails keeps the list).
 - **The ticket's chat** (#292, `components/ticket-chats.tsx`): the section shows the newest
   conversation itself, live (an `AgentChat` with `initial`: the owner replies there, and draft
-  cards keep Create), its messages scrolling inside. With two or more, a native `<select>`
-  above it (newest first: title, last active, messages) shows another; with one, those are
-  plain text. `shown_chat` (`lib/chat-tabs.mjs`) is the rule: the chosen one while it's listed,
-  else the newest; what's shown is kept as chosen, so it never switches by itself. "Open in
-  Chat" goes to its `chat_href`. It takes the shared turn as `TICKET_KEY`; while it answers,
-  the dropdown is disabled and the link gives way to a note, and switching with a message
-  waiting asks first. Leaving the section stops the reply. Ticket links open a new tab, `/new`
-  goes to `chat_about_href`, and `/resume` focuses the dropdown (without one, goes to `/chat`).
+  cards keep Create), its messages scrolling inside; with none, an empty new chat (#297). The
+  head above it is `ticket_picker`'s (`lib/chat-tabs.mjs`): a native `<select>` when there's
+  another chat to go to (newest first: title, last active, messages; "New chat" first and chosen
+  while the shown one isn't listed), else plain text, and nothing for an empty chat with no
+  other. It starts on the newest (`shown_chat`) and then keeps what's chosen, so it never
+  switches by itself. Beside a conversation: **New chat** (#297, an empty chat in place, its box
+  focused) and "Open in Chat" (its `chat_href`). **A new chat is tied to the ticket**: it says
+  "About `owner/name#123`" above an empty box, has the ticket's repo chosen, and `AgentChat`'s
+  `about` puts the reference in front of the first message unless it's there in any case
+  (`with_ticket_ref`, `lib/agent-chat.mjs`, the word boundaries of the bridge's
+  `mentioned_tickets`), which is all that ties it; nothing is saved before a message is sent.
+  It takes the shared turn as `TICKET_KEY`; while it answers, the dropdown and New chat are
+  disabled and the link gives way to a note. Showing another chat with a message waiting or
+  unsent text or screenshots asks first (`unsent_of`, `onUnsent`; `/new` too, which the menu can
+  take with screenshots attached). Leaving the section stops the reply.
+  Ticket links open a new tab, `/new` does as New chat, and `/resume` focuses the dropdown
+  (without one, goes to `/chat`).
 - **Library** (#228, `app/library/`, its rules `lib/library.mjs`, pure and tested in
   `test/library.test.mjs`; the reads `lib/library-read.ts`, `server-only`): Markdown at
   `/library`, for the owner, read-only, in two tabs (#273). **Context** (the default): every

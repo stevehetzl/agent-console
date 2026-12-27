@@ -10,7 +10,6 @@ import { PrChanges } from '@/components/pr-changes';
 import { Term } from '@/components/term';
 import { TicketChats } from '@/components/ticket-chats';
 import { changes_prs } from '@/lib/changes.mjs';
-import { chat_about_href } from '@/lib/chat-tabs.mjs';
 import {
     all_runs,
     eval_results,
@@ -107,7 +106,7 @@ async function Section({ params, tab }: { params: Props['params']; tab: string |
     }
     // Only the signed-in owner with a bridge has the section, so `bridge` is there
     if (open === 'chats' && bridge) {
-        return <TicketChats bridge={bridge} about={chat_about_href(repo, Number(item.number))} />;
+        return <TicketChats bridge={bridge} repo={repo} ticket={`${repo}#${Number(item.number)}`} />;
     }
     const github = item.url || `${repo_url(repo)}/${item.kind === 'pr' ? 'pull' : 'issues'}/${item.number}`;
     return (

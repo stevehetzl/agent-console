@@ -25,8 +25,10 @@
 // `lock` (lib/turn-lock.mjs) between its tabs and the panel so only one answers at a time: a
 // message sent while another tab or the panel answers waits as pending and goes once that
 // turn ends. A ticket's page (#292, components/ticket-chats.tsx) shows one of its chats the
-// same way, on the same lock. Next keeps a left page hidden (#295): shown again, a chat has its
-// box and screenshots as they were, and reads its conversation again in case it went on elsewhere.
+// same way, on the same lock; it also passes the ticket (`about`, #297), which a new
+// conversation's first message gets in front of it, and hears what showing another chat would
+// lose (`onUnsent`). Next keeps a left page hidden (#295): shown again, a chat has its box and
+// screenshots as they were, and reads its conversation again in case it went on elsewhere.
 //
 // Tickets (#226): `#` at the start of a word lists Work's tickets (components/chat-tickets.ts,
 // read when the menu first opens), filtered by number or title and by the projects chosen in the
@@ -64,12 +66,14 @@ import {
     image_src,
     insert_ticket,
     MAX_IMAGES,
+    MAX_PROMPT,
     menu_key,
     menu_scroll,
     parse_conversation_list,
     parse_files,
     parse_slash,
     parse_working,
+    REF_JOIN,
     remember,
     returned_text,
     screenshots,
@@ -85,6 +89,8 @@ import {
     turn_parts,
     turns_mark,
     unqueue,
+    unsent_of,
+    with_ticket_ref,
     with_working,
     working_of,
     WORKING_KEY
@@ -262,6 +268,9 @@ export interface TurnLock {
     on_free: (fn: () => void) => () => void;
 }
 
+/** A message waiting to send, or else one typed (or screenshots attached) and not sent. */
+export type Unsent = ReturnType<typeof unsent_of>;
+
 export interface AgentChatProps {
     bridge: string;
     onStatus?: (s: BridgeStatus) => void;
@@ -274,9 +283,17 @@ export interface AgentChatProps {
     /** The title Claude wrote for a new conversation arrived (#270) */
     onTitle?: (id: string, title: string) => void;
     lock?: TurnLock;
-    /** Given, /new and /resume call these, and the panel's own list and links are left out */
-    onNew?: () => void;
-    onResume?: () => void;
+    /**
+     * Given, /new and /resume call these, and the panel's own list and links are left out.
+     * `unsent`: what the chat still holds besides the command. What one returns shows as the
+     * command's answer
+     */
+    onNew?: (unsent?: Unsent) => string | void;
+    onResume?: (unsent?: Unsent) => string | void;
+    /** The ticket (`owner/name#123`) a new conversation here is about (#297) */
+    about?: string;
+    /** What showing another chat in this one's place would lose */
+    onUnsent?: (unsent: Unsent) => void;
     /** Text to start the box with, not sent ("Chat about this", #226) */
     draft?: string;
     /** The projects chosen as a new conversation starts (#226) */
@@ -300,6 +317,8 @@ export function AgentChat({
     lock,
     onNew,
     onResume,
+    about,
+    onUnsent,
     draft = '',
     working = [],
     focus = false,
@@ -403,6 +422,7 @@ export function AgentChat({
     // The Chat page's tabs and the panel's "Open in Chat" link follow these (#225)
     useEffect(() => onConversation?.(conversationId), [conversationId, onConversation]);
     useEffect(() => onRunning?.(running), [running, onRunning]);
+    useEffect(() => onUnsent?.(unsent_of(queue.length, prompt, attached.length)), [queue, prompt, attached, onUnsent]);
 
     // Keep the newest message in view as it streams
     useEffect(() => {
@@ -429,7 +449,7 @@ export function AgentChat({
             el.focus();
             el.setSelectionRange(at, at);
         }
-    }, [prompt, status, listing, shown]);
+    }, [prompt, status, listing, opening, shown]);
 
     // The queue and the open conversation are read when a turn ends, so they're kept in refs too
     const queued = useRef<Queued[]>([]);
@@ -640,7 +660,13 @@ export function AgentChat({
         }
     }
 
-    async function run(text: string, images: Image[] = []) {
+    /** What waited as one turn, leaving a new conversation's first one room for its ticket (#297). */
+    const next_queued = () =>
+        take_queued(queued.current, MAX_PROMPT - (about && !conversation.current ? about.length + REF_JOIN : 0));
+
+    async function run(typed: string, images: Image[] = []) {
+        // A new conversation about a ticket (#297) starts by naming it
+        const text = about && !conversation.current ? with_ticket_ref(typed, about) : typed;
         const mine = generation.current;
         asked.current++;
         setRunning(true);
@@ -713,7 +739,7 @@ export function AgentChat({
                     give_back();
                 } else if (queued.current.length) {
                     // What was sent meanwhile goes as the next turn, its screenshots together
-                    const next = take_queued(queued.current);
+                    const next = next_queued();
                     setQueued(next.rest);
                     void run(next.prompt, next.images as Image[]);
                 } else if (reached) {
@@ -730,7 +756,7 @@ export function AgentChat({
         setWaiting(false);
         if (!take_turn(resume)) return setWaiting(true);
         if (!queued.current.length) return let_go();
-        const next = take_queued(queued.current);
+        const next = next_queued();
         setQueued(next.rest);
         void run(next.prompt, next.images as Image[]);
     }
@@ -744,12 +770,17 @@ export function AgentChat({
         setDismissed(null);
         setPick(0);
         recalled.current = -1;
-        if (name === 'new') reset();
-        else if (name === 'resume') {
-            if (onResume) onResume();
-            else void open_list();
-        }
-        else if (name === 'clear') {
+        // Screenshots can be attached when a command is taken from the menu
+        const unsent = unsent_of(queued.current.length, '', attachedRef.current.length);
+        if (name === 'new') {
+            if (!onNew) return reset();
+            const answer = onNew(unsent);
+            if (answer) setNote(answer);
+        } else if (name === 'resume') {
+            if (!onResume) return void open_list();
+            const answer = onResume(unsent);
+            if (answer) setNote(answer);
+        } else if (name === 'clear') {
             // The view empties and the conversation goes on (a turn still running stays)
             setTurns(all => (running ? all.slice(-2) : []));
             setNote('View cleared; the conversation goes on.');
@@ -1326,6 +1357,7 @@ export function AgentChat({
                         )}
                     </div>
                 )}
+                {about && !conversationId && <p className="agent-about">About {about}</p>}
                 <div className="agent-composer">
                     <span className="agent-prompt" aria-hidden="true">
                         ❯
@@ -1369,7 +1401,7 @@ export function AgentChat({
                                   : 'Describe what you want done… (paste a screenshot to attach)'
                         }
                         rows={2}
-                        maxLength={8000}
+                        maxLength={about && !conversationId ? MAX_PROMPT - about.length - REF_JOIN : MAX_PROMPT}
                         aria-label="Message"
                     />
                     {running && (
