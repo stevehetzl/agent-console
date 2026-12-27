@@ -1579,19 +1579,48 @@ details[open] > summary.changes-head::before {
     gap: 4px 8px;
     margin: 12px 0 0;
 }
-/* The ticket's chats (#229): each title with when and how long beside it */
-.ticket-chats {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-.ticket-chats li {
+/* The ticket's chat (#292): which one, and "Open in Chat", above the conversation, whose
+   messages scroll inside a box sized to the window */
+.ticket-convo-head {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 10px;
-    padding: 4px 0;
+    align-items: center;
+    gap: 6px 12px;
+    margin-bottom: 8px;
+}
+/* Too narrow for both, "Open in Chat" (or its longer note) goes under the dropdown */
+.ticket-convo-pick {
+    display: flex;
+    flex: 1 1 260px;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.ticket-convo-pick select {
+    flex: 1;
+    min-width: 0;
+    max-width: 480px;
+    text-overflow: ellipsis;
+}
+.ticket-convo-pick select:disabled {
+    color: var(--ink-2);
+    cursor: default;
+}
+.ticket-convo-title {
+    min-width: 0;
+    margin: 0;
     overflow-wrap: anywhere;
+}
+.ticket-convo {
+    height: clamp(360px, 100dvh - 320px, 720px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+/* A phone's header card and section row take more of the window */
+@media (max-width: 700px) {
+    .ticket-convo {
+        height: clamp(360px, 100dvh - 400px, 720px);
+    }
 }
 .work-labels {
     display: flex;

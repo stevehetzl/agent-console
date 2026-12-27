@@ -239,8 +239,9 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   (`GET /files`) in the chosen projects and the owner's notes, and inserts `name/path`. The
   chosen projects go with each message, and the bridge tells Claude that turn that the owner is
   working with them (context, not a limit). The bridge reads the tickets the owner's messages
-  mention, and a ticket page lists those conversations for the owner ("Chats"), read by the
-  browser from the bridge.
+  mention, and a ticket page shows the owner those conversations ("Chats"), read by the browser
+  from the bridge: the newest one itself, live and on the shared turn, with a dropdown for the
+  others (#292).
 - **Library** (`/library`, #228, owner only, read-only; `app/library/`, rules in
   `lib/library.mjs`, reads in `lib/library-read.ts`), in two tabs (#273): **Context**, the
   Markdown of the private `stevehetzl/workspace` repo but its instructions, and
