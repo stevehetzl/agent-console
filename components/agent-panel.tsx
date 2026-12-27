@@ -2,9 +2,10 @@
 
 // The Chat button and its floating panel (#63; called Agent until #240): owner only (the page
 // renders this only for the signed-in owner). The panel opens docked bottom-right, drags by its title bar and
-// resizes from any of its four corners, the opposite one staying put (#318); its place and size
-// are remembered in this browser. At 560px and narrower it's a fixed sheet along the bottom,
-// with no corner handles.
+// resizes from any of its four corners, the opposite one staying put (#318). The place and size
+// the owner chose are remembered in this browser (#323): only their own drag or resize changes
+// them. A smaller window fits the panel on screen only, and a larger one gives them back. At
+// 560px and narrower it's a fixed sheet along the bottom, with no corner handles and no drag.
 //
 // Its chats are tabs (#320), the Chat page's (components/chat-tabs.tsx), with the history button
 // for past ones at the right end of the row. Every page load starts closed, and the first open
@@ -40,9 +41,10 @@ import {
     CORNERS,
     DRAWER_W,
     MODE_KEY,
+    SHEET_MAX,
     WIDTH_KEY,
+    chosen_box,
     clamp_box,
-    default_box,
     drawer_key_width,
     drawer_limits,
     drawer_squeezes,
@@ -50,7 +52,8 @@ import {
     parse_box,
     parse_mode,
     parse_width,
-    resize_box
+    resize_box,
+    shown_box
 } from '@/lib/agent-panel.mjs';
 import { chat_href, fresh_tabs } from '@/lib/chat-tabs.mjs';
 import { section_of } from '@/lib/sidebar.mjs';
@@ -63,8 +66,8 @@ const first_tabs = () => fresh_tabs(panel_tab_key) as Tabs;
 
 type Box = { x: number; y: number; w: number; h: number };
 type Mode = 'float' | 'drawer';
-/** What the drawer's width has to fit: the window's, less what's taken beside the page */
-type View = { vw: number; taken: number };
+/** What the panel has to fit: the window, and for the drawer's width what's taken beside the page */
+type View = { vw: number; vh: number; taken: number };
 const BOX_KEY = 'agent-panel-box';
 // Keys this browser no longer uses (#177): whether the panel was open, and which conversation
 const STALE_KEYS = ['agent-panel-open', 'agent-conversation'];
@@ -91,16 +94,10 @@ function save(key: string, value: string) {
     } catch {}
 }
 
-function viewport_box(b: Box | null): Box {
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    return b ? clamp_box(b, vw, vh) : default_box(vw, vh);
-}
-
 function measure(): View {
     const sidebar = document.querySelector<HTMLElement>('.sidebar')?.offsetWidth ?? 0;
     const scrollbar = window.innerWidth - document.documentElement.clientWidth;
-    return { vw: window.innerWidth, taken: sidebar + scrollbar };
+    return { vw: window.innerWidth, vh: window.innerHeight, taken: sidebar + scrollbar };
 }
 
 /**
@@ -173,18 +170,22 @@ export function AgentPanel({ bridge }: { bridge: string }) {
     // The chats mount on first open (so the bridge is only checked once it's wanted) and then
     // stay mounted while hidden, keeping their tabs
     const [started, setStarted] = useState(false);
-    const [box, setBox] = useState<Box | null>(null);
+    // The floating box the owner chose, null until they drag or resize it. It's the one saved;
+    // what's on screen is this fitted to the window
+    const [chosen, setChosen] = useState<Box | null>(null);
     // Floating or the drawer, and the width the owner gave the drawer (#319): both read on the
     // first open
     const [mode, setMode] = useState<Mode | null>(null);
     const [wanted, setWanted] = useState<number | null>(null);
-    const [view, setView] = useState<View>({ vw: 0, taken: 0 });
+    const [view, setView] = useState<View>({ vw: 0, vh: 0, taken: 0 });
     const [status, setStatus] = useState<BridgeStatus>('checking');
     // The shown tab's conversation and whether a panel tab is answering, for "Open in Chat"
     const [conversation, setConversation] = useState<string | null>(null);
     const [answering, setAnswering] = useState(false);
     const onChat = section_of(usePathname()) === 'chat';
     const docked = mode === 'drawer';
+    // The floating box on screen; the window is measured when the panel is first opened
+    const box = started ? shown_box(chosen, view.vw, view.vh) : null;
     // The width on screen: what was asked for, as far as this window has room
     const width = fit_drawer(wanted ?? DRAWER_W, view.vw, view.taken);
     const limits = drawer_limits(view.vw, view.taken);
@@ -195,7 +196,7 @@ export function AgentPanel({ bridge }: { bridge: string }) {
         setOpen(value);
         if (value) {
             setStarted(true);
-            setBox(b => viewport_box(b ?? parse_box(load(BOX_KEY))));
+            setChosen(b => b ?? parse_box(load(BOX_KEY)));
             setMode(m => m ?? parse_mode(load(MODE_KEY)));
             setWanted(w => w ?? parse_width(load(WIDTH_KEY)));
             setView(measure());
@@ -204,9 +205,8 @@ export function AgentPanel({ bridge }: { bridge: string }) {
 
     function switch_mode() {
         const next: Mode = docked ? 'float' : 'drawer';
-        // The window may have changed while it was docked
-        if (next === 'float') setBox(b => viewport_box(b));
-        else setView(measure());
+        // The sidebar may have changed since the last measure
+        setView(measure());
         setMode(next);
         save(MODE_KEY, next);
     }
@@ -220,20 +220,17 @@ export function AgentPanel({ bridge }: { bridge: string }) {
         }
     }, []);
 
-    // Keep it on screen when the window changes size. The drawer leaves the floating box alone
-    // and fits its width again, when the sidebar or the scrollbar changes too
+    // Keep it on screen when the window changes size: only what's shown is fitted, never the
+    // chosen box or width. The drawer fits its width again when the sidebar or the scrollbar
+    // changes too
     useEffect(() => {
-        if (!docked) {
-            const fit = () => setBox(b => (b ? viewport_box(b) : b));
-            window.addEventListener('resize', fit);
-            return () => window.removeEventListener('resize', fit);
-        }
         // The same numbers keep the same state: the body also resizes as the page grows
         const fit = () => {
             const now = measure();
-            setView(v => (v.vw === now.vw && v.taken === now.taken ? v : now));
+            setView(v => (v.vw === now.vw && v.vh === now.vh && v.taken === now.taken ? v : now));
         };
         window.addEventListener('resize', fit);
+        if (!docked) return () => window.removeEventListener('resize', fit);
         const seen = new ResizeObserver(fit);
         const sidebar = document.querySelector('.sidebar');
         if (sidebar) seen.observe(sidebar);
@@ -256,24 +253,30 @@ export function AgentPanel({ bridge }: { bridge: string }) {
         };
     }, [pushing, width, squeezed]);
 
-    // Moves or resizes the floating panel: it takes the box `at` gives for how far the pointer
-    // has moved, and it's saved when the press ends
+    // Moves or resizes the floating panel: it goes where `at` says for how far the pointer has
+    // moved from `from`, the box on screen at the press. What that changed is the owner's choice,
+    // saved when the press ends; a press that changed nothing saves nothing
     function follow_box(e: ReactPointerEvent<HTMLDivElement>, from: Box, at: (dx: number, dy: number) => Box) {
-        let last = from;
+        let last = chosen;
         follow(
             e,
             (dx, dy) => {
-                last = at(dx, dy);
-                setBox(last);
+                last = chosen_box(chosen, from, at(dx, dy));
+                setChosen(last);
             },
-            () => save(BOX_KEY, JSON.stringify(last))
+            () => {
+                if (last !== chosen) save(BOX_KEY, JSON.stringify(last));
+            }
         );
     }
 
-    // Drag by the title bar; the drawer stays where it is
+    // Drag by the title bar; the drawer and the phone's sheet stay where they are
     function drag(e: ReactPointerEvent<HTMLDivElement>) {
-        if (docked || e.button !== 0 || !box || (e.target as HTMLElement).closest('button, a')) return;
-        follow_box(e, box, (dx, dy) => viewport_box({ ...box, x: box.x + dx, y: box.y + dy }));
+        if (docked || view.vw <= SHEET_MAX) return;
+        if (e.button !== 0 || !box || (e.target as HTMLElement).closest('button, a')) return;
+        follow_box(e, box, (dx, dy) =>
+            clamp_box({ ...box, x: box.x + dx, y: box.y + dy }, window.innerWidth, window.innerHeight)
+        );
     }
 
     // Resize from a corner
@@ -293,9 +296,9 @@ export function AgentPanel({ bridge }: { bridge: string }) {
                 const now = measure();
                 const next = fit_drawer(width - dx, now.vw, now.taken);
                 setView(now);
-                if (last === null && next === width) return;
-                last = next;
-                setWanted(next);
+                // Back where it started, the chosen width stands
+                last = next === width ? null : next;
+                setWanted(last ?? wanted);
             },
             () => {
                 if (last !== null) save(WIDTH_KEY, String(last));

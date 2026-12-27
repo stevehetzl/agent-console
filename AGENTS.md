@@ -841,8 +841,15 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   left of the login menu, #71, #223) opens a floating, draggable, resizable chat with Claude on the
   Mac mini, #63 (its title bar shows whether the bridge answers; it drags by that bar and resizes
   from any of its four corners, #318, the opposite one staying put, at the minimum size and the
-  window's margins too, `resize_box`; its box is kept in localStorage `agent-panel-box`; at 560px
-  and narrower it's a fixed sheet along the bottom, with no handles). **The drawer** (#319): a
+  window's margins too, `resize_box`; at 560px and narrower, `SHEET_MAX`, it's a fixed sheet
+  along the bottom, with no handles and no drag). **The box the owner chose** (#323) is kept
+  apart from the one shown, in localStorage `agent-panel-box`: only their own drag or resize
+  changes it (`chosen_box`: a move takes the place and keeps the chosen size, a resize the size
+  it changed, a press that changed nothing saves nothing), never hiding or closing the panel,
+  changing pages or resizing the window. A smaller window fits what's shown (`shown_box`), and a
+  larger one gives back the chosen size and place; with nothing chosen it's the default
+  bottom-right box. A stored box with no width or height is ignored (`parse_box`). The drawer's
+  width goes the same way. **The drawer** (#319): a
   button left of Close, "Dock to side" / "Float", puts the same element (so the chat never
   remounts) at full height on the right, with no title-bar drag or corners; its left edge is a
   `role="separator"` that changes the width by pointer or ← / →. Above 900px wide it pushes the
