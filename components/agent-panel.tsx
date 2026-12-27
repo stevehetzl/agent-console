@@ -25,7 +25,8 @@ import { PANEL_KEY, shared_turn } from '@/lib/turn-lock.mjs';
 const PANEL_LOCK = {
     claim: (start: () => void) => shared_turn.claim(PANEL_KEY, start),
     release: () => shared_turn.release(PANEL_KEY),
-    drop: () => shared_turn.drop(PANEL_KEY)
+    drop: () => shared_turn.drop(PANEL_KEY),
+    on_free: (fn: () => void) => shared_turn.on_free(fn)
 };
 
 type Box = { x: number; y: number; w: number; h: number };

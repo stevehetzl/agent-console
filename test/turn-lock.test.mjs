@@ -93,6 +93,21 @@ test('turn_lock: a waiter dropped after its start was scheduled never starts', (
     assert.equal(started, false);
 });
 
+test('turn_lock: on_free calls each time a turn ends, not when one is taken', () => {
+    const lock = turn_lock();
+    let ended = 0;
+    const stop = lock.on_free(() => ended++);
+    lock.claim('k1', () => {});
+    lock.release('k2');
+    assert.equal(ended, 0);
+    lock.release('k1');
+    assert.equal(ended, 1);
+    stop();
+    lock.claim('k1', () => {});
+    lock.release('k1');
+    assert.equal(ended, 1);
+});
+
 test('PANEL_KEY and TICKET_KEY: each its own, never one of the Chat page tab keys (base 36)', () => {
     assert.doesNotMatch(PANEL_KEY, /^[0-9a-z]*$/);
     assert.doesNotMatch(TICKET_KEY, /^[0-9a-z]*$/);

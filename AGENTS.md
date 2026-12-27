@@ -516,9 +516,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   turn, all queued at once (`take_queued`), after Esc or Stop too; a chat that goes away (its
   tab closed, its section or page left) sends nothing more (#293), and what it had queued goes
   back in its box (`returned_text`, as when the bridge is lost), which a page only hidden shows
-  again (not `/chat`, which opens its tabs afresh: there ↑ recalls it); the box grows from 2
-  lines to 10
-  (`composer_height`); both in `lib/agent-chat.mjs`. The CLI feel (#84), also there: Esc
+  again; the box grows from 2 lines to 10 (`composer_height`); both in `lib/agent-chat.mjs`. The CLI feel (#84), also there: Esc
   stops a turn; ↑ / ↓ in an empty box recall earlier messages (`history_entries`,
   `history_step`: this conversation's, then the ones this browser kept in `agent-history`,
   `remember`); a reply's text and steps keep their streamed order (`parts`, `turn_parts`; a
@@ -583,8 +581,11 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   reload, or Next dropping the page (it keeps 3 routes), still clears them. A link never takes a
   new chat that holds anything (`onFilled`), and an empty one it takes starts again under a new
   key, since a chat reads its `draft` only as it starts. Each kept chat reads its conversation
-  again and shows the bridge's if it has more turns (the panel may have gone on with it); one
-  that couldn't be opened is tried again. A hidden box isn't sized until it shows (`shown`).
+  again (the panel may have gone on with it) and shows the bridge's if it changed since the chat
+  last saw it (`turns_mark`: the turn count and the last reply, since a reply fills in without
+  `updated_at` moving); one that couldn't be opened is tried again. Every chat with a lock also
+  reads again when another chat's turn ends (`on_free`), so a reply read half written is
+  finished. A hidden box isn't sized until it shows (`shown`).
   On `/chat` the floating Chat button and panel are
   hidden (still mounted: `section_of` is `chat`); elsewhere the panel's title bar has "Open in
   Chat" to `chat_href` of its conversation, replaced while a reply streams by a note (leaving

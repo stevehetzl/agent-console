@@ -23,6 +23,7 @@ import {
     returned_text,
     take_queued,
     turn_parts,
+    turns_mark,
     unqueue
 } from '../lib/agent-chat.mjs';
 
@@ -74,6 +75,26 @@ test('conversation_turns: a stored conversation as done turns, malformed parts d
     ]);
     assert.equal(conversation_turns({ turns: [{ role: 'claude', text: '', error: 'Stopped.' }] })[0].error, 'Stopped.');
     assert.deepEqual(conversation_turns(null), []);
+});
+
+test('turns_mark: what was streamed matches what the bridge kept, and a change shows (#295)', () => {
+    const you = { role: 'you', text: 'Hi', tools: [], drafts: [], done: true };
+    let reply = apply_event(empty, { type: 'text', delta: 'Hello' });
+    reply = apply_event(reply, { type: 'tool', name: 'Read', detail: '/a.md' });
+    const stored = conversation_turns({
+        turns: [
+            { role: 'you', text: 'Hi' },
+            { role: 'claude', text: 'Hello', tools: ['Read /a.md'], drafts: [], error: null }
+        ]
+    });
+    const mark = turns_mark([you, reply]);
+    assert.deepEqual(turns_mark(stored), mark);
+    assert.deepEqual(turns_mark([you, reply], 4), { ...mark, count: 6 });
+    // A reply read half written, then finished: as many turns, another mark
+    for (const later of [{ text: 'Hello there' }, { tools: [] }, { drafts: [{}] }, { error: 'Stopped.' }]) {
+        assert.notEqual(turns_mark([you, { ...reply, ...later }]).last, mark.last);
+    }
+    assert.deepEqual(turns_mark([]), { count: 0, last: '' });
 });
 
 test('take_queued sends what was typed meanwhile as one turn, as much as fits', () => {

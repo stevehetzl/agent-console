@@ -83,6 +83,7 @@ import {
     toggle_all,
     toggle_working,
     turn_parts,
+    turns_mark,
     unqueue,
     with_working,
     working_of,
@@ -257,6 +258,8 @@ export interface TurnLock {
     release: () => void;
     /** Forgets this chat's waiting message, so it isn't sent once the chat is gone. */
     drop: () => void;
+    /** Calls `fn` each time a turn ends, any chat's (#295); returns the unsubscribe. */
+    on_free: (fn: () => void) => () => void;
 }
 
 export interface AgentChatProps {
@@ -359,8 +362,11 @@ export function AgentChat({
     const abort = useRef<AbortController | null>(null);
     // Bumped whenever another conversation is shown, so a turn still finishing changes nothing
     const generation = useRef(0);
-    // How many turns /clear took out of the view, so they don't come back as new ones
-    const cleared = useRef(0);
+    // What was last seen of the conversation on the bridge (null: not read yet), the latest read
+    // asked for, and whether this chat is the one ending a turn
+    const seen = useRef<ReturnType<typeof turns_mark> | null>(initial ? null : turns_mark([]));
+    const asked = useRef(0);
+    const releasing = useRef(false);
     const list = useRef<HTMLOListElement | null>(null);
     const box = useRef<HTMLTextAreaElement | null>(null);
     const form = useRef<HTMLFormElement | null>(null);
@@ -480,13 +486,16 @@ export function AgentChat({
     const let_go = useCallback(() => {
         if (!holding.current) return;
         holding.current = false;
+        releasing.current = true;
         lock?.release();
+        releasing.current = false;
     }, [lock]);
 
     const show = useCallback(
         (id: string | null, shown: Turn[]) => {
             generation.current++;
-            cleared.current = 0;
+            asked.current++;
+            seen.current = turns_mark(shown);
             abort.current?.abort();
             abort.current = null;
             let_go();
@@ -544,35 +553,50 @@ export function AgentChat({
             });
     }, [status, initial, fetch_conversation, show]);
 
-    // Shown again after its page was left (#295): the conversation may have gone on meanwhile
-    // (the panel, another device), so it's read again, and shown if it has more than is here
+    // The conversation may have gone on elsewhere (#295: the panel, another tab or device): read
+    // again, and shown if the bridge's has changed since this chat last saw it. A view emptied by
+    // /clear, and a turn that never reached the bridge, stay while it hasn't.
+    const read_again = useCallback(() => {
+        const id = conversation.current;
+        if (!id || !seen.current) return;
+        const mine = ++asked.current;
+        fetch_conversation(id)
+            .then(stored => {
+                // Not over a turn running; nor a read overtaken by another, a turn sent or
+                // another conversation shown
+                if (!stored || !seen.current || asked.current !== mine || abort.current) return;
+                const mark = turns_mark(stored);
+                if (mark.count === seen.current.count && mark.last === seen.current.last) return;
+                seen.current = mark;
+                setTurns(stored);
+            })
+            // What's here stays
+            .catch(() => {});
+    }, [fetch_conversation]);
+
+    // Read again when shown after its page was left
     const left = useRef(false);
     useEffect(() => {
-        const id = conversation.current;
-        const mine = generation.current;
-        if (left.current && id) {
-            fetch_conversation(id)
-                .then(stored => {
-                    // Not over a turn running, or another conversation shown meanwhile
-                    if (!stored || generation.current !== mine || abort.current) return;
-                    setTurns(all => {
-                        if (stored.length <= all.length + cleared.current) return all;
-                        cleared.current = 0;
-                        return stored;
-                    });
-                })
-                // What's here stays
-                .catch(() => {});
-        }
+        if (left.current) read_again();
         return () => {
             left.current = true;
         };
-    }, [fetch_conversation]);
+    }, [read_again]);
+
+    // And when another chat's turn ends: it may have been in this conversation, and a read made
+    // while it ran has only part of the reply. This chat's own turns are already here
+    useEffect(
+        () =>
+            lock?.on_free(() => {
+                if (!releasing.current) read_again();
+            }),
+        [lock, read_again]
+    );
 
     // A chat that goes away (its tab closed, or its section or page left) stops its turn, lets the
     // others go on, and sends nothing more (#293): the queue is emptied here, before the stopped
     // turn ends and would send it. It goes back in the box, for a page only hidden (Next keeps it)
-    // that shows again with this chat; the Chat page opens its tabs afresh, so there ↑ recalls it.
+    // that shows again with this chat.
     useEffect(() => {
         const mine = abort;
         return () => {
@@ -617,12 +641,17 @@ export function AgentChat({
 
     async function run(text: string, images: Image[] = []) {
         const mine = generation.current;
+        asked.current++;
         setRunning(true);
-        setTurns(all => [
-            ...all,
-            { role: 'you', text, tools: [], drafts: [], ...(images.length ? { images } : {}), done: true },
-            { role: 'claude', text: '', tools: [], drafts: [], done: false }
-        ]);
+        const you: Turn = { role: 'you', text, tools: [], drafts: [], ...(images.length ? { images } : {}), done: true };
+        // The reply as it stands, and whether the bridge took the turn
+        let reply: Turn = { role: 'claude', text: '', tools: [], drafts: [], done: false };
+        let reached = false;
+        setTurns(all => [...all, you, reply]);
+        const change = (fn: (t: Turn) => Turn) => {
+            reply = fn(reply);
+            update(mine, fn);
+        };
         const c = new AbortController();
         abort.current = c;
         let lost = false;
@@ -630,10 +659,14 @@ export function AgentChat({
             const res = await post_plan(text, images, c.signal);
             if (!res.ok || !res.body) {
                 // The bridge no longer has this conversation: the next message starts a new one
-                if (res.status === 404 && generation.current === mine) setConversation(null);
+                if (res.status === 404 && generation.current === mine) {
+                    setConversation(null);
+                    seen.current = turns_mark([]);
+                }
                 const why = await res.json().catch(() => ({}));
                 throw new Error(why.error || `the bridge answered ${res.status}`);
             }
+            reached = true;
             const parser = sse_parser();
             const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
             for (;;) {
@@ -652,7 +685,7 @@ export function AgentChat({
                         if (e.id !== conversation.current) save_working(e.id, tickedRef.current);
                         setConversation(e.id);
                     }
-                    else update(mine, t => apply_event(t, e) as Turn);
+                    else change(t => apply_event(t, e) as Turn);
                 }
             }
         } catch (err) {
@@ -665,10 +698,12 @@ export function AgentChat({
                   : err instanceof Error
                     ? err.message
                     : String(err);
-            update(mine, t => ({ ...t, error: message }));
+            change(t => ({ ...t, error: message }));
         } finally {
-            update(mine, t => ({ ...t, done: true }));
+            change(t => ({ ...t, done: true }));
             if (generation.current === mine) {
+                // The bridge has these two now; if its reply differs, the next read shows its
+                if (reached && seen.current) seen.current = turns_mark([you, reply], seen.current.count);
                 abort.current = null;
                 setRunning(false);
                 if (lost || !queued.current.length) let_go();
@@ -711,7 +746,6 @@ export function AgentChat({
         }
         else if (name === 'clear') {
             // The view empties and the conversation goes on (a turn still running stays)
-            cleared.current += turns.length - (running ? Math.min(turns.length, 2) : 0);
             setTurns(all => (running ? all.slice(-2) : []));
             setNote('View cleared; the conversation goes on.');
         }
