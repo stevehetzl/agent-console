@@ -10,9 +10,6 @@
     --radius: 3px;
     --page: #f5f5f7;
     --surface: #ffffff;
-    /* The chat's layers (#300): its bars, and a card raised from its messages */
-    --bar: #e9e9ee;
-    --raised: #ffffff;
     --ink: #1c1c21;
     --ink-2: #5f5f6b;
     --grid: #e6e6eb;
@@ -43,8 +40,6 @@
         color-scheme: dark;
         --page: #0c0c0f;
         --surface: #141418;
-        --bar: #1f1f27;
-        --raised: #1a1a21;
         --ink: #d6d6dc;
         --ink-2: #8f8f9b;
         --grid: #24242b;
@@ -71,8 +66,6 @@
     color-scheme: dark;
     --page: #0c0c0f;
     --surface: #141418;
-    --bar: #1f1f27;
-    --raised: #1a1a21;
     --ink: #d6d6dc;
     --ink-2: #8f8f9b;
     --grid: #24242b;
@@ -1706,7 +1699,6 @@ details[open] > summary.changes-head::before {
     height: clamp(360px, 100dvh - 320px, 720px);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    overflow: hidden;
 }
 /* A phone's header card and section row take more of the window */
 @media (max-width: 700px) {
@@ -2051,12 +2043,7 @@ a.pager-link:hover {
     }
 }
 
-/* The agent chat (#44, #63). Its layers (#300), told apart by background, a small step between
-   neighbours, the same in the ticket's Chats section, on Chat and in the panel: the card or
-   title bar around it (--surface); the messages, set back from it (--page); the projects row
-   and the message box's area, its controls (--bar); in those the projects button and the
-   message box (--surface); among the messages the owner's (tinted with the accent) and the
-   draft issue cards, raised (--raised). Claude's are plain text on the messages. */
+/* The agent chat (#44, #63) */
 .plan-turns {
     list-style: none;
     margin: 0 0 16px;
@@ -2085,15 +2072,8 @@ a.pager-link:hover {
     border: 1px solid var(--border);
     border-left: 2px solid var(--accent);
     border-radius: var(--radius);
-    background: color-mix(in srgb, var(--accent) 16%, var(--page));
+    background: var(--hover);
     color: var(--ink);
-}
-/* Inline code on the tint would otherwise lose contrast */
-.plan-turn.you .plan-text code {
-    background: var(--surface);
-}
-.plan-turn.you .plan-text pre code {
-    background: none;
 }
 .plan-thinking {
     display: inline-flex;
@@ -2266,7 +2246,6 @@ a.pager-link:hover {
 }
 .draft {
     margin: 0;
-    background: var(--raised);
 }
 .draft-head {
     display: flex;
@@ -2301,13 +2280,6 @@ a.pager-link:hover {
 }
 .draft-body-input {
     font-size: 12px;
-    color: var(--ink);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-}
-.draft-title-input,
-.draft-body-input {
-    background: var(--page);
 }
 /* Create (#45): Create all below the cards (#100), a card's checkbox, toggle and result */
 .draft-batch-bar,
@@ -2324,22 +2296,13 @@ a.pager-link:hover {
 .draft-actions {
     margin-top: 10px;
 }
-/* "Created: …" */
-.draft-actions > a {
-    font-weight: 600;
-}
 .draft-check {
     display: inline-flex;
     align-items: center;
     gap: 4px;
 }
-/* Left out: flat on the messages with a dashed border, not faded, so its text stays readable */
 .draft.left-out {
-    background: none;
-    border-style: dashed;
-}
-.draft.left-out .draft-title {
-    color: var(--ink-2);
+    opacity: 0.55;
 }
 
 /* The Chat button (in the header since #71) and its floating panel (#63) */
@@ -2576,12 +2539,7 @@ a.pager-link:hover {
     min-height: 0;
     overflow-y: auto;
     margin: 0;
-    padding: 8px 14px 12px;
-    background: var(--page);
-}
-/* A code block is on --page elsewhere, which the messages are */
-.agent-chat .plan-turns .plan-text.md pre {
-    background: var(--surface);
+    padding: 8px 14px;
 }
 /* The empty chat: a short welcome, centred in the panel */
 .agent-welcome {
@@ -2611,9 +2569,7 @@ a.pager-link:hover {
     overflow-y: auto;
 }
 .agent-input {
-    padding: 10px 12px;
-    border-top: 1px solid var(--border);
-    background: var(--bar);
+    padding: 4px 12px 10px;
 }
 /* The ticket a new chat is about (#297), above the box */
 .agent-about {
@@ -2630,7 +2586,7 @@ a.pager-link:hover {
     padding: 8px 8px 8px 10px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: var(--surface);
+    background: var(--page);
     transition: border-color 0.15s ease;
 }
 .agent-composer:focus-within {
@@ -2656,10 +2612,6 @@ a.pager-link:hover {
     font-size: 13px;
     line-height: 1.45;
     resize: none;
-}
-.agent-composer textarea::placeholder {
-    color: var(--ink-2);
-    opacity: 1;
 }
 .agent-send {
     display: grid;
@@ -2887,12 +2839,10 @@ a.pager-link:hover {
 .agent-projects .projects-row {
     padding: 6px 14px;
     border-bottom: 1px solid var(--border);
-    background: var(--bar);
 }
 .agent-projects .projects-button {
     padding: 2px 8px;
     font-size: 11px;
-    background: var(--surface);
 }
 .agent-projects .projects-menu {
     left: 14px;
@@ -2905,15 +2855,13 @@ a.pager-link:hover {
     font-size: 11px;
     color: var(--ink-2);
 }
-/* A message sent while Claude works (#80): untinted, dashed and muted until it goes as the next
-   turn */
+/* A message sent while Claude works (#80): faded until it goes as the next turn */
 .plan-turn.you.pending {
     flex-direction: column;
     align-items: flex-end;
 }
 .plan-turn.pending .plan-text {
-    color: var(--ink-2);
-    background: none;
+    opacity: 0.6;
     border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .plan-pending {
