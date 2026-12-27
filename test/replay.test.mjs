@@ -34,6 +34,7 @@ import {
   rows_of_repo,
   size_of,
   strip_marker,
+  unrecorded_warning,
 } from "../lib/replay.mjs";
 import { replay_result_id } from "../lib/judges.mjs";
 import { markers_of } from "../lib/collect.mjs";
@@ -892,6 +893,17 @@ test("commit_record keeps every commit a label ran under (#289)", () => {
     commits: `${SHA} ${OTHER}`,
     dataset: "replay-v1",
   });
+});
+
+test("unrecorded_warning says when a label's record is incomplete (#289)", () => {
+  const say = (listed) => unrecorded_warning("try", SHA, listed);
+  assert.match(say([]), /will need --without-commit$/);
+  for (const listed of [[OTHER], [UNKNOWN_COMMIT]]) {
+    assert.match(say(listed), /incomplete: don't mark it/);
+    assert.doesNotMatch(say(listed), /--without-commit/);
+  }
+  assert.match(say(null), /if replays already has a row/);
+  assert.equal(say([SHA]), null);
 });
 
 test("mark_record marks the label's row, or makes one (#289)", () => {

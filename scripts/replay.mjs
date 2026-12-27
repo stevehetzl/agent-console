@@ -46,10 +46,12 @@ import {
     replay_commit_message,
     replay_issue,
     replay_marker,
+    replay_record,
     review_verdict,
     rewrite_callers,
     remove_caller_input,
-    set_caller_input
+    set_caller_input,
+    unrecorded_warning
 } from '../lib/replay.mjs';
 import { TABLE } from '../lib/schema.mjs';
 
@@ -288,12 +290,18 @@ if (!args.dry_run) {
 }
 
 let recorded = false;
-/** Keeps the commit this label runs under, once, when the run's first case starts (#289) */
+let record_failed = false;
+/** The commits `replays` listed for the label when last read; null: never read */
+let listed = /** @type {string[] | null} */ (null);
+/**
+ * Keeps the commit this label runs under, when the run's first case starts (#289); after a
+ * failed write, the next case tries again
+ */
 async function record_commit() {
     if (recorded || !commit) return;
-    recorded = true;
     try {
         const had = await db.query_all(TABLE.replays, { filters: [{ column: 'label', op: 'eq', value: label }] });
+        listed = replay_record(had, label).commits;
         const write = commit_record(had, {
             label,
             dataset: /** @type {string} */ (args.dataset),
@@ -303,11 +311,10 @@ async function record_commit() {
         });
         if ('insert' in write) await db.insert(TABLE.replays, [write.insert]);
         else await db.update(TABLE.replays, [write.update]);
+        recorded = true;
     } catch (e) {
-        warn(
-            `couldn't record that ${label} ran under ${commit}, so replay:baseline will need --without-commit: ` +
-                error_text(e)
-        );
+        record_failed = true;
+        warn(`couldn't record that ${label} runs under ${commit}: ${error_text(e)}`);
     }
 }
 
@@ -487,5 +494,9 @@ for (const row of rows) {
     }
     if (result.error) failed++;
     if (!args.dry_run || result.error) console.log(case_line(result));
+}
+if (record_failed && !recorded) {
+    const text = unrecorded_warning(label, /** @type {string} */ (commit), listed);
+    if (text) warn(text);
 }
 if (failed) process.exitCode = 1;

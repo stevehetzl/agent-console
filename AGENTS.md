@@ -100,7 +100,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   release; not scheduled). It resolves `--ref` to its full commit once, at the start, and the
   callers are pinned to that commit, so every case runs the same pipeline however `main` or `v1`
   move meanwhile; when its first case starts it records the commit in `replays` (#289,
-  `commit_record`; this needs the read-write key, else it warns and runs on). It reads the
+  `commit_record`; this needs the read-write key, else it warns and runs on). After a failed
+  write the next case tries again; if none gets through, the run ends saying whether the
+  label's record is incomplete (`unrecorded_warning`: then don't mark it). It reads the
   dataset's `eval_cases` and, per case in turn, pushes the source tree at the case's base commit (`read_case`: the
   full sha) as one fresh commit to `replay/<label>/<case>` (`replay_branch`) in
   `stevehetzl/pipeline-sandbox` (`SANDBOX_REPO`, private), leaving out the source's workflows
