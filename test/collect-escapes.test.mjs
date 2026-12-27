@@ -35,12 +35,14 @@ function pr_node(
         additions: 3,
         deletions: 1,
         headRefName: head,
+        repository: { nameWithOwner: PROJECT.repo },
         author: { login: 'claude' },
         labels: { nodes: labels.map(name => ({ name })) },
         timelineItems: { nodes: [] },
         closingIssuesReferences: {
             nodes: closing.map(c => ({
                 number: c.number,
+                repository: { nameWithOwner: c.repo ?? PROJECT.repo },
                 body: c.body ?? null,
                 labels: { nodes: c.labels.map(name => ({ name })) },
                 timelineItems: { nodes: [] }
@@ -305,4 +307,32 @@ test('work_item_changes: an undecided row takes every decided escape field, a de
     assert.deepEqual(work_item_changes(row, { pr: 5, ...escape }, escape, true), { escaped: 0 });
     assert.deepEqual(work_item_changes(row, { pr: 5, ...escape }, escape, false), {});
     assert.deepEqual(work_item_changes(row, { pr: 5 }, {}, true), {});
+});
+
+const OTHER = 'stevehetzl/agent-pipeline';
+
+test("collect: a PR closing another repo's issue isn't linked to its repo's same number (#338)", async () => {
+    const other = { number: 7, repo: OTHER, labels: [] };
+    const db = fake_db([]);
+    const gh = fake_github([
+        // the branch is named after the other repo's issue
+        pr_node(100, { merged_at: null, head: '7-change', closing: [other] }),
+        // the other repo's issue comes first, then this repo's
+        pr_node(101, { merged_at: null, closing: [other, { number: 8, labels: [] }] })
+    ]);
+    await collect({ gh, db, project: PROJECT, log: quiet });
+    const issues = Object.fromEntries(db.inserts.map(w => [w.pr, w.issue]));
+    assert.deepEqual(issues, { 100: null, 101: 8 });
+});
+
+test("collect: a follow-up closing another repo's bug issue is no fix (#338)", async () => {
+    const db = fake_db([stored_row(100)]);
+    const body = `Broken since ${PROJECT.repo}#100`;
+    const closing = [{ number: 120, repo: OTHER, labels: ['bug'], body }];
+    const gh = fake_github([bug_fix_node({ closing }), pr_node(100)], {
+        100: ['src/csv.ts'],
+        101: ['src/csv.ts']
+    });
+    await collect({ gh, db, project: PROJECT, log: quiet });
+    assert.deepEqual(db.updates, [{ _id: 'w100', escaped: 0, escape_rule: ESCAPE_RULE }]);
 });

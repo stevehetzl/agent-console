@@ -1025,6 +1025,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `eval_results.result_id`, to `agent-console`).
 - The agent runs: one per job whose `claude-code-action` step ran. A job's log names its PR,
   issue or branch in `PR:`/`ISSUE:`/`BRANCH:` env lines; the rest comes from the PRs' links.
+- A PR's linked issue is always of its own repo (#338, `normalize_pr` in `lib/collect.mjs`):
+  closing issues of other repos are dropped, with their labels, reopen dates and bodies, and a
+  branch named after one's number links no issue (`link_maps`).
 
 ## Schema
 

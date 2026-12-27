@@ -228,6 +228,10 @@ test('link_maps and branch_issue', () => {
     );
     assert.equal(m.issue_by_pr.get(11), 5, 'from the branch name');
     assert.equal(m.issue_by_pr.has(12), false);
+    const elsewhere = { ...pr(13, '9-c', null, true), other_repo_issues: [9] };
+    const linked = link_maps([elsewhere], 'agent-pr');
+    assert.equal(linked.issue_by_pr.has(13), false, "the branch names another repo's issue (#338)");
+    assert.equal(linked.pr_by_issue.has(9), false);
     assert.equal(branch_issue('333-demo'), 333);
     assert.equal(branch_issue('claude/fix-1'), null);
 });
