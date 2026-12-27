@@ -170,16 +170,17 @@ function ShownChat({
         shownId.current = id;
         setShown(s => ({ key: s.key + 1, initial: id, id, focus }));
     }
-    // /new: the box held only the command, so only a waiting message can be lost
-    function start_new(waiting?: boolean) {
+    // /new: the box held only the command, but a message can be waiting or screenshots attached
+    function start_new(lost?: Unsent) {
         if (answering.current) return 'Claude is still answering here. Start a new chat when the reply ends.';
-        show(null, true, waiting ? 'waiting' : null);
+        show(null, true, lost ?? null);
     }
     // /resume: to the dropdown, or to Chat when there's no other chat to pick
-    function resume(waiting?: boolean) {
+    function resume(lost?: Unsent) {
         if (answering.current) return 'Claude is still answering here. Pick another chat when the reply ends.';
         if (picker.current) return picker.current.focus();
-        if (waiting && !window.confirm('This chat has a message waiting to send. Leave and drop it?')) return;
+        const ask = 'This chat has a message waiting to send. Leave and drop it?';
+        if (lost === 'waiting' && !window.confirm(ask)) return;
         router.push('/chat');
     }
 

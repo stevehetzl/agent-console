@@ -672,7 +672,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `mentioned_tickets`), which is all that ties it; nothing is saved before a message is sent.
   It takes the shared turn as `TICKET_KEY`; while it answers, the dropdown and New chat are
   disabled and the link gives way to a note. Showing another chat with a message waiting or
-  unsent text or screenshots asks first (`onUnsent`). Leaving the section stops the reply.
+  unsent text or screenshots asks first (`unsent_of`, `onUnsent`; `/new` too, which the menu can
+  take with screenshots attached). Leaving the section stops the reply.
   Ticket links open a new tab, `/new` does as New chat, and `/resume` focuses the dropdown
   (without one, goes to `/chat`).
 - **Library** (#228, `app/library/`, its rules `lib/library.mjs`, pure and tested in

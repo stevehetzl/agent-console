@@ -40,6 +40,7 @@ import {
     held_by_bridge,
     insert_ticket,
     parse_files,
+    unsent_of,
     with_ticket_ref
 } from '../lib/agent-chat.mjs';
 import { shown_chat, ticket_chats, ticket_picker } from '../lib/chat-tabs.mjs';
@@ -308,6 +309,15 @@ test('ticket_picker: what the dropdown lists, "New chat" only while the shown ch
     assert.deepEqual(ticket_picker([], 'c'), { chat: null, value: '', options: [null], pick: false });
     // Listed: it's chosen, and "New chat" is gone
     assert.deepEqual(ticket_picker([b, a], 'a'), { chat: a, value: 'a', options: [b, a], pick: true });
+});
+
+test('unsent_of: what another chat in this one’s place would lose', () => {
+    assert.equal(unsent_of(0, '', 0), null);
+    assert.equal(unsent_of(0, ' \n', 0), null);
+    assert.equal(unsent_of(0, 'a draft', 0), 'typed');
+    // /new taken from the menu: the command isn't a message, its screenshots are
+    assert.equal(unsent_of(0, '', 1), 'typed');
+    assert.equal(unsent_of(1, 'a draft', 1), 'waiting');
 });
 
 test('with_ticket_ref: a new chat’s first message names the ticket, once', () => {

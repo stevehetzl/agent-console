@@ -89,6 +89,7 @@ import {
     turn_parts,
     turns_mark,
     unqueue,
+    unsent_of,
     with_ticket_ref,
     with_working,
     working_of,
@@ -268,7 +269,7 @@ export interface TurnLock {
 }
 
 /** A message waiting to send, or else one typed (or screenshots attached) and not sent. */
-export type Unsent = 'waiting' | 'typed' | null;
+export type Unsent = ReturnType<typeof unsent_of>;
 
 export interface AgentChatProps {
     bridge: string;
@@ -284,10 +285,11 @@ export interface AgentChatProps {
     lock?: TurnLock;
     /**
      * Given, /new and /resume call these, and the panel's own list and links are left out.
-     * `waiting`: a message is waiting to send. What one returns shows as the command's answer
+     * `unsent`: what the chat still holds besides the command. What one returns shows as the
+     * command's answer
      */
-    onNew?: (waiting?: boolean) => string | void;
-    onResume?: (waiting?: boolean) => string | void;
+    onNew?: (unsent?: Unsent) => string | void;
+    onResume?: (unsent?: Unsent) => string | void;
     /** The ticket (`owner/name#123`) a new conversation here is about (#297) */
     about?: string;
     /** What showing another chat in this one's place would lose */
@@ -420,10 +422,7 @@ export function AgentChat({
     // The Chat page's tabs and the panel's "Open in Chat" link follow these (#225)
     useEffect(() => onConversation?.(conversationId), [conversationId, onConversation]);
     useEffect(() => onRunning?.(running), [running, onRunning]);
-    useEffect(
-        () => onUnsent?.(queue.length ? 'waiting' : prompt.trim() || attached.length ? 'typed' : null),
-        [queue, prompt, attached, onUnsent]
-    );
+    useEffect(() => onUnsent?.(unsent_of(queue.length, prompt, attached.length)), [queue, prompt, attached, onUnsent]);
 
     // Keep the newest message in view as it streams
     useEffect(() => {
@@ -771,14 +770,15 @@ export function AgentChat({
         setDismissed(null);
         setPick(0);
         recalled.current = -1;
-        const waiting = queued.current.length > 0;
+        // Screenshots can be attached when a command is taken from the menu
+        const unsent = unsent_of(queued.current.length, '', attachedRef.current.length);
         if (name === 'new') {
             if (!onNew) return reset();
-            const answer = onNew(waiting);
+            const answer = onNew(unsent);
             if (answer) setNote(answer);
         } else if (name === 'resume') {
             if (!onResume) return void open_list();
-            const answer = onResume(waiting);
+            const answer = onResume(unsent);
             if (answer) setNote(answer);
         } else if (name === 'clear') {
             // The view empties and the conversation goes on (a turn still running stays)
