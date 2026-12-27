@@ -143,11 +143,12 @@ you type. Picking one puts `name/path` (e.g. `invoke-db/AGENTS.md`) in the box. 
 chosen it offers only the notes, and a line that opens the dropdown. Secret files are never
 listed. The chosen projects also go with each message, so "what's left to do?" means them; a
 project named in the message wins, and Claude can still read every repo. A ticket's page shows
-the **Chats** that mention it (for the owner, read by the browser from the bridge): the latest
-one itself, to read and reply to there, with a dropdown for the others and a link to open it in
-Chat. **New chat** (or `/new`), or the empty chat a ticket with none shows, starts one about the
-ticket right there: the first message gets its reference in front, which is what ties the chat
-to it.
+the **Chats** that mention it (for the owner, read by the browser from the bridge) with the
+Chat page's tabs: the latest one to start with, to read and reply to there, and **Past chats**
+at the end of the row for the others. **+** (or `/new`), or the empty chat a ticket with none
+shows, starts one about the ticket right there: the first message gets its reference in front,
+which is what ties the chat to it. These tabs stay on the ticket's page: they aren't added to
+the Chat page's.
 
 ### Library: the plans, handoffs and instructions
 

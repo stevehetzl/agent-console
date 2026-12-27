@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PANEL_KEY, TICKET_KEY, turn_lock } from '../lib/turn-lock.mjs';
+import { PANEL_KEY, turn_lock } from '../lib/turn-lock.mjs';
 
 test('turn_lock: the first claim takes the turn, a second waits until it is released', () => {
     const lock = turn_lock();
@@ -108,8 +108,6 @@ test('turn_lock: on_free calls each time a turn ends, not when one is taken', ()
     assert.equal(ended, 1);
 });
 
-test('PANEL_KEY and TICKET_KEY: each its own, never one of the Chat page tab keys (base 36)', () => {
+test('PANEL_KEY: never one of a chat tab’s keys (base 36)', () => {
     assert.doesNotMatch(PANEL_KEY, /^[0-9a-z]*$/);
-    assert.doesNotMatch(TICKET_KEY, /^[0-9a-z]*$/);
-    assert.notEqual(TICKET_KEY, PANEL_KEY);
 });

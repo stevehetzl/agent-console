@@ -558,13 +558,14 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `lib/chat-tabs.mjs`, pure and tested): the Chat panel's chat full size at `/chat`, for the
   owner (the page checks `session()`; anyone else gets Admin's kind of card, and the bridge's
   address isn't rendered; with no `NEXT_PUBLIC_BRIDGE_URL` a card says so; an unreachable
-  bridge shows the panel's own notes). One chat, `AgentChat`: the page passes `initial` (the
-  conversation to open), `onConversation` / `onRunning`, `onNew` / `onResume` (/new, /resume
-  and the links go to the page's own history and tabs; the panel's list is left out) and a
-  `TurnLock`. The chat fills the width: the conversations opened here are tabs (`open_tab`,
-  `add_tab`, `new_tab`, `close_tab`, `set_tab_id`; × closes one, never deleting the
-  conversation), each its own `AgentChat` kept mounted (hidden when not shown), so switching
-  never stops a reply. **+** (#287) always adds a new empty tab at the end and shows it, its
+  bridge shows the panel's own notes). One chat, `AgentChat`: a tab passes `initial` (the
+  conversation to open), `onConversation`, `onNew` / `onResume` (/new, /resume and the links go
+  to the tabs and their menu of past chats; the panel's list is left out) and a `TurnLock`. The
+  chat fills the width: the conversations opened here are tabs (`open_tab`, `add_tab`,
+  `new_tab`, `close_tab`, `set_tab_id`; × closes one, never deleting the conversation), each
+  its own `AgentChat` kept mounted (hidden when not shown), so switching never stops a reply.
+  The tabs, their row and behaviour are `components/chat-tabs.tsx` (`useChatTabs`, `ChatTabs`),
+  which a ticket's Chats section uses too (#309), so a change there changes both. **+** (#287) always adds a new empty tab at the end and shows it, its
   message box focused (the `focus` prop), even with an empty one already open; `/new` and
   "Chat about this" (`new_tab`) show an idle empty chat instead when there is one. Past ones
   are under a history (clock) button at the right end of the tab row (#243,
@@ -573,9 +574,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   opened (and by `/resume`); ↑ / ↓ move, a choice opens its tab or shows the open one, and it
   closes on a choice, Esc or a click outside. One reply at a time: the tabs and the Chat panel (still
   mounted, hidden, on `/chat`) share one turn (`shared_turn` in `lib/turn-lock.mjs`, pure and
-  tested: `claim` / `release`, `PANEL_KEY` for the panel, `TICKET_KEY` for a ticket's chat,
-  #292), a message sent while another tab or
-  the panel answers waits as pending and goes when that turn ends, the answering tab is marked
+  tested: `claim` / `release`, a tab's own key, `PANEL_KEY` for the panel), a message sent
+  while another tab or the panel answers waits as pending and goes when that turn ends, the answering tab is marked
   (the panel's turn by a note above the tabs); closing a tab answering asks first (closing
   stops the turn), as does closing one with a message waiting. Opening a conversation or a new
   chat never takes over a tab that is answering or waiting (`shared_turn.busy()`, passed to
@@ -676,27 +676,25 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `ticket_chats`: newest first, a one-line note when the bridge can't be reached, and then no new
   chat), read by the browser, never this app's server: for the page (`TicketChatsRead`, in the
   layout), for both the section and its count in the section list (#283), which shows no number
-  until the bridge answers or when it can't be reached, and again as the section's chat gets a
-  new conversation, a title or a reply's end (a later read that fails keeps the list).
-- **The ticket's chat** (#292, `components/ticket-chats.tsx`): the section shows the newest
-  conversation itself, live (an `AgentChat` with `initial`: the owner replies there, and draft
-  cards keep Create), its messages scrolling inside; with none, an empty new chat (#297). The
-  head above it is `ticket_picker`'s (`lib/chat-tabs.mjs`): a native `<select>` when there's
-  another chat to go to (newest first: title, last active, messages; "New chat" first and chosen
-  while the shown one isn't listed), else plain text, and nothing for an empty chat with no
-  other. It starts on the newest (`shown_chat`) and then keeps what's chosen, so it never
-  switches by itself. Beside a conversation: **New chat** (#297, an empty chat in place, its box
-  focused) and "Open in Chat" (its `chat_href`). **A new chat is tied to the ticket**: it says
-  "About `owner/name#123`" above an empty box, has the ticket's repo chosen, and `AgentChat`'s
-  `about` puts the reference in front of the first message unless it's there in any case
-  (`with_ticket_ref`, `lib/agent-chat.mjs`, the word boundaries of the bridge's
-  `mentioned_tickets`), which is all that ties it; nothing is saved before a message is sent.
-  It takes the shared turn as `TICKET_KEY`; while it answers, the dropdown and New chat are
-  disabled and the link gives way to a note. Showing another chat with a message waiting or
-  unsent text or screenshots asks first (`unsent_of`, `onUnsent`; `/new` too, which the menu can
-  take with screenshots attached). Leaving the section stops the reply.
-  Ticket links open a new tab, `/new` does as New chat, and `/resume` focuses the dropdown
-  (without one, goes to `/chat`).
+  until the bridge answers or when it can't be reached, and again as a tab of the section gets
+  a new conversation, a turn ends or the menu of past chats opens (a later read that fails
+  keeps the list).
+- **A ticket's chats** (#309, replacing #292's and #297's layout;
+  `components/ticket-chats.tsx`): the section is the Chat page's tabs (`ChatTabs`, above; its
+  rules of closing, one reply at a time, waiting messages and reusing an empty tab), with **no
+  card round it**, so the chat is one `--surface` box on `--page`, the heading where the other
+  sections' cards put theirs. It starts with one tab (`ticket_tabs`): the ticket's newest chat,
+  else an empty New chat (live: the owner replies there, draft cards keep Create), and never
+  switches by itself. At the right end of the row, instead of the clock, **Past chats**
+  (`ChatHistory` with a `label`; not shown with none): the ticket's conversations, newest first
+  with title, last active and messages; a choice opens its tab or shows the open one. `/resume`
+  opens it (with none, says so); `/new` does as on Chat. **A new chat is tied to the ticket**:
+  it has the ticket's repo chosen (`tab_working`), and `AgentChat`'s `about` puts the reference
+  in front of the first message unless it's there in any case (`with_ticket_ref`,
+  `lib/agent-chat.mjs`, the word boundaries of the bridge's `mentioned_tickets`), which is all
+  that ties it; nothing is saved before a message is sent. These tabs are only in the page:
+  never in `chat-tabs` or the URL, so a reload starts again with the newest. Leaving the
+  section stops a reply. Ticket links open a new tab.
 - **Library** (#228, `app/library/`, its rules `lib/library.mjs`, pure and tested in
   `test/library.test.mjs`; the reads `lib/library-read.ts`, `server-only`): Markdown at
   `/library`, for the owner, read-only, in two tabs (#273). **Context** (the default): every

@@ -40,10 +40,9 @@ import {
     held_by_bridge,
     insert_ticket,
     parse_files,
-    unsent_of,
     with_ticket_ref
 } from '../lib/agent-chat.mjs';
-import { shown_chat, ticket_chats, ticket_picker } from '../lib/chat-tabs.mjs';
+import { ticket_chats } from '../lib/chat-tabs.mjs';
 
 const S = settings({ BRIDGE_OWNER: 'owner@example.com' });
 const DB = 'stevehetzl/invoke-db';
@@ -279,45 +278,6 @@ test('ticket_chats: the conversations that mention the ticket, newest first', ()
         ['new', 'old']
     );
     assert.deepEqual(ticket_chats(null, `${DB}#4`), []);
-});
-
-test('shown_chat: the chosen one while it is listed, else the newest, else none', () => {
-    const old = { id: 'old', updated_at: '2026-12-01T10:00:00Z' };
-    const fresh = { id: 'fresh', updated_at: '2026-12-03T10:00:00Z' };
-    assert.equal(shown_chat([old, fresh], null), fresh);
-    assert.equal(shown_chat([fresh, old], 'old'), old);
-    // A newer one arriving never moves the chosen one
-    const newer = { id: 'newer', updated_at: '2026-12-04T10:00:00Z' };
-    assert.equal(shown_chat([newer, fresh, old], 'fresh'), fresh);
-    assert.equal(shown_chat([old, fresh], 'gone'), fresh);
-    assert.equal(shown_chat([], 'old'), null);
-    assert.equal(shown_chat([], null), null);
-});
-
-test('ticket_picker: what the dropdown lists, "New chat" only while the shown chat is not listed', () => {
-    const a = { id: 'a' };
-    const b = { id: 'b' };
-    // No chats: a new one, nothing to pick
-    assert.deepEqual(ticket_picker([], null), { chat: null, value: '', options: [null], pick: false });
-    // One chat shown: nothing else to pick
-    assert.deepEqual(ticket_picker([a], 'a'), { chat: a, value: 'a', options: [a], pick: false });
-    // A new chat beside one, or several: "New chat" chosen, the others under it
-    assert.deepEqual(ticket_picker([a], null), { chat: null, value: '', options: [null, a], pick: true });
-    assert.deepEqual(ticket_picker([a, b], null), { chat: null, value: '', options: [null, a, b], pick: true });
-    // Its conversation started and isn't in the list yet: still "New chat"
-    assert.deepEqual(ticket_picker([a], 'c'), { chat: null, value: '', options: [null, a], pick: true });
-    assert.deepEqual(ticket_picker([], 'c'), { chat: null, value: '', options: [null], pick: false });
-    // Listed: it's chosen, and "New chat" is gone
-    assert.deepEqual(ticket_picker([b, a], 'a'), { chat: a, value: 'a', options: [b, a], pick: true });
-});
-
-test('unsent_of: what another chat in this one’s place would lose', () => {
-    assert.equal(unsent_of(0, '', 0), null);
-    assert.equal(unsent_of(0, ' \n', 0), null);
-    assert.equal(unsent_of(0, 'a draft', 0), 'typed');
-    // /new taken from the menu: the command isn't a message, its screenshots are
-    assert.equal(unsent_of(0, '', 1), 'typed');
-    assert.equal(unsent_of(1, 'a draft', 1), 'waiting');
 });
 
 test('with_ticket_ref: a new chat’s first message names the ticket, once', () => {
