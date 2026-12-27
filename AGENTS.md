@@ -850,7 +850,14 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   Keyboard focus is a 2px `--accent` outline on every link, button, input and summary. Work's
   group headings take their group's colour (`data-group`) after ▾ / ▸ and their count; the
   Chat panel has a `❯` prompt before the box and shows steps as Claude Code does,
-  `⏺ Name(detail)` (`step_view` in `lib/agent-chat.mjs`). The dark values are in two places,
+  `⏺ Name(detail)` (`step_view` in `lib/agent-chat.mjs`). **The chat's layers** (#300, told
+  apart by background; the Chats section, Chat and the panel share them): the card or title bar
+  around it (`--surface`); the messages, set back from it (`--page`); the projects row and the
+  message box's area (`--bar`), in them the projects button and the message box (`--surface`);
+  among the messages the owner's (`--accent` 16% on `--page`) and the draft cards, raised
+  (`--raised`; one left out is flat and dashed). Claude's are plain text, a queued message
+  untinted, dashed and muted. Text on each layer, muted and links included, is 4.5:1 or more in
+  both themes: no `opacity` to fade text there. The dark values are in two places,
   the `prefers-color-scheme` block and `data-theme='dark'`: change both together. Charts keep
   the `--series-*` and status colours (a checked palette); only their text, grid and frame
   follow the look.
