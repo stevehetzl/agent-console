@@ -35,7 +35,7 @@ on:
         description: One case only (its case_id; empty for every case)
         required: false
       baseline:
-        description: The label to compare with (empty for the newest v1… baseline)
+        description: The label to compare with (empty for the newest baseline, named v1… or marked)
         required: false
       pr:
         description: An agent-pipeline PR number to post the verdict on (empty for none)
