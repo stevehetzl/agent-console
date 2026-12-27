@@ -12,6 +12,7 @@ import {
     MIN_W,
     NARROW_PAGE,
     PUSH_FROM,
+    chosen_box,
     clamp_box,
     default_box,
     drawer_key_width,
@@ -21,7 +22,8 @@ import {
     parse_box,
     parse_mode,
     parse_width,
-    resize_box
+    resize_box,
+    shown_box
 } from '../lib/agent-panel.mjs';
 
 // A box with room on every side, in a 1200×900 window
@@ -108,6 +110,68 @@ test('parse_box reads back only a well-formed stored box', () => {
     assert.equal(parse_box('{"x":1,"y":2,"w":3}'), null);
     assert.equal(parse_box('{"x":"1","y":2,"w":3,"h":4}'), null);
     assert.equal(parse_box('{"x":1,"y":2,"w":3,"h":null}'), null);
+});
+
+test('parse_box refuses a box with no width or height, so the panel opens at the default', () => {
+    for (const [w, h] of [
+        [0, 0],
+        [0, 500],
+        [400, 0],
+        [-400, 500],
+        [400, -1]
+    ]) {
+        assert.equal(parse_box(JSON.stringify({ x: 200, y: 100, w, h })), null, `${w} x ${h}`);
+    }
+    assert.deepEqual(shown_box(parse_box('{"x":200,"y":100,"w":0,"h":0}'), 1440, 900), default_box(1440, 900));
+    // A place off the screen is fine: it's fitted when shown
+    assert.deepEqual(parse_box('{"x":-5,"y":0,"w":400,"h":500}'), { x: -5, y: 0, w: 400, h: 500 });
+});
+
+test('shown_box fits the chosen box to a small window and leaves it as chosen', () => {
+    // Frozen: fitting that wrote to it would throw
+    const chosen = Object.freeze({ x: 700, y: 200, w: 600, h: 650 });
+    assert.deepEqual(shown_box(chosen, 1440, 900), chosen);
+    assert.deepEqual(shown_box(chosen, 500, 500), { x: MARGIN, y: MARGIN, w: 500 - 2 * MARGIN, h: 500 - 2 * MARGIN });
+    assert.deepEqual(shown_box(chosen, 1440, 900), chosen);
+    // Nothing chosen: the default, in the corner of whatever window there is
+    assert.deepEqual(shown_box(null, 1440, 900), default_box(1440, 900));
+    assert.deepEqual(shown_box(null, 800, 600), default_box(800, 600));
+});
+
+test('chosen_box keeps what was chosen after a press that changed nothing', () => {
+    const chosen = { x: 700, y: 200, w: 600, h: 650 };
+    const from = shown_box(chosen, 700, 500);
+    assert.equal(chosen_box(chosen, from, { ...from }), chosen);
+    assert.equal(chosen_box(null, from, { ...from }), null);
+});
+
+test('chosen_box takes a move’s place and keeps the chosen size', () => {
+    const chosen = { x: 700, y: 200, w: 600, h: 650 };
+    // Shown shorter than chosen: moved across only, the chosen place down left alone
+    const short = shown_box(chosen, 1440, 500);
+    assert.deepEqual(chosen_box(chosen, short, { ...short, x: short.x - 40 }), { ...chosen, x: short.x - 40 });
+    // Shown narrower: moved down only, the chosen place across left alone
+    const narrow = shown_box(chosen, 500, 900);
+    assert.deepEqual(chosen_box(chosen, narrow, { ...narrow, y: narrow.y - 30 }), { ...chosen, y: narrow.y - 30 });
+    // The first move, from a default shown shorter than it is: the default size is kept
+    const first = default_box(1440, 500);
+    assert.deepEqual(chosen_box(null, first, { ...first, x: first.x - 100 }), {
+        x: first.x - 100,
+        y: first.y,
+        w: DEFAULT_W,
+        h: DEFAULT_H
+    });
+});
+
+test('chosen_box takes a resize’s size, only the way it changed', () => {
+    const chosen = { x: 700, y: 200, w: 600, h: 650 };
+    // Shown shorter than chosen, and resized across only: the chosen height stands
+    const from = shown_box(chosen, 1440, 500);
+    const wider = resize_box(from, 'nw', -50, 0, 1440, 500);
+    assert.deepEqual(chosen_box(chosen, from, wider), { x: from.x - 50, y: chosen.y, w: 650, h: chosen.h });
+    // Both ways: all of what's on screen
+    const both = resize_box(BOX, 'se', 40, 30, 1200, 900);
+    assert.deepEqual(chosen_box(BOX, BOX, both), both);
 });
 
 test('a drawer that pushes the page leaves the sidebar and a usable page beside it', () => {
