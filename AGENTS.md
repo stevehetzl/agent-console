@@ -528,7 +528,12 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   only for `BRIDGE_OWNER`. Claude gets read-only tools over the bridge's own clones of the
   repos' `main` (#103: `~/.console-bridge/repos`, reset every minute, never `~/dev`; with the
   owner's notes, `stevehetzl/workspace`, read but never drafted into) (no
-  writes, no secret files; it also lists file names for the chat's `@`, #229), works out the repo
+  writes, no secret files; it also lists file names for the chat's `@`, #229). Unless
+  `BRIDGE_REPOS` is set, the owner's repos with the topic `agent-pipeline` join the default ones
+  (#329; looked up with `gh` every 5 minutes; `found_repos`, `found_mirrors`, `listed_repos` in
+  `bridge/lib.mjs`, tested in `test/bridge-discovery.test.mjs`): only `stevehetzl`'s, each after
+  its first clone, the list changed only between turns; one that loses the topic leaves, a
+  default never does. It works out the repo
   from the request, and returns draft issues
   naming their repo; the console files them (#45). **Conversations** (#80) are kept by the
   bridge, one JSON file each in `~/.console-bridge/conversations` (`BRIDGE_CONVERSATIONS`),
