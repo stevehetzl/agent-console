@@ -97,12 +97,15 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `lib/replay.mjs`): `npm run replay -- --dataset replay-v1 --label <name> --ref <agent-pipeline
   ref> [--model <id>] [--case <case id>] [--timeout <min>] [--dry-run]`, run by hand by the
   owner (before a `v1` move that changes behaviour, a model switch, after a big Claude Code
-  release; not scheduled). It reads the dataset's `eval_cases` (the read-only key is enough)
-  and, per case in turn, pushes the source tree at the case's base commit (`read_case`: the
+  release; not scheduled). It resolves `--ref` to its full commit once, at the start, and the
+  callers are pinned to that commit, so every case runs the same pipeline however `main` or `v1`
+  move meanwhile; when its first case starts it records the commit in `replays` (#289,
+  `commit_record`; this needs the read-write key, else it warns and runs on). It reads the
+  dataset's `eval_cases` and, per case in turn, pushes the source tree at the case's base commit (`read_case`: the
   full sha) as one fresh commit to `replay/<label>/<case>` (`replay_branch`) in
   `stevehetzl/pipeline-sandbox` (`SANDBOX_REPO`, private), leaving out the source's workflows
   and every `.env*` file (`dropped_paths`) and putting in the sandbox's own workflows with each
-  `stevehetzl/agent-pipeline/...@v1` on `--ref` and, where the reusable workflow at that ref
+  `stevehetzl/agent-pipeline/...@v1` on `--ref`'s commit and, where the reusable workflow there
   declares a `model` input (`declares_input`), `model:` set (`rewrite_callers`; without
   `--model`, any `model:` is removed, `remove_caller_input`, so a model an earlier replay left
   doesn't carry over), and the implement caller's `default_branch:` set to
@@ -161,14 +164,29 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   highlighted with what it lost (`compare_labels`). Labels come newest first
   (`replay_labels`); by default (`default_labels`) B is the newest label and A the newest
   **baseline** before it (#212, `baseline_before`), a label named `v1` or `v1<sep>…`
-  (`is_baseline`: the rows don't keep the runner's `--ref`, so name baseline replays
-  `v1-<date>`), else the next older label. On the Replays tab each label's "against" link
-  (`against_pair`) uses the newest baseline before it; the oldest baseline has none. With no
-  replays it says how to run one.
+  (`is_baseline`) or marked as one (below), else the next older label. On the Replays tab each
+  label's "against" link (`against_pair`) uses the newest baseline before it; the oldest
+  baseline has none. With no replays it says how to run one.
+- **Baseline marks** (#289; `scripts/replay-baseline.mjs`, its rules in `lib/replay.mjs`): a
+  replay that passed becomes the baseline once `v1` moves to its commit, without replaying it
+  again or renaming its label (branches and issue markers carry it): `npm run replay:baseline --
+  --label <label> [--without-commit] [--dry-run]`, run by the owner (read-write key). It's kept
+  in **`replays`**, one row a label: `commits` (the agent-pipeline commits its cases ran under,
+  from the runner; `unknown` for cases that ran before any was recorded), `dataset`, `ref`,
+  `baseline` 1 and `marked_at`. `check_mark` refuses an unknown label, one without a PR for
+  every case of its datasets or with one still open, one run under more than one commit, and one
+  whose commit isn't what `v1` points to; `--without-commit` allows a label with no recorded
+  commit (an older replay), never a different one. A marked label counts as a baseline
+  everywhere a `v1…` one does (the page, the Replays tab, `replay:report` and so the Replay
+  workflow; `baseline_marks`), and as newest **from when it was marked**: the next replay
+  compares with it even if a `v1…` label was replayed after it, while a label replayed before
+  the mark still takes a baseline there was then. Marking it again (`v1` moved back) makes it
+  newest again; set the row's `baseline` to 0 to take a mark back. If `replays` can't be read
+  the pages and report go by names and say so.
 - **The replay report** (#203, for #202's Claude step; `scripts/replay-report.mjs`, its rules
   in `lib/replay.mjs`): `npm run replay:report -- [--a <label>] [--b <label>] [--json]` reads
-  the `replay` project's `work_items` and `eval_results` and every `eval_cases` row (the
-  read-only key is enough) and prints the page's comparison as Markdown (`report_markdown`) or
+  the `replay` project's `work_items` and `eval_results`, every `eval_cases` row and the
+  `replays` marks (the read-only key is enough) and prints the page's comparison as Markdown (`report_markdown`) or
   JSON (`replay_report`, the same data): A vs B with their cases and how many got worse, the
   measures table, each worse case with what it lost (`lost_word`, shared with the page) and
   links to its reference PR and both sandbox PRs, and the cases of the labels' datasets a label

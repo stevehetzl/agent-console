@@ -2,18 +2,24 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JUDGES } from "../lib/judges.mjs";
 import {
+  UNKNOWN_COMMIT,
   against_pair,
   baseline_before,
+  baseline_marks,
   case_id,
   case_outcomes,
   case_refs,
   case_row,
   case_totals,
+  check_mark,
   checks_passed,
+  commit_record,
   compare_labels,
   default_labels,
   is_baseline,
   kind_of,
+  mark_record,
+  parse_baseline_args,
   parse_marker,
   pick_cases,
   project_replays,
@@ -24,6 +30,7 @@ import {
   replay_labels,
   replay_marker,
   replay_prs,
+  replay_report,
   rows_of_repo,
   size_of,
   strip_marker,
@@ -702,4 +709,210 @@ test("replay_href: the comparison page with the labels asked for (#206)", () => 
     replay_href({ a: "v1-x", b: "main-x" }, "invoke-db"),
     "/evals/invoke-db/replays/compare?a=v1-x&b=main-x",
   );
+});
+
+// ---- Baseline marks (#289) ----
+
+const day_of = (d) => `2026-12-${d}T10:00:00.000Z`;
+const names = (labels) => labels.map((l) => [l.label, l.baseline]);
+const mark_row = (label, d, extra = {}) => ({
+  label,
+  baseline: 1,
+  marked_at: day_of(d),
+  ...extra,
+});
+
+test("baseline_marks: the marked labels and when (#289)", () => {
+  const marks = baseline_marks([
+    mark_row("a", "20"),
+    { label: "b", baseline: 0, marked_at: day_of("21") },
+    { label: "c", commits: "x" },
+    mark_row("a", "22"),
+  ]);
+  assert.deepEqual([...marks], [["a", Date.parse(day_of("22"))]]);
+});
+
+test("a marked label is a baseline, beside the named ones (#289)", () => {
+  const items = [
+    replay_item("v1-old", "c1", 1, day_of("11")),
+    replay_item("candidate", "c1", 2, day_of("24")),
+    replay_item("next", "c1", 3, day_of("28")),
+  ];
+  assert.deepEqual(default_labels(replay_labels(items)), { a: "v1-old", b: "next" });
+  const labels = replay_labels(items, baseline_marks([mark_row("candidate", "26")]));
+  assert.deepEqual(names(labels), [
+    ["next", false],
+    ["candidate", true],
+    ["v1-old", true],
+  ]);
+  assert.deepEqual(default_labels(labels), { a: "candidate", b: "next" });
+  assert.deepEqual(against_pair(labels, "next"), { a: "candidate", b: "next" });
+  assert.deepEqual(against_pair(labels, "candidate"), { a: "v1-old", b: "candidate" });
+});
+
+test("the next replay compares with the marked label, not a v1 replay run after it (#289)", () => {
+  const items = [
+    replay_item("v1-12-11", "c1", 1, day_of("11")),
+    replay_item("candidate", "c1", 2, day_of("24")),
+    replay_item("v1-12-26", "c1", 3, day_of("26")),
+    replay_item("next", "c1", 4, day_of("28")),
+  ];
+  const labels = replay_labels(items, baseline_marks([mark_row("candidate", "27")]));
+  assert.equal(baseline_before(labels, "next"), "candidate");
+  // a label replayed before the mark takes a baseline there was then
+  assert.equal(baseline_before(labels, "v1-12-26"), "v1-12-11");
+});
+
+test("marking an older label again makes it the newest baseline (v1 moved back, #289)", () => {
+  const items = [
+    replay_item("a", "c1", 1, day_of("10")),
+    replay_item("b", "c1", 2, day_of("12")),
+    replay_item("next", "c1", 3, day_of("20")),
+  ];
+  const marks = baseline_marks([mark_row("b", "13"), mark_row("a", "15")]);
+  assert.equal(baseline_before(replay_labels(items, marks), "next"), "a");
+});
+
+test("a mark with no other baseline still applies to a label replayed before it (#289)", () => {
+  const items = [
+    replay_item("a", "c1", 1, day_of("10")),
+    replay_item("b", "c1", 2, day_of("12")),
+  ];
+  const labels = replay_labels(items, baseline_marks([mark_row("a", "14")]));
+  assert.equal(baseline_before(labels, "b"), "a");
+  assert.equal(against_pair(labels, "a"), null);
+});
+
+test("the report and a project's replays use the marks (#289)", () => {
+  const id = "replay-v1:stevehetzl/agent-console#45";
+  const cases = [{ case_id: id, dataset: "replay-v1", input: "{}", expected: "" }];
+  const items = [
+    replay_item("candidate", id, 1, day_of("24")),
+    replay_item("v1-x", id, 2, day_of("26")),
+    replay_item("next", id, 3, day_of("28")),
+  ];
+  const marks = baseline_marks([mark_row("candidate", "27")]);
+  assert.equal(replay_report(items, [], cases).a, "v1-x");
+  assert.equal(replay_report(items, [], cases, {}, { marks }).a, "candidate");
+  // the workflow asks for its own label
+  assert.equal(replay_report(items, [], cases, { b: "next" }, { marks }).a, "candidate");
+  const r = project_replays(items, cases, "stevehetzl/agent-console", marks);
+  assert.deepEqual(r.compare, { a: "candidate", b: "next" });
+  assert.deepEqual(against_pair(r.labels, "next"), { a: "candidate", b: "next" });
+});
+
+const SHA = "a".repeat(40);
+const OTHER = "b".repeat(40);
+const DATASET = ["replay-v1:o/r#1", "replay-v1:o/r#2"].map((id) => ({
+  case_id: id,
+  dataset: "replay-v1",
+}));
+const both = (label, outcome = "closed") =>
+  DATASET.map((c, i) => ({
+    ...replay_item(label, c.case_id, i + 1, day_of("20")),
+    outcome,
+  }));
+const check = (input) =>
+  check_mark({
+    label: "try",
+    work_items: both("try"),
+    cases: [...DATASET, { case_id: "replay-v2:o/r#9", dataset: "replay-v2" }],
+    records: [{ label: "try", dataset: "replay-v1", commits: SHA }],
+    v1: SHA,
+    ...input,
+  });
+
+test("check_mark takes a finished label run under v1's commit (#289)", () => {
+  assert.deepEqual(check(), { cases: 2, datasets: ["replay-v1"], commit: SHA });
+  // stuck and held PRs are finished outcomes
+  assert.equal(check({ work_items: both("try", "stuck") }).cases, 2);
+});
+
+test("check_mark refuses an unknown, partial or unfinished label (#289)", () => {
+  assert.match(
+    check({ label: "nope", records: [] }).error,
+    /no replay labelled nope \(there are: try\)/,
+  );
+  assert.match(check({ work_items: [] }).error, /no collected results yet/);
+  assert.match(
+    check({ work_items: both("try").slice(0, 1) }).error,
+    /missing 1 case\(s\) of replay-v1: replay-v1:o\/r#2/,
+  );
+  // a one-case replay whose dataset was never recorded
+  assert.match(
+    check({ work_items: both("try").slice(0, 1), records: [] }).error,
+    /missing 1 case/,
+  );
+  assert.match(check({ work_items: both("try", "open") }).error, /still have an open PR/);
+  assert.match(check({ cases: [], records: [] }).error, /can't tell try's dataset/);
+});
+
+test("check_mark compares the recorded commit with v1 (#289)", () => {
+  assert.match(
+    check({ v1: OTHER }).error,
+    /ran under agent-pipeline aaaaaaaaaaaa, but v1 is bbbbbbbbbbbb/,
+  );
+  // the override is for a missing commit, never a different one
+  assert.match(check({ v1: OTHER, without_commit: true }).error, /but v1 is/);
+  assert.match(check({ v1: null }).error, /can't read the commit v1/);
+  assert.match(
+    check({ records: [{ label: "try", commits: `${SHA} ${OTHER}` }] }).error,
+    /more than one agent-pipeline commit/,
+  );
+});
+
+test("check_mark needs the override for a label with no recorded commit (#289)", () => {
+  assert.match(check({ records: [] }).error, /no recorded commit.*--without-commit/);
+  assert.deepEqual(check({ records: [], without_commit: true, v1: null }), {
+    cases: 2,
+    datasets: ["replay-v1"],
+    commit: null,
+  });
+  const partly = [{ label: "try", commits: `${UNKNOWN_COMMIT} ${SHA}` }];
+  assert.match(check({ records: partly }).error, /cases with no recorded commit/);
+  assert.equal(check({ records: partly, without_commit: true }).commit, SHA);
+  assert.match(check({ records: partly, without_commit: true, v1: OTHER }).error, /but v1 is/);
+});
+
+test("commit_record keeps every commit a label ran under (#289)", () => {
+  const run = { label: "try", dataset: "replay-v1", ref: "main", commit: SHA };
+  assert.deepEqual(commit_record([], run), {
+    insert: { label: "try", ref: "main", commits: SHA, dataset: "replay-v1" },
+  });
+  assert.equal(
+    commit_record([], { ...run, earlier: true }).insert.commits,
+    `${UNKNOWN_COMMIT} ${SHA}`,
+  );
+  const had = [{ _id: "1", label: "try", commits: SHA, dataset: "replay-v1" }];
+  // the same commit again, its branches there already: nothing unknown about them
+  assert.equal(commit_record(had, { ...run, earlier: true }).update.commits, SHA);
+  assert.deepEqual(commit_record(had, { ...run, commit: OTHER }).update, {
+    _id: "1",
+    ref: "main",
+    commits: `${SHA} ${OTHER}`,
+    dataset: "replay-v1",
+  });
+});
+
+test("mark_record marks the label's row, or makes one (#289)", () => {
+  const mark = { label: "try", datasets: ["replay-v1"], marked_at: day_of("27") };
+  assert.deepEqual(mark_record([{ _id: "1", label: "try" }], mark), {
+    update: { _id: "1", baseline: 1, marked_at: day_of("27") },
+  });
+  assert.deepEqual(mark_record([], mark), {
+    insert: { label: "try", dataset: "replay-v1", baseline: 1, marked_at: day_of("27") },
+  });
+});
+
+test("parse_baseline_args (#289)", () => {
+  assert.deepEqual(parse_baseline_args(["--label", "try", "--without-commit"]), {
+    label: "try",
+    without_commit: true,
+    dry_run: false,
+    help: false,
+  });
+  assert.equal(parse_baseline_args(["--label=try", "--dry-run"]).dry_run, true);
+  assert.match(parse_baseline_args([]).error, /--label is required/);
+  assert.match(parse_baseline_args(["--label"]).error, /needs a value/);
+  assert.match(parse_baseline_args(["--nope"]).error, /unknown option/);
 });

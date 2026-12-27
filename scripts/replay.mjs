@@ -8,7 +8,7 @@
 // For each case, one at a time: push the source repo's tree at the case's base commit to
 // `replay/<label>/<case>` in the sandbox (a fresh commit, no history; the source's workflows
 // and `.env*` files left out, the sandbox's own workflows in, their agent-pipeline callers on
-// `--ref` and, where the reusable workflow takes one, `model: <--model>`), open the case's issue
+// `--ref`'s commit and, where the reusable workflow takes one, `model: <--model>`), open the case's issue
 // there (with a `replay:<label>:<case>` marker line), dispatch `implement.yml` on the branch, wait
 // for it and for the review of its PR, and print one line. A dispatched workflow runs the
 // branch's own workflow files, which is how a candidate ref is tried without touching `main`.
@@ -18,7 +18,12 @@
 // owner's `gh`: `gh auth refresh -s workflow`). --dry-run prints every step and does nothing
 // (it still reads the cases, and the sandbox's workflows when `gh` can).
 //
-// Reads INVOKEDB_API_KEY (the read-only key is enough) from .env.local; GitHub through `gh`.
+// `--ref` is resolved to its full commit once, at the start, and the callers are pinned to it, so
+// every case runs the same pipeline however `main` or `v1` move meanwhile. The commit is kept in
+// InvokeDB's `replays` table (#289), for `replay:baseline`.
+//
+// Reads INVOKEDB_API_KEY from .env.local (the read-write key: with a read-only one the replay
+// runs, but its commit isn't recorded); GitHub through `gh`.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
@@ -31,6 +36,7 @@ import {
     REPLAY_USAGE,
     SANDBOX_REPO,
     case_line,
+    commit_record,
     declares_input,
     dropped_paths,
     parse_replay_args,
@@ -97,7 +103,26 @@ const content_of = (/** @type {string} */ repo, /** @type {string} */ path, /** 
         'base64'
     ).toString('utf8');
 
-// ---- What every case shares: the cases, and the sandbox's workflows rewritten ----
+const warn = (/** @type {string} */ text) =>
+    console.log(`${process.env.GITHUB_ACTIONS ? '::warning::' : 'Warning: '}${text}`);
+
+// ---- What every case shares: the commit, the cases, and the sandbox's workflows rewritten ----
+
+/** The full commit `--ref` points to now, or null when a dry run can't read it */
+let commit = null;
+try {
+    const sha = gh(['api', `repos/${PIPELINE_REPO}/commits/${ref}`, '-q', '.sha']);
+    if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error(`not a commit: ${sha}`);
+    commit = sha;
+} catch (e) {
+    if (!args.dry_run) {
+        console.error(`Can't resolve ${PIPELINE_REPO}@${ref} to a commit: ${error_text(e)}`);
+        process.exit(1);
+    }
+    console.log(`  (can't resolve ${PIPELINE_REPO}@${ref} to a commit: ${error_text(e)})`);
+}
+/** What the sandbox's callers use */
+const pinned = commit ?? ref;
 
 const db = new InvokeDB();
 const rows = (
@@ -120,7 +145,7 @@ function takes_input(/** @type {string} */ path, /** @type {string} */ name) {
         let yes = false;
         if (/\.ya?ml$/.test(path)) {
             try {
-                yes = declares_input(content_of(PIPELINE_REPO, path, ref), name);
+                yes = declares_input(content_of(PIPELINE_REPO, path, pinned), name);
             } catch (e) {
                 if (!args.dry_run) throw new Error(`can't read ${PIPELINE_REPO}/${path}@${ref}: ${error_text(e)}`);
                 console.log(`  (can't read ${PIPELINE_REPO}/${path}@${ref}, so its ${name} input is unknown)`);
@@ -151,7 +176,7 @@ try {
         .map((/** @type {any} */ f) => {
             const before = content_of(SANDBOX_REPO, f.path, '');
             const { text, callers } = rewrite_callers(before, {
-                ref,
+                ref: pinned,
                 model: args.model,
                 takes_model
             });
@@ -217,12 +242,12 @@ if (workflows) {
                 git(dir, ['update-index', '--add', '--cacheinfo', `100644,${blob},${w.path}`]);
             }
             const tree = git(dir, ['write-tree']);
-            const commit = git(
+            const head = git(
                 dir,
                 ['commit-tree', tree, '-p', 'FETCH_HEAD', '-F', '-'],
                 `Replay ${label}: workflows on ${PIPELINE_REPO}@${ref}${args.model ? `, model ${args.model}` : ''}`
             );
-            git(dir, ['push', '-q', SANDBOX_URL, `${commit}:refs/heads/main`]);
+            git(dir, ['push', '-q', SANDBOX_URL, `${head}:refs/heads/main`]);
             console.log(`Committed to ${SANDBOX_REPO}'s main: ${changed.map(w => w.path).join(', ')}`);
         } finally {
             rmSync(dir, { recursive: true, force: true });
@@ -232,7 +257,7 @@ if (workflows) {
 
 console.log(
     `${args.dry_run ? 'Dry run: would replay' : 'Replaying'} ${rows.length} case(s) of ${args.dataset} ` +
-        `as ${label}: ${PIPELINE_REPO}@${ref}${args.model ? `, model ${args.model}` : ''}, in ${SANDBOX_REPO}`
+        `as ${label}: ${PIPELINE_REPO}@${ref}${commit ? ` (${commit})` : ''}${args.model ? `, model ${args.model}` : ''}, in ${SANDBOX_REPO}`
 );
 if (workflows) {
     console.log('Workflows (from the sandbox\'s main, on every branch):');
@@ -249,6 +274,42 @@ if (workflows) {
 console.log('');
 
 // ---- Each case ----
+
+// Whether the label had case branches before this run: with no commit recorded for them, they
+// ran under an unknown one
+let earlier = false;
+if (!args.dry_run) {
+    try {
+        earlier = gh_json(['api', `repos/${SANDBOX_REPO}/git/matching-refs/heads/replay/${label}/`]).length > 0;
+    } catch (e) {
+        earlier = true;
+        warn(`can't tell whether ${label} ran before: ${error_text(e)}`);
+    }
+}
+
+let recorded = false;
+/** Keeps the commit this label runs under, once, when the run's first case starts (#289) */
+async function record_commit() {
+    if (recorded || !commit) return;
+    recorded = true;
+    try {
+        const had = await db.query_all(TABLE.replays, { filters: [{ column: 'label', op: 'eq', value: label }] });
+        const write = commit_record(had, {
+            label,
+            dataset: /** @type {string} */ (args.dataset),
+            ref,
+            commit,
+            earlier
+        });
+        if ('insert' in write) await db.insert(TABLE.replays, [write.insert]);
+        else await db.update(TABLE.replays, [write.update]);
+    } catch (e) {
+        warn(
+            `couldn't record that ${label} ran under ${commit}, so replay:baseline will need --without-commit: ` +
+                error_text(e)
+        );
+    }
+}
 
 /** @param {string} branch */
 function branch_exists(branch) {
@@ -352,6 +413,7 @@ async function replay(c) {
         );
         console.log(`  issue     "${issue.title}" in ${SANDBOX_REPO}, labelled agent (${issue.body.length} characters, ending \`${replay_marker(label, c.case_id)}\`)`);
         console.log(`  dispatch  implement.yml on ${branch} with issue=<the new issue>`);
+        console.log(`  record    that ${label} runs under agent-pipeline ${commit ?? '(unresolved)'}`);
         console.log(`  wait      for implement, then the review of its PR, up to ${args.timeout_min} min`);
         console.log('  close     its PR once reviewed, with a comment, so the judges score it');
         console.log('');
@@ -361,6 +423,7 @@ async function replay(c) {
     if (branch_exists(branch))
         return { case_id: c.case_id, skipped: `${branch} exists (replayed before: use a new --label)` };
     push_tree(c, branch);
+    await record_commit();
     const url = gh(
         ['issue', 'create', '-R', SANDBOX_REPO, '--title', issue.title, '--label', 'agent', '--body-file', '-'],
         issue.body

@@ -1,5 +1,5 @@
 import { Term } from '@/components/term';
-import { eval_cases, eval_results, work_items } from '@/lib/data';
+import { eval_cases, eval_results, replay_marks, work_items } from '@/lib/data';
 import { duration, money, percent, repo_url } from '@/lib/format';
 import { JUDGES } from '@/lib/judges.mjs';
 import { REPLAY_PROJECT } from '@/lib/projects.mjs';
@@ -60,14 +60,15 @@ export async function ReplayCompare({
     /** Under a project, its repo: only the cases from it are counted (#212). */
     repo?: string | null;
 }) {
-    const [all_items, all_results, cases] = await Promise.all([
+    const [all_items, all_results, cases, { marks, failed }] = await Promise.all([
         work_items(REPLAY_PROJECT),
         eval_results(REPLAY_PROJECT),
-        eval_cases()
+        eval_cases(),
+        replay_marks()
     ]);
     const items = repo ? rows_of_repo(all_items, cases, repo) : all_items;
     const results = repo ? rows_of_repo(all_results, cases, repo) : all_results;
-    const labels = replay_labels(items);
+    const labels = replay_labels(items, marks);
     if (!labels.length) {
         return (
             <div className="card empty">
@@ -118,8 +119,9 @@ export async function ReplayCompare({
                 </select>
                 <button type="submit">Compare</button>
                 <span className="sub-inline">
-                    By default the newest label against the newest v1 baseline before it (a
-                    label named <code>v1…</code>).
+                    By default the newest label against the newest baseline before it (a label
+                    named <code>v1…</code> or marked as one).
+                    {failed ? ' The marks can’t be read, so only the names count.' : null}
                     {repo ? ` Only the cases from ${repo}.` : null}
                 </span>
             </form>

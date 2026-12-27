@@ -12,6 +12,7 @@ import { InvokeDB } from './invokedb.mjs';
 import { live_from_rows, NO_LIVE } from './live-copy.mjs';
 import { active_projects } from './projects.mjs';
 import { retry_once } from './refresh-failure.mjs';
+import { baseline_marks } from './replay.mjs';
 import { TABLE } from './schema.mjs';
 
 export interface Project {
@@ -169,6 +170,35 @@ export async function eval_cases(): Promise<EvalCase[]> {
     'use cache';
     cacheLife('minutes');
     return (await db().query_all(TABLE.eval_cases)) as EvalCase[];
+}
+
+export interface ReplayRecord {
+    label: string;
+    dataset: string | null;
+    ref: string | null;
+    commits: string | null;
+    baseline: number | null;
+    marked_at: string | null;
+}
+
+async function replay_records(): Promise<ReplayRecord[]> {
+    'use cache';
+    cacheLife('minutes');
+    return (await db().query_all(TABLE.replays)) as ReplayRecord[];
+}
+
+/**
+ * The replay labels marked as baselines (#289). `failed` when they can't be read (the `replays`
+ * table isn't made yet, say): the pages then go by the labels' names and say so. A failure
+ * isn't cached.
+ */
+export async function replay_marks(): Promise<{ marks: Map<string, number>; failed: boolean }> {
+    try {
+        return { marks: baseline_marks(await replay_records()), failed: false };
+    } catch (e) {
+        console.error('replay marks:', e instanceof Error ? e.message : e);
+        return { marks: new Map(), failed: true };
+    }
 }
 
 /** Every judge result of a project (#5; cached a few minutes). */

@@ -38,6 +38,7 @@ and date columns), so the schema is code. Relations are plain id columns (`run_i
 | `eval_cases`   | case in a dataset                     | `case_id`, `dataset`, `input`, `expected`, `tags`                                                                                                                                                                    |
 | `eval_results` | (case or work item) × judge           | `result_id`, `subject` (case id or PR), `judge`, `score`, `passed`, `reasoning`, `judge_model`, `judged_at`, `cost_usd`                                                                                              |
 | `judges`       | rubric                                | `judge`, `version`, `rubric`, `model`, `scale`                                                                                                                                                                       |
+| `replays`      | replay label (#289)                   | `label`, `dataset`, `ref`, `commits` (the agent-pipeline commits it ran under), `baseline` (1 once marked), `marked_at`                                                                                              |
 
 ## Time to signal
 
@@ -114,7 +115,9 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   to the same comparison under the project (`/evals/<project>/replays/compare`, #212, so the
   Project menu and URL keep it, and only the project's cases count) against the newest
   baseline before that label, or says how to seed and run one. By default the newest label
-  is compared with the newest baseline before it. The sandbox is never named
+  is compared with the newest baseline before it: a label named `v1…`, or one marked with
+  `npm run replay:baseline` once `v1` moved to the commit it ran under (#289), which counts as
+  newest from when it was marked. The sandbox is never named
   as a project: its pages' menu says All, and it's "where replays run".
 - **Quiet projects stay full** (#166, `activity_window` in `lib/stats.mjs`): a project with no
   run in the chosen range (7, 30 or 90 days) shows the same range up to its last run, with a
