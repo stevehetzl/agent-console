@@ -2341,9 +2341,6 @@ a.pager-link:hover {
     border: 1px solid var(--axis);
     border-radius: var(--radius);
     overflow: hidden;
-    resize: both;
-    min-width: 280px;
-    min-height: 240px;
     max-width: calc(100vw - 32px);
     max-height: calc(100vh - 32px);
 }
@@ -2354,6 +2351,36 @@ a.pager-link:hover {
 }
 .agent-panel[hidden] {
     display: none;
+}
+/* The resize handles in the four corners (#318): no bigger than the padding around the title
+   bar's and the message box's controls, so they cover none of them */
+.agent-corner {
+    position: absolute;
+    z-index: 10;
+    width: 10px;
+    height: 10px;
+    user-select: none;
+    touch-action: none;
+}
+.agent-corner[data-corner='nw'] {
+    top: 0;
+    left: 0;
+    cursor: nwse-resize;
+}
+.agent-corner[data-corner='ne'] {
+    top: 0;
+    right: 0;
+    cursor: nesw-resize;
+}
+.agent-corner[data-corner='sw'] {
+    bottom: 0;
+    left: 0;
+    cursor: nesw-resize;
+}
+.agent-corner[data-corner='se'] {
+    right: 0;
+    bottom: 0;
+    cursor: nwse-resize;
 }
 .agent-bar {
     display: flex;
@@ -2993,10 +3020,12 @@ a.pager-link:hover {
         bottom: 8px !important;
         width: auto !important;
         height: 75vh !important;
-        resize: none;
     }
     .agent-bar {
         cursor: default;
+    }
+    .agent-corner {
+        display: none;
     }
 }
 /* Hidden on the Chat page (#225): the panel's button stays mounted, out of sight */

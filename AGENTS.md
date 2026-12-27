@@ -817,7 +817,10 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   (#30: every board of the owner, below); `/boards/<repo>/<number>` is a ticket's
   page (#222, above). For the signed-in owner, a **Chat** button at the top right of the content (every page,
   left of the login menu, #71, #223) opens a floating, draggable, resizable chat with Claude on the
-  Mac mini, #63 (its title bar shows whether the bridge answers):
+  Mac mini, #63 (its title bar shows whether the bridge answers; it drags by that bar and resizes
+  from any of its four corners, #318, the opposite one staying put, at the minimum size and the
+  window's margins too, `resize_box`; its box is kept in localStorage `agent-panel-box`; at 560px
+  and narrower it's a fixed sheet along the bottom, with no handles):
   `components/agent-panel.tsx`, its geometry `lib/agent-panel.mjs`, the chat
   `components/agent-chat.tsx` (its rules `lib/agent-chat.mjs`, #80); the browser streams from the bridge at `NEXT_PUBLIC_BRIDGE_URL`,
   never the server; see `bridge/README.md`. `/evals` is Evals' All, the console's front page across every

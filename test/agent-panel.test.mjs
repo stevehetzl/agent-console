@@ -1,6 +1,64 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_H, DEFAULT_W, MARGIN, MIN_H, MIN_W, clamp_box, default_box, parse_box } from '../lib/agent-panel.mjs';
+import {
+    CORNERS,
+    DEFAULT_H,
+    DEFAULT_W,
+    MARGIN,
+    MIN_H,
+    MIN_W,
+    clamp_box,
+    default_box,
+    parse_box,
+    resize_box
+} from '../lib/agent-panel.mjs';
+
+// A box with room on every side, in a 1200×900 window
+const BOX = { x: 300, y: 200, w: 500, h: 500 };
+const resized = (corner, dx, dy) => resize_box(BOX, corner, dx, dy, 1200, 900);
+
+test('resize_box moves the dragged corner and leaves the opposite one', () => {
+    assert.deepEqual(resized('nw', -40, -30), { x: 260, y: 170, w: 540, h: 530 });
+    assert.deepEqual(resized('ne', 40, -30), { x: 300, y: 170, w: 540, h: 530 });
+    assert.deepEqual(resized('sw', -40, 30), { x: 260, y: 200, w: 540, h: 530 });
+    assert.deepEqual(resized('se', 40, 30), { x: 300, y: 200, w: 540, h: 530 });
+    // Inwards, by fractions of a pixel too: whole pixels, the other corner still in place
+    assert.deepEqual(resized('nw', 40.4, 30.4), { x: 340, y: 230, w: 460, h: 470 });
+    assert.deepEqual(resized('se', -40.4, -30.4), { x: 300, y: 200, w: 460, h: 470 });
+});
+
+test('resize_box stops at the minimum size without moving the panel', () => {
+    const right = BOX.x + BOX.w;
+    const bottom = BOX.y + BOX.h;
+    assert.deepEqual(resized('nw', 999, 999), { x: right - MIN_W, y: bottom - MIN_H, w: MIN_W, h: MIN_H });
+    assert.deepEqual(resized('ne', -999, 999), { x: BOX.x, y: bottom - MIN_H, w: MIN_W, h: MIN_H });
+    assert.deepEqual(resized('sw', 999, -999), { x: right - MIN_W, y: BOX.y, w: MIN_W, h: MIN_H });
+    assert.deepEqual(resized('se', -999, -999), { x: BOX.x, y: BOX.y, w: MIN_W, h: MIN_H });
+});
+
+test('resize_box stops at the window’s margins without moving the panel', () => {
+    // Out to the margin on the sides that move, the other two edges where they were
+    const west = { x: MARGIN, w: BOX.x + BOX.w - MARGIN };
+    const north = { y: MARGIN, h: BOX.y + BOX.h - MARGIN };
+    const east = { x: BOX.x, w: 1200 - MARGIN - BOX.x };
+    const south = { y: BOX.y, h: 900 - MARGIN - BOX.y };
+    assert.deepEqual(resized('nw', -9999, -9999), { ...west, ...north });
+    assert.deepEqual(resized('ne', 9999, -9999), { ...east, ...north });
+    assert.deepEqual(resized('sw', -9999, 9999), { ...west, ...south });
+    assert.deepEqual(resized('se', 9999, 9999), { ...east, ...south });
+    // Docked where it opens, the corner against the window has nowhere to go
+    const docked = default_box(1440, 900);
+    assert.deepEqual(resize_box(docked, 'se', 50, 50, 1440, 900), docked);
+});
+
+test('resize_box leaves a panel filling a window smaller than the minimum size', () => {
+    const small = default_box(300, 300);
+    for (const corner of CORNERS) {
+        for (const delta of [-999, 999]) {
+            assert.deepEqual(resize_box(small, corner, delta, delta, 300, 300), small);
+        }
+    }
+});
 
 test('default_box docks in the bottom-right corner', () => {
     assert.deepEqual(default_box(1440, 900), {

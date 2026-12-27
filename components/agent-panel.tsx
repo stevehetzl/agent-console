@@ -2,8 +2,9 @@
 
 // The Chat button and its floating panel (#63; called Agent until #240): owner only (the page
 // renders this only for the signed-in owner). The panel opens docked bottom-right, drags by its title bar and
-// resizes from its corner; its place and size are remembered in this browser. Every page load
-// starts closed, and the first open shows a new conversation (#177; past ones are in
+// resizes from any of its four corners, the opposite one staying put (#318); its place and size
+// are remembered in this browser. At 560px and narrower it's a fixed sheet along the bottom,
+// with no corner handles. Every page load starts closed, and the first open shows a new conversation (#177; past ones are in
 // Conversations). Closing only hides it, so the conversation is still there when it's opened
 // again without a reload (moving between pages included).
 //
@@ -12,10 +13,10 @@
 // conversation in Chat; while a reply streams the link waits, since leaving would stop it.
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { AgentChat, type BridgeStatus } from '@/components/agent-chat';
 import { RobotIcon } from '@/components/robot-icon';
-import { clamp_box, default_box, parse_box } from '@/lib/agent-panel.mjs';
+import { CORNERS, clamp_box, default_box, parse_box, resize_box } from '@/lib/agent-panel.mjs';
 import { chat_href } from '@/lib/chat-tabs.mjs';
 import { section_of } from '@/lib/sidebar.mjs';
 import { PANEL_KEY, shared_turn } from '@/lib/turn-lock.mjs';
@@ -73,7 +74,6 @@ export function AgentPanel({ bridge }: { bridge: string }) {
     const [conversation, setConversation] = useState<string | null>(null);
     const [running, setRunning] = useState(false);
     const onChat = section_of(usePathname()) === 'chat';
-    const panel = useRef<HTMLDivElement | null>(null);
 
     const show = useCallback((value: boolean) => {
         setOpen(value);
@@ -99,46 +99,41 @@ export function AgentPanel({ bridge }: { bridge: string }) {
         return () => window.removeEventListener('resize', fit);
     }, []);
 
-    // Remember the size after a resize from the corner (CSS `resize`)
-    useEffect(() => {
-        const el = panel.current;
-        if (!el || !open) return;
-        const seen = new ResizeObserver(() => {
-            setBox(b => {
-                if (!b) return b;
-                const w = Math.round(el.offsetWidth);
-                const h = Math.round(el.offsetHeight);
-                if (w === b.w && h === b.h) return b;
-                const next = { ...b, w, h };
-                save(BOX_KEY, JSON.stringify(next));
-                return next;
-            });
-        });
-        seen.observe(el);
-        return () => seen.disconnect();
-    }, [open]);
+    // Follows a press on the title bar or a corner: the panel takes the box `at` gives for how
+    // far the pointer has moved, and it's saved when the press ends
+    function follow(e: ReactPointerEvent<HTMLDivElement>, from: Box, at: (dx: number, dy: number) => Box) {
+        // Also keeps the drag from selecting text
+        e.preventDefault();
+        const px = e.clientX;
+        const py = e.clientY;
+        const el = e.currentTarget;
+        el.setPointerCapture(e.pointerId);
+        let last = from;
+        const move = (m: PointerEvent) => {
+            last = at(m.clientX - px, m.clientY - py);
+            setBox(last);
+        };
+        const up = () => {
+            el.removeEventListener('pointermove', move);
+            el.removeEventListener('pointerup', up);
+            el.removeEventListener('pointercancel', up);
+            save(BOX_KEY, JSON.stringify(last));
+        };
+        el.addEventListener('pointermove', move);
+        el.addEventListener('pointerup', up);
+        el.addEventListener('pointercancel', up);
+    }
 
     // Drag by the title bar
     function drag(e: ReactPointerEvent<HTMLDivElement>) {
         if (e.button !== 0 || !box || (e.target as HTMLElement).closest('button, a')) return;
-        e.preventDefault();
-        const start = { px: e.clientX, py: e.clientY, x: box.x, y: box.y };
-        const bar = e.currentTarget;
-        bar.setPointerCapture(e.pointerId);
-        let last = box;
-        const move = (m: PointerEvent) => {
-            last = viewport_box({ ...last, x: start.x + m.clientX - start.px, y: start.y + m.clientY - start.py });
-            setBox(last);
-        };
-        const up = () => {
-            bar.removeEventListener('pointermove', move);
-            bar.removeEventListener('pointerup', up);
-            bar.removeEventListener('pointercancel', up);
-            save(BOX_KEY, JSON.stringify(last));
-        };
-        bar.addEventListener('pointermove', move);
-        bar.addEventListener('pointerup', up);
-        bar.addEventListener('pointercancel', up);
+        follow(e, box, (dx, dy) => viewport_box({ ...box, x: box.x + dx, y: box.y + dy }));
+    }
+
+    // Resize from a corner
+    function resize(e: ReactPointerEvent<HTMLDivElement>, corner: (typeof CORNERS)[number]) {
+        if (e.button !== 0 || !box) return;
+        follow(e, box, (dx, dy) => resize_box(box, corner, dx, dy, window.innerWidth, window.innerHeight));
     }
 
     return (
@@ -157,7 +152,6 @@ export function AgentPanel({ bridge }: { bridge: string }) {
             {started && (
                 <div
                     id="agent-panel"
-                    ref={panel}
                     className="agent-panel"
                     role="dialog"
                     aria-label="Chat"
@@ -207,6 +201,15 @@ export function AgentPanel({ bridge }: { bridge: string }) {
                             lock={PANEL_LOCK}
                         />
                     </div>
+                    {CORNERS.map(corner => (
+                        <div
+                            key={corner}
+                            className="agent-corner"
+                            data-corner={corner}
+                            aria-hidden="true"
+                            onPointerDown={e => resize(e, corner)}
+                        />
+                    ))}
                 </div>
             )}
         </>
