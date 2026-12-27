@@ -21,6 +21,8 @@ export interface Tab {
     working?: string[];
     /** Added by + (#287): its box takes the focus */
     focus?: boolean;
+    /** Counts up when "Chat about this" shows this chat again (#348): its box takes the focus */
+    refocus?: number;
 }
 export interface Tabs {
     tabs: Tab[];
@@ -347,6 +349,7 @@ function ChatTab({
                 draft={draft}
                 working={working}
                 focus={focus}
+                focusAgain={tab.refocus}
                 shown={shown}
                 ticketsInNewTab={ticketsInNewTab}
             />
