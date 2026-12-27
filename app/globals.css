@@ -3126,6 +3126,30 @@ span.agent-open-chat {
     margin-top: 4px;
     font-size: 12px;
 }
+/* Runs' list and run take turns, as up to 900px (components/run-focus.tsx moves focus) */
+:root[data-drawer-narrow] .runs-split {
+    grid-template-columns: minmax(0, 1fr);
+}
+:root[data-drawer-narrow] .runs-detail {
+    position: static;
+    max-height: none;
+}
+:root[data-drawer-narrow] .runs-page[data-open] .runs-filters,
+:root[data-drawer-narrow] .runs-page[data-open] .runs-list,
+:root[data-drawer-narrow] .runs-page:not([data-open]) .runs-detail {
+    display: none;
+}
+:root[data-drawer-narrow] .runs-back {
+    display: block;
+}
+/* A trace's bars under their names, as on a phone */
+:root[data-drawer-narrow] .wf-row {
+    grid-template-columns: 1fr 64px;
+}
+:root[data-drawer-narrow] .wf-track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+}
 :root[data-drawer-narrow] .library {
     display: block;
 }

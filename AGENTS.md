@@ -356,7 +356,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   newest job by `job_of` over `run_ids`, then `run_by_id`). It reads the boards with
   `board_items()` and refreshes like Work (`LiveRefresh`, `KeepBoards`, one around the page for
   a failed projects read); a failed read shows a plain message, or keeps what's on screen. Up to
-  900px the list and the run take turns ("← All runs", `components/run-focus.tsx` moves focus).
+  900px, and on a page the Chat drawer narrows (`data-drawer-narrow`, #319), the list and the
+  run take turns ("← All runs", `components/run-focus.tsx` moves focus).
 - **A ticket's page** (#222, `app/boards/[repo]/[number]/page.tsx`, its rules
   `lib/ticket.mjs`, pure and tested): `/boards/<repo short name>/<number>` (`ticket_path`),
   opened by a row's title on Work; the row's `repo#n` still links GitHub, and drafts stay
@@ -830,9 +831,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   and `MIN_PAGE_W` (480px) of page (`drawer_limits`; where both can't fit, just above 900px,
   `MIN_W` wins); it's fitted again as the window or sidebar changes, the chosen width kept.
   Media queries don't see the pushed page, so under 700px `<html data-drawer-narrow>` stacks
-  what wouldn't fit (tiles, `.grid-2`, the Library's tree, Work's columns): a new multi-column
-  layout needs a rule there. Mode and width are in localStorage `agent-panel-mode` and
-  `agent-panel-width`, apart from the floating box:
+  what wouldn't fit (tiles, `.grid-2`, the Library's tree, Work's columns, Runs' two panes, a
+  trace's bars): a new multi-column layout needs a rule there. Mode and width are in
+  localStorage `agent-panel-mode` and `agent-panel-width`, apart from the floating box:
   `components/agent-panel.tsx`, its geometry `lib/agent-panel.mjs`, the chat
   `components/agent-chat.tsx` (its rules `lib/agent-chat.mjs`, #80); the browser streams from the bridge at `NEXT_PUBLIC_BRIDGE_URL`,
   never the server; see `bridge/README.md`. `/evals` is Evals' All, the console's front page across every

@@ -239,7 +239,8 @@ export function AgentPanel({ bridge }: { bridge: string }) {
         follow_box(e, box, (dx, dy) => resize_box(box, corner, dx, dy, window.innerWidth, window.innerHeight));
     }
 
-    // The drawer's left edge, by pointer; a press that doesn't move changes nothing
+    // The drawer's left edge, by pointer. Until the edge moves nothing changes, so a width the
+    // window has fitted narrower doesn't replace the chosen one
     function widen(e: ReactPointerEvent<HTMLDivElement>) {
         if (e.button !== 0) return;
         let last: number | null = null;
@@ -247,9 +248,11 @@ export function AgentPanel({ bridge }: { bridge: string }) {
             e,
             dx => {
                 const now = measure();
-                last = fit_drawer(width - dx, now.vw, now.taken);
+                const next = fit_drawer(width - dx, now.vw, now.taken);
                 setView(now);
-                setWanted(last);
+                if (last === null && next === width) return;
+                last = next;
+                setWanted(next);
             },
             () => {
                 if (last !== null) save(WIDTH_KEY, String(last));
@@ -262,6 +265,8 @@ export function AgentPanel({ bridge }: { bridge: string }) {
         const next = drawer_key_width(e.key, width, view.vw, view.taken);
         if (next === null) return;
         e.preventDefault();
+        // At a limit: the edge stays, and so does the chosen width
+        if (next === width) return;
         setWanted(next);
         save(WIDTH_KEY, String(next));
     }
