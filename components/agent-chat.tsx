@@ -129,6 +129,8 @@ interface Turn {
     // A reply streamed into this chat, and one the bridge refused (#302, merge_turns)
     here?: boolean;
     refused?: boolean;
+    // A stored reply the bridge was still writing when it was read
+    unfinished?: boolean;
 }
 
 interface Queued {

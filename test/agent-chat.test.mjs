@@ -204,6 +204,35 @@ test('merge_turns: a reply cut off here gets the bridge’s final text, even a s
     assert.deepEqual(turn_parts(merge_turns(stopped, stored)[1]), turn_parts(stopped[1]));
 });
 
+test('merge_turns: a half-written copy adds to a cut-off reply, and the finished one keeps what streamed', () => {
+    const shown = [said('Plan it'), streamed([delta('Let me look. '), read], { error: 'Lost the connection' })];
+    const tools = ['Read /a.md', 'Grep x'];
+    const half = kept(['Plan it', { text: 'Let me look. Now this. ', tools, cost_usd: null }]);
+    const meanwhile = merge_turns(shown, half);
+    assert.equal(meanwhile[1].error, 'Lost the connection');
+    const so_far = [...turn_parts(shown[1]), { kind: 'text', text: 'Now this. ' }, { kind: 'step', text: 'Grep x' }];
+    assert.deepEqual(turn_parts(meanwhile[1]), so_far);
+    assert.deepEqual(merge_turns(meanwhile, half), meanwhile);
+    const done = kept(['Plan it', { text: 'Drafted.', tools, drafts: [draft], cost_usd: 0.01 }]);
+    const merged = merge_turns(meanwhile, done);
+    assert.equal(merged[1].error, undefined);
+    assert.deepEqual(merged[1].drafts, [draft]);
+    assert.deepEqual(turn_parts(merged[1]), [...so_far, { kind: 'text', text: 'Drafted.' }]);
+});
+
+test('merge_turns: a cut-off reply with all the text loses the note once the bridge finishes', () => {
+    const shown = [said('Hi'), streamed([delta('Hel')], { error: 'Lost the connection' })];
+    const half = kept(['Hi', { text: 'Hello', cost_usd: null }]);
+    const meanwhile = merge_turns(shown, half);
+    assert.equal(meanwhile[1].error, 'Lost the connection');
+    const done = kept(['Hi', { text: 'Hello', cost_usd: 0.01 }]);
+    // The same text, but a change to read
+    assert.notEqual(turns_mark(half), turns_mark(done));
+    assert.deepEqual(merge_turns(meanwhile, done)[1], { ...meanwhile[1], error: undefined });
+    const failed = kept(['Hi', { text: 'Hello', error: 'Claude stopped with an error', cost_usd: 0.01 }]);
+    assert.equal(merge_turns(meanwhile, failed)[1].error, 'Claude stopped with an error');
+});
+
 test('merge_turns: turns added elsewhere show up where they happened', () => {
     const a = [said('One'), streamed([delta('1')])];
     const c = [said('Three'), streamed([delta('3')])];
