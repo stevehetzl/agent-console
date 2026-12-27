@@ -152,7 +152,7 @@ export function AgentPanel({ bridge }: { bridge: string }) {
                 onClick={() => show(!open)}
             >
                 <RobotIcon className="agent-icon" />
-                Chat
+                <span className="agent-label">Chat</span>
             </button>
             {started && (
                 <div

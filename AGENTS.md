@@ -793,7 +793,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   is up to 1440px wide (`.prose` keeps 720px) and its header (`.page-top`) holds the Chat
   button, Sign in and the account menu (`components/account.tsx`) at the right. Up to 700px
   wide there's no sidebar: that header shows the brand and a menu button opening the same
-  sections, closed by Esc, a tap outside or a choice. The brand, in both, links home (`/`,
+  sections, closed by Esc, a tap outside or a choice. The brand stays on one line there (#306):
+  up to 400px the gaps tighten and the Chat button shows its icon alone ("Chat" still read);
+  under 360px the brand may wrap. A new button in that header must still fit at 360px. The brand, in both, links home (`/`,
   with `prefetch={false}`, since where it goes depends on who's asking).
 - **Home** (#267, `app/route.ts`, its rule `home_path` in `lib/sidebar.mjs`): `/` opens `/chat`
   for the signed-in owner and `/evals` for everyone else, sign-in not set up or a session

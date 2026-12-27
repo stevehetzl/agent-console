@@ -422,6 +422,36 @@ a.account-item {
     text-decoration: none;
 }
 
+/* The phone header keeps the brand on one line (#306). Under 360px it may still wrap, so the
+   buttons stay on screen */
+@media (min-width: 360px) {
+    .phone-brand {
+        white-space: nowrap;
+    }
+}
+/* A narrow phone has no room for the whole row: less space between, and the Chat button shows
+   its icon alone */
+@media (max-width: 400px) {
+    .page-top {
+        gap: 8px;
+    }
+    .page-top .account {
+        gap: 6px;
+    }
+    .page-top .account-login {
+        padding: 0 4px 0 6px;
+    }
+    /* Hidden but still read: it names the button */
+    .page-top .agent-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
+
 /* Admin (#79): one row per part, its status and what it last did */
 .health-table {
     width: 100%;
