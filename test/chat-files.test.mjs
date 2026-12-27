@@ -37,9 +37,12 @@ import {
     file_menu,
     file_ref,
     files_url,
+    health_repos,
     held_by_bridge,
     insert_ticket,
+    not_held,
     parse_files,
+    send_with_projects,
     with_ticket_ref
 } from '../lib/agent-chat.mjs';
 import { ticket_chats } from '../lib/chat-tabs.mjs';
@@ -329,6 +332,91 @@ test('the @ menu asks the bridge only about the chosen projects it holds', () =>
         { repo: DB, path: 'a' }
     ]);
     assert.deepEqual(parse_files(null), []);
+});
+
+// A bridge holding `repos`: `POST /plan` refuses as the real one does (held_repos), and every
+// list it was sent is kept
+function fake_bridge(repos) {
+    const bridge = {
+        repos,
+        sent: [],
+        reads: 0,
+        async read_held() {
+            bridge.reads++;
+            return [...bridge.repos];
+        },
+        async post(asked) {
+            bridge.sent.push(asked);
+            try {
+                held_repos(asked, { repos: new Map(bridge.repos.map(r => [r, r])) });
+            } catch (e) {
+                return Response.json({ error: e.message }, { status: 400 });
+            }
+            return new Response('data: {}');
+        }
+    };
+    return bridge;
+}
+const DASH = 'stevehetzl/dash';
+const send = (bridge, ticked, held, read_held = bridge.read_held) =>
+    send_with_projects({ ticked, held, read_held, post: bridge.post });
+
+test('a refused project: the list is read again and the message goes without it, naming it', async () => {
+    const bridge = fake_bridge([DB, NOTES]);
+    const { res, left_out } = await send(bridge, [DB, DASH], [DB, NOTES, DASH]);
+    assert.equal(res.status, 200);
+    assert.deepEqual(bridge.sent, [[DB, DASH], [DB]]);
+    assert.equal(bridge.reads, 1);
+    assert.deepEqual(left_out, [DASH]);
+});
+
+test('a bridge that keeps refusing is sent the message once more, and its error shows', async () => {
+    const bridge = fake_bridge([DB]);
+    // Its /health still lists what /plan refuses
+    const { res, left_out } = await send(bridge, [DASH], [DASH], async () => [DB, DASH]);
+    assert.equal(bridge.sent.length, 2);
+    assert.equal(res.status, 400);
+    assert.match((await res.json()).error, /doesn't hold stevehetzl\/dash/);
+    assert.deepEqual(left_out, []);
+});
+
+test('a refusal with /health unread, and any other error, are not sent again', async () => {
+    const bridge = fake_bridge([DB]);
+    const refused = await send(bridge, [DASH], [DASH], async () => null);
+    assert.equal(refused.res.status, 400);
+    assert.equal(bridge.sent.length, 1);
+
+    let posts = 0;
+    const post = async () => (posts++, Response.json({ error: 'prompt is too long' }, { status: 400 }));
+    const other = await send_with_projects({ ticked: [DB], held: [DB], read_held: bridge.read_held, post });
+    assert.equal(posts, 1);
+    assert.equal(bridge.reads, 0);
+    assert.equal((await other.res.json()).error, 'prompt is too long');
+});
+
+test('a project missing from the list is looked for again, and named while it is left out', async () => {
+    // Read just after a bridge restart, before its lookup had finished
+    const bridge = fake_bridge([DB]);
+    const without = await send(bridge, [DB, DASH], [DB]);
+    assert.deepEqual(without.left_out, [DASH]);
+    assert.deepEqual(bridge.sent, [[DB]]);
+    bridge.repos = [DB, DASH];
+    const back = await send(bridge, [DB, DASH], [DB]);
+    assert.deepEqual(back.left_out, []);
+    assert.deepEqual(bridge.sent.at(-1), [DB, DASH]);
+    // Nothing missing: nothing to read
+    const reads = bridge.reads;
+    await send(bridge, ['StevEhetzl/Dash'], [DB, DASH]);
+    await send(bridge, [], []);
+    assert.equal(bridge.reads, reads);
+});
+
+test('not_held names what was chosen; health_repos reads only a healthy answer', () => {
+    assert.deepEqual(not_held([DB, 'me/Gone', 'me/Gone'], [DB.toUpperCase()]), ['me/Gone']);
+    assert.deepEqual(health_repos({ ok: true, repos: [DB, 3] }), [DB]);
+    assert.deepEqual(health_repos({ ok: true }), []);
+    assert.equal(health_repos(null), null);
+    assert.equal(health_repos({ repos: [DB] }), null);
 });
 
 const ANSWER = [...FILES, f('stevehetzl/dash', 'AGENTS.md')];
