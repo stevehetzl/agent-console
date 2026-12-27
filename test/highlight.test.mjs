@@ -129,6 +129,53 @@ test('Raw: Markdown is coloured, its characters unchanged', () => {
     assert.deepEqual(of('hljs-comment'), ['<!-- a note -->']);
 });
 
+test('Raw: a closing mark inside code, a link, a tag or a comment doesn’t leave bold open', () => {
+    const lines = [
+        'Pass **kwargs on, as in `f(**kwargs)`.',
+        'Match **/*.md, not `lib/**`.',
+        'Set __name and `x__`.',
+        'Set __name and ``x__``.',
+        'a **b [c](d**)',
+        'a **b [x**][r]',
+        'a **b <i title="x**">',
+        'a **b <!-- x** -->',
+        'a __b <!-- c__ --> d',
+        'a **b\\**',
+        '__see https://a.test/x__',
+        'a **`x**`'
+    ];
+    for (const line of lines) {
+        for (const text of [`${line}\n# Next`, `${line}\r\n# Next`]) {
+            const found = spans(highlight_code(text, 'md'));
+            assert.ok(!found.some(([c]) => c === 'hljs-strong'), text);
+            assert.ok(
+                found.some(([c, t]) => c === 'hljs-section' && t.startsWith('# Next')),
+                text
+            );
+        }
+    }
+});
+
+test('Raw: bold steps over a mark inside code, a link or a comment to its own closing one', () => {
+    const bolds = [
+        '**a `**` b**',
+        '**see [the](x**y) pot**',
+        '**a <!-- ** --> b**',
+        '__a `x__` b__',
+        '**a `x`**',
+        '**over\r\ntwo lines**'
+    ];
+    for (const bold of bolds) {
+        const found = spans(highlight_code(`${bold} after\n# Next`, 'md'));
+        const strong = found.filter(([c]) => c === 'hljs-strong').map(([, t]) => t);
+        assert.deepEqual(strong, [bold]);
+        assert.ok(
+            found.some(([c]) => c === 'hljs-section'),
+            bold
+        );
+    }
+});
+
 test('Raw: CRLF, leading and trailing blank lines and tabs are kept', () => {
     for (const text of ['\n\n# A\n\n', '---\r\na: 1\r\n---\r\n\r\n## B\r\n', '\t- x  \n', '```\nunclosed']) {
         assert.equal(shown(highlight_code(text, 'md')), text);
@@ -137,8 +184,14 @@ test('Raw: CRLF, leading and trailing blank lines and tabs are kept', () => {
 
 test('Raw: awkward Markdown of the largest size is quick', () => {
     const units = ['[a](', '[', '*a ', ' _a', 'a_b ', '**a ', '__a ', '`', '``a`', '<!--', '<a ', '(', '> ', 'a\n'];
-    for (const unit of units) {
-        const text = unit.repeat(Math.ceil(MAX_MARKDOWN / unit.length)).slice(0, MAX_MARKDOWN);
+    // And what bold's lookahead steps over, or can't
+    units.push('**a ](', '**a [x](', '**a [', '**a <!--', '**a <a ', '**a `', '__a https://', '**a\\');
+    const repeat = unit => unit.repeat(Math.ceil(MAX_MARKDOWN / unit.length)).slice(0, MAX_MARKDOWN);
+    // One long bold span, and one that never closes
+    const open = ['a `b` [c](d) <e> ', 'word '].map(unit => `**${repeat(unit).slice(0, MAX_MARKDOWN - 5)}`);
+    const texts = [...units.map(repeat), ...open, ...open.map(text => `${text}x**`)];
+    for (const text of texts) {
+        const unit = text.slice(0, 20);
         const start = performance.now();
         highlight_code(text, 'md');
         assert.ok(performance.now() - start < 5000, unit);
