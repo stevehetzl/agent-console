@@ -103,7 +103,8 @@ export function TicketChats({ bridge, repo, ticket }: { bridge: string; repo: st
 const TICKET_LOCK: TurnLock = {
     claim: start => shared_turn.claim(TICKET_KEY, start),
     release: () => shared_turn.release(TICKET_KEY),
-    drop: () => shared_turn.drop(TICKET_KEY)
+    drop: () => shared_turn.drop(TICKET_KEY),
+    on_free: fn => shared_turn.on_free(fn)
 };
 
 /** The section's chat, live: one of the ticket's or a new one, and how to pick another. */

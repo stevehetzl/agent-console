@@ -314,6 +314,10 @@ test('Chat about this: a new tab with workspace/<path> in the box', () => {
     assert.equal(added.tabs.find(t => t.key === added.active)?.draft, 'workspace/README.md');
     assert.equal(doc_tab(state, 'README.md', make_key, [state.active]).tabs.length, 2);
 
+    // An empty tab a ticket's chat left is reused without its repo
+    const ticket = { tabs: [{ key: 't', id: null, draft: 'o/r#1', working: ['o/r'] }], active: 't' };
+    assert.equal(doc_tab(ticket, 'README.md', make_key).tabs[0].working, undefined);
+
     // Not a document's path: nothing changes
     for (const bad of [null, '', '../x.md', 'x.txt', 'a\nb.md']) assert.equal(doc_tab(state, bad, make_key), state);
 });
