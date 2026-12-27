@@ -33,7 +33,7 @@ export default function AboutPage() {
                     <dd>
                         Chat with Claude, which runs on the owner’s Mac mini and reads the repos,
                         to plan work and draft issues. The Chat button at the top of every other
-                        page opens it in a floating panel.
+                        page opens it in a floating panel, which can also be docked to the side.
                     </dd>
                     <dt>
                         <Link href="/boards">Work</Link>

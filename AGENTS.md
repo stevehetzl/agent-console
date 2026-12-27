@@ -356,7 +356,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   newest job by `job_of` over `run_ids`, then `run_by_id`). It reads the boards with
   `board_items()` and refreshes like Work (`LiveRefresh`, `KeepBoards`, one around the page for
   a failed projects read); a failed read shows a plain message, or keeps what's on screen. Up to
-  900px the list and the run take turns ("← All runs", `components/run-focus.tsx` moves focus).
+  900px, and on a page the Chat drawer narrows (`data-drawer-narrow`, #319), the list and the
+  run take turns ("← All runs", `components/run-focus.tsx` moves focus).
 - **A ticket's page** (#222, `app/boards/[repo]/[number]/page.tsx`, its rules
   `lib/ticket.mjs`, pure and tested): `/boards/<repo short name>/<number>` (`ticket_path`),
   opened by a row's title on Work; the row's `repo#n` still links GitHub, and drafts stay
@@ -377,11 +378,11 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   changes when it's shown: "PR #N" (to GitHub) and the rounds used, the reason it isn't
   offered on a line of its own.
   Below it, **the section list** (#283) on the left and one section on the right, at phone
-  width a row above it that scrolls sideways (`<nav aria-label="Ticket sections">`,
-  `components/ticket-nav.tsx`): Ticket (the default), Changes, Runs, Judges, Chats (n). The
-  section is `?tab=changes|runs|judges|chats` (none for Ticket), the list links
-  (`scroll={false}`); which sections a viewer has and how `tab` is read are
-  `ticket_sections` / `ticket_section` (`lib/ticket-sections.mjs`, re-exported by
+  width, and on a page the Chat drawer narrows (`data-drawer-narrow`, #319), a row above it
+  that scrolls sideways (`<nav aria-label="Ticket sections">`, `components/ticket-nav.tsx`):
+  Ticket (the default), Changes, Runs, Judges, Chats (n). The section is
+  `?tab=changes|runs|judges|chats` (none for Ticket), the list links (`scroll={false}`); which
+  sections a viewer has and how `tab` is read are `ticket_sections` / `ticket_section` (`lib/ticket-sections.mjs`, re-exported by
   `lib/ticket.mjs`; no imports, since the list runs in the browser): Runs and Judges only for a repo
   that is a project (or when the projects can't be read, so they can say so), Chats only for the
   signed-in owner with a bridge, anything else shows Ticket. The list and the page both take them
@@ -831,7 +832,20 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   Mac mini, #63 (its title bar shows whether the bridge answers; it drags by that bar and resizes
   from any of its four corners, #318, the opposite one staying put, at the minimum size and the
   window's margins too, `resize_box`; its box is kept in localStorage `agent-panel-box`; at 560px
-  and narrower it's a fixed sheet along the bottom, with no handles):
+  and narrower it's a fixed sheet along the bottom, with no handles). **The drawer** (#319): a
+  button left of Close, "Dock to side" / "Float", puts the same element (so the chat never
+  remounts) at full height on the right, with no title-bar drag or corners; its left edge is a
+  `role="separator"` that changes the width by pointer or ← / →. Above 900px wide it pushes the
+  page (`--drawer-w` on `<html>`, the right padding of `.shell`), from 561px to 900px it covers
+  it, and the sheet has no dock button; closed or on `/chat`, the page is full width. The width
+  is `DRAWER_W` (420px), at least `MIN_W`, and when it pushes at most what leaves the sidebar
+  and `MIN_PAGE_W` (480px) of page (`drawer_limits`; where both can't fit, just above 900px,
+  `MIN_W` wins); it's fitted again as the window or sidebar changes, the chosen width kept.
+  Media queries don't see the pushed page, so under 700px `<html data-drawer-narrow>` stacks
+  what wouldn't fit (tiles, `.grid-2`, the Library's tree, Work's columns, Runs' two panes, a
+  trace's bars, a ticket page's section list): a new multi-column layout needs a rule there.
+  Mode and width are in localStorage `agent-panel-mode` and `agent-panel-width`, apart from the
+  floating box:
   `components/agent-panel.tsx`, its geometry `lib/agent-panel.mjs`, the chat
   `components/agent-chat.tsx` (its rules `lib/agent-chat.mjs`, #80); the browser streams from the bridge at `NEXT_PUBLIC_BRIDGE_URL`,
   never the server; see `bridge/README.md`. `/evals` is Evals' All, the console's front page across every

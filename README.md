@@ -114,6 +114,11 @@ repos but never edits code. It feels like the Claude Code CLI: conversations are
 be resumed, messages queue while Claude works, Esc stops a turn, ↑/↓ recall history, Claude's
 steps show as they run, and `/new`, `/resume` and `/clear` work in the box.
 
+The panel floats, and a button in its title bar docks it to the side: a full-height drawer on
+the right whose left edge you drag (or move with ← / →) to change its width. On a window wider
+than 900px the page makes room for it; narrower, it covers the page. **Float** puts the panel
+back where it was, and the mode and width are remembered in this browser.
+
 For longer planning, **Chat** (`/chat`, in the sidebar for the owner) is the same chat full
 size: the open conversations as tabs (remembered in this browser, a reply going on while
 another tab shows), + for a new one, and a history button at the right end of the tabs that
