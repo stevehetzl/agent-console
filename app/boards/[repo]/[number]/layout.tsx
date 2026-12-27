@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { Suspense, type ReactNode } from 'react';
 import { ChatAboutLink } from '@/components/chat-about-link';
+import { GitHubLink } from '@/components/github-link';
 import { RequestChanges } from '@/components/request-changes';
 import { TicketChatsRead } from '@/components/ticket-chats';
 import { TicketNav } from '@/components/ticket-nav';
@@ -101,7 +102,7 @@ async function Ticket({ params, children }: { params: Props['params']; children:
                         {item.title} <span className="work-ref num">#{item.number}</span>
                     </h1>
                     <div className="ticket-actions">
-                        <a href={github}>{item.kind === 'pr' ? 'Open PR on GitHub' : 'Open on GitHub'}</a>
+                        <GitHubLink href={github} what={item.kind === 'pr' ? 'this PR' : 'this issue'} />
                         {bridge && <ChatAboutLink href={chat_about_href(repo, Number(item.number))} />}
                     </div>
                 </div>

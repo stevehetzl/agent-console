@@ -4,6 +4,7 @@ import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { ChatAboutLink } from '@/components/chat-about-link';
 import { CopyButton } from '@/components/copy-button';
+import { GitHubLink } from '@/components/github-link';
 import { HashScroll } from '@/components/hash-scroll';
 import { Markdown } from '@/components/markdown';
 import { chat_doc_href } from '@/lib/chat-tabs.mjs';
@@ -116,9 +117,7 @@ async function Document({ searchParams }: Pick<Props, 'searchParams'>) {
                             Changed <time dateTime={changed}>{when(changed)} UTC</time> ({ago(changed)})
                         </span>
                     )}
-                    <a href={doc_github_url(found.path, source.repo)} target="_blank" rel="noopener noreferrer">
-                        Open on GitHub
-                    </a>
+                    <GitHubLink href={doc_github_url(found.path, source.repo)} what="this document" />
                     {chat && <ChatAboutLink href={chat_doc_href(found.path, source.repo)} />}
                 </div>
                 <nav className="seg library-view" aria-label="View">
