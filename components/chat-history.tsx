@@ -1,8 +1,9 @@
 'use client';
 
-// The Chat page's past conversations (#243): a clock button at the right end of the tab row,
-// opening the bridge's conversations (as given, newest activity first) as a menu under it. ↑ / ↓,
-// Home and End move, Enter picks; it closes on a choice, Esc or a click outside.
+// Past conversations (#243), at the right end of a tab row (components/chat-tabs.tsx): a button,
+// a clock on the Chat page and "Past chats" on a ticket's (#309), opening the conversations (as
+// given, newest activity first) as a menu under it. ↑ / ↓, Home and End move, Enter picks; it
+// closes on a choice, Esc or a click outside.
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import { useDismiss } from '@/components/use-dismiss';
 import { conversation_when } from '@/lib/agent-chat.mjs';
@@ -21,7 +22,8 @@ export function ChatHistory({
     error,
     listedAt,
     current,
-    onChoose
+    onChoose,
+    label
 }: {
     open: boolean;
     onOpen: (open: boolean) => void;
@@ -33,7 +35,10 @@ export function ChatHistory({
     /** The shown tab's conversation */
     current: string | null;
     onChoose: (id: string) => void;
+    /** The button's words and the menu's name; without one, a clock */
+    label?: string;
 }) {
+    const name = label ?? 'Past conversations';
     const id = useId();
     const button = useRef<HTMLButtonElement | null>(null);
     const menu = useRef<HTMLDivElement | null>(null);
@@ -71,31 +76,38 @@ export function ChatHistory({
             <button
                 ref={button}
                 type="button"
-                className="chat-history-button"
-                aria-label="Past conversations"
-                title="Past conversations"
+                className={`chat-history-button${label ? ' words' : ''}`}
+                aria-label={name}
+                title={name}
                 aria-haspopup="menu"
                 aria-expanded={open}
                 aria-controls={open ? id : undefined}
                 onClick={() => onOpen(!open)}
             >
-                <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
-                    <path
-                        d="M2.8 5.5A5.7 5.7 0 1 1 2.3 8M2.5 2.5v3.2h3.2M8 5v3.2l2.2 1.3"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.4"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                    />
-                </svg>
+                {label ? (
+                    <>
+                        {label}
+                        <span aria-hidden="true">▾</span>
+                    </>
+                ) : (
+                    <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+                        <path
+                            d="M2.8 5.5A5.7 5.7 0 1 1 2.3 8M2.5 2.5v3.2h3.2M8 5v3.2l2.2 1.3"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.4"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        />
+                    </svg>
+                )}
             </button>
             {open && (
                 <div ref={menu} className="chat-history agent-list" onKeyDown={on_key}>
                     {error && <p className="plan-error">{error}</p>}
                     {!list && !error && <p className="empty">Loading…</p>}
                     {list && !list.length && <p className="empty">No conversations yet.</p>}
-                    <ul id={id} role="menu" aria-label="Past conversations">
+                    <ul id={id} role="menu" aria-label={name}>
                         {(list ?? []).map(c => (
                             <li key={c.id} role="none">
                                 <button

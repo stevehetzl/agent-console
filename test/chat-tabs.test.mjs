@@ -15,7 +15,9 @@ import {
     parse_tabs,
     save_tabs,
     set_tab_id,
-    tab_title
+    tab_title,
+    tab_working,
+    ticket_tabs
 } from '../lib/chat-tabs.mjs';
 
 const A = '11111111-1111-4111-8111-111111111111';
@@ -212,6 +214,35 @@ test('newest_first: by updated_at, unreadable last, the input untouched', () => 
         ['new', 'old', 'bad']
     );
     assert.equal(list[0].id, 'old');
+});
+
+test('ticket_tabs: the ticket’s newest chat, else a new one', () => {
+    const chats = [
+        { id: A, updated_at: '2026-12-01T00:00:00Z' },
+        { id: B, updated_at: '2026-12-20T00:00:00Z' },
+        { id: C, updated_at: '2026-12-10T00:00:00Z' }
+    ];
+    assert.deepEqual(ticket_tabs(chats, keys()), { tabs: [{ key: 'k1', id: B }], active: 'k1' });
+    assert.deepEqual(ticket_tabs([chats[0]], keys()), { tabs: [{ key: 'k1', id: A }], active: 'k1' });
+    assert.deepEqual(ticket_tabs([], keys()), fresh_tabs(keys()));
+});
+
+test('ticket tabs: a past chat already open shows its tab; an untouched new one gives way', () => {
+    const make_key = keys();
+    const chats = [{ id: A, updated_at: '2026-12-01T00:00:00Z' }];
+    const added = add_tab(ticket_tabs(chats, make_key), make_key);
+    const shown = open_tab(added, A, make_key);
+    assert.deepEqual(shown, { tabs: added.tabs, active: added.tabs[0].key });
+    assert.deepEqual(open_tab(ticket_tabs([], make_key), B, make_key).tabs.map(t => t.id), [B]);
+});
+
+test('tab_working: a new chat starts with the page’s projects, a conversation with its own', () => {
+    const repo = ['stevehetzl/dash'];
+    assert.deepEqual(tab_working({ key: 'n', id: null }, repo), repo);
+    assert.equal(tab_working({ key: 'a', id: A }, repo), undefined);
+    assert.equal(tab_working({ key: 'n', id: null }, undefined), undefined);
+    // "Chat about this" chose its own
+    assert.deepEqual(tab_working({ key: 'n', id: null, working: ['o/r'] }, repo), ['o/r']);
 });
 
 test('linked_tabs: on a first load, the URL’s conversation opens on top of the saved tabs', () => {
