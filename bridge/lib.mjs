@@ -182,10 +182,10 @@ const under = (tool, dir) => `${tool}(/${dir.replace(/\/+$/, '')}/**)`;
 
 /**
  * The tools Claude gets (plus WebFetch for sites the owner linked, #331: `claude_args`): reading
- * the repos' checkouts and listing or viewing issues, nothing else.Every turn runs in an empty folder (`workdir`), and the file tools are allowed only
- * under each repo's checkout, by absolute path: a bare `Read` would allow any file on the Mac
- * mini (`~/.ssh`, other projects' secrets), and dontAsk denies what isn't allowed. Shell reads
- * (`cat`) follow the same Read rules.
+ * the repos' checkouts and listing or viewing issues, nothing else. Every turn runs in an empty folder (`workdir`), and the file tools are allowed
+ * only under each repo's checkout, by absolute path: a bare `Read` would allow any file on the
+ * Mac mini (`~/.ssh`, other projects' secrets), and dontAsk denies what isn't allowed. Shell
+ * reads (`cat`) follow the same Read rules.
  */
 export const TOOLS = ['Read', 'Grep', 'Glob', 'Bash'];
 export const BASH_ALLOWED = ['Bash(gh issue list:*)', 'Bash(gh issue view:*)'];

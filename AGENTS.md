@@ -534,9 +534,11 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   public host names, at most `MAX_WEB_HOSTS`), a `domain:` rule each, plus a `PreToolUse` hook
   (`bridge/web-guard.mjs`) that refuses every other host, Claude Code's own preapproved
   documentation domains too; with no links the command is as before. No WebSearch, and the
-  title run keeps no tools. A fetch's URL shows in the reply's steps. The risk that remains: a
-  linked site can still receive what Claude puts in a URL on it. Claude works out the repo
-  from the request, and returns draft issues
+  title run keeps no tools. A fetch's URL shows in the reply's steps. The risks that remain: a
+  linked site can still receive what Claude puts in a URL on it, and the allowed
+  `gh issue list/view` take another host (`--repo HOST/OWNER/REPO`), which the hook doesn't
+  check, so an injected page could still reach an unlinked server (#347). Claude works out the
+  repo from the request, and returns draft issues
   naming their repo; the console files them (#45). **Conversations** (#80) are kept by the
   bridge, one JSON file each in `~/.console-bridge/conversations` (`BRIDGE_CONVERSATIONS`),
   beside the Claude session they resume (owner's ask: there or InvokeDB; there, since a

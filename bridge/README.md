@@ -65,6 +65,12 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
     (a public code host, say) that includes pages they wrote. A link in text the owner pastes
     counts too. Claude Code also sends each fetched host name (not the URL) to Anthropic to
     check it against its blocklist.
+  - **Not closed yet: `gh` can reach another server (#347).** `gh issue list` and `gh issue view`
+    are allowed with any arguments, and `gh` takes a host in `--repo [HOST/]OWNER/REPO` (`view`
+    takes a full address too). A page's injected instructions could have Claude send private text,
+    as a `--search`, to a server the owner never linked: the hook checks only WebFetch. Checked
+    on a Linux runner that `gh issue list --repo <host>/o/r` tries to connect to that host; not
+    checked on the Mac mini.
   - These rest on how Claude Code behaves, as documented; the checks to run with the real
     `claude` are in the pull request for #331.
 - **It drafts; the owner files.** Claude ends a reply with an `issue-drafts` block (see
