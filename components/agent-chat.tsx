@@ -99,7 +99,7 @@ import {
 import type { ChatTicket } from '@/lib/chat-actions';
 import { ChatProjects } from '@/components/chat-projects';
 import { load_repos, load_tickets } from '@/components/chat-tickets';
-import { DraftBatch, type Draft } from '@/components/draft-batch';
+import { DraftBatch, link_remembered, type Draft } from '@/components/draft-batch';
 import { sse_parser, visible_text } from '@/lib/plan-stream.mjs';
 import { Markdown } from './markdown';
 
@@ -533,8 +533,10 @@ export function AgentChat({
             const saved = working_of(load_working(), id);
             tickedRef.current = saved;
             setTickedState(saved);
+            // Tickets filed from it that the bridge may not know of (#317)
+            if (id) link_remembered(bridge, id);
         },
-        [setConversation, let_go]
+        [bridge, setConversation, let_go]
     );
 
     const fetch_conversation = useCallback(
@@ -1186,7 +1188,12 @@ export function AgentChat({
                             {t.error && <p className="plan-error">{t.error}</p>}
                             {t.drafts.length > 0 && (
                                 // Keyed by the conversation, so another one's drafts start afresh
-                                <DraftBatch key={conversationId ?? ''} drafts={t.drafts} conversationId={conversationId} />
+                                <DraftBatch
+                                    key={conversationId ?? ''}
+                                    bridge={bridge}
+                                    drafts={t.drafts}
+                                    conversationId={conversationId}
+                                />
                             )}
                         </li>
                     );

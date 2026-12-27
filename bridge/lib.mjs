@@ -459,7 +459,10 @@ export function conversation_title(prompt) {
 }
 
 // owner/name#123, not inside a longer word, path or address
-const TICKET_REF = /(?<![\w./#-])([A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._-]+)#([1-9]\d{0,9})(?![\w#])/g;
+const REF = String.raw`([A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._-]+)#([1-9]\d{0,9})`;
+const TICKET_REF = new RegExp(String.raw`(?<![\w./#-])${REF}(?![\w#])`, 'g');
+// The same as the whole of a string
+const WHOLE_REF = new RegExp(`^${REF}$`);
 
 /**
  * The tickets a conversation is about (#229): the `owner/name#123` references in the owner's
@@ -479,6 +482,59 @@ export function mentioned_tickets(turns, known) {
         }
     }
     return [...out];
+}
+
+// The tickets filed from a conversation's drafts (#317): the console tells the bridge, since the
+// chat that drafted a ticket usually doesn't name it. Kept in `created_tickets`, apart from
+// `tickets`, which `begin_turn` works out from the messages again on every turn.
+
+/** How many filed tickets a conversation keeps; later ones are refused. */
+export const MAX_CREATED_TICKETS = 100;
+
+/**
+ * A `POST /conversations/<id>/tickets` body checked: `{ ticket: 'owner/name#123' }`, one whole
+ * reference to a repo the bridge holds (`known`, whose spelling is returned). Throws with what's
+ * wrong.
+ * @param {Iterable<string>} known
+ * @returns {string}
+ */
+export function ticket_request(body, known) {
+    const match = typeof body?.ticket === 'string' ? body.ticket.match(WHOLE_REF) : null;
+    if (!match) throw new Error('ticket must be one reference, owner/name#123');
+    const [, name, number] = match;
+    const repo = [...known].find(r => r.toLowerCase() === name.toLowerCase());
+    if (!repo) throw new Error(`the bridge doesn't hold ${name.slice(0, 100)}`);
+    return `${repo}#${number}`;
+}
+
+/**
+ * A conversation with a ticket filed from it: the conversation itself when it has it already,
+ * null when it keeps no more. `updated_at` and the turns stay as they were.
+ * @param {string} ticket from `ticket_request`
+ */
+export function add_created_ticket(conv, ticket) {
+    const kept = Array.isArray(conv.created_tickets) ? conv.created_tickets : [];
+    if (kept.includes(ticket)) return conv;
+    if (kept.length >= MAX_CREATED_TICKETS) return null;
+    return { ...conv, created_tickets: [...kept, ticket] };
+}
+
+/**
+ * A conversation's tickets: those the owner's messages mention, then those filed from it, each
+ * once, only for the bridge's repos.
+ * @param {Iterable<string>} known
+ * @returns {string[]}
+ */
+export function conversation_tickets(conv, known) {
+    const repos = [...known];
+    const created = (Array.isArray(conv.created_tickets) ? conv.created_tickets : []).flatMap(ticket => {
+        try {
+            return [ticket_request({ ticket }, repos)];
+        } catch {
+            return [];
+        }
+    });
+    return [...new Set([...mentioned_tickets(conv.turns, repos), ...created])];
 }
 
 // A new conversation's title (#270): a second, short `claude` run beside the reply names it
@@ -661,7 +717,8 @@ export function parse_conversation(text) {
 
 /**
  * The list the panel shows: newest activity first, each with its title, dates, message count and
- * the tickets it mentions (#229, read from its turns, so older conversations have them too).
+ * its tickets (`conversation_tickets`): those it mentions (#229, read from its turns, so older
+ * conversations have them too) and those filed from it (#317).
  * @param {Iterable<string>} [known] the bridge's repos
  */
 export function conversation_list(convs, limit = 200, known = []) {
@@ -674,7 +731,7 @@ export function conversation_list(convs, limit = 200, known = []) {
             created_at: c.created_at,
             updated_at: c.updated_at,
             messages: c.turns.filter(t => t.role === 'you').length,
-            tickets: mentioned_tickets(c.turns, repos)
+            tickets: conversation_tickets(c, repos)
         }))
         .sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0))
         .slice(0, limit);

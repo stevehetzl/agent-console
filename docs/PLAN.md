@@ -242,8 +242,9 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   (`GET /files`) in the chosen projects and the owner's notes, and inserts `name/path`. The
   chosen projects go with each message, and the bridge tells Claude that turn that the owner is
   working with them (context, not a limit). The bridge reads the tickets the owner's messages
-  mention, and a ticket page shows the owner those conversations ("Chats"), read by the browser
-  from the bridge: the Chat page's tabs (#309, one shared component, `components/chat-tabs.tsx`),
+  mention, and keeps those filed from a conversation's drafts, which the console's browser sends
+  it (#317, `POST /conversations/<id>/tickets`, kept apart as `created_tickets`); a ticket page
+  shows the owner those conversations ("Chats"), read by the browser from the bridge: the Chat page's tabs (#309, one shared component, `components/chat-tabs.tsx`),
   live and on the shared turn, starting with the ticket's newest chat (with none, a new one),
   with "Past chats" at the right end of the row for the others. No card around the section, so
   the chat is one box on the page's background. These tabs aren't saved or put in the URL. A new

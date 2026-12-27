@@ -10,10 +10,22 @@
 // saved in localStorage (lib/draft-created.mjs), keyed by the conversation, the draft's repo and
 // its original title, with the filled body so later drafts' links still resolve. On another
 // device the buttons show again, and Create returns "Already filed" for the same day.
+//
+// Each issue filed (or found already filed) is also sent to the bridge from the browser (#317),
+// which links it to the conversation, so the ticket's Chats lists it; what this browser remembers
+// goes again when the conversation is opened (`link_remembered`). Nothing waits for it, and a
+// failure shows nowhere.
 import { useState } from 'react';
 import { create_issue, type CreateResult } from '@/lib/issue-actions';
 import { fill_refs, to_create } from '@/lib/issue-create.mjs';
-import { CREATED_KEY, find_created, parse_created, save_created } from '@/lib/draft-created.mjs';
+import {
+    CREATED_KEY,
+    created_refs,
+    find_created,
+    parse_created,
+    save_created,
+    send_created
+} from '@/lib/draft-created.mjs';
 
 export interface Draft {
     repo: string | null;
@@ -47,6 +59,11 @@ function load_created(): Saved {
     }
 }
 
+/** Sends the bridge the tickets this browser remembers filing from a conversation (#317). */
+export function link_remembered(bridge: string, conversation: string) {
+    void send_created(bridge, conversation, created_refs(load_created(), conversation));
+}
+
 /** Remembers a created draft of this conversation in this browser (nothing without an id). */
 function remember_created(conversation: string | null, draft: Draft, created: Created, body: string) {
     if (!conversation) return;
@@ -56,7 +73,15 @@ function remember_created(conversation: string | null, draft: Draft, created: Cr
     } catch {}
 }
 
-export function DraftBatch({ drafts, conversationId }: { drafts: Draft[]; conversationId: string | null }) {
+export function DraftBatch({
+    bridge,
+    drafts,
+    conversationId
+}: {
+    bridge: string;
+    drafts: Draft[];
+    conversationId: string | null;
+}) {
     const [cards, setCards] = useState<Card[]>(() => {
         const saved = conversationId ? load_created() : [];
         return drafts.map(d => {
@@ -111,6 +136,7 @@ export function DraftBatch({ drafts, conversationId }: { drafts: Draft[]; conver
             if (result.ok) {
                 const created = { repo: result.repo, number: result.number, url: result.url, existing: result.existing };
                 remember_created(conversationId, drafts[i], created, body);
+                void send_created(bridge, conversationId, [`${created.repo}#${created.number}`]);
                 patch = { created, body, error: null };
             } else {
                 patch = { error: result.error };

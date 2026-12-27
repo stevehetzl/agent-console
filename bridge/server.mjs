@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
     MAX_BODY,
+    add_created_ticket,
     begin_turn,
     claude_args,
     claude_stdin,
@@ -33,7 +34,8 @@ import {
     settings,
     sse,
     stream_events,
-    sync_commands
+    sync_commands,
+    ticket_request
 } from './lib.mjs';
 import { file_lister } from './files.mjs';
 import { write_title } from './title.mjs';
@@ -127,7 +129,7 @@ function all_conversations() {
 }
 
 let busy = false;
-/** The turn in progress, which keeps its own copy of its conversation: `{ id, rename }`. */
+/** The turn in progress, which keeps its own copy of its conversation: `{ id, rename, add_ticket }`. */
 let current = null;
 
 /**
@@ -138,6 +140,20 @@ function rename_conversation(id, title) {
     if (current?.id === id) return current.rename(title);
     const stored = load_conversation(id);
     if (stored) save_conversation({ ...stored, title });
+}
+
+/**
+ * Records a ticket filed from a conversation (#317), in the running turn's copy or the stored
+ * file, as `rename_conversation` does. Returns the status to answer with.
+ */
+function record_ticket(id, ticket) {
+    if (current?.id === id) return current.add_ticket(ticket) ? 200 : 409;
+    const stored = load_conversation(id);
+    if (!stored) return 404;
+    const next = add_created_ticket(stored, ticket);
+    if (!next) return 409;
+    if (next !== stored) save_conversation(next);
+    return 200;
 }
 
 function send_json(res, status, body, extra = {}) {
@@ -195,6 +211,20 @@ const server = http.createServer(async (req, res) => {
         const c = load_conversation(one[1]);
         return c ? send_json(res, 200, c, cors) : send_json(res, 404, { error: 'no such conversation' }, cors);
     }
+    // A ticket filed from a conversation's drafts (#317), also while a turn is running
+    const filed = url.pathname.match(/^\/conversations\/([^/]+)\/tickets$/);
+    if (req.method === 'POST' && filed) {
+        let ticket;
+        try {
+            ticket = ticket_request(JSON.parse(await read_body(req)), s.repos.keys());
+        } catch (e) {
+            return send_json(res, 400, { error: e.message }, cors);
+        }
+        const status = record_ticket(filed[1], ticket);
+        if (status === 200) return send_json(res, status, { ticket }, cors);
+        const error = status === 404 ? 'no such conversation' : 'this conversation keeps no more tickets';
+        return send_json(res, status, { error }, cors);
+    }
     if (req.method !== 'POST' || url.pathname !== '/plan') {
         return send_json(res, 404, { error: 'not found' }, cors);
     }
@@ -231,6 +261,13 @@ const server = http.createServer(async (req, res) => {
             conv = { ...conv, title };
             save_conversation(conv);
             send?.({ type: 'title', id: conv.id, title });
+        },
+        add_ticket(ticket) {
+            const next = add_created_ticket(conv, ticket);
+            if (!next) return false;
+            conv = next;
+            save_conversation(conv);
+            return true;
         }
     };
     // Only a new conversation's first message is named, and only its text. Nothing waits for it
