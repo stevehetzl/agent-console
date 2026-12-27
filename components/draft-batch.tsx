@@ -8,6 +8,8 @@
 // `#draft-N` (the Nth draft here) becomes the real `owner/name#number` once that one exists. A
 // draft waits only for those on its "Blocked by" or "After" lines; any other mention of one not
 // created yet becomes its title in quotes (`fill_refs`, lib/issue-create.mjs).
+// A long body is folded to its first lines behind "More…" (#350, `DraftBody`, its rules
+// lib/draft-fold.mjs), so a card never scrolls inside the conversation until it's opened.
 // A created draft stays shown as created in this browser after a reload (#130): each create is
 // saved in localStorage (lib/draft-created.mjs), keyed by the conversation, the draft's repo and
 // its original title, with the filled body so later drafts' links still resolve. On another
@@ -17,9 +19,10 @@
 // which links it to the conversation, so the ticket's Chats lists it; what this browser remembers
 // goes again when the conversation is opened (`link_remembered`). Nothing waits for it, and a
 // failure shows nowhere.
-import { useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { create_issue, type CreateResult } from '@/lib/issue-actions';
 import { fill_refs, to_create } from '@/lib/issue-create.mjs';
+import { fold_state, scroll_to_keep } from '@/lib/draft-fold.mjs';
 import {
     CREATED_KEY,
     created_refs,
@@ -212,6 +215,8 @@ function DraftCard({
     onCreate: (agent: boolean) => void;
 }) {
     const [editing, setEditing] = useState(false);
+    // Kept here, not in the body, so Edit and Done leave the card folded or open as it was
+    const [open, setOpen] = useState(false);
     const created = card.created;
     return (
         <article className={`card draft${multi && !card.include && !created ? ' left-out' : ''}`}>
@@ -263,7 +268,7 @@ function DraftCard({
             ) : (
                 <>
                     <h3 className="draft-title">{card.title}</h3>
-                    <pre className="draft-body">{card.body}</pre>
+                    <DraftBody title={card.title} body={card.body} open={open} onToggle={() => setOpen(!open)} />
                 </>
             )}
             <div className="draft-actions">
@@ -284,5 +289,100 @@ function DraftCard({
             </div>
             {card.error && !created && <p className="plan-error">{card.error}</p>}
         </article>
+    );
+}
+
+/**
+ * A card's body (#350): folded to its first lines, with "More…" under it when there's more;
+ * open, the whole of it, scrolling only past the conversation's visible height. Whether it fits
+ * goes by the card's width, so it's measured again as the box changes size, a hidden one once
+ * it shows.
+ */
+function DraftBody({
+    title,
+    body,
+    open,
+    onToggle
+}: {
+    title: string;
+    body: string;
+    open: boolean;
+    onToggle: () => void;
+}) {
+    const id = useId();
+    const text = useRef<HTMLPreElement>(null);
+    const button = useRef<HTMLButtonElement>(null);
+    // Set by "Less", so the card is brought back into view once it has folded
+    const folding = useRef(false);
+    // Cut until measured: the chat scrolls to its newest message before the button could be
+    // added, while one taken away leaves it at the bottom
+    const [fold, setFold] = useState({ cut: true, scrolls: false });
+
+    useLayoutEffect(() => {
+        const el = text.current;
+        if (!el) return;
+        const measure = () => {
+            // A hidden box (another tab's) has nothing to measure
+            if (!el.getClientRects().length) return;
+            const next = fold_state({
+                open,
+                scroll_height: el.scrollHeight,
+                client_height: el.clientHeight,
+                line_height: parseFloat(getComputedStyle(el).lineHeight)
+            });
+            setFold(f => (f.cut === next.cut && f.scrolls === next.scrolls ? f : next));
+        };
+        // Folded, it shows its first lines, however far it was scrolled while open
+        if (!open) el.scrollTop = 0;
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [open, body]);
+
+    useLayoutEffect(() => {
+        if (open || !folding.current) return;
+        folding.current = false;
+        const card = button.current?.closest('.draft');
+        // Only the conversation scrolls: not the page or the panel round it
+        const view = button.current?.closest('.plan-turns');
+        if (!button.current || !card || !view) return;
+        view.scrollTop += scroll_to_keep(
+            view.getBoundingClientRect(),
+            card.getBoundingClientRect(),
+            button.current.getBoundingClientRect()
+        );
+    }, [open]);
+
+    return (
+        <>
+            <pre
+                ref={text}
+                id={id}
+                className="draft-body"
+                data-open={open || undefined}
+                // An open body that scrolls takes the keyboard's focus, to scroll it
+                tabIndex={fold.scrolls ? 0 : undefined}
+                role={fold.scrolls ? 'group' : undefined}
+                aria-label={fold.scrolls ? `Body of ${title}` : undefined}
+            >
+                {body}
+            </pre>
+            {fold.cut && (
+                <button
+                    ref={button}
+                    type="button"
+                    className="link-button draft-more"
+                    aria-expanded={open}
+                    aria-controls={id}
+                    onClick={() => {
+                        folding.current = open;
+                        onToggle();
+                    }}
+                >
+                    {open ? 'Less' : 'More…'}
+                </button>
+            )}
+        </>
     );
 }
