@@ -114,6 +114,10 @@ repos but never edits code. It feels like the Claude Code CLI: conversations are
 be resumed, messages queue while Claude works, Esc stops a turn, ↑/↓ recall history, Claude's
 steps show as they run, and `/new`, `/resume` and `/clear` work in the box.
 
+The panel holds its chats in tabs: + starts another, × closes one (the conversation stays), and
+the history button at the right end of the row lists the past ones. The tabs stay while you move
+between pages or close the panel; after a reload it starts with one new chat.
+
 The panel floats, and a button in its title bar docks it to the side: a full-height drawer on
 the right whose left edge you drag (or move with ← / →) to change its width. On a window wider
 than 900px the page makes room for it; narrower, it covers the page. **Float** puts the panel
@@ -123,7 +127,8 @@ For longer planning, **Chat** (`/chat`, in the sidebar for the owner) is the sam
 size: the open conversations as tabs (remembered in this browser, a reply going on while
 another tab shows), + for a new one, and a history button at the right end of the tabs that
 lists the past ones, newest first; `/chat?c=<id>` opens one, so it survives a reload or a
-bookmark. The panel links its conversation there ("Open in Chat") and is hidden on that page.
+bookmark. The panel links its shown tab's conversation there ("Open in Chat") and is hidden on
+that page. Claude still answers one message at a time across all these chats: another waits.
 
 A new conversation is named by Claude: at first its tab shows the start of the message, and a
 few seconds later a short title ("Mobile sign-out button"), which the history menu and a ticket

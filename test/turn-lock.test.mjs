@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PANEL_KEY, turn_lock } from '../lib/turn-lock.mjs';
+import { add_tab, close_tab, fresh_tabs, open_tab } from '../lib/chat-tabs.mjs';
+import { PANEL_KEY, is_panel_key, panel_key, turn_lock } from '../lib/turn-lock.mjs';
 
 test('turn_lock: the first claim takes the turn, a second waits until it is released', () => {
     const lock = turn_lock();
@@ -110,4 +111,25 @@ test('turn_lock: on_free calls each time a turn ends, not when one is taken', ()
 
 test('PANEL_KEY: never one of a chat tab’s keys (base 36)', () => {
     assert.doesNotMatch(PANEL_KEY, /^[0-9a-z]*$/);
+});
+
+test('is_panel_key: a panel tab’s key, never a page tab’s or nobody', () => {
+    assert.equal(is_panel_key(panel_key('k3j9')), true);
+    for (const key of ['k3j9', 'agentpanel', PANEL_KEY, '', null, undefined]) {
+        assert.equal(is_panel_key(key), false, String(key));
+    }
+});
+
+test('panel tabs: every key stays a panel key as they open and close', () => {
+    let n = 0;
+    const make = () => panel_key(String(++n));
+    let state = fresh_tabs(make);
+    state = open_tab(state, 'c1', make);
+    state = open_tab(state, 'c2', make);
+    state = add_tab(state, make);
+    assert.ok(state.tabs.every(t => is_panel_key(t.key)));
+    // Closing the last one leaves a new chat, still the panel's
+    for (const t of state.tabs) state = close_tab(state, t.key, make);
+    assert.equal(state.tabs.length, 1);
+    assert.ok(is_panel_key(state.tabs[0].key));
 });

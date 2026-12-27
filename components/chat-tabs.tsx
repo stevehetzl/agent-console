@@ -1,16 +1,17 @@
 'use client';
 
-// The chat's tabs (#225, #309), the Chat page's (components/chat-page.tsx) and a ticket's Chats
-// section's (components/ticket-chats.tsx): each tab its own AgentChat (components/agent-chat.tsx,
-// the Chat panel's), all kept mounted so switching tabs never cuts a reply off; + adds a new chat.
-// Still one reply at a time: the tabs and the Chat panel share one turn (lib/turn-lock.mjs), a
-// message sent while another tab or the panel answers waits, and the answering tab is marked.
-// What's each page's own: where its tabs come from and whether they're remembered, and the menu
-// of past chats at the right end of the row. The rules are lib/chat-tabs.mjs's.
+// The chat's tabs (#225, #309): the Chat page's (components/chat-page.tsx), a ticket's Chats
+// section's (components/ticket-chats.tsx) and the Chat panel's (components/agent-panel.tsx, #320).
+// Each tab is its own AgentChat (components/agent-chat.tsx), all kept mounted so switching tabs
+// never cuts a reply off; + adds a new chat. Still one reply at a time: every tab shares one turn
+// (lib/turn-lock.mjs), a message sent while another chat answers waits, and the answering tab is
+// marked. What's each one's own: where its tabs come from and whether they're remembered, their
+// keys, where ticket links open, and the menu of past chats at the right end of the row. The rules
+// are lib/chat-tabs.mjs's.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AgentChat, type BridgeStatus, type TurnLock } from '@/components/agent-chat';
 import { active_tab, add_tab, close_tab, new_tab, open_tab, set_tab_id, tab_title, tab_working } from '@/lib/chat-tabs.mjs';
-import { PANEL_KEY, shared_turn } from '@/lib/turn-lock.mjs';
+import { is_panel_key, shared_turn } from '@/lib/turn-lock.mjs';
 
 export interface Tab {
     key: string;
@@ -28,11 +29,16 @@ export interface Tabs {
 export const make_key = () => Math.random().toString(36).slice(2, 10);
 
 /**
- * A page's tabs and what's done with them. `onChanged`: the conversations changed (a new one, a
+ * A set of tabs and what's done with them. `onChanged`: the conversations changed (a new one, a
  * turn that ended) or their menu opened, so the list is read again. `initial` gives the tabs to
- * start with; without it there are none until the page sets them.
+ * start with; without it there are none until the page sets them. `keys` names each new tab, in
+ * the shared turn too (the panel's say they're the panel's).
  */
-export function useChatTabs(onChanged: () => void, initial: () => Tabs | null = () => null) {
+export function useChatTabs(
+    onChanged: () => void,
+    initial: () => Tabs | null = () => null,
+    keys: () => string = make_key
+) {
     const [state, setState] = useState<Tabs | null>(initial);
     // The titles Claude wrote for new conversations, as their events arrived (#270)
     const [named, setNamed] = useState<Record<string, string>>({});
@@ -79,13 +85,13 @@ export function useChatTabs(onChanged: () => void, initial: () => Tabs | null = 
     // A past conversation chosen from the menu
     function open(id: string) {
         const keep = kept();
-        setState(s => (s ? (open_tab(s, id, make_key, keep) as Tabs) : s));
+        setState(s => (s ? (open_tab(s, id, keys, keep) as Tabs) : s));
     }
     // The + button: always another new chat, ready to type in
     function add() {
         setState(s => {
             if (!s) return s;
-            const next = add_tab(s, make_key) as Tabs;
+            const next = add_tab(s, keys) as Tabs;
             return { ...next, tabs: next.tabs.map(t => (t.key === next.active ? { ...t, focus: true } : t)) };
         });
         setMenuOpen(false);
@@ -93,9 +99,9 @@ export function useChatTabs(onChanged: () => void, initial: () => Tabs | null = 
     // /new in a chat: an idle empty chat is reused
     const start_new = useCallback(() => {
         const busy = shared_turn.busy();
-        setState(s => (s ? (new_tab(s, make_key, busy) as Tabs) : s));
+        setState(s => (s ? (new_tab(s, keys, busy) as Tabs) : s));
         setMenuOpen(false);
-    }, []);
+    }, [keys]);
     function close(key: string) {
         const answering = key === shared_turn.holder();
         const message =
@@ -107,7 +113,7 @@ export function useChatTabs(onChanged: () => void, initial: () => Tabs | null = 
         if (message && !window.confirm(message)) return;
         shared_turn.drop(key);
         filled.current.delete(key);
-        setState(s => (s ? (close_tab(s, key, make_key) as Tabs) : s));
+        setState(s => (s ? (close_tab(s, key, keys) as Tabs) : s));
     }
     // Opening the menu reads the list again, so its times and counts are current
     const show_menu = useCallback(
@@ -147,7 +153,8 @@ export function ChatTabs({
     noMenu,
     about,
     newWorking,
-    onStatus
+    onStatus,
+    ticketsInNewTab = true
 }: {
     tabs: ReturnType<typeof useChatTabs>;
     bridge: string;
@@ -162,6 +169,11 @@ export function ChatTabs({
     /** The projects a new chat starts with */
     newWorking?: string[];
     onStatus?: (s: BridgeStatus) => void;
+    /**
+     * Ticket links open in a new browser tab: on a page, leaving it would cut a streaming reply
+     * off (#225). The panel stays mounted across pages, so there they open in place
+     */
+    ticketsInNewTab?: boolean;
 }) {
     const { state, setState, named, answering, show_menu } = tabs;
     const panels = useRef<HTMLDivElement | null>(null);
@@ -188,7 +200,8 @@ export function ChatTabs({
 
     return (
         <section className="chat-main">
-            {answering === PANEL_KEY && (
+            {/* Never in the panel itself, whose own tab is marked */}
+            {is_panel_key(answering) && !is_panel_key(state?.active) && (
                 <p className="agent-note-line" role="status">
                     Claude is answering in the Chat panel; a message sent here waits for that reply to end.
                 </p>
@@ -252,6 +265,7 @@ export function ChatTabs({
                                 onResume={resume}
                                 about={about}
                                 newWorking={newWorking}
+                                ticketsInNewTab={ticketsInNewTab}
                             />
                         ))}
                     </div>
@@ -275,7 +289,8 @@ function ChatTab({
     onNew,
     onResume,
     about,
-    newWorking
+    newWorking,
+    ticketsInNewTab
 }: {
     tab: Tab;
     shown: boolean;
@@ -290,6 +305,7 @@ function ChatTab({
     onResume: () => string | void;
     about?: string;
     newWorking?: string[];
+    ticketsInNewTab: boolean;
 }) {
     const { key } = tab;
     const lock = useMemo<TurnLock>(
@@ -317,8 +333,6 @@ function ChatTab({
             data-tab={key}
             hidden={!shown}
         >
-            {/* Leaving the page would cut a streaming reply off (#225), so ticket links open a
-                new tab */}
             <AgentChat
                 bridge={bridge}
                 initial={initial}
@@ -334,7 +348,7 @@ function ChatTab({
                 working={working}
                 focus={focus}
                 shown={shown}
-                ticketsInNewTab
+                ticketsInNewTab={ticketsInNewTab}
             />
         </div>
     );

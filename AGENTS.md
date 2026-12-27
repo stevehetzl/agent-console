@@ -533,8 +533,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   beside the Claude session they resume (owner's ask: there or InvokeDB; there, since a
   conversation only works where its session is, its text stays on the tailnet, and no write
   key is needed): `GET /conversations`, `GET /conversations/<id>`, and `POST /plan` with a
-  `conversation_id` continues one. The panel lists them (Conversations), opens and continues
-  any. **Filed tickets** (#317): `POST /conversations/<id>/tickets` `{ ticket: 'owner/name#n' }`
+  `conversation_id` continues one. The panel's and Chat's history menu lists them, and opens
+  and continues any. **Filed tickets** (#317): `POST /conversations/<id>/tickets` `{ ticket: 'owner/name#n' }`
   records a ticket filed from a conversation's draft, in `created_tickets` (never `tickets`,
   which `begin_turn` works out from the messages again): one whole reference to a held repo, else
   400 (`ticket_request`), 404 for an unknown conversation, the same one twice changes nothing,
@@ -542,8 +542,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   copy, as titles do), leaves `updated_at` and the messages alone and tells Claude nothing.
   `GET /conversations` returns both kinds as `tickets`, each once (`conversation_tickets`).
   Which is open lives only in the page (#177): a reload starts the panel closed (only its
-  place and size, `agent-panel-box`, are remembered) and its first open on a new conversation;
-  moving between pages keeps both. A message sent while Claude works is queued (pending, removable) and goes as the next
+  place and size, `agent-panel-box`, are remembered) and its first open with one new chat;
+  closing the panel or moving between pages keeps its tabs (below). A message sent while Claude works is queued (pending, removable) and goes as the next
   turn, all queued at once (`take_queued`), after Esc or Stop too; a chat that goes away (its
   tab closed, its section or page left) sends nothing more (#293), and what it had queued goes
   back in its box (`returned_text`, as when the bridge is lost), which a page only hidden shows
@@ -582,24 +582,32 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   owner (the page checks `session()`; anyone else gets Admin's kind of card, and the bridge's
   address isn't rendered; with no `NEXT_PUBLIC_BRIDGE_URL` a card says so; an unreachable
   bridge shows the panel's own notes). One chat, `AgentChat`: a tab passes `initial` (the
-  conversation to open), `onConversation`, `onNew` / `onResume` (/new, /resume and the links go
-  to the tabs and their menu of past chats; the panel's list is left out) and a `TurnLock`. The
+  conversation to open), `onConversation`, `onNew` / `onResume` (/new and /resume go to the tabs
+  and their menu of past chats; the chat has no list of its own) and a `TurnLock`. The
   chat fills the width: the conversations opened here are tabs (`open_tab`, `add_tab`,
   `new_tab`, `close_tab`, `set_tab_id`; × closes one, never deleting the conversation), each
   its own `AgentChat` kept mounted (hidden when not shown), so switching never stops a reply.
   The tabs, their row and behaviour are `components/chat-tabs.tsx` (`useChatTabs`, `ChatTabs`),
-  which a ticket's Chats section uses too (#309), so a change there changes both. **+** (#287) always adds a new empty tab at the end and shows it, its
+  which a ticket's Chats section (#309) and the Chat panel (#320) use too, so a change there
+  changes all three. **The panel's tabs** (`PanelChats` in `components/agent-panel.tsx`) start
+  with one new chat (`fresh_tabs`), mounted on the panel's first open (the list is only read from
+  then on), and last until a reload: never in `chat-tabs` or the URL. The history button and its
+  list are the Chat page's (`components/conversation-history.tsx`: `useConversationList`,
+  `ConversationHistory`). Its ticket links open in place (`ticketsInNewTab` false; on Chat and a
+  ticket's Chats it stays on), its title bar's status follows the shown tab, and its tab row and
+  menu fit its 320px (`.agent-panel .chat-main`, a size container for the menu's height). **+** (#287) always adds a new empty tab at the end and shows it, its
   message box focused (the `focus` prop), even with an empty one already open; `/new` and
   "Chat about this" (`new_tab`) show an idle empty chat instead when there is one. Past ones
   are under a history (clock) button at the right end of the tab row (#243,
   `components/chat-history.tsx`; the tabs scroll, + and the button stay in view): a
   menu of the bridge's conversations, newest activity first (`newest_first`), read again when
   opened (and by `/resume`); ↑ / ↓ move, a choice opens its tab or shows the open one, and it
-  closes on a choice, Esc or a click outside. One reply at a time: the tabs and the Chat panel (still
-  mounted, hidden, on `/chat`) share one turn (`shared_turn` in `lib/turn-lock.mjs`, pure and
-  tested: `claim` / `release`, a tab's own key, `PANEL_KEY` for the panel), a message sent
-  while another tab or the panel answers waits as pending and goes when that turn ends, the answering tab is marked
-  (the panel's turn by a note above the tabs); closing a tab answering asks first (closing
+  closes on a choice, Esc or a click outside. One reply at a time: every tab, the page's and the
+  Chat panel's (still mounted, hidden, on `/chat`), shares one turn (`shared_turn` in
+  `lib/turn-lock.mjs`, pure and tested: `claim` / `release`, a tab's own key, a panel tab's
+  starting with `PANEL_KEY`: `panel_key`, `is_panel_key`), a message sent
+  while another chat answers waits as pending and goes when that turn ends, the answering tab is marked
+  (the panel's turn by a note above a page's tabs, never in the panel); closing a tab answering asks first (closing
   stops the turn), as does closing one with a message waiting. Opening a conversation or a new
   chat never takes over a tab that is answering or waiting (`shared_turn.busy()`, passed to
   `open_tab` / `new_tab`), so a waiting message is never lost. A conversation chosen from the
@@ -632,8 +640,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   box isn't sized until it shows (`shown`).
   On `/chat` the floating Chat button and panel are
   hidden (still mounted: `section_of` is `chat`); elsewhere the panel's title bar has "Open in
-  Chat" to `chat_href` of its conversation, replaced while a reply streams by a note (leaving
-  would cut it off). In the sidebar for the owner (`SECTIONS`' `owner` entries: Chat, Library,
+  Chat" to `chat_href` of its shown tab's conversation, replaced while any panel tab is answering
+  by a note (leaving would cut the reply off). In the sidebar for the owner (`SECTIONS`' `owner` entries: Chat, Library,
   Admin; their slots are `owner_slots` in `components/nav-admin.tsx`). Conversation text goes only between the
   browser and the bridge.
 - **Tickets in the chat** (#226; its rules in `lib/agent-chat.mjs`, tested in
@@ -846,8 +854,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   trace's bars, a ticket page's section list): a new multi-column layout needs a rule there.
   Mode and width are in localStorage `agent-panel-mode` and `agent-panel-width`, apart from the
   floating box:
-  `components/agent-panel.tsx`, its geometry `lib/agent-panel.mjs`, the chat
-  `components/agent-chat.tsx` (its rules `lib/agent-chat.mjs`, #80); the browser streams from the bridge at `NEXT_PUBLIC_BRIDGE_URL`,
+  `components/agent-panel.tsx`, its geometry `lib/agent-panel.mjs`, its chats in tabs (#320,
+  Chat, below) of `components/agent-chat.tsx` (its rules `lib/agent-chat.mjs`, #80); the browser streams from the bridge at `NEXT_PUBLIC_BRIDGE_URL`,
   never the server; see `bridge/README.md`. `/evals` is Evals' All, the console's front page across every
   project (#185, its combining in `lib/cross-project.mjs` `cross_project`, pure and tested,
   over `overview`, `activity_window`, `time_to_signal` and `escape_rate`): one range for the

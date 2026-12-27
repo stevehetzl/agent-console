@@ -1,16 +1,16 @@
 'use client';
 
-// The agent's chat (#44, #63), shown in the Agent panel on Work. Talks to the bridge on the
-// owner's Mac mini straight from the browser (bridge/README.md): GET /health to see whether
+// The agent's chat (#44, #63), one per tab of the Chat panel, the Chat page and a ticket's Chats
+// (components/chat-tabs.tsx). Talks to the bridge on the owner's Mac mini straight from the
+// browser (bridge/README.md): GET /health to see whether
 // it's reachable, POST /plan for each turn, streamed as server-sent events. There's no repo to
 // pick: Claude works out which of the bridge's repos the owner means, and each draft names
 // its own. Draft issues come back as cards, filed from there (#45, components/draft-batch.tsx).
 //
 // Conversations (#80) are kept by the bridge, beside the Claude sessions they resume (GET
-// /conversations, GET /conversations/<id>). Which one is open lives only in this component, so
-// after a reload the chat starts on a new conversation (#177); past ones are resumed from
-// Conversations or /resume. A message sent while Claude works waits as pending and goes as the
-// next turn (lib/agent-chat.mjs).
+// /conversations, GET /conversations/<id>). The tabs list them and choose which one this chat
+// opens. A message sent while Claude works waits as pending and goes as the next turn
+// (lib/agent-chat.mjs).
 //
 // The CLI feel (#84): Esc stops a turn, ↑ / ↓ in an empty box recall earlier messages (this
 // conversation's, then those this browser kept), Claude's steps show between its text as they
@@ -18,16 +18,13 @@
 // never as HTML), and /new,
 // /resume and /clear work in the box (typing / lists them).
 //
-// The Chat page (#225) and a ticket's Chats section (#292) use this same chat, one per tab
-// (components/chat-tabs.tsx, #309): a tab passes the conversation to open (`initial`), hears
-// which conversation it has (`onConversation`; the panel uses it and `onRunning` for its "Open in
-// Chat" link), keeps the conversation list itself (`onResume`, `onNew` take /resume, /new and the
-// links), and shares a `lock` (lib/turn-lock.mjs) with the other tabs and the panel so only one
-// answers at a time: a message sent while another tab or the panel answers waits as pending and
-// goes once that turn ends. A ticket's tabs also pass the ticket (`about`, #297), which a new
-// conversation's first message gets in front of it. Next keeps a left page hidden (#295): shown
-// again, a chat has its box and screenshots as they were, and reads its conversation again in
-// case it went on elsewhere.
+// The tabs pass each chat the conversation to open (`initial`), hear which conversation it has
+// (`onConversation`), keep the conversation list themselves (`onResume`, `onNew` take /resume
+// and /new), and share a `lock` (lib/turn-lock.mjs) so only one chat answers at a time: a message
+// sent while another chat answers waits as pending and goes once that turn ends. A ticket's tabs
+// also pass the ticket (`about`, #297), which a new conversation's first message gets in front of
+// it. Next keeps a left page hidden (#295): shown again, a chat has its box and screenshots as
+// they were, and reads its conversation again in case it went on elsewhere.
 //
 // Tickets (#226): `#` at the start of a word lists Work's tickets (components/chat-tickets.ts,
 // read when the menu first opens), filtered by number or title and by the projects chosen in the
@@ -53,7 +50,6 @@ import {
     check_images,
     composer_height,
     conversation_turns,
-    conversation_when,
     data_url_image,
     file_menu,
     file_ref,
@@ -70,7 +66,6 @@ import {
     menu_key,
     merge_turns,
     menu_scroll,
-    parse_conversation_list,
     parse_files,
     parse_slash,
     parse_working,
@@ -217,13 +212,6 @@ function Thumbs({ images, onOpen, onRemove }: { images: Image[]; onOpen: (src: s
     );
 }
 
-interface Listed {
-    id: string;
-    title: string;
-    updated_at: string;
-    messages: number;
-}
-
 /** The owner's earlier messages, newest first, for ↑ / ↓ across conversations (#84). */
 const HISTORY_KEY = 'agent-history';
 function load_history(): string[] {
@@ -262,7 +250,7 @@ export type BridgeStatus = 'checking' | 'online' | 'offline' | 'refused';
 const LOST = 'Lost the connection to the bridge. Check that this device is on Tailscale and the Mac mini is awake, then try again.';
 
 /**
- * One turn at a time across the Chat page's tabs (#225): `claim` takes the turn if nobody holds
+ * One turn at a time across the chat tabs (#225): `claim` takes the turn if nobody holds
  * it, else keeps `start` and calls it when the holder lets go; `release` lets go.
  */
 export interface TurnLock {
@@ -277,32 +265,29 @@ export interface TurnLock {
 export interface AgentChatProps {
     bridge: string;
     onStatus?: (s: BridgeStatus) => void;
-    /** A conversation to open first (the Chat page's tab) */
+    /** A conversation to open first (the tab's) */
     initial?: string | null;
     onConversation?: (id: string | null) => void;
-    onRunning?: (running: boolean) => void;
     /** Whether the chat holds text, screenshots or messages (the Chat page never takes it then) */
     onFilled?: (filled: boolean) => void;
     /** The title Claude wrote for a new conversation arrived (#270) */
     onTitle?: (id: string, title: string) => void;
     lock?: TurnLock;
-    /**
-     * Given, /new and /resume call these, and the panel's own list and links are left out.
-     * What `onResume` returns shows as the command's answer
-     */
-    onNew?: () => void;
-    onResume?: () => string | void;
+    /** /new */
+    onNew: () => void;
+    /** /resume; what it returns shows as the command's answer */
+    onResume: () => string | void;
     /** The ticket (`owner/name#123`) a new conversation here is about (#297) */
     about?: string;
     /** Text to start the box with, not sent ("Chat about this", #226) */
     draft?: string;
     /** The projects chosen as a new conversation starts (#226) */
     working?: string[];
-    /** Focus the box once it shows (the Chat page's +, #287) */
+    /** Focus the box once it shows (the tab row's +, #287) */
     focus?: boolean;
     /** False while its tab is hidden: the box is sized once it shows */
     shown?: boolean;
-    /** Ticket links open in a new browser tab (the Chat page, where leaving cuts a reply off) */
+    /** Ticket links open in a new browser tab (on a page, where leaving cuts a reply off) */
     ticketsInNewTab?: boolean;
 }
 
@@ -311,7 +296,6 @@ export function AgentChat({
     onStatus,
     initial = null,
     onConversation,
-    onRunning,
     onFilled,
     onTitle,
     lock,
@@ -373,10 +357,6 @@ export function AgentChat({
     const [attached, setAttachedState] = useState<Image[]>([]);
     const [imageError, setImageError] = useState('');
     const [viewing, setViewing] = useState<string | null>(null);
-    // The past conversations, when the list is showing
-    const [listing, setListing] = useState<Listed[] | null>(null);
-    const [listError, setListError] = useState('');
-    const [loading, setLoading] = useState(false);
     const abort = useRef<AbortController | null>(null);
     // Bumped whenever another conversation is shown, so a turn still finishing changes nothing
     const generation = useRef(0);
@@ -418,17 +398,16 @@ export function AgentChat({
         return () => c.abort();
     }, [bridge, attempt]);
 
-    // The panel's title bar shows it
+    // The panel's title bar and the Chat page's head show it
     useEffect(() => onStatus?.(status), [status, onStatus]);
-    // The Chat page's tabs and the panel's "Open in Chat" link follow these (#225)
+    // The tabs follow it, and so the panel's "Open in Chat" link (#225)
     useEffect(() => onConversation?.(conversationId), [conversationId, onConversation]);
-    useEffect(() => onRunning?.(running), [running, onRunning]);
 
     // Keep the newest message in view as it streams
     useEffect(() => {
         const el = list.current;
         if (el) el.scrollTop = el.scrollHeight;
-    }, [turns, queue, listing]);
+    }, [turns, queue]);
 
     // The message box grows with its text, from 2 lines to 10, then scrolls
     useLayoutEffect(() => {
@@ -449,7 +428,7 @@ export function AgentChat({
             el.focus();
             el.setSelectionRange(at, at);
         }
-    }, [prompt, status, listing, opening, shown]);
+    }, [prompt, status, opening, shown]);
 
     // The queue and the open conversation are read when a turn ends, so they're kept in refs too
     const queued = useRef<Queued[]>([]);
@@ -549,11 +528,11 @@ export function AgentChat({
         [bridge]
     );
 
-    // What the Chat page must not lose when a link opens something else (#295)
+    // What the tabs must not lose when a link or the history opens something else (#295)
     const filled = !!prompt.trim() || attached.length > 0 || queue.length > 0 || turns.length > 0;
     useEffect(() => onFilled?.(filled), [filled, onFilled]);
 
-    // The Chat page's tab opens its conversation once the bridge answers; one the bridge doesn't
+    // The tab opens its conversation once the bridge answers; one the bridge doesn't
     // have leaves a new chat saying so. One that couldn't be read is tried again when the page
     // shows again.
     const opened = useRef(false);
@@ -711,11 +690,8 @@ export function AgentChat({
                     // Nothing from a turn that was stopped or left
                     if (c.signal.aborted || generation.current !== mine) break;
                     const named = title_event(e);
-                    if (named) {
-                        onTitle?.(named.id, named.title);
-                        // The panel's list, if it's open meanwhile
-                        setListing(l => l && l.map(c => (c.id === named.id ? { ...c, title: named.title } : c)));
-                    } else if (e.type === 'conversation' && typeof e.id === 'string') {
+                    if (named) onTitle?.(named.id, named.title);
+                    else if (e.type === 'conversation' && typeof e.id === 'string') {
                         // A new conversation keeps what was ticked before its first message
                         if (e.id !== conversation.current) save_working(e.id, tickedRef.current);
                         setConversation(e.id);
@@ -779,10 +755,8 @@ export function AgentChat({
         setPick(0);
         recalled.current = -1;
         if (name === 'new') {
-            if (!onNew) return reset();
             onNew();
         } else if (name === 'resume') {
-            if (!onResume) return void open_list();
             const answer = onResume();
             if (answer) setNote(answer);
         } else if (name === 'clear') {
@@ -998,43 +972,6 @@ export function AgentChat({
         }
     }
 
-    async function open_list() {
-        setListing([]);
-        setListError('');
-        setLoading(true);
-        try {
-            const r = await fetch(`${bridge}/conversations`);
-            if (!r.ok) throw new Error(`the bridge answered ${r.status}`);
-            setListing(parse_conversation_list(await r.json()));
-        } catch (err) {
-            setListError(err instanceof TypeError ? LOST : err instanceof Error ? err.message : String(err));
-        } finally {
-            setLoading(false);
-        }
-    }
-
-    async function open_conversation(id: string) {
-        if (id === conversation.current) return setListing(null);
-        setListError('');
-        setLoading(true);
-        try {
-            const shown = await fetch_conversation(id);
-            if (!shown) throw new Error('That conversation is gone from the bridge.');
-            show(id, shown);
-            setListing(null);
-        } catch (err) {
-            setListError(err instanceof TypeError ? LOST : err instanceof Error ? err.message : String(err));
-        } finally {
-            setLoading(false);
-        }
-    }
-
-    function reset() {
-        if (onNew) return onNew();
-        show(null, []);
-        setListing(null);
-    }
-
     if (status === 'checking') return <p className="empty agent-note">Looking for the bridge…</p>;
     if (status === 'offline' || status === 'refused') {
         return (
@@ -1072,47 +1009,6 @@ export function AgentChat({
         return (
             <div className="agent-note">
                 <p className="plan-error">Couldn’t open the conversation: {opening}</p>
-            </div>
-        );
-    }
-
-    if (listing) {
-        const now = Date.now();
-        return (
-            <div className="agent-chat">
-                <div className="agent-list-head">
-                    <button type="button" className="link-button" onClick={() => setListing(null)}>
-                        ← Back
-                    </button>
-                    <span className="agent-list-title">Conversations</span>
-                    <button type="button" className="link-button" onClick={reset}>
-                        New conversation
-                    </button>
-                </div>
-                <div className="agent-list">
-                    {listError && <p className="plan-error">{listError}</p>}
-                    {loading && !listing.length && <p className="empty">Loading…</p>}
-                    {!loading && !listError && !listing.length && <p className="empty">No conversations yet.</p>}
-                    <ul>
-                        {listing.map(c => (
-                            <li key={c.id}>
-                                <button
-                                    type="button"
-                                    className={`agent-list-item${c.id === conversationId ? ' current' : ''}`}
-                                    aria-current={c.id === conversationId ? 'true' : undefined}
-                                    disabled={loading}
-                                    onClick={() => open_conversation(c.id)}
-                                >
-                                    <span className="agent-list-name">{c.title}</span>
-                                    <span className="agent-list-meta">
-                                        {conversation_when(c.updated_at, now)} · {c.messages} message
-                                        {c.messages === 1 ? '' : 's'}
-                                    </span>
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
             </div>
         );
     }
@@ -1449,17 +1345,6 @@ export function AgentChat({
                     )}
                 </div>
                 <div className="agent-input-actions">
-                    {/* The Chat page has its own list and New chat (#225) */}
-                    {!onResume && (
-                        <span className="agent-links">
-                            <button type="button" className="link-button" onClick={open_list}>
-                                Conversations
-                            </button>
-                            <button type="button" className="link-button" onClick={reset} disabled={!turns.length}>
-                                New conversation
-                            </button>
-                        </span>
-                    )}
                     {/* One span a hint, so a line breaks only between them; narrow panels drop
                         them by width in globals.css (#113) */}
                     <span className={running ? 'agent-keys running' : 'agent-keys'}>
