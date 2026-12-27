@@ -80,10 +80,11 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@v7
+      # No npm cache: another job on main could have written it, and this one holds write keys
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
+          package-manager-cache: false
       - run: npm ci --no-audit --no-fund
       # The runner's commits (`git commit-tree`) need an identity; its pushes and `gh` calls go
       # through GH_TOKEN (git's credential helper is `gh auth git-credential`).

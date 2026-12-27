@@ -115,9 +115,11 @@ jobs:
         continue-on-error: true
         with:
           name: e2e
+      # No npm cache: this job holds VERCEL_TOKEN and can write issues and PR comments
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          package-manager-cache: false
       - name: Fetch the build log
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
