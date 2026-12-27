@@ -499,8 +499,11 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   created in this browser after a reload (#130, `lib/draft-created.mjs`: localStorage
   `agent-created`, keyed by the conversation, the draft's repo and its original title, with the
   filled body, the newest 200); on another device the buttons show again, and Create returns
-  "Already filed" for the same day. GitHub's auto-add puts the issue
-  on its board. The owner's OAuth App has the callback
+  "Already filed" for the same day. Each issue filed or found already filed is also sent to the
+  bridge from the browser (#317, `send_created`), which links it to the conversation, and what
+  `agent-created` remembers of a conversation goes again each time that conversation is opened
+  (`link_remembered`); nothing waits for it and a failure shows nowhere. GitHub's auto-add puts
+  the issue on its board. The owner's OAuth App has the callback
   `https://console.stevehetzel.com/auth/callback` (README, "Signing in"), so sign in there;
   from the old `agent-evals-app.vercel.app` host GitHub refuses the `redirect_uri`.
 - **Admin** (#79, `app/admin/page.tsx`, its rules `lib/admin-health.mjs`, pure and tested):
@@ -530,7 +533,14 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   conversation only works where its session is, its text stays on the tailnet, and no write
   key is needed): `GET /conversations`, `GET /conversations/<id>`, and `POST /plan` with a
   `conversation_id` continues one. The panel lists them (Conversations), opens and continues
-  any. Which is open lives only in the page (#177): a reload starts the panel closed (only its
+  any. **Filed tickets** (#317): `POST /conversations/<id>/tickets` `{ ticket: 'owner/name#n' }`
+  records a ticket filed from a conversation's draft, in `created_tickets` (never `tickets`,
+  which `begin_turn` works out from the messages again): one whole reference to a held repo, else
+  400 (`ticket_request`), 404 for an unknown conversation, the same one twice changes nothing,
+  at most `MAX_CREATED_TICKETS` (100, then 409). It works while a turn runs (into `current`'s
+  copy, as titles do), leaves `updated_at` and the messages alone and tells Claude nothing.
+  `GET /conversations` returns both kinds as `tickets`, each once (`conversation_tickets`).
+  Which is open lives only in the page (#177): a reload starts the panel closed (only its
   place and size, `agent-panel-box`, are remembered) and its first open on a new conversation;
   moving between pages keeps both. A message sent while Claude works is queued (pending, removable) and goes as the next
   turn, all queued at once (`take_queued`), after Esc or Stop too; a chat that goes away (its
@@ -683,8 +693,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   the bridge holds); `working_note` adds them to that turn's system prompt as context, never a
   limit, and nothing with none ticked. **Chats**: the bridge keeps the `owner/name#n`
   references in the owner's messages on each conversation (`mentioned_tickets`, its repos only,
-  older conversations read the same way) and returns them from `GET /conversations`; a ticket's
-  page shows the signed-in owner a **Chats** section (`components/ticket-chats.tsx`,
+  older conversations read the same way) and the tickets filed from its drafts
+  (`created_tickets`, #317, the bridge above), and returns both from `GET /conversations`; a
+  ticket's page shows the signed-in owner a **Chats** section (`components/ticket-chats.tsx`,
   `ticket_chats`: newest first, a one-line note when the bridge can't be reached, and then no new
   chat), read by the browser, never this app's server: for the page (`TicketChatsRead`, in the
   layout), for both the section and its count in the section list (#283), which shows no number

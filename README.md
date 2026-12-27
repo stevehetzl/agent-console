@@ -143,8 +143,8 @@ you type. Picking one puts `name/path` (e.g. `invoke-db/AGENTS.md`) in the box. 
 chosen it offers only the notes, and a line that opens the dropdown. Secret files are never
 listed. The chosen projects also go with each message, so "what's left to do?" means them; a
 project named in the message wins, and Claude can still read every repo. A ticket's page shows
-the **Chats** that mention it (for the owner, read by the browser from the bridge) with the
-Chat page's tabs: the latest one to start with, to read and reply to there, and **Past chats**
+the **Chats** that mention it or filed it from a draft (for the owner, read by the browser from
+the bridge) with the Chat page's tabs: the latest one to start with, to read and reply to there, and **Past chats**
 at the end of the row for the others. **+** (or `/new`), or the empty chat a ticket with none
 shows, starts one about the ticket right there: the first message gets its reference in front,
 which is what ties the chat to it. These tabs stay on the ticket's page: they aren't added to
@@ -220,7 +220,7 @@ Chat panel (browser)  ──► bridge on the Mac mini (Tailscale only) ──�
 | **Escaped defects** | Merged agent PRs that needed fixing within 7 days, with the evidence |
 | **LLM as a judge** | Three versioned rubrics, pass rates, pass rates by week, failures with reasoning |
 | **Chat panel** | Plans work with Claude, CLI-style, with saved conversations; files the drafted issues across repos in one click, optionally handed to the agents |
-| **Chat** | The Chat panel's chat full size, for the owner: the open conversations as tabs, each with its own link, past ones under a history button; `#` picks a ticket and `@` a file from the chosen projects, mentioned tickets link to their pages, and a ticket page starts a chat about it and shows the chats that mention it |
+| **Chat** | The Chat panel's chat full size, for the owner: the open conversations as tabs, each with its own link, past ones under a history button; `#` picks a ticket and `@` a file from the chosen projects, mentioned tickets link to their pages, and a ticket page starts a chat about it and shows the chats that mention or filed it |
 | **Library** | For the owner: the private workspace repo's plans and handoffs, and every repo's instructions for agents, as folder trees and rendered documents |
 | **Admin** | Whether the pinger, bridge, boards copy, collect and judges are alive |
 | **In the terminal** | `npm run status`: the Work view for a CLI session |

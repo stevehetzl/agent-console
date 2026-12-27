@@ -1,6 +1,7 @@
 'use client';
 
-// A ticket page's Chats (#229), for the owner: the conversations that mention the ticket. The
+// A ticket page's Chats (#229), for the owner: the conversations that mention the ticket, or
+// filed it from a draft (#317). The
 // section is the Chat page's tabs (components/chat-tabs.tsx, #309), starting with the newest
 // chat (with none, a new one), and "Past chats" at the right end of the row lists the others. A
 // new chat's first message names the ticket (#297). The tabs aren't saved or put in the URL. The

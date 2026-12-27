@@ -161,7 +161,7 @@ export default function AboutPage() {
                     <li>
                         On a ticket’s page, “Request changes”, which sends an agent’s open PR back
                         to the agents with the owner’s comment; “Chat about this”; and the list of
-                        chats that mention the ticket.
+                        chats that mention the ticket or filed it.
                     </li>
                 </ul>
                 <p>Every change to GitHub made from here is written as the owner.</p>

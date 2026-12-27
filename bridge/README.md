@@ -61,6 +61,12 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   `*.key` and anything under `config/`, `secrets/` or `.git/`, from the same list that makes
   `DENIED` (`bridge/lib.mjs`). The search text is only compared with the names: it never reaches
   a shell or becomes a path.
+- **Tickets filed from a chat (#317):** a chat that drafts a ticket usually doesn't name it, so
+  once a draft is filed the console's browser sends its reference
+  (`POST /conversations/<id>/tickets`), and again when the conversation is opened in the browser
+  that filed it. The bridge keeps them on the conversation as `created_tickets`, apart from the
+  mentioned ones, at most 100 (`MAX_CREATED_TICKETS`). It works while a turn runs, adds nothing
+  to the messages or to what Claude is sent, and doesn't change `updated_at`.
 - **The ticked projects (#229):** a turn may name the projects ticked in the chat (`repos`).
   The bridge adds them to that turn's system prompt, as what the owner means when a message
   names no project. It's context, not a limit: Claude's tools and permissions don't change.
@@ -89,14 +95,19 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
 - `GET /conversations` → `{ conversations: [{ id, title, created_at, updated_at, messages,
   tickets }] }`, the newest activity first (200 at most). `tickets` are the `owner/name#123`
   references in the owner's messages (never Claude's) to the bridge's repos (#229), kept on the
-  conversation and read from its messages, so older ones have them too.
+  conversation and read from its messages, so older ones have them too, and then those filed
+  from it (`created_tickets`, #317), each once.
+- `POST /conversations/<id>/tickets` with `{ "ticket": "owner/name#123" }` → `{ ticket }` (#317):
+  records a ticket filed from that conversation. Only one whole reference to a repo the bridge
+  holds, kept as the bridge spells it; anything else is a 400, an unknown conversation a 404, one
+  that already keeps 100 a 409. Sending the same one again changes nothing.
 - `GET /files?q=<text>&repo=<owner/name>` → `{ files: [{ repo, path, title? }] }` (#229): at most
   50 tracked files matching `q` (any case, against `name/path`), best matches first. `repo` can
   be repeated: those repos are searched, plus `workspace`; without it only `workspace` is. A repo
   the bridge doesn't hold is a 400. With an empty `q`, the handoffs and plans in `workspace`
   come first.
 - `GET /conversations/<id>` → the whole conversation: `{ id, title, created_at, updated_at,
-  session_id, turns: [{ role: 'you', text, images?, at } | { role: 'claude', text, tools, drafts,
+  session_id, tickets?, created_tickets?, turns: [{ role: 'you', text, images?, at } | { role: 'claude', text, tools, drafts,
   error, cost_usd, at }] }` (`images`: how many screenshots the message had); 404 when there's
   none.
 - `POST /plan` with `{ "prompt": "...", "images"?: [{ "media_type": "image/png", "data":
@@ -142,5 +153,6 @@ Logs: `pm2 logs console-bridge`. Updating: `git pull`, then `pm2 restart console
 ## Changing it
 
 `bridge/` is a held path: an agent PR touching it waits for the owner, since it decides what
-runs on the Mac. Tests: `test/bridge.test.mjs`, `test/chat-files.test.mjs` and
-`test/chat-titles.test.mjs`, which runs the server with a stub `claude` (`npm test`).
+runs on the Mac. Tests: `test/bridge.test.mjs`, `test/chat-files.test.mjs`, and
+`test/chat-titles.test.mjs` and `test/chat-created-tickets.test.mjs`, which run the server with
+a stub `claude` (`npm test`).
