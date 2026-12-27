@@ -253,7 +253,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   its group once the PR no longer needs the owner. One row too when the issue needs the owner
   itself; a PR closing several such issues shows with each. A PR with no linked issue, a closed
   one, or one on no board (under the projects filter, on no chosen board) keeps its own row. A
-  search finds the pair by either. `npm run status` shows it once (`— PR #n Ready to merge`,
+  search finds the pair by either. An issue's linked PR is always of its own repo (#321,
+  `board_item_row`): another repo's PR can close it, but a row keeps only the number, so those
+  are ignored. `npm run status` shows it once (`— PR #n Ready to merge`,
   `pr` in `--json`); Telegram keeps them apart (`pairs: false`), one message a PR.
   **The projects filter** (#269) is Chat's dropdown (`components/projects-dropdown.tsx`, shared
   with `chat-projects.tsx`), a board a project: nothing ticked shows every one, and every one

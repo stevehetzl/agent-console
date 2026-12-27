@@ -54,6 +54,11 @@ function issue_node(over = {}) {
     };
 }
 
+/** A PR of `repo` closing the issue, as GitHub gives it. */
+function closing_pr(number, state, repo = 'stevehetzl/agent-console') {
+    return { number, state, repository: { nameWithOwner: repo } };
+}
+
 /** A row as the collector would store it, with the fields a test cares about. */
 function row(over = {}) {
     return {
@@ -107,7 +112,7 @@ test('board_item_row keeps the linked PR, closed state, PRs and draft issues', (
         issue_node({
             state: 'CLOSED',
             closedAt: '2026-11-28T13:42:26Z',
-            closedByPullRequestsReferences: { nodes: [{ number: 12, state: 'MERGED' }] }
+            closedByPullRequestsReferences: { nodes: [closing_pr(12, 'MERGED')] }
         }),
         0
     );
@@ -131,6 +136,34 @@ test('board_item_row keeps the linked PR, closed state, PRs and draft issues', (
         [draft.kind, draft.state, draft.number, draft.repo, draft.status, draft.title],
         ['draft', 'open', null, null, null, 'Idea']
     );
+});
+
+test("board_item_row links only a closing PR of the issue's own repo (#321)", () => {
+    const link = nodes => {
+        const r = board_item_row(BOARD, issue_node({ closedByPullRequestsReferences: { nodes } }), 0);
+        return [r.pr, r.pr_state];
+    };
+    const other = closing_pr(12, 'OPEN', 'stevehetzl/invokedb');
+    assert.deepEqual(link([other]), [null, null]);
+    // not even when it's the open one, which would win within the repo
+    assert.deepEqual(link([other, closing_pr(13, 'MERGED')]), [13, 'merged']);
+
+    // so the issue isn't shown as one row with its repo's same-numbered PR that needs the owner
+    const issue = board_item_row(
+        BOARD,
+        issue_node({ closedByPullRequestsReferences: { nodes: [other] } }),
+        0
+    );
+    const held = needs_owner_pr_row({
+        number: 12,
+        title: 'Unrelated',
+        url: 'https://github.com/stevehetzl/agent-console/pull/12',
+        updatedAt: '2026-11-29T09:00:00Z',
+        repository: { nameWithOwner: 'stevehetzl/agent-console' },
+        labels: { nodes: [{ name: 'hold' }] }
+    });
+    const view = work_view([issue, held], { now: NOW });
+    assert.deepEqual(view.needs_you.map(r => [r.item_id, r.owner_pr]), [[held.item_id, undefined]]);
 });
 
 test('linked_pr prefers an open PR, then a merged one', () => {
