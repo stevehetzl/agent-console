@@ -1038,6 +1038,12 @@ h1.page-title {
     align-items: baseline;
     gap: 4px 12px;
 }
+/* (#316) The judge's name and its outcome badge, kept together when the line wraps */
+.judgment-judge {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+}
 .judgments p {
     margin: 6px 0;
 }

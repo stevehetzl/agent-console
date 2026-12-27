@@ -1,6 +1,6 @@
 // A list of judgments (#5, #168), shared by the Judges page and a ticket's page on Work (#222):
-// each with its PR, issue, judge (a badge coloured by its outcome), score, reasoning and what the
-// judge found.
+// each with its PR, issue, judge, outcome (a badge in the outcome's colour), score, reasoning and
+// what the judge found.
 
 const VERDICT_WORD: Record<string, string> = {
     met: 'met',
@@ -37,7 +37,7 @@ export type Judgment = {
     details: Detail | null;
 };
 
-/** A list of judgments, each with its PR, issue, judge (badge coloured by its outcome), score and reasoning. */
+/** A list of judgments, each with its PR, issue, judge, outcome badge, score and reasoning. */
 export function Judgments({ list, repo }: { list: Judgment[]; repo: string }) {
     return (
         <ul className="judgments">
@@ -51,8 +51,11 @@ export function Judgments({ list, repo }: { list: Judgment[]; repo: string }) {
                                 for <a href={`${repo}/issues/${f.issue}`}>#{f.issue}</a>
                             </span>
                         ) : null}
-                        <span className={`badge ${KIND_TONE[f.kind] ?? ''}`}>
-                            {f.label} <span className="muted">{KIND_WORD[f.kind] ?? f.kind}</span>
+                        <span className="judgment-judge">
+                            <span>{f.label}</span>
+                            <span className={`badge ${KIND_TONE[f.kind] ?? ''}`}>
+                                {KIND_WORD[f.kind] ?? f.kind}
+                            </span>
                         </span>
                         <span className="muted num">
                             score {f.score === null ? '–' : f.score.toFixed(2)}
