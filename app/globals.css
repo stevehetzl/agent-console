@@ -1611,6 +1611,24 @@ details[open] > summary.changes-head::before {
     margin: 0;
     overflow-wrap: anywhere;
 }
+/* "New chat" (#297) and "Open in Chat", together at the right */
+.ticket-convo-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px 12px;
+    margin-left: auto;
+}
+.ticket-convo-actions button {
+    padding: 2px 10px;
+    font-size: 11px;
+    white-space: nowrap;
+}
+.ticket-convo-actions button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
 .ticket-convo {
     height: clamp(360px, 100dvh - 320px, 720px);
     border: 1px solid var(--border);
@@ -2486,6 +2504,13 @@ a.pager-link:hover {
 }
 .agent-input {
     padding: 4px 12px 10px;
+}
+/* The ticket a new chat is about (#297), above the box */
+.agent-about {
+    margin: 0 2px 6px;
+    font-size: 11px;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
 }
 /* The message box and its send button, one field, a ❯ prompt before the text (#224) */
 .agent-composer {

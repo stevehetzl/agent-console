@@ -31,6 +31,7 @@ import {
 import {
     FILES_SHOWN,
     PICK_FILES,
+    REF_JOIN,
     at_query,
     file_matches,
     file_menu,
@@ -38,9 +39,10 @@ import {
     files_url,
     held_by_bridge,
     insert_ticket,
-    parse_files
+    parse_files,
+    with_ticket_ref
 } from '../lib/agent-chat.mjs';
-import { shown_chat, ticket_chats } from '../lib/chat-tabs.mjs';
+import { shown_chat, ticket_chats, ticket_picker } from '../lib/chat-tabs.mjs';
 
 const S = settings({ BRIDGE_OWNER: 'owner@example.com' });
 const DB = 'stevehetzl/invoke-db';
@@ -289,6 +291,48 @@ test('shown_chat: the chosen one while it is listed, else the newest, else none'
     assert.equal(shown_chat([old, fresh], 'gone'), fresh);
     assert.equal(shown_chat([], 'old'), null);
     assert.equal(shown_chat([], null), null);
+});
+
+test('ticket_picker: what the dropdown lists, "New chat" only while the shown chat is not listed', () => {
+    const a = { id: 'a' };
+    const b = { id: 'b' };
+    // No chats: a new one, nothing to pick
+    assert.deepEqual(ticket_picker([], null), { chat: null, value: '', options: [null], pick: false });
+    // One chat shown: nothing else to pick
+    assert.deepEqual(ticket_picker([a], 'a'), { chat: a, value: 'a', options: [a], pick: false });
+    // A new chat beside one, or several: "New chat" chosen, the others under it
+    assert.deepEqual(ticket_picker([a], null), { chat: null, value: '', options: [null, a], pick: true });
+    assert.deepEqual(ticket_picker([a, b], null), { chat: null, value: '', options: [null, a, b], pick: true });
+    // Its conversation started and isn't in the list yet: still "New chat"
+    assert.deepEqual(ticket_picker([a], 'c'), { chat: null, value: '', options: [null, a], pick: true });
+    assert.deepEqual(ticket_picker([], 'c'), { chat: null, value: '', options: [null], pick: false });
+    // Listed: it's chosen, and "New chat" is gone
+    assert.deepEqual(ticket_picker([b, a], 'a'), { chat: a, value: 'a', options: [b, a], pick: true });
+});
+
+test('with_ticket_ref: a new chat’s first message names the ticket, once', () => {
+    const ref = `${DB}#29`;
+    assert.equal(with_ticket_ref('what’s the status?', ref), `${ref} what’s the status?`);
+    // Screenshots alone
+    assert.equal(with_ticket_ref('', ref), ref);
+    // Already there, in any case
+    for (const text of [`what about ${ref}?`, `${ref.toUpperCase()} status`, `(${ref})`]) {
+        assert.equal(with_ticket_ref(text, ref), text);
+    }
+    // A longer number, another ticket or an address the bridge wouldn't count isn't it
+    for (const text of [`${ref}0 status`, `${DB}#2 status`, `https://github.com/${ref}`]) {
+        assert.equal(with_ticket_ref(text, ref), `${ref} ${text}`);
+    }
+    // Several lines, or a Markdown block, keep their own paragraph
+    for (const text of ['one\ntwo', '- a list', '> a quote', '## A heading', '1. first', '```js']) {
+        assert.equal(with_ticket_ref(text, ref), `${ref}\n\n${text}`);
+    }
+    assert.equal(with_ticket_ref('#12 too', ref), `${ref} #12 too`);
+    // What it makes, the bridge ties to the ticket
+    const turns = [{ role: 'you', text: with_ticket_ref('status?', ref) }];
+    assert.deepEqual(mentioned_tickets(turns, [DB]), [ref]);
+    // It takes no more of a message's limit than is kept for it
+    assert.ok(with_ticket_ref('a\nb', ref).length <= 'a\nb'.length + ref.length + REF_JOIN);
 });
 
 test('at_query: an @ starting a word, never an email address', () => {

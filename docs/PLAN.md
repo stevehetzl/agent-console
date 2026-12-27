@@ -241,7 +241,10 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   working with them (context, not a limit). The bridge reads the tickets the owner's messages
   mention, and a ticket page shows the owner those conversations ("Chats"), read by the browser
   from the bridge: the newest one itself, live and on the shared turn, with a dropdown for the
-  others (#292).
+  others (#292). A new chat starts there too (#297: the empty one a ticket with none shows, "New
+  chat" or `/new`): its first message gets the ticket's reference in front (`with_ticket_ref`),
+  so the bridge ties it to the ticket with no change of its own, and the list and count are read
+  again as it starts and ends a turn. Showing another chat over unsent text asks first.
 - **Library** (`/library`, #228, owner only, read-only; `app/library/`, rules in
   `lib/library.mjs`, reads in `lib/library-read.ts`), in two tabs (#273): **Context**, the
   Markdown of the private `stevehetzl/workspace` repo but its instructions, and
