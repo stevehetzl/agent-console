@@ -70,6 +70,7 @@ import {
     parse_slash,
     parse_working,
     remember,
+    returned_text,
     screenshots,
     slash_menu,
     SLASH_COMMANDS,
@@ -443,6 +444,21 @@ export function AgentChat({
         setConversationId(id);
     }, []);
 
+    // Takes what's queued out without sending it, back into the box with its screenshots
+    const give_back = useCallback(() => {
+        const waited = queued.current;
+        if (!waited.length) return;
+        queued.current = [];
+        setQueue([]);
+        setPrompt(p => returned_text(waited, p));
+        const shots = [...waited.flatMap(q => q.images), ...attachedRef.current];
+        if (shots.length > MAX_IMAGES) {
+            setImageError(`At most ${MAX_IMAGES} screenshots a message; ${shots.length - MAX_IMAGES} left out.`);
+        }
+        attachedRef.current = shots.slice(0, MAX_IMAGES);
+        setAttachedState(attachedRef.current);
+    }, []);
+
     // Shows a stored conversation (null: a new one), leaving whatever was showing: a turn still
     // running is stopped and the queue dropped
     /** Takes the shared turn (always, without a lock); false: another chat holds it. */
@@ -509,16 +525,20 @@ export function AgentChat({
             .catch(err => setOpening(err instanceof TypeError ? LOST : err instanceof Error ? err.message : String(err)));
     }, [status, initial, fetch_conversation, show]);
 
-    // A chat that goes away (its tab closed, or the owner leaving /chat) stops its turn, lets the
-    // others go on, and never sends a message that was still waiting
+    // A chat that goes away (its tab closed, or its section or page left) stops its turn, lets the
+    // others go on, and sends nothing more (#293): the queue is emptied here, before the stopped
+    // turn ends and would send it. It goes back in the box, for a page only hidden (Next keeps it)
+    // that shows again with this chat; the Chat page opens its tabs afresh, so there ↑ recalls it.
     useEffect(() => {
         const mine = abort;
         return () => {
             mine.current?.abort();
             let_go();
             lock?.drop();
+            give_back();
+            setWaiting(false);
         };
-    }, [let_go, lock]);
+    }, [let_go, lock, give_back]);
 
     // Changes the last turn, Claude's reply, unless another conversation is showing by now
     const update = (mine: number, fn: (t: Turn) => Turn) => {
@@ -608,19 +628,9 @@ export function AgentChat({
                 abort.current = null;
                 setRunning(false);
                 if (lost || !queued.current.length) let_go();
-                if (lost && queued.current.length) {
+                if (lost) {
                     // The bridge is out of reach: what was queued goes back in the box, not lost
-                    const back = queued.current
-                        .map(q => q.text)
-                        .filter(Boolean)
-                        .join('\n\n');
-                    const shots = [...queued.current.flatMap(q => q.images), ...attachedRef.current];
-                    setQueued([]);
-                    setPrompt(p => (p.trim() ? (back ? `${back}\n\n${p}` : p) : back));
-                    if (shots.length > MAX_IMAGES) {
-                        setImageError(`At most ${MAX_IMAGES} screenshots a message; ${shots.length - MAX_IMAGES} left out.`);
-                    }
-                    setAttached(shots.slice(0, MAX_IMAGES));
+                    give_back();
                 } else if (queued.current.length) {
                     // What was sent meanwhile goes as the next turn, its screenshots together
                     const next = take_queued(queued.current);

@@ -20,6 +20,7 @@ import {
     slash_menu,
     SLASH_COMMANDS,
     step_view,
+    returned_text,
     take_queued,
     turn_parts,
     unqueue
@@ -148,6 +149,15 @@ test('conversation_turns: a stored message keeps how many screenshots it had (#9
     assert.equal(you.image_count, 2);
     assert.ok(!('image_count' in claude));
     assert.ok(!('image_count' in bad));
+});
+
+test('returned_text puts unsent messages back in the box, before what is typed (#293)', () => {
+    const q = (...texts) => texts.map(text => ({ text, images: [] }));
+    assert.equal(returned_text(q('one', 'two'), ''), 'one\n\ntwo');
+    assert.equal(returned_text(q('one'), 'typed'), 'one\n\ntyped');
+    assert.equal(returned_text(q('one'), '  '), 'one');
+    // Screenshots alone leave the typed text as it is
+    assert.equal(returned_text(q(''), 'typed'), 'typed');
 });
 
 test('unqueue takes one queued message out', () => {
