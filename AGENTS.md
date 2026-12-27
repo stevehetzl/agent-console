@@ -772,7 +772,17 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `/library/image?repo=&path=` (`app/library/image/route.ts`; its rules `image_response`:
   `session()` before anything, only an image of the tree, `private, no-store`, `nosniff`,
   `IMAGE_CSP` so an SVG runs nothing; never `next/image`, never raw HTML). At the top right,
-  **Preview / Raw** (`&view=raw`: the file's text, with Copy). With it go the document's path,
+  **Preview / Raw** (`&view=raw`: the file's text, with Copy). **Syntax colours** (#325,
+  `lib/highlight.mjs`, pure and tested in `test/highlight.test.mjs`): Preview's fenced blocks
+  of a known language (`language_of`: sh/bash, json, js, ts, yaml, css, html/xml, sql, python,
+  diff, markdown and their short names; none or an unknown one stays plain, never guessed) and
+  the whole file in Raw, as Markdown. `lowlight` with only those grammars, its tree made into
+  `<span className>` elements (never HTML); Markdown's grammar is our own
+  (`lib/markdown-grammar.mjs`: the package's italicises from any `_` and takes minutes on some
+  text). Plain over `MAX_CODE` (30,000 characters; `MAX_MARKDOWN` 200,000), on an error, or if
+  a character would change. **Server only**: just the Library's page imports it, and passes it to
+  `Markdown`'s `highlight` prop (the chat runs `components/markdown.tsx` in the browser, so
+  that never imports it; a test holds this). With it go the document's path,
   last change, a GitHub link and **Chat about this** (`chat_doc_href`,
   `/chat?doc=<path>`, with `repo=<name>` outside the workspace; with a bridge address): the Chat
   page opens a new tab (`doc_tab`) with `<repo>/<path>` in the box, not sent. In the sidebar for
@@ -783,7 +793,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
@@ -927,7 +937,10 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   group headings take their group's colour (`data-group`) after ▾ / ▸ and their count; the
   Chat panel has a `❯` prompt before the box and shows steps as Claude Code does,
   `⏺ Name(detail)` (`step_view` in `lib/agent-chat.mjs`). The dark values are in two places,
-  the `prefers-color-scheme` block and `data-theme='dark'`: change both together. Charts keep
+  the `prefers-color-scheme` block and `data-theme='dark'`: change both together. Code in the
+  Library (#325) is coloured by the `--syn-*` tokens (keyword, string, number, comment, name,
+  deleted; 4.5:1 or more on `--page` and `--surface`, tested), styling highlight.js's `.hljs-*`
+  classes under `.library-doc`: no theme from the package, never `--series-*`. Charts keep
   the `--series-*` and status colours (a checked palette); only their text, grid and frame
   follow the look.
 - Colours: light by default, dark from the device or `data-theme`; the chart colours are

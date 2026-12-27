@@ -11,6 +11,8 @@
 // tab), headings keep their levels, under the page's h1, and hand-wrapped lines are joined. A
 // document also shows (#274) its images (`image` says where their bytes are; a click opens one
 // full size), checklists as read-only boxes, front matter as a table, and ids on its headings.
+// `highlight` colours its code blocks (#325): passed in by the Library's page, never imported
+// here, since this component also runs in the browser.
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { link_tickets } from '@/lib/agent-chat.mjs';
@@ -101,7 +103,9 @@ function inlines(list: Inline[], newTab: boolean, linked = false): ReactNode[] {
     });
 }
 
-function blocks(list: Block[], newTab: boolean, asDocument = false): ReactNode[] {
+type Highlight = (code: string, lang: string) => ReactNode;
+
+function blocks(list: Block[], newTab: boolean, asDocument = false, highlight?: Highlight): ReactNode[] {
     return list.map((b, i) => {
         switch (b.type) {
             case 'paragraph':
@@ -123,11 +127,11 @@ function blocks(list: Block[], newTab: boolean, asDocument = false): ReactNode[]
             case 'code':
                 return (
                     <pre key={i} data-lang={b.lang || undefined}>
-                        <code>{b.text}</code>
+                        <code>{highlight ? highlight(b.text, b.lang) : b.text}</code>
                     </pre>
                 );
             case 'quote':
-                return <blockquote key={i}>{blocks(b.children, newTab, asDocument)}</blockquote>;
+                return <blockquote key={i}>{blocks(b.children, newTab, asDocument, highlight)}</blockquote>;
             case 'list': {
                 const items = b.items.map((item, j) => {
                     const checked = b.checked?.[j] ?? null;
@@ -142,7 +146,7 @@ function blocks(list: Block[], newTab: boolean, asDocument = false): ReactNode[]
                                     aria-label={checked ? 'Done' : 'Not done'}
                                 />
                             )}
-                            {blocks(item, newTab, asDocument)}
+                            {blocks(item, newTab, asDocument, highlight)}
                         </li>
                     );
                 });
@@ -209,7 +213,8 @@ export function Markdown({
     text,
     tickets,
     resolve,
-    image
+    image,
+    highlight
 }: {
     text: string;
     tickets?: TicketLinks;
@@ -217,8 +222,11 @@ export function Markdown({
     resolve?: (href: string) => string | null;
     /** A document's image (#274): where its bytes are, or null to show its alt text */
     image?: (src: string) => string | null;
+    /** A code block's text, coloured (#325: lib/highlight.mjs, on the server only) */
+    highlight?: Highlight;
 }) {
     const parsed = parse_markdown(text, resolve, image) as Block[];
     const shown = tickets ? (link_tickets(parsed, tickets.pages) as Block[]) : parsed;
-    return <div className="plan-text md">{blocks(shown, Boolean(tickets?.newTab), Boolean(resolve))}</div>;
+    const newTab = Boolean(tickets?.newTab);
+    return <div className="plan-text md">{blocks(shown, newTab, Boolean(resolve), highlight)}</div>;
 }

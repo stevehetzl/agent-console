@@ -31,6 +31,13 @@
     --good-text: #0b6e19;
     --warning-text: #8a5800;
     --critical-text: #b42324;
+    /* Syntax in the Library's code (#325): 4.5:1 or more on the page and panels */
+    --syn-keyword: #8a2da5;
+    --syn-string: #17661f;
+    --syn-number: #8a5000;
+    --syn-comment: #66666f;
+    --syn-name: #0b5cad;
+    --syn-deleted: #b42324;
     /* The selects' caret, in --ink-2 (an SVG background can't read a CSS variable) */
     --caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%235f5f6b' stroke-width='1.6' stroke-linecap='square'/%3E%3C/svg%3E");
 }
@@ -58,6 +65,12 @@
         --good-text: #5cc962;
         --warning-text: #e3ac36;
         --critical-text: #f07c7d;
+        --syn-keyword: #d6a1f0;
+        --syn-string: #7fd188;
+        --syn-number: #e3ac36;
+        --syn-comment: #8f8f9b;
+        --syn-name: #7cb7ff;
+        --syn-deleted: #f07c7d;
         --caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%238f8f9b' stroke-width='1.6' stroke-linecap='square'/%3E%3C/svg%3E");
     }
 }
@@ -84,6 +97,12 @@
     --good-text: #5cc962;
     --warning-text: #e3ac36;
     --critical-text: #f07c7d;
+    --syn-keyword: #d6a1f0;
+    --syn-string: #7fd188;
+    --syn-number: #e3ac36;
+    --syn-comment: #8f8f9b;
+    --syn-name: #7cb7ff;
+    --syn-deleted: #f07c7d;
     --caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%238f8f9b' stroke-width='1.6' stroke-linecap='square'/%3E%3C/svg%3E");
 }
 
@@ -3461,6 +3480,54 @@ span.agent-open-chat {
     overflow-wrap: anywhere;
     font: inherit;
     font-size: 12px;
+}
+.library-raw code {
+    font: inherit;
+}
+/* Syntax colours (#325) for highlight.js's classes (lib/highlight.mjs), in the Library only */
+.library-doc :is(.hljs-keyword, .hljs-selector-tag, .hljs-doctag, .hljs-section) {
+    color: var(--syn-keyword);
+}
+.library-doc :is(.hljs-string, .hljs-regexp, .hljs-selector-attr, .hljs-selector-pseudo, .hljs-addition) {
+    color: var(--syn-string);
+}
+.library-doc :is(.hljs-number, .hljs-literal, .hljs-symbol, .hljs-bullet) {
+    color: var(--syn-number);
+}
+.library-doc :is(.hljs-comment, .hljs-quote, .hljs-meta) {
+    color: var(--syn-comment);
+}
+.library-doc
+    :is(
+        .hljs-title,
+        .hljs-name,
+        .hljs-attr,
+        .hljs-attribute,
+        .hljs-property,
+        .hljs-built_in,
+        .hljs-type,
+        .hljs-variable,
+        .hljs-template-variable,
+        .hljs-selector-class,
+        .hljs-selector-id,
+        .hljs-code,
+        .hljs-link,
+        .hljs-tag
+    ) {
+    color: var(--syn-name);
+}
+.library-doc .hljs-deletion {
+    color: var(--syn-deleted);
+}
+/* What a string holds that isn't one: `${…}` */
+.library-doc .hljs-subst {
+    color: var(--ink);
+}
+.library-doc :is(.hljs-section, .hljs-strong) {
+    font-weight: 600;
+}
+.library-doc .hljs-emphasis {
+    font-style: italic;
 }
 .library-path {
     font-weight: 600;
