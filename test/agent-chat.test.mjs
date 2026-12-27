@@ -7,6 +7,9 @@ import {
     data_url_image,
     image_src,
     IMAGE_TYPES,
+    marked_turns,
+    merge_turns,
+    STOPPED,
     MAX_IMAGE_BYTES,
     MAX_IMAGES,
     screenshots,
@@ -105,6 +108,169 @@ test('turns_mark: a turn read half written still differs after the chat’s own 
     assert.notEqual(turns_mark([you, whole, ...own]), seen);
     // Read whole, its own turn added: the same, so the view stays
     assert.equal(turns_mark([you, whole, ...own]), turns_mark([you, whole]) + turns_mark(own));
+});
+
+// A message and its reply as this chat streamed them, and as the bridge kept them (#302)
+const said = (text, more = {}) => ({ role: 'you', text, tools: [], drafts: [], done: true, ...more });
+const streamed = (events, more = {}) => ({ ...events.reduce(apply_event, { ...empty, here: true }), done: true, ...more });
+const kept = (...pairs) =>
+    conversation_turns({
+        turns: pairs.flatMap(([text, reply, images]) => [
+            { role: 'you', text, images },
+            { role: 'claude', text: '', tools: [], drafts: [], ...reply }
+        ])
+    });
+const draft = { repo: null, title: 'T', body: 'B', labels: [] };
+const delta = d => ({ type: 'text', delta: d });
+const read = { type: 'tool', name: 'Read', detail: '/a.md' };
+
+test('merge_turns: a stopped reply keeps its text, steps in order, "Stopped." and screenshots', () => {
+    const you = said('Look', { images: [{ media_type: 'image/png', data: 'AAAA' }] });
+    const reply = streamed([delta('First. '), read, delta('Then more')], { error: STOPPED });
+    const shown = [you, reply];
+    // Read before the bridge finished, after it did, and with a little more than got here
+    for (const theirs of [
+        { text: 'First. ', tools: ['Read /a.md'] },
+        { text: 'First. Then more', tools: ['Read /a.md'], error: STOPPED },
+        { text: 'First. Then more and more', tools: ['Read /a.md'], error: STOPPED }
+    ]) {
+        const merged = merge_turns(shown, kept(['Look', theirs, 1]));
+        assert.equal(merged.length, 2);
+        assert.equal(merged[0], you);
+        assert.equal(merged[1], reply);
+    }
+    // Also once the queued message after it was answered
+    const next = [said('And?'), streamed([delta('Yes')])];
+    const merged = merge_turns([...shown, ...next], kept(['Look', { text: 'First. ' }, 1], ['And?', { text: 'Yes' }]));
+    assert.deepEqual(merged, [...shown, ...next]);
+    assert.deepEqual(
+        turn_parts(merged[1]).map(p => p.kind),
+        ['text', 'step', 'text']
+    );
+});
+
+test('merge_turns: stopped with nothing streamed stays "Stopped.", and gets drafts the bridge has', () => {
+    const none = [said('Hi'), streamed([], { error: STOPPED })];
+    assert.deepEqual(merge_turns(none, kept(['Hi', {}])), none);
+    const merged = merge_turns(none, kept(['Hi', { drafts: [draft] }]));
+    assert.deepEqual(merged[1], { ...none[1], drafts: [draft] });
+});
+
+test('merge_turns: a half-written reply read from the bridge is replaced once it is finished', () => {
+    const half = kept(['Plan it', { text: 'Let me look through the whole repo first. ', tools: ['Read /a.md'] }]);
+    // The finished text is the last message's, so it can be shorter
+    const done = kept(['Plan it', { text: 'Drafted.', tools: ['Read /a.md'], drafts: [draft] }]);
+    assert.deepEqual(merge_turns(half, done), done);
+});
+
+test('merge_turns: a reply cut off by a lost connection gives way only to one that got further', () => {
+    const shown = [said('Hi'), streamed([delta('Hel')], { error: 'Lost the connection' })];
+    assert.equal(merge_turns(shown, kept(['Hi', { text: 'Hel', error: STOPPED }]))[1], shown[1]);
+    assert.equal(merge_turns(shown, kept(['Hi', { text: 'H' }]))[1], shown[1]);
+    const whole = kept(['Hi', { text: 'Hello there' }]);
+    assert.equal(merge_turns(shown, whole)[1], whole[1]);
+});
+
+test('merge_turns: a reply cut off here gets the bridge’s final text, even a shorter one', () => {
+    const before = [delta('Let me look through the whole repo first. '), read];
+    const shown = [said('Plan it'), streamed(before, { error: 'Lost the connection' })];
+    const stored = kept(['Plan it', { text: 'Drafted.', tools: ['Read /a.md', 'Grep x'], drafts: [draft] }]);
+    const merged = merge_turns(shown, stored);
+    assert.equal(merged[1].error, undefined);
+    assert.deepEqual(merged[1].drafts, [draft]);
+    assert.deepEqual(turn_parts(merged[1]), [
+        ...turn_parts(shown[1]),
+        { kind: 'step', text: 'Grep x' },
+        { kind: 'text', text: 'Drafted.' }
+    ]);
+    // The same the next time
+    assert.deepEqual(merge_turns(merged, stored), merged);
+    // Cut off in the final message, or after it: it's there once
+    for (const got of ['Draf', 'Drafted.']) {
+        const cut = [said('Plan it'), streamed([...before, delta(got)], { error: 'Lost the connection' })];
+        const done = merge_turns(cut, kept(['Plan it', { text: 'Drafted.', tools: ['Read /a.md'] }]))[1];
+        assert.equal(done.error, undefined);
+        assert.deepEqual(
+            turn_parts(done).map(p => p.text),
+            ['Let me look through the whole repo first. ', 'Read /a.md', 'Drafted.']
+        );
+    }
+    // One that ended in an error says that instead
+    const failed = kept(['Plan it', { text: 'Too long.', tools: ['Read /a.md'], error: 'Claude stopped with an error' }]);
+    assert.equal(merge_turns(shown, failed)[1].error, 'Claude stopped with an error');
+    // A stopped one stays as it was
+    const stopped = [said('Plan it'), streamed(before, { error: STOPPED })];
+    assert.equal(merge_turns(stopped, stored)[1].error, STOPPED);
+    assert.deepEqual(turn_parts(merge_turns(stopped, stored)[1]), turn_parts(stopped[1]));
+});
+
+test('merge_turns: a half-written copy adds to a cut-off reply, and the finished one keeps what streamed', () => {
+    const shown = [said('Plan it'), streamed([delta('Let me look. '), read], { error: 'Lost the connection' })];
+    const tools = ['Read /a.md', 'Grep x'];
+    const half = kept(['Plan it', { text: 'Let me look. Now this. ', tools, cost_usd: null }]);
+    const meanwhile = merge_turns(shown, half);
+    assert.equal(meanwhile[1].error, 'Lost the connection');
+    const so_far = [...turn_parts(shown[1]), { kind: 'text', text: 'Now this. ' }, { kind: 'step', text: 'Grep x' }];
+    assert.deepEqual(turn_parts(meanwhile[1]), so_far);
+    assert.deepEqual(merge_turns(meanwhile, half), meanwhile);
+    const done = kept(['Plan it', { text: 'Drafted.', tools, drafts: [draft], cost_usd: 0.01 }]);
+    const merged = merge_turns(meanwhile, done);
+    assert.equal(merged[1].error, undefined);
+    assert.deepEqual(merged[1].drafts, [draft]);
+    assert.deepEqual(turn_parts(merged[1]), [...so_far, { kind: 'text', text: 'Drafted.' }]);
+});
+
+test('merge_turns: a cut-off reply with all the text loses the note once the bridge finishes', () => {
+    const shown = [said('Hi'), streamed([delta('Hel')], { error: 'Lost the connection' })];
+    const half = kept(['Hi', { text: 'Hello', cost_usd: null }]);
+    const meanwhile = merge_turns(shown, half);
+    assert.equal(meanwhile[1].error, 'Lost the connection');
+    const done = kept(['Hi', { text: 'Hello', cost_usd: 0.01 }]);
+    // The same text, but a change to read
+    assert.notEqual(turns_mark(half), turns_mark(done));
+    assert.deepEqual(merge_turns(meanwhile, done)[1], { ...meanwhile[1], error: undefined });
+    const failed = kept(['Hi', { text: 'Hello', error: 'Claude stopped with an error', cost_usd: 0.01 }]);
+    assert.equal(merge_turns(meanwhile, failed)[1].error, 'Claude stopped with an error');
+});
+
+test('merge_turns: turns added elsewhere show up where they happened', () => {
+    const a = [said('One'), streamed([delta('1')])];
+    const c = [said('Three'), streamed([delta('3')])];
+    const stored = kept(['One', { text: '1' }], ['Two', { text: '2' }], ['Three', { text: '3' }], ['One', { text: '4' }]);
+    const merged = merge_turns([...a, ...c], stored);
+    assert.deepEqual(merged, [...a, stored[2], stored[3], ...c, stored[6], stored[7]]);
+    // Nothing more the next time
+    assert.deepEqual(merge_turns(merged, stored), merged);
+    assert.deepEqual(merge_turns([], stored), stored);
+    // The same message sent elsewhere first, not read before this chat's own
+    const own = [said('continue'), streamed([delta('Mine')])];
+    const both = kept(['continue', { text: 'Theirs, which is longer' }], ['continue', { text: 'Mine' }]);
+    assert.deepEqual(merge_turns(own, both), [both[0], both[1], ...own]);
+});
+
+test('merge_turns: a message the bridge never kept stays, apart from the one sent again', () => {
+    const ok = [said('Go'), streamed([delta('Gone')])];
+    const stored = kept(['Go', { text: 'Gone' }]);
+    const refused = [said('Go'), streamed([], { error: 'busy', refused: true })];
+    const lost = [said('Go'), streamed([], { error: 'Lost the connection' })];
+    for (const failed of [refused, lost]) {
+        assert.deepEqual(merge_turns([...failed, ...ok], stored), [...failed, ...ok]);
+    }
+    // Refused here, then sent from another chat: both show
+    assert.deepEqual(merge_turns(refused, stored), [...refused, ...stored]);
+});
+
+test('merge_turns: a cleared view stays cleared, with what comes after', () => {
+    const stored = kept(['One', { text: '1' }], ['Two', { text: '2' }]);
+    const cleared = marked_turns(turns_mark(stored.slice(0, 2)) + turns_mark(stored.slice(2)));
+    assert.equal(cleared, 4);
+    assert.equal(marked_turns(turns_mark([])), 0);
+    assert.deepEqual(merge_turns([], stored, cleared), []);
+    const later = kept(['One', { text: '1' }], ['Two', { text: '2' }], ['Three', { text: '3' }]);
+    assert.deepEqual(merge_turns([], later, cleared), later.slice(4));
+    // What this chat sent after clearing stays as it was here
+    const own = [said('Three'), streamed([delta('3')])];
+    assert.deepEqual(merge_turns(own, later, cleared), own);
 });
 
 test('take_queued sends what was typed meanwhile as one turn, as much as fits', () => {
