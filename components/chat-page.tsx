@@ -8,9 +8,10 @@
 // it. Everything here talks to the bridge from the browser; no conversation text reaches this
 // app's server. A ticket page's "Chat about this" (#226) comes as `?ticket=owner/name#123`: a new
 // tab with the reference in its box; a Library document's (#228) as `?doc=<path>` (and
-// `?repo=<name>` outside the workspace, #273), the box holding `<repo>/<path>`. Next keeps a left
-// page hidden: shown again, it keeps its tabs, so each chat's box and screenshots are as they
-// were (#295).
+// `?repo=<name>` outside the workspace, #273), the box holding `<repo>/<path>`. A plain click on
+// either opens the Chat panel instead (#348), so these are for a new browser tab and the like.
+// Next keeps a left page hidden: shown again, it keeps its tabs, so each chat's box and
+// screenshots are as they were (#295).
 import { useEffect, useState } from 'react';
 import { type BridgeStatus } from '@/components/agent-chat';
 import { ChatTabs, make_key, useChatTabs, type Tabs } from '@/components/chat-tabs';

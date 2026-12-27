@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
+import { ChatAboutLink } from '@/components/chat-about-link';
 import { CopyButton } from '@/components/copy-button';
 import { HashScroll } from '@/components/hash-scroll';
 import { Markdown } from '@/components/markdown';
@@ -118,7 +119,7 @@ async function Document({ searchParams }: Pick<Props, 'searchParams'>) {
                     <a href={doc_github_url(found.path, source.repo)} target="_blank" rel="noopener noreferrer">
                         Open on GitHub
                     </a>
-                    {chat && <Link href={chat_doc_href(found.path, source.repo)}>Chat about this</Link>}
+                    {chat && <ChatAboutLink href={chat_doc_href(found.path, source.repo)} />}
                 </div>
                 <nav className="seg library-view" aria-label="View">
                     <Link href={address} aria-current={raw ? undefined : 'true'}>

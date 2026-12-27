@@ -703,10 +703,19 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   links and other addresses stay as they are. In the panel a ticket link navigates in place
   (the panel stays mounted, so its reply goes on); on Chat it opens a new browser tab
   (`ticketsInNewTab`), since leaving `/chat` would cut a reply off. **Chat about this** on a
-  ticket's page (owner signed in and `NEXT_PUBLIC_BRIDGE_URL` set): `chat_about_href`,
-  `/chat?ticket=owner%2Fname%23123`; the Chat page opens a new tab (`ticket_tab`) with the
-  reference in its box (`draft`, not sent) and its repo chosen (`working`), and the URL drops
-  the parameter. The hint by the box says `#` tickets.
+  ticket's page (owner signed in and `NEXT_PUBLIC_BRIDGE_URL` set; `components/chat-about-link.tsx`,
+  the Library's too): a plain click opens the Chat panel over the page, floating or docked as
+  last used (#348; one already open stays as it is), on a new chat with the reference in its box
+  (`draft`, not sent, the box focused) and its repo chosen (`working`; none for a document). The
+  link asks through `lib/panel-requests.mjs` (`shared_panel`; pure, tested); the request waits
+  for the panel's tabs on its first open and is used once; `about_tab` (`lib/chat-tabs.mjs`)
+  says which tab it gets: `linked_tabs`' rules with the panel's keys and `kept()` (only an
+  untouched empty tab gives way), but a tab already started for the same ticket or document,
+  with no conversation yet and still holding something, is shown again as it was left. The link's
+  `href` stays `chat_about_href`, `/chat?ticket=owner%2Fname%23123`, so Cmd/Ctrl-click, middle
+  click (`is_plain_click`), a click before hydration or with no panel listening opens the Chat
+  page, which opens a new tab (`ticket_tab`) the same way, and the URL drops the parameter. The
+  hint by the box says `#` tickets.
 - **Files, the ticked projects and a ticket's chats** (#229; the bridge's rules in
   `bridge/lib.mjs`, its listing `bridge/files.mjs`, the console's in `lib/agent-chat.mjs` and
   `lib/chat-tabs.mjs`, tested in `test/chat-files.test.mjs`). **`@` picker**, in the panel and
@@ -803,17 +812,18 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   a character would change. **Server only**: just the Library's page imports it, and passes it to
   `Markdown`'s `highlight` prop (the chat runs `components/markdown.tsx` in the browser, so
   that never imports it; a test holds this). With it go the document's path,
-  last change, a GitHub link and **Chat about this** (`chat_doc_href`,
-  `/chat?doc=<path>`, with `repo=<name>` outside the workspace; with a bridge address): the Chat
-  page opens a new tab (`doc_tab`) with `<repo>/<path>` in the box, not sent. In the sidebar for
-  the owner.
+  last change, a GitHub link and **Chat about this** (with a bridge address): as on a ticket's
+  page (#348, above), a plain click opens the Chat panel on a new chat with `<repo>/<path>` in
+  its box, not sent, and no project chosen; the link's `href` (`chat_doc_href`,
+  `/chat?doc=<path>`, with `repo=<name>` outside the workspace) is for the other clicks, where
+  the Chat page opens the new tab (`doc_tab`). In the sidebar for the owner.
 
 ## Code
 
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
+  `agent-chat.mjs` (#226: the chat's tickets too), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`,
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a

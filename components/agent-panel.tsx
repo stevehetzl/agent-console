@@ -19,6 +19,11 @@
 // where it was. Switching changes only the element's attribute and style, so the chats inside
 // never remount.
 //
+// "Chat about this" on a ticket's page or in the Library (#348, components/chat-about-link.tsx)
+// opens the panel as it was last used, on a new chat with the reference in its box. The request
+// (lib/panel-requests.mjs) waits for the tabs to be there; `about_tab` in lib/chat-tabs.mjs
+// says which tab it gets.
+//
 // On the Chat page (#225) the button and the panel are hidden (still mounted, so a reply in it
 // goes on), so there aren't two chats on one page. Elsewhere the title bar links the shown tab's
 // conversation in Chat; while any of its tabs is answering the link waits, since leaving would
@@ -55,7 +60,8 @@ import {
     resize_box,
     shown_box
 } from '@/lib/agent-panel.mjs';
-import { chat_href, fresh_tabs } from '@/lib/chat-tabs.mjs';
+import { about_tab, chat_href, fresh_tabs, type about_of_href } from '@/lib/chat-tabs.mjs';
+import { shared_panel } from '@/lib/panel-requests.mjs';
 import { section_of } from '@/lib/sidebar.mjs';
 import { is_panel_key, panel_key } from '@/lib/turn-lock.mjs';
 
@@ -64,6 +70,8 @@ import { is_panel_key, panel_key } from '@/lib/turn-lock.mjs';
 const panel_tab_key = () => panel_key(make_key());
 const first_tabs = () => fresh_tabs(panel_tab_key) as Tabs;
 
+/** What "Chat about this" named (#348) */
+type About = ReturnType<typeof about_of_href>;
 type Box = { x: number; y: number; w: number; h: number };
 type Mode = 'float' | 'drawer';
 /** What the panel has to fit: the window, and for the drawer's width what's taken beside the page */
@@ -129,11 +137,17 @@ function follow(e: ReactPointerEvent<HTMLDivElement>, move: (dx: number, dy: num
  */
 function PanelChats({
     bridge,
+    about,
+    onAboutTaken,
     onStatus,
     onShown,
     onAnswering
 }: {
     bridge: string;
+    /** A "Chat about this" still to be given its tab */
+    about: About | null;
+    /** It has its tab: it's used once */
+    onAboutTaken: () => void;
     onStatus: (s: BridgeStatus) => void;
     /** The shown tab's conversation */
     onShown: (id: string | null) => void;
@@ -143,8 +157,17 @@ function PanelChats({
     const conversations = useConversationList(bridge);
     const { list, load_list } = conversations;
     const tabs = useChatTabs(load_list, first_tabs, panel_tab_key);
-    const { shownId } = tabs;
+    const { shownId, setState, kept } = tabs;
     const answering = is_panel_key(tabs.answering);
+
+    // After the chats have said what they hold (their effects run first), on the panel's first
+    // open too
+    useEffect(() => {
+        if (!about) return;
+        const keep = kept();
+        setState(s => (s ? (about_tab(s, about, panel_tab_key, keep) as Tabs) : s));
+        onAboutTaken();
+    }, [about, kept, setState, onAboutTaken]);
 
     useEffect(() => {
         void load_list();
@@ -182,6 +205,9 @@ export function AgentPanel({ bridge }: { bridge: string }) {
     // The shown tab's conversation and whether a panel tab is answering, for "Open in Chat"
     const [conversation, setConversation] = useState<string | null>(null);
     const [answering, setAnswering] = useState(false);
+    // A "Chat about this" (#348) until the tabs have taken it
+    const [about, setAbout] = useState<About | null>(null);
+    const about_taken = useCallback(() => setAbout(null), []);
     const onChat = section_of(usePathname()) === 'chat';
     const docked = mode === 'drawer';
     // The floating box on screen; the window is measured when the panel is first opened
@@ -202,6 +228,16 @@ export function AgentPanel({ bridge }: { bridge: string }) {
             setView(measure());
         }
     }, []);
+
+    // Takes the buttons' requests (#348). A panel already open stays where and as it is
+    useEffect(
+        () =>
+            shared_panel.listen((asked: About) => {
+                show(true);
+                setAbout(asked);
+            }),
+        [show]
+    );
 
     function switch_mode() {
         const next: Mode = docked ? 'float' : 'drawer';
@@ -415,6 +451,8 @@ export function AgentPanel({ bridge }: { bridge: string }) {
                     <div className="agent-body">
                         <PanelChats
                             bridge={bridge}
+                            about={about}
+                            onAboutTaken={about_taken}
                             onStatus={setStatus}
                             onShown={setConversation}
                             onAnswering={setAnswering}

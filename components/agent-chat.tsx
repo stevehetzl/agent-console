@@ -285,6 +285,8 @@ export interface AgentChatProps {
     working?: string[];
     /** Focus the box once it shows (the tab row's +, #287) */
     focus?: boolean;
+    /** Counts up each time the box is to take the focus again (#348) */
+    focusAgain?: number;
     /** False while its tab is hidden: the box is sized once it shows */
     shown?: boolean;
     /** Ticket links open in a new browser tab (on a page, where leaving cuts a reply off) */
@@ -305,6 +307,7 @@ export function AgentChat({
     draft = '',
     working = [],
     focus = false,
+    focusAgain = 0,
     shown = true,
     ticketsInNewTab = false
 }: AgentChatProps) {
@@ -429,6 +432,11 @@ export function AgentChat({
             el.setSelectionRange(at, at);
         }
     }, [prompt, status, opening, shown]);
+
+    // Shown again by "Chat about this" (#348): the box as it was left, caret and all
+    useEffect(() => {
+        if (focusAgain) box.current?.focus();
+    }, [focusAgain]);
 
     // The queue and the open conversation are read when a turn ends, so they're kept in refs too
     const queued = useRef<Queued[]>([]);
