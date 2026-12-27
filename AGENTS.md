@@ -498,7 +498,13 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   label it lacks, `agent` included).
   Results show per card; a failure doesn't stop the rest and a retry skips those created. A
   body's `#draft-N` (the planner prompt asks for it) becomes `owner/name#number` once draft N
-  is created; a draft linking to one not created yet waits. A created draft stays shown as
+  is created. **Only a dependency line makes a draft wait** (#330, `blocked_by`): a line
+  starting "Blocked by" or "After" (a list marker, bold or a colon allowed), then the list of
+  drafts and issues right after it (commas, "and", `&`, a note in brackets after one). Any
+  other mention of a draft not created yet is filled with its current title in quotes ("draft N"
+  if it isn't in the plan), so no `#draft-N` reaches GitHub. A dependency line naming the draft
+  itself, one not in the plan, one not created yet, or drafts that block each other in a loop
+  (the error names them) stops that draft's Create (`fill_refs`). A created draft stays shown as
   created in this browser after a reload (#130, `lib/draft-created.mjs`: localStorage
   `agent-created`, keyed by the conversation, the draft's repo and its original title, with the
   filled body, the newest 200); on another device the buttons show again, and Create returns

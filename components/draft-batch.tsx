@@ -5,7 +5,9 @@
 // them, Create all and Create all and Assign Agent. Drafts are filed one at a time in the order shown, each in its own repo, by
 // the Server Action (lib/issue-actions.ts), which checks the session and the repo itself. A
 // failure shows on its card and doesn't stop the rest; a retry skips the ones created. A body's
-// `#draft-N` (the Nth draft here) becomes the real `owner/name#number` once that one exists.
+// `#draft-N` (the Nth draft here) becomes the real `owner/name#number` once that one exists. A
+// draft waits only for those on its "Blocked by" or "After" lines; any other mention of one not
+// created yet becomes its title in quotes (`fill_refs`, lib/issue-create.mjs).
 // A created draft stays shown as created in this browser after a reload (#130): each create is
 // saved in localStorage (lib/draft-created.mjs), keyed by the conversation, the draft's repo and
 // its original title, with the filled body so later drafts' links still resolve. On another
@@ -111,14 +113,11 @@ export function DraftBatch({
         for (const i of which) {
             const c = list[i];
             setBusy(i);
-            const { body, missing } = fill_refs(
-                c.body,
-                list.map(x => x.created)
-            );
+            const filled = fill_refs(list, i);
+            const body = filled.body ?? c.body;
             let result: CreateResult;
-            if (missing.length) {
-                const names = missing.map(n => `draft ${n}`).join(', ');
-                result = { ok: false, error: `It links to ${names}, which isn’t created yet: create that first.` };
+            if (!filled.ok) {
+                result = { ok: false, error: filled.error ?? 'Not allowed.' };
             } else {
                 try {
                     result = await create_issue({

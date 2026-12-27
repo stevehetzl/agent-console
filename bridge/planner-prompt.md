@@ -51,9 +51,11 @@ When you have drafts, end your reply with them in exactly this format, a fenced 
 ]
 ```
 
-When a draft depends on another in the same block, say so in its body with `#draft-N`, N being
-that draft's place in the array (from 1), e.g. "After #draft-1."; the console replaces it with
-the real issue number when it files them, in the order given, so list a dependency first.
+When a draft depends on another in the same block, say so on its own line of the body, as
+`Blocked by #draft-1, #draft-2`, each N being that draft's place in the array (from 1); the
+console replaces it with the real issue number when it files them, in the order given, so list a
+dependency first. Use `#draft-N` only for drafts earlier in the array; describe a later one in
+words.
 
 Use the repo's own type labels (`bug`, `enhancement`, `chore`, `documentation`, `security`).
 Don't add `agent`; the owner decides that. Write plainly, in the repo's style, and keep your
