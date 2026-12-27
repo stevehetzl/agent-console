@@ -513,7 +513,11 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   any. Which is open lives only in the page (#177): a reload starts the panel closed (only its
   place and size, `agent-panel-box`, are remembered) and its first open on a new conversation;
   moving between pages keeps both. A message sent while Claude works is queued (pending, removable) and goes as the next
-  turn, all queued at once (`take_queued`); the box grows from 2 lines to 10
+  turn, all queued at once (`take_queued`), after Esc or Stop too; a chat that goes away (its
+  tab closed, its section or page left) sends nothing more (#293), and what it had queued goes
+  back in its box (`returned_text`, as when the bridge is lost), which a page only hidden shows
+  again (not `/chat`, which opens its tabs afresh: there ↑ recalls it); the box grows from 2
+  lines to 10
   (`composer_height`); both in `lib/agent-chat.mjs`. The CLI feel (#84), also there: Esc
   stops a turn; ↑ / ↓ in an empty box recall earlier messages (`history_entries`,
   `history_step`: this conversation's, then the ones this browser kept in `agent-history`,
