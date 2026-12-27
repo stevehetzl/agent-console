@@ -5,11 +5,12 @@ import { Suspense, type ReactNode } from 'react';
 import { RequestChanges } from '@/components/request-changes';
 import { TicketChatsRead } from '@/components/ticket-chats';
 import { TicketNav } from '@/components/ticket-nav';
-import { Labels, PrLink, StageBadge, stages, type Badge } from '@/components/work-stage';
+import { Labels, StageBadge, stages, type Badge, type Stage } from '@/components/work-stage';
 import { label_badges, pr_of } from '@/lib/boards.mjs';
 import { chat_about_href } from '@/lib/chat-tabs.mjs';
 import { type BoardItem } from '@/lib/data';
 import { repo_url } from '@/lib/format';
+import { header_detail } from '@/lib/pipeline-stage.mjs';
 import {
     read_request_state,
     request_pr,
@@ -18,6 +19,7 @@ import {
     type RequestState
 } from '@/lib/request-changes.mjs';
 import { type Session } from '@/lib/session';
+import { closed_issues } from '@/lib/ticket.mjs';
 import { read_sections, read_ticket, viewer } from './read';
 
 type Props = LayoutProps<'/boards/[repo]/[number]'>;
@@ -93,26 +95,34 @@ async function Ticket({ params, children }: { params: Props['params']; children:
     return (
         <TicketChatsRead bridge={bridge} ticket={`${repo}#${Number(item.number)}`}>
             <header className="card ticket-head">
-                <h1>
-                    {item.title} <span className="work-ref num">#{item.number}</span>
-                </h1>
-                <div className="work-sub">
+                <div className="ticket-title">
+                    <h1>
+                        {item.title} <span className="work-ref num">#{item.number}</span>
+                    </h1>
+                    <div className="ticket-actions">
+                        <a href={github}>{item.kind === 'pr' ? 'Open PR on GitHub' : 'Open on GitHub'}</a>
+                        {bridge && <Link href={chat_about_href(repo, Number(item.number))}>Chat about this</Link>}
+                    </div>
+                </div>
+                <div className="ticket-facts">
                     <span className="muted">
                         {item.kind === 'pr' ? 'Pull request' : 'Issue'} in {repo}
                     </span>
-                    {stage && <StageBadge stage={stage} now={now} />}
+                    {stage && <HeaderStage stage={stage} now={now} badges={badges} repo={repo} />}
                     {badges.length > 0 && <Labels badges={badges} />}
                     {pr && item.kind !== 'pr' && (
                         <span>
-                            PR <PrLink pr={pr} />
+                            <a href={pr.url} className="ticket-link num">
+                                PR #{pr.number}
+                            </a>{' '}
+                            <span className="muted">{pr.state}</span>
                         </span>
                     )}
-                    <a href={github}>Open on GitHub</a>
-                    {bridge && (
-                        <Link href={chat_about_href(repo, Number(item.number))} className="ticket-chat">
-                            Chat about this
+                    {closed_issues(item, copy.rows).map(issue => (
+                        <Link key={issue.number} href={issue.path} className="ticket-link num">
+                            Closes #{issue.number}
                         </Link>
-                    )}
+                    ))}
                 </div>
                 {who && requested && (
                     <Suspense fallback={null}>
@@ -130,6 +140,34 @@ async function Ticket({ params, children }: { params: Props['params']; children:
 }
 
 /**
+ * The stage in the header (#301): the badge with its reason on the same line, left out when a
+ * label shown says it (`header_detail`). A PR the reason names is a link.
+ */
+function HeaderStage({ stage, now, badges, repo }: { stage: Stage; now: number; badges: Badge[]; repo: string }) {
+    const detail = header_detail(
+        stage.detail,
+        badges.map(b => b.name)
+    );
+    return (
+        <span className="ticket-stage">
+            <StageBadge stage={{ ...stage, detail: null }} now={now} />
+            {detail && (
+                <span className="stage-detail">
+                    {detail.pr && (
+                        <>
+                            <a href={`${repo_url(repo)}/pull/${detail.pr}`} className="ticket-link num">
+                                PR #{detail.pr}
+                            </a>{' '}
+                        </>
+                    )}
+                    {detail.text}
+                </span>
+            )}
+        </span>
+    );
+}
+
+/**
  * "Request changes" (#227), for the owner only: shown when GitHub says the linked PR is an open
  * agent PR, offered or with why not. Read fresh with the owner's token, by the rules the send
  * goes through again.
@@ -143,8 +181,11 @@ async function Request({ who, item, pr }: { who: Session; item: BoardItem; pr: n
     } catch (e) {
         return (
             <p className="muted ticket-request">
-                Couldn’t check PR #{pr} on GitHub, so changes can’t be requested just now:{' '}
-                {e instanceof Error ? e.message : 'no answer'}.
+                Couldn’t check{' '}
+                <a href={`${repo_url(repo)}/pull/${pr}`} className="ticket-link num">
+                    PR #{pr}
+                </a>{' '}
+                on GitHub, so changes can’t be requested just now: {e instanceof Error ? e.message : 'no answer'}.
             </p>
         );
     }
@@ -157,6 +198,7 @@ async function Request({ who, item, pr }: { who: Session; item: BoardItem; pr: n
                 repo={repo}
                 ticket={Number(item.number)}
                 pr={pr}
+                url={`${repo_url(repo)}/pull/${pr}`}
                 offer={state.offer}
                 reason={state.reason}
                 used={state.used}

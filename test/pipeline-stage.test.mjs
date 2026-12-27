@@ -6,6 +6,7 @@ import {
     agent_of,
     ci_by_branch,
     elapsed,
+    header_detail,
     is_branch_run,
     pipeline_stage,
     run_target,
@@ -326,6 +327,20 @@ test('runs_for matches a row by its issue, its PR or its linked PR, in its repo'
     assert.equal(runs_for({ kind: 'pr', repo: 'o/r', number: 12 }, runs).length, 1);
     assert.equal(runs_for({ kind: 'pr', repo: 'o/r', number: 9 }, runs).length, 0);
     assert.equal(runs_for({ kind: 'draft', repo: null, number: null }, runs).length, 0);
+});
+
+test('header_detail: left out when a label shown says it, kept when none does (#301)', () => {
+    assert.equal(header_detail('agent stuck', ['bug', 'agent-stuck']), null);
+    assert.equal(header_detail('held', ['hold']), null);
+    assert.equal(header_detail('needs your review', ['needs-owner']), null);
+    assert.equal(header_detail('held, agent stuck', ['hold', 'agent-stuck']), null);
+    // An issue whose PR is stuck: no label of the issue says so
+    assert.deepEqual(header_detail('PR #64 agent stuck', ['agent']), { pr: 64, text: 'agent stuck' });
+    assert.deepEqual(header_detail('PR #64 held, needs your review'), { pr: 64, text: 'held, needs your review' });
+    // Only what no label says stays
+    assert.deepEqual(header_detail('held, agent stuck', ['hold']), { pr: null, text: 'agent stuck' });
+    assert.deepEqual(header_detail('CI running', ['review-ok']), { pr: null, text: 'CI running' });
+    assert.equal(header_detail(null, ['hold']), null);
 });
 
 test('elapsed is short', () => {

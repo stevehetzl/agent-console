@@ -18,6 +18,7 @@ export function RequestChanges({
     repo,
     ticket,
     pr,
+    url,
     offer,
     reason,
     used,
@@ -27,6 +28,8 @@ export function RequestChanges({
     repo: string;
     ticket: number;
     pr: number;
+    /** The PR on GitHub */
+    url: string;
     offer: boolean;
     reason: string | null;
     used: number;
@@ -77,11 +80,13 @@ export function RequestChanges({
                     </button>
                 )}
                 <span className="muted">
-                    PR <span className="num">#{pr}</span> · {used} of {rounds}{' '}
-                    <Term id="revise_round">revise rounds</Term> used
+                    <a href={url} className="ticket-link num">
+                        PR #{pr}
+                    </a>{' '}
+                    · {used} of {rounds} <Term id="revise_round">revise rounds</Term> used
                 </span>
-                {!sent && !offer && !partway && <span className="muted">{reason}</span>}
             </p>
+            {!sent && !offer && !partway && <p className="muted request-reason">{reason}</p>}
             {sent && (
                 <p className="request-sent" role="status">
                     Request sent: {result.done.join(', ')}. The stage follows within a minute or so.
