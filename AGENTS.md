@@ -571,7 +571,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   (the panel's turn by a note above the tabs); closing a tab answering asks first (closing
   stops the turn), as does closing one with a message waiting. Opening a conversation or a new
   chat never takes over a tab that is answering or waiting (`shared_turn.busy()`, passed to
-  `open_tab` / `new_tab`), so a waiting message is never lost.
+  `open_tab` / `new_tab`), so a waiting message is never lost. A conversation chosen from the
+  history (#298), like one a link names, also never takes a new chat that holds text,
+  screenshots or messages (`onFilled`); an untouched one gives way.
   The open tabs are in localStorage `chat-tabs` (`CHAT_TABS_KEY`, `parse_tabs`, `save_tabs`: ids
   only, at most `MAX_TABS`); the shown one is in the URL, `/chat?c=<id>` (`chat_href`,
   `linked_tabs`: what the URL names opens on top of the tabs), kept by `history.replaceState`;
