@@ -591,11 +591,18 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   reload, or Next dropping the page (it keeps 3 routes), still clears them. A link never takes a
   new chat that holds anything (`onFilled`), and an empty one it takes starts again under a new
   key, since a chat reads its `draft` only as it starts. Each kept chat reads its conversation
-  again (the panel may have gone on with it) and shows the bridge's if it changed since the chat
-  last saw it (`turns_mark`: what every turn says, since a reply fills in without `updated_at`
-  moving); one that couldn't be opened is tried again. Every chat with a lock also reads again
-  when another chat's turn ends (`on_free`), and after the last of its own turns, so a reply
-  read half written is finished. A hidden box isn't sized until it shows (`shown`).
+  again (the panel may have gone on with it) and, if the bridge's changed since the chat last saw
+  it (`turns_mark`: what every turn says, since a reply fills in without `updated_at` moving),
+  merges it into the view; one that couldn't be opened is tried again. Every chat with a lock
+  also reads again when another chat's turn ends (`on_free`), and after the last of its own
+  turns, so a reply read half written is finished. **The bridge's copy never just replaces the
+  view** (#302, `merge_turns`), since after a stop it can be poorer: a message on screen stays,
+  with its screenshots (its text and their count say which of the bridge's it is); a reply
+  streamed here keeps its `parts` and "Stopped.", gets drafts it lacks, and gives way only when
+  the owner didn't stop it and the bridge's has more (never less text or fewer steps); a reply
+  that was read from the bridge takes the newer read; a message the bridge never kept stays; ones
+  sent elsewhere are added where they happened; and what `/clear` took off stays off. A hidden
+  box isn't sized until it shows (`shown`).
   On `/chat` the floating Chat button and panel are
   hidden (still mounted: `section_of` is `chat`); elsewhere the panel's title bar has "Open in
   Chat" to `chat_href` of its conversation, replaced while a reply streams by a note (leaving

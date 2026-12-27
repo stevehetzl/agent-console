@@ -65,9 +65,11 @@ import {
     history_step,
     image_src,
     insert_ticket,
+    marked_turns,
     MAX_IMAGES,
     MAX_PROMPT,
     menu_key,
+    merge_turns,
     menu_scroll,
     parse_conversation_list,
     parse_files,
@@ -80,6 +82,7 @@ import {
     slash_menu,
     SLASH_COMMANDS,
     step_view,
+    STOPPED,
     take_queued,
     ticket_menu,
     title_event,
@@ -123,6 +126,9 @@ interface Turn {
     image_count?: number;
     error?: string;
     done: boolean;
+    // A reply streamed into this chat, and one the bridge refused (#302, merge_turns)
+    here?: boolean;
+    refused?: boolean;
 }
 
 interface Queued {
@@ -386,6 +392,8 @@ export function AgentChat({
     const seen = useRef<string | null>(initial ? null : turns_mark([]));
     const asked = useRef(0);
     const releasing = useRef(false);
+    // How many of the bridge's first turns /clear took off the view (#302)
+    const cleared = useRef(0);
     const list = useRef<HTMLOListElement | null>(null);
     const box = useRef<HTMLTextAreaElement | null>(null);
     const form = useRef<HTMLFormElement | null>(null);
@@ -516,6 +524,7 @@ export function AgentChat({
             generation.current++;
             asked.current++;
             seen.current = turns_mark(shown);
+            cleared.current = 0;
             abort.current?.abort();
             abort.current = null;
             let_go();
@@ -574,8 +583,8 @@ export function AgentChat({
     }, [status, initial, fetch_conversation, show]);
 
     // The conversation may have gone on elsewhere (#295: the panel, another tab or device): read
-    // again, and shown if the bridge's has changed since this chat last saw it. A view emptied by
-    // /clear, and a turn that never reached the bridge, stay while it hasn't.
+    // again, and merged into the view if the bridge's has changed since this chat last saw it
+    // (#302, merge_turns: what's on screen is never put back to the bridge's poorer copy)
     const read_again = useCallback(() => {
         const id = conversation.current;
         if (!id || seen.current === null) return;
@@ -588,7 +597,8 @@ export function AgentChat({
                 const mark = turns_mark(stored);
                 if (mark === seen.current) return;
                 seen.current = mark;
-                setTurns(stored);
+                const off = cleared.current;
+                setTurns(all => merge_turns(all, stored, off) as Turn[]);
             })
             // What's here stays
             .catch(() => {});
@@ -672,8 +682,9 @@ export function AgentChat({
         setRunning(true);
         const you: Turn = { role: 'you', text, tools: [], drafts: [], ...(images.length ? { images } : {}), done: true };
         // The reply as it stands, and whether the bridge took the turn
-        let reply: Turn = { role: 'claude', text: '', tools: [], drafts: [], done: false };
+        let reply: Turn = { role: 'claude', text: '', tools: [], drafts: [], done: false, here: true };
         let reached = false;
+        let refused = false;
         setTurns(all => [...all, you, reply]);
         const change = (fn: (t: Turn) => Turn) => {
             reply = fn(reply);
@@ -689,7 +700,10 @@ export function AgentChat({
                 if (res.status === 404 && generation.current === mine) {
                     setConversation(null);
                     seen.current = turns_mark([]);
+                    cleared.current = 0;
                 }
+                // The bridge answers with an error before it keeps anything
+                refused = !res.ok;
                 const why = await res.json().catch(() => ({}));
                 throw new Error(why.error || `the bridge answered ${res.status}`);
             }
@@ -719,13 +733,13 @@ export function AgentChat({
             // fetch and stream reads reject with a TypeError when the network drops
             lost = !c.signal.aborted && err instanceof TypeError;
             const message = c.signal.aborted
-                ? 'Stopped.'
+                ? STOPPED
                 : lost
                   ? LOST
                   : err instanceof Error
                     ? err.message
                     : String(err);
-            change(t => ({ ...t, error: message }));
+            change(t => ({ ...t, error: message, ...(refused ? { refused } : {}) }));
         } finally {
             change(t => ({ ...t, done: true }));
             if (generation.current === mine) {
@@ -783,6 +797,8 @@ export function AgentChat({
         } else if (name === 'clear') {
             // The view empties and the conversation goes on (a turn still running stays)
             setTurns(all => (running ? all.slice(-2) : []));
+            // A running turn isn't marked yet, so it stays
+            cleared.current = marked_turns(seen.current ?? '');
             setNote('View cleared; the conversation goes on.');
         }
     }
