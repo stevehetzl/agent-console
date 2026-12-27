@@ -3050,59 +3050,51 @@ a.pager-link:hover {
 }
 /* Hints the panel has no room for are dropped, never wrapped (#113): @ files (#229) first, then
    # tickets (#226), then / commands, then Shift+Enter; Enter and, while running, Esc stay.
-   The widths leave room to spare (they were set when the panel had two links on this line, until
-   #320); running needs Esc's ~75px more */
-@container agent (max-width: 770px) {
+   Each width is what the hints up to that one need on the line under the box (the panel less
+   28px of padding) in the widest of the monospace fonts, with a little to spare (#336); running
+   needs Esc's ~85px more */
+@container agent (max-width: 560px) {
     .agent-keys .key-files {
         display: none;
     }
 }
-@container agent (max-width: 850px) {
+@container agent (max-width: 640px) {
     .agent-keys.running .key-files {
         display: none;
     }
 }
-@container agent (max-width: 700px) {
+@container agent (max-width: 480px) {
     .agent-keys .key-tickets {
         display: none;
     }
 }
-@container agent (max-width: 780px) {
+@container agent (max-width: 565px) {
     .agent-keys.running .key-tickets {
         display: none;
     }
 }
-@container agent (max-width: 600px) {
+@container agent (max-width: 390px) {
     .agent-keys .key-commands {
         display: none;
     }
 }
-@container agent (max-width: 500px) {
+@container agent (max-width: 290px) {
     .agent-keys .key-newline {
         display: none;
     }
 }
-@container agent (max-width: 680px) {
+@container agent (max-width: 475px) {
     .agent-keys.running .key-commands {
         display: none;
     }
 }
-@container agent (max-width: 580px) {
+@container agent (max-width: 375px) {
     .agent-keys.running .key-newline {
         display: none;
     }
 }
-/* Running on a panel too narrow for both, Esc stays */
-@container agent (max-width: 400px) {
-    .agent-keys.running .key-send {
-        display: none;
-    }
-    .agent-keys.running .key-stop::before {
-        content: none;
-    }
-}
-/* No room for the keyboard hint on a narrow panel or a phone */
-@container agent (max-width: 340px) {
+/* Narrower than any panel: nothing rather than a second line */
+@container agent (max-width: 200px) {
     .agent-keys {
         display: none;
     }
