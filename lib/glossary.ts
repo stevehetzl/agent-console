@@ -204,7 +204,7 @@ export const GLOSSARY = {
         term: 'Replay label',
         group: 'Evals',
         definition:
-            'The name of one replay of the suite’s past issues in the sandbox under one setup of the pipeline (its ref and model). A label named v1… is a baseline: the pipeline as released.'
+            'The name of one replay of the suite’s past issues in the sandbox under one setup of the pipeline (its ref and model). A label named v1…, or marked as one, is a baseline: the pipeline as released.'
     },
     replay_checks: {
         term: 'Checks (replay)',

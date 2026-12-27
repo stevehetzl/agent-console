@@ -263,9 +263,14 @@ npm run replay -- --dataset replay-v1 --label <name> --ref <agent-pipeline ref> 
 npm run replay -- --dataset replay-v1 --label <name> --ref <ref>       # then replay
 ```
 
+`--ref` is resolved to its full commit at the start: every case runs that commit, however `main`
+or `v1` move meanwhile, and it's recorded with `--model` in InvokeDB (the `replays` table) for
+marking the replay as a baseline (that needs the read-write key; with a read-only one the replay
+warns and runs on).
+
 Each case, one at a time, gets a branch `replay/<label>/<case>` in the sandbox (the source repo's
 tree at the case's base commit as one fresh commit, without its workflows or `.env*` files, with
-the sandbox's workflows calling agent-pipeline at `--ref`), an issue there labelled `agent` with a
+the sandbox's workflows calling agent-pipeline at that commit), an issue there labelled `agent` with a
 `replay:<label>:<case>` marker line, and `implement.yml` dispatched on that branch; the runner
 waits for implement and the review, and prints a line per case. Nothing is pushed to or opened
 in the source repos. Pushing workflow files needs a token with the **`workflow` scope**: run it
@@ -285,7 +290,7 @@ Once the hourly collect and `npm run judge` have the results, compare two labels
 comparison as `/evals/replay`; the read-only key is enough):
 
 ```sh
-npm run replay:report                              # the newest label against the newest v1 baseline
+npm run replay:report                              # the newest label against the newest baseline
 npm run replay:report -- --a <label> --b <label>   # or any two
 npm run replay:report -- --json                    # the same as JSON
 ```
@@ -295,6 +300,26 @@ passed and the median cost, duration and turns, each case that got worse (what i
 links to its reference PR and both sandbox PRs), and the dataset's cases a label is missing (not
 replayed, or not collected yet), so a half-finished replay isn't read as a pass. With only one
 label it prints that label's numbers.
+
+**Baselines.** A label named `v1` or `v1-…` is a baseline (the pipeline as released), and so is
+a label marked as one. So a replay that passed doesn't have to run again once `v1` moves to the
+commit it ran under:
+
+```sh
+npm run replay:baseline -- --label <label> --dry-run   # run the checks, write nothing
+npm run replay:baseline -- --label <label>             # mark it (needs the read-write key)
+```
+
+Move `v1` first: marking refuses a label whose recorded commit isn't the one `v1` points to, an
+unknown label, and a label without a finished PR for every case of its dataset (a one-case or
+unfinished replay; collect it first). A replay from before commits were recorded needs
+`--without-commit`, if you know it ran what `v1` is. A model trial isn't what `v1` runs, so a label
+replayed with `--model` is refused unless you add `--allow-model` (once the repos' callers set that
+model), and one whose cases ran with different `--model` values is always refused. The marked label
+keeps its name and counts as the newest baseline from the moment it's marked: the next replay is compared with it by
+default, on `/evals/replay`, the Replays tab, in `replay:report` and in the Replay workflow. To
+take a mark back, set `baseline` to 0 on its row in the `replays` table. Replay `v1` itself only
+when it moved to a commit that wasn't replayed.
 
 `.github/workflows/collect.yml` collects and judges every hour; the Mac mini also starts it
 each hour, since GitHub's schedule skips runs. The board pinger runs on the Mac mini too:

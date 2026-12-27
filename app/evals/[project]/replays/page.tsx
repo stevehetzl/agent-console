@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { Term } from '@/components/term';
-import { eval_cases, project as get_project, work_items } from '@/lib/data';
+import { eval_cases, project as get_project, replay_marks, work_items } from '@/lib/data';
 import { REPLAY_PROJECT } from '@/lib/projects.mjs';
 import { against_pair, project_replays, replay_href } from '@/lib/replay.mjs';
 
@@ -36,8 +36,12 @@ async function Replays({ params }: Pick<Props, 'params'>) {
     if (slug === REPLAY_PROJECT) redirect('/evals/replay');
     const p = await get_project(slug);
     if (!p) notFound();
-    const [items, cases] = await Promise.all([work_items(REPLAY_PROJECT), eval_cases()]);
-    const r = project_replays(items, cases, p.repo);
+    const [items, cases, { marks, failed }] = await Promise.all([
+        work_items(REPLAY_PROJECT),
+        eval_cases(),
+        replay_marks()
+    ]);
+    const r = project_replays(items, cases, p.repo, marks);
 
     if (!r.labels.length) {
         const dataset = r.datasets[0]?.dataset ?? '<dataset>';
@@ -90,7 +94,9 @@ async function Replays({ params }: Pick<Props, 'params'>) {
                 </h2>
                 <p className="card-note">
                     Newest first. Each label against the newest baseline before it (a label named{' '}
-                    <code>v1…</code>) on the comparison page; the oldest baseline has none.
+                    <code>v1…</code> or marked as one) on the comparison page; the oldest baseline
+                    has none.
+                    {failed ? ' The marks can’t be read, so only the names count.' : null}
                 </p>
                 <div className="table-wrap">
                     <table>
