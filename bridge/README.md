@@ -45,12 +45,26 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   is denied, never asked), no user/project settings and no MCP servers. Read, Grep and Glob are
   allowed only under the repos' checkouts, by absolute path (`Read(//Users/…/invoke-db/**)`):
   files elsewhere on the Mac mini (`~/.ssh`, `~/.claude.json`, other projects) are denied to the
-  file tools and to shell reads. Bash runs only `gh issue list/view`, each on its own (`cd …
-  &&` chains are refused); writes (`touch`, redirects) are denied. Files that may hold secrets
+  file tools. Bash runs only `gh issue list/view`, each on its own, checked by a hook (below):
+  shell reads (`cat`), `cd … &&` chains and writes are refused. Files that may hold secrets
   (`.env*`, `*.pem`, `*.key`, `config/`, `secrets/`, `.git/`) are denied by **absolute** rules
   (`Read(//**/.env*)`): relative `**/.env*` rules only match under the working folder, and with
   them a turn from the work folder could read a repo's `.env.local`. Checked by hand with real
   `claude -p` on 2026-11-29.
+- **`gh` reaches only github.com (#347).** `gh` takes a host in `--repo [HOST/]OWNER/REPO` and
+  in an issue's address, so a page or a file with injected instructions could have had Claude
+  send private text, as a `--search`, to another server. The permission rules allow any
+  argument, so **every planning turn** has a `PreToolUse` hook on Bash (`--settings`;
+  `bash-guard.mjs`, its rule `gh_allowed`), an allowlist:
+  - `gh issue list --repo owner/name`, or `gh issue view <number> --repo owner/name` (`-R` too).
+  - Other flags: `--state`, `--limit`, `--search`, `--label`, `--author`, `--assignee`,
+    `--milestone`, `--mention` and `--json` for `list`, `--comments` and `--json` for `view`
+    (and their short forms, each a word of its own). Not `--jq` (its `env` reads the bridge's
+    environment), `--template` or `--web`.
+  - One simple command of plain and quoted words (`shell_words`): no operator, redirect, glob,
+    variable, substitution, new line or backslash outside single quotes.
+
+  Anything else is refused, as is every call when the hook can't run or read it (`|| exit 2`).
 - **Web pages only on sites the owner linked (#331).** Claude reads the owner's private notes,
   and a page could tell it to put them into a URL, so it may fetch only from the hosts of the
   `http` and `https` links in **the owner's own messages** in this conversation, the one being
@@ -76,12 +90,6 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
     (a public code host, say) that includes pages they wrote. A link in text the owner pastes
     counts too. Claude Code also sends each fetched host name (not the URL) to Anthropic to
     check it against its blocklist.
-  - **Not closed yet: `gh` can reach another server (#347).** `gh issue list` and `gh issue view`
-    are allowed with any arguments, and `gh` takes a host in `--repo [HOST/]OWNER/REPO` (`view`
-    takes a full address too). A page's injected instructions could have Claude send private text,
-    as a `--search`, to a server the owner never linked: the hook checks only WebFetch. Checked
-    on a Linux runner that `gh issue list --repo <host>/o/r` tries to connect to that host; not
-    checked on the Mac mini.
   - These rest on how Claude Code behaves, as documented; the checks to run with the real
     `claude` are in the pull request for #331.
 - **It drafts; the owner files.** Claude ends a reply with an `issue-drafts` block (see
@@ -209,4 +217,5 @@ Logs: `pm2 logs console-bridge`. Updating: `git pull`, then `pm2 restart console
 runs on the Mac. Tests: `test/bridge.test.mjs`, `test/chat-files.test.mjs`,
 `test/bridge-discovery.test.mjs` (the server with a stub `gh`, `git` and `claude`), and
 `test/chat-titles.test.mjs`, `test/chat-created-tickets.test.mjs` and `test/chat-web.test.mjs`,
-which run the server with a stub `claude` (`npm test`).
+which run the server with a stub `claude`, and `test/chat-gh.test.mjs` (the `gh` rule and its
+hook) (`npm test`).

@@ -41,8 +41,11 @@ How to work:
   from the repos or notes into a URL.
 - If a page can't be read, say so, and don't describe it from memory as if you had read it.
 - Read files with the Read, Grep and Glob tools, by absolute path. The only shell commands that
-  work are `gh issue list` and `gh issue view`, each run on its own with `--repo owner/name`:
-  no `cd`, `&&`, `;` or pipes, which are refused.
+  work are `gh issue list` and `gh issue view <number>`, each run on its own with
+  `--repo owner/name`: no `cd`, `&&`, `;`, pipes, redirects, `$` or backslashes, which are
+  refused. The other flags that work are `--state`, `--limit`, `--search`, `--label`,
+  `--author`, `--assignee`, `--milestone`, `--mention` and `--json` for `list`, and
+  `--comments` and `--json` for `view`; `--jq`, `--template` and `--web` are refused.
 
 When you have drafts, end your reply with them in exactly this format, a fenced block named
 `issue-drafts` holding a JSON array; each draft's `repo` is one of the repos above:
