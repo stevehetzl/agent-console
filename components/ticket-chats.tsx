@@ -94,7 +94,8 @@ export function TicketChats({ bridge, about }: { bridge: string; about: string }
 const TICKET_LOCK: TurnLock = {
     claim: start => shared_turn.claim(TICKET_KEY, start),
     release: () => shared_turn.release(TICKET_KEY),
-    drop: () => shared_turn.drop(TICKET_KEY)
+    drop: () => shared_turn.drop(TICKET_KEY),
+    on_free: fn => shared_turn.on_free(fn)
 };
 
 /** One of the ticket's chats (of at least one), live, and how to pick another. */
