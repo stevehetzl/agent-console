@@ -238,7 +238,9 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   are tabs (close ×, + for new), each its own mounted `AgentChat` so switching never cuts a
   reply off; past ones are under a history button at the right end of the tab row (#243), a menu
   of the bridge's conversations, newest activity first (#320, `components/chat-tabs.tsx`,
-  `components/conversation-history.tsx`). The panel and the page are **one set of tabs** (#401):
+  `components/conversation-history.tsx`). A new chat from + or `/new` starts with a copy of the
+  projects ticked in the chat that was showing (#411). The panel and the page are **one set of
+  tabs** (#401):
   rendered once by the panel into one element, which moves between the panel's body and a slot
   on the page (`lib/chat-place.mjs`), so nothing is remounted and unsent text, attachments,
   waiting messages and a streaming reply go both ways. They're remembered in localStorage

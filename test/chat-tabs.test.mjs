@@ -167,6 +167,50 @@ test('add_tab: a new chat at the end, shown, even with an empty one open', () =>
     assert.deepEqual(add_tab(only, keys()), { tabs: [{ key: 'n', id: null }, { key: 'k1', id: null }], active: 'k1' });
 });
 
+test('add_tab: the new chat starts with a copy of the shown chat’s projects (#411)', () => {
+    const state = { tabs: [{ key: 'a', id: A }], active: 'a' };
+    const shown = ['stevehetzl/dash', 'stevehetzl/invoke-db'];
+    const next = add_tab(state, keys(), shown);
+    assert.deepEqual(active_tab(next), { key: 'k1', id: null, working: shown });
+    // The other tab is as it was
+    assert.deepEqual(next.tabs[0], state.tabs[0]);
+    // A copy: changing one chat's list leaves the other's
+    assert.notEqual(active_tab(next).working, shown);
+    // It's what the chat starts with, over a ticket's repo
+    assert.deepEqual(tab_working(active_tab(next), ['stevehetzl/docket']), shown);
+});
+
+test('add_tab: with none ticked, none, or the page’s own (a ticket’s repo)', () => {
+    const state = { tabs: [{ key: 'a', id: A }], active: 'a' };
+    for (const shown of [[], undefined]) {
+        const tab = active_tab(add_tab(state, keys(), shown));
+        assert.equal('working' in tab, false);
+        assert.equal(tab_working(tab, undefined), undefined);
+        assert.deepEqual(tab_working(tab, ['stevehetzl/docket']), ['stevehetzl/docket']);
+    }
+});
+
+test('new_tab: copies the projects only to a tab it adds (#411)', () => {
+    const working = ['stevehetzl/dash'];
+    const full = { tabs: [{ key: 'a', id: A }], active: 'a' };
+    assert.deepEqual(active_tab(new_tab(full, keys(), null, working)).working, working);
+    // An empty chat already open is shown as it was
+    const empty = { tabs: [{ key: 'n', id: null, working: ['o/r'] }, { key: 'a', id: A }], active: 'a' };
+    assert.deepEqual(new_tab(empty, keys(), null, working), { ...empty, active: 'n' });
+    const bare = { tabs: [{ key: 'n', id: null }, { key: 'a', id: A }], active: 'a' };
+    assert.deepEqual(new_tab(bare, keys(), null, working), { ...bare, active: 'n' });
+    // One answering isn't reused: the added one copies
+    assert.deepEqual(active_tab(new_tab(bare, keys(), 'n', working)).working, working);
+});
+
+test('“Chat about this” chooses its own projects, not those of a chat + opened (#411)', () => {
+    const make_key = keys();
+    const added = add_tab(fresh_tabs(make_key), make_key, ['stevehetzl/invoke-db']);
+    const only = { tabs: [active_tab(added)], active: added.active };
+    assert.deepEqual(active_tab(about_tab(only, { ticket: 'stevehetzl/dash#3' }, make_key)).working, ['stevehetzl/dash']);
+    assert.equal(active_tab(about_tab(only, { doc: 'projects/x/PLAN.md' }, make_key)).working, undefined);
+});
+
 test('close_tab: the next tab shows, else the one before; the last leaves a new chat', () => {
     const state = {
         tabs: [
