@@ -21,7 +21,7 @@ import {
     type RequestState
 } from '@/lib/request-changes.mjs';
 import { type Session } from '@/lib/session';
-import { closed_issues } from '@/lib/ticket.mjs';
+import { closed_issues, closing_time } from '@/lib/ticket.mjs';
 import { read_sections, read_ticket, viewer } from './read';
 
 type Props = LayoutProps<'/boards/[repo]/[number]'>;
@@ -87,6 +87,7 @@ async function Ticket({ params, children }: { params: Props['params']; children:
     const stage = stages(copy.rows, copy.live)(item);
     const badges = label_badges(item) as Badge[];
     const pr = pr_of(item);
+    const closing = closing_time(item, now);
     const github = item.url || `${repo_url(repo)}/${item.kind === 'pr' ? 'pull' : 'issues'}/${item.number}`;
     const { who, bridge } = await viewer();
     // "Request changes" (#227): for the signed-in owner, on a ticket with an open PR
@@ -125,6 +126,12 @@ async function Ticket({ params, children }: { params: Props['params']; children:
                             Closes #{issue.number}
                         </Link>
                     ))}
+                    {closing && (
+                        <span className="muted">
+                            {closing.word} <time dateTime={closing.iso}>{closing.date}</time>
+                            {closing.age && ` (${closing.age})`}
+                        </span>
+                    )}
                 </div>
                 {who && requested && (
                     <Suspense fallback={null}>

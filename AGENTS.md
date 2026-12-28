@@ -415,7 +415,10 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   "Chat about this" (#226, below) as two small buttons at the right (under the title on a
   narrow screen). The facts on one centre line: repo, the stage (`stages` and the badges in `components/work-stage.tsx`,
   shared with Work), `label_badges`, and an issue's linked PR ("PR #N", to GitHub) or, on a PR's
-  page, "Closes #N" to each issue's ticket page that the copy knows (`closed_issues`). The
+  page, "Closes #N" to each issue's ticket page that the copy knows (`closed_issues`), and
+  last, on a finished ticket, when it was closed (#396, `closing_time`, muted: "Closed Dec 28,
+  15:21 UTC (2 h ago)", "Merged" for a merged PR; the year when it isn't this one; the age only
+  while `relative_time` gives one; nothing when open or with no `closed_at`). The
   stage's reason follows its badge on the same line, left out when a label shown says it and
   kept otherwise (`header_detail` in `lib/pipeline-stage.mjs`: an issue whose PR is stuck says
   "PR #N agent stuck", the PR linked; Work's table keeps it under the badge). Then Request
