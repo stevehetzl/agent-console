@@ -1459,16 +1459,17 @@ button.hint:focus-visible {
 .work-search input {
     width: 100%;
 }
-/* (#370) New project ends the row: outlined in the accent, as tall as the filters */
+/* (#370) New project ends the row: outlined in the accent, which makes it look big, so it's a
+   little shorter than the filters and centred on them (#408) */
 .work-filters .work-new {
     display: inline-flex;
     flex: none;
-    align-self: stretch;
+    align-self: center;
     align-items: center;
-    padding: var(--px6) var(--px10);
+    padding: var(--px5) var(--px8);
     border-color: var(--accent);
     color: var(--accent);
-    font-size: var(--px13);
+    font-size: var(--px12);
     line-height: 1.5;
 }
 .work-filters .work-new:hover {
