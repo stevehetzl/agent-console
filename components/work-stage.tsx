@@ -77,16 +77,19 @@ export function StageBadge({ stage, now }: { stage: Stage; now: number }) {
     );
 }
 
-/** Labels by meaning, always with their word: the owner's and the review's in their colour. */
+/**
+ * Labels by meaning, always with their word: the owner's and the review's in their colour. The
+ * owner's `agent` toggle, when there is one, stands first, where the `agent` badge would (#410).
+ */
 export function Labels({ badges, toggle = null }: { badges: Badge[]; toggle?: ReactNode }) {
     return (
         <span className="work-labels">
+            {toggle}
             {badges.map(b => (
                 <span key={b.name} className={`label tone-${b.tone}`}>
                     {b.name}
                 </span>
             ))}
-            {toggle}
         </span>
     );
 }

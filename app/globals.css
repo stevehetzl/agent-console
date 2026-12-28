@@ -1766,6 +1766,15 @@ button.hint:focus-visible {
     white-space: normal;
     overflow-wrap: anywhere;
 }
+/* (#410) The `agent` toggle there: as tall as the badges, its error wrapping inside the card */
+.ticket-facts .label.toggle {
+    line-height: var(--px18);
+}
+.ticket-facts .agent-toggle {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
 .ticket-stage {
     display: inline-flex;
     flex-wrap: wrap;

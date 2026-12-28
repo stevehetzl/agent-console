@@ -175,7 +175,8 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 - **A ticket's page** (`/boards/<repo short name>/<number>`, #222, rules in `lib/ticket.mjs`):
   a row's title on Work opens it (its `repo#n` still links GitHub; drafts stay plain). A
   breadcrumb, `Work > #<number>` (#282), leads back. One
-  issue's or PR's story, public and (but for Request changes, below) read-only. A header card
+  issue's or PR's story, public and (but for the owner's `agent` toggle and Request changes,
+  both below) read-only. A header card
   across the page (title, repo, labels, pipeline stage, linked PR, GitHub link, and for the
   owner "Chat about this" and Request changes), then a list of sections beside the open one
   (#283; at phone width a row above it): the **Ticket** (the default: its body as Markdown,
@@ -216,11 +217,14 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 - **Sign in with GitHub** (#38): owner only (`OWNER_LOGIN`), an encrypted session cookie with
   the owner's token, so writes can act as them. Everyone else keeps the read-only view.
 - **The `agent` toggle** (#39, `lib/label-toggle.mjs`, `app/work-actions.ts`,
-  `components/agent-toggle.tsx`): for the signed-in owner, each open issue's Labels cell on
-  Work has "+ agent" / "agent ×". A Server Action checks `session()` again and that the repo
-  and number are an open issue in InvokeDB's copy of the boards (read, never refreshed by it),
-  then adds or removes the label with the owner's token. No InvokeDB write: the row shows
-  GitHub's answer at once and the copy catches up on its next refresh.
+  `components/agent-toggle.tsx`): for the signed-in owner, each open issue has "+ agent" /
+  "agent ×", in its Labels cell on Work and in the header of its ticket page (#410), first
+  among the labels, where the `agent` badge is for everyone else. A Server Action checks
+  `session()` again and that the repo and number are an open issue in InvokeDB's copy of the
+  boards (read, never refreshed by it), then adds or removes the label with the owner's token.
+  No InvokeDB write: the toggle shows GitHub's answer at once and the copy catches up on its
+  next refresh. The ticket page, which doesn't refresh by itself, is read again every 15 s until
+  the copy agrees, for 3 minutes at most.
 - **Create** (#45): the Chat panel's draft cards file Claude's draft issues with the owner's
   token, one at a time or all at once, optionally handed to the agents (`agent`).
 - **New project** (`/projects/new`, #334, owner only; `app/projects/new/page.tsx`,

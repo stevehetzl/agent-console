@@ -65,10 +65,11 @@ and the judges' scores of its PR, in one place. Under a header with its stage, l
 list on the left (a row on a phone) switches between **Ticket**, **Changes**, **Runs**,
 **Judges** and, for the signed-in owner, **Chats**, one at a time; the section is in the address
 (`?tab=runs`), so a reload, Back or a shared link keeps it. A repo that isn't a project here has
-no Runs or Judges. **Changes** shows the linked PR's description,
-state and size (`13 files · +928 −232`) and each changed file, which opens to its diff; very
-large diffs are cut and binary files have none, each saying so with a link to GitHub. Its
-`repo#n` still links GitHub. A private repo's text or PR is never shown.
+no Runs or Judges. On an open issue the signed-in owner can hand it to the agents, or take it
+back, with **+ agent** / **agent ×** in that header, as on Work. **Changes** shows the linked
+PR's description, state and size (`13 files · +928 −232`) and each changed file, which opens to
+its diff; very large diffs are cut and binary files have none, each saying so with a link to
+GitHub. Its `repo#n` still links GitHub. A private repo's text or PR is never shown.
 
 When an agent's PR isn't what was wanted, the signed-in owner sends it back from that page:
 **Request changes** opens a box, and sending it removes `review-ok`, adds `review-changes`,
@@ -465,8 +466,8 @@ Keys and tokens stay on the server; nothing secret is `NEXT_PUBLIC_*`.
 
 **Signing in:** the app is public and read-only. Only `OWNER_LOGIN` can sign in (GitHub OAuth;
 an encrypted, httpOnly session cookie for 7 days), which turns on the Chat panel and page, the `agent`
-toggle on Work (it labels issues with the owner's token), Request changes on a ticket's page, New
-project, the Library and Admin (with its project teardown).
+toggle on Work and on an issue's ticket page (it labels issues with the owner's token), Request
+changes on a ticket's page, New project, the Library and Admin (with its project teardown).
 Set up a GitHub OAuth App with the callback `https://console.stevehetzel.com/auth/callback`
 (and a second one with `http://localhost:3000/auth/callback` for local use), and put the four
 sign-in vars in Vercel's Production environment.

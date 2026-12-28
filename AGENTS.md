@@ -302,7 +302,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   choice is the URL's `board`, once each (`?board=2&board=5`; unknown ones ignored); a change
   replaces the URL, keeps the search and goes to Done's first page. The page (#36) is one
   table grouped Needs you / In Progress / Todo / Backlog / Done (an item in Needs you isn't repeated;
-  Done newest first, 10 a page: `?done=<n>`, Newer / Older, `page_of`, #75), labels coloured by `label_tone`.
+  Done newest first, 10 a page: `?done=<n>`, Newer / Older, `page_of`, #75), labels coloured by
+  `label_tone` and ordered by `label_badges`: `agent`, or the owner's toggle in its place, always
+  first (#410), then the owner's, the review's and the rest.
   Each group collapses, and which are open is remembered in this browser (#132,
   `components/work-group.tsx`, its rules `lib/work-groups.mjs`: localStorage `work-groups`,
   `{ [group]: boolean }`, shared by every board; rendered open, the saved state applied on
@@ -363,16 +365,19 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   state.
 - **The `agent` toggle** (#39, `lib/label-toggle.mjs`, the one place for its rules; the Server
   Action `app/work-actions.ts`; `components/agent-toggle.tsx`): the app's first write. Signed in
-  as the owner, each open issue's Labels cell (not PRs, not drafts, `can_toggle`) has
-  "+ agent" or "agent ×" (the toggle replaces the `agent` badge). The action calls `session()`
+  as the owner, each open issue (not PRs, not drafts, `can_toggle`) has "+ agent" or "agent ×"
+  in its Labels cell on Work and in the header's facts on its ticket page (#410): the toggle
+  replaces the `agent` badge and stands first among the labels. The action calls `session()`
   again, checks (`check_toggle`) that the repo and number are an open issue in InvokeDB's copy
   of the boards (`board_copy_rows()`: read with the read-only key, never refreshed, so a
   forged repo is refused and nothing is written to InvokeDB), then adds or removes the label
   with the session's token (`label_request`; a 404 on removal saying "Label does not exist" means it's already gone; any other 404 is a
   refusal). A
-  failure (`label_error`) shows a short message on the row and changes nothing. GitHub's answer
-  shows at once (the row's toggles share it, `shown_has`) until the copy agrees, at most
-  `PENDING_MS`. Signed out or as anyone else, no toggle shows.
+  failure (`label_error`) shows a short message beside the toggle and changes nothing. GitHub's
+  answer shows at once (an issue's toggles share it, `shown_has`) until the copy agrees, at most
+  `PENDING_MS`. Work refreshes itself; a ticket page doesn't, so there the toggle (its `refresh`
+  prop) reads the page again every 15 s until the copy agrees, for `PENDING_MS` at most, and the
+  label and the stage catch up. Signed out or as anyone else, no toggle shows.
 - **Runs** (#233, `app/runs/page.tsx`, its rules `lib/runs-feed.mjs`, pure and tested in
   `test/runs-feed.test.mjs`): `/runs`, public and read-only, every active project's agent runs
   (`run_projects`: never the sandbox or replay) in one list, the chosen one beside it. **Going
@@ -404,7 +409,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - **A ticket's page** (#222, `app/boards/[repo]/[number]/page.tsx`, its rules
   `lib/ticket.mjs`, pure and tested): `/boards/<repo short name>/<number>` (`ticket_path`),
   opened by a row's title on Work; the row's `repo#n` still links GitHub, and drafts stay
-  plain. Public like Work, and read-only but for the owner's Request changes (#227, below).
+  plain. Public like Work, and read-only but for the owner's `agent` toggle (#410, above) and
+  Request changes (#227, below).
   At the top, a breadcrumb (#282): `Work > #<number>`, Work linking to `/boards`.
   `find_ticket` takes the row from the stored copy
   (`board_copy()` in `lib/data.ts`: the rows and the live pipeline, never refreshed), never
@@ -414,9 +420,10 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   name saying what it opens, shared with the Library's document header) and, for the owner,
   "Chat about this" (#226, below) as two small buttons at the right (under the title on a
   narrow screen). The facts on one centre line: repo, the stage (`stages` and the badges in `components/work-stage.tsx`,
-  shared with Work), `label_badges`, and an issue's linked PR ("PR #N", to GitHub) or, on a PR's
-  page, "Closes #N" to each issue's ticket page that the copy knows (`closed_issues`), and
-  last, on a finished ticket, when it was closed (#396, `closing_time`, muted: "Closed Dec 28,
+  shared with Work), `label_badges` (`agent` first; on an open issue the signed-in owner has the
+  `agent` toggle there instead of its badge, also with no labels at all), and an issue's linked
+  PR ("PR #N", to GitHub) or, on a PR's page, "Closes #N" to each issue's ticket page that the
+  copy knows (`closed_issues`), and last, on a finished ticket, when it was closed (#396, `closing_time`, muted: "Closed Dec 28,
   15:21 UTC (2 h ago)", "Merged" for a merged PR; the year when it isn't this one; the age only
   while `relative_time` gives one; nothing when open or with no `closed_at`). The
   stage's reason follows its badge on the same line, left out when a label shown says it and
