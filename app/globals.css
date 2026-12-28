@@ -1314,6 +1314,7 @@ button.hint:focus-visible {
     line-height: 1.5;
 }
 .work-filters .work-new:hover {
+    border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 /* At phone width it goes under the search box; the dropdown and the box stay side by side */
