@@ -116,7 +116,10 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
     `claude` are in the pull request for #331.
 - **It drafts; the owner files.** Claude ends a reply with an `issue-drafts` block (see
   `planner-prompt.md`); the console shows the drafts and files them with the owner's GitHub
-  sign-in (#45). Claude never writes to GitHub.
+  sign-in (#45). Claude never writes to GitHub. The block ends at a closing fence on a line of
+  its own (#399, `drafts-block.mjs`, which the console takes too, to hide the block), so a
+  draft's body may hold code blocks. A finished reply whose block can't be read says so in the
+  chat.
 - One plan at a time (a second gets 429), 5 minutes at most per turn, prompts up to 8,000
   characters. Closing the browser stops the run.
 - **It names new conversations (#270).** When a conversation starts, a second `claude` runs
