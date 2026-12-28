@@ -44,6 +44,7 @@ import {
     sync_commands,
     ticket_request
 } from './lib.mjs';
+import { clone_cleaner } from './clones.mjs';
 import { file_lister } from './files.mjs';
 import { write_title } from './title.mjs';
 
@@ -83,7 +84,10 @@ const git = args =>
 
 function sync_mirrors() {
     if (syncing || busy) return;
-    syncing = sync_all().finally(() => (syncing = null));
+    syncing = sync_all().finally(() => {
+        syncing = null;
+        remove_gone();
+    });
 }
 
 /** Clones a repo, or brings its clone up to date. False when git failed. */
@@ -124,16 +128,30 @@ const gh = args =>
         )
     );
 
+/** The clones left of repos that are gone from GitHub (#374). */
+const cleaner = clone_cleaner(s, gh);
+
 /** Swaps in the list as it should be now; only between turns, so a turn's tools and prompt agree. */
 function update_repos() {
     if (busy) return;
-    const next = listed_repos(s, found, cloned);
+    // A repo made again stays out until its old clone is deleted
+    const next = listed_repos(s, new Map([...found].filter(([, dir]) => !cleaner.holds(dir))), cloned);
     const added = [...next.keys()].filter(r => !s.repos.has(r));
     const gone = [...s.repos.keys()].filter(r => !next.has(r));
     s.repos = next;
     for (const repo of gone) files.forget(repo);
     if (added.length) console.log(`${new Date().toISOString()} repos added: ${added.join(', ')}`);
     if (gone.length) console.log(`${new Date().toISOString()} repos removed: ${gone.join(', ')}`);
+}
+
+/** Deletes the clones of repos that are gone (#374): never during a turn or a sync. */
+function remove_gone() {
+    if (busy || syncing) return;
+    for (const repo of cleaner.remove()) {
+        cloned.delete(repo);
+        delete mirrors[repo];
+        files.forget(repo);
+    }
 }
 
 /**
@@ -153,12 +171,16 @@ async function discover() {
         }
         update_repos();
         for (const [repo, dir] of found) {
-            if (s.repos.has(repo) || cloned.has(repo)) continue;
+            if (s.repos.has(repo) || cloned.has(repo) || cleaner.holds(dir)) continue;
             if (await sync_repo(repo, dir)) {
                 cloned.add(repo);
                 update_repos();
             }
         }
+        // Only after a successful lookup; this also finds clones left from before a restart
+        await cleaner.check(found);
+        update_repos();
+        remove_gone();
     } catch (e) {
         // The list stays as it is
         console.error(`${new Date().toISOString()} repo lookup: ${e.message}`);
@@ -204,6 +226,7 @@ let busy = false;
 function free() {
     busy = false;
     update_repos();
+    remove_gone();
 }
 /** The turn in progress, which keeps its own copy of its conversation: `{ id, rename, add_ticket }`. */
 let current = null;

@@ -134,6 +134,40 @@ export function listed_repos(s, found, cloned) {
     return new Map([...s.defaults, ...joined]);
 }
 
+// Clones of repos that no longer exist (#374, bridge/clones.mjs): a repo later made again with the
+// same name would else be read from a clone with unrelated history
+
+/** The `gh` arguments asking GitHub about one repo. */
+export const repo_args = repo => ['api', `repos/${repo}`, '--silent'];
+
+/**
+ * Whether `gh`'s error says the repo doesn't exist. Only GitHub's 404 does: any other failure
+ * (signed out, rate limit, server error, timeout) is unclear.
+ */
+export const is_gone = error => /^gh: Not Found \(HTTP 404\)\s*$/m.test(String(error));
+
+/**
+ * The repo a folder is the bridge's clone of, when that clone may be deleted should the repo be
+ * gone; else null. It must be a direct child of the mirrors folder whose origin is exactly what
+ * the bridge clones (one of `REPO_OWNER`'s, into a folder of its name), and no default's or found
+ * repo's, by name or folder (in any case, since the Mac's disk ignores it). Never with
+ * BRIDGE_REPOS set.
+ * @param {string} dir
+ * @param {string | null} origin the clone's `remote.origin.url`
+ * @param {Map<string, string>} found from `found_mirrors`
+ * @returns {string | null}
+ */
+export function removable_repo(dir, origin, found, s) {
+    if (!s.discover || !is_mirror(dir, s)) return null;
+    const repo = /^https:\/\/github\.com\/([^/]+\/[^/]+)\.git$/.exec(origin ?? '')?.[1];
+    if (!repo || !REPO.test(repo)) return null;
+    const [owner, name] = repo.split('/');
+    if (owner.toLowerCase() !== REPO_OWNER || name !== path.basename(dir)) return null;
+    const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+    const used = [...s.defaults, ...found].some(([r, d]) => same(r, repo) || same(d, path.resolve(dir)));
+    return used ? null : repo;
+}
+
 /** The model that names a new conversation (#270): the smallest. */
 export const DEFAULT_TITLE_MODEL = 'claude-haiku-5-5';
 
