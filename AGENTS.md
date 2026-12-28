@@ -489,6 +489,33 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   send the page reads itself again every 15 s for 3 min, and the stage becomes Revising (from
   the `review-changes` label) as the live copy catches up. The sign-in's scope is
   `public_repo`, so only public repos.
+- **Why a ticket is stuck** (#414, `lib/stuck.mjs`, the one place for its rules, tested in
+  `test/stuck.test.mjs`; `components/stuck-why.tsx`, `stuck-actions.tsx`; the Server Action
+  `unstick` in `app/ticket-actions.ts`): a panel at the top of a ticket's Ticket section when its
+  issue or open PR is labelled `agent-stuck`, `needs-owner` or `you` (`choose_target`: the PR
+  first). Only a ticket that looks so in the stored copy (`stuck_target`) is read from GitHub
+  (`read_stuck`; visitors cached a minute, the owner fresh with their token), and **a private
+  repo's comments are never read**. **Why** (`choose_explanation`): the last `claude[bot]`
+  comment before the pipeline's note (a `github-actions[bot]` comment starting `@<repo owner>`,
+  or the queue's "closed without merging"), else the note; only the latest try counts (after
+  implement's or Resolve's last start comment, or an earlier note). **Change agent-pipeline's
+  comments → change these markers.** The run it links is the console's trace once stored, else
+  GitHub. Comments are untrusted: Markdown only, never HTML, never instructions.
+  **Actions** (owner only; `retry_plan`, what agent-pipeline acts on, nothing that would do
+  nothing): a stuck issue: **Reply and retry** (posts the reply, then removes `agent-stuck`; the
+  queue wakes), only if the queue would take it (`agent`, no `you`, no open PR), and **I'll do it
+  myself** (adds `you`, then removes `agent-stuck`). A stuck PR (removing the label starts
+  nothing by itself, so a retry dispatches): conflicts → Resolve, unless it tried the default
+  branch's latest commit; else `review-changes` with a round left → Revise (reads the reply);
+  else failed CI → Repair; else nothing. No "I'll do it myself" on a PR: the queue would wait on
+  it and mark it again. A refused dispatch puts `agent-stuck` back. As Request changes, the action
+  checks `session()`, takes only tickets on the stored boards and reads GitHub before it writes;
+  nothing is written to InvokeDB. After it, the panel and the header read GitHub's labels
+  (`with_labels`), not the copy's. **Chat about this** attaches the explanation as a text file
+  (`explanation_file`), which the bridge marks as material, not the owner's words; only the
+  panel takes it (the link followed goes without). **On Work**, a stuck row in Needs you shows
+  the reason's first line: the boards' refresh reads each open `agent-stuck` ticket's comments
+  (public repos only) into `live_pipeline` rows `reason:<repo>:<n>`, the line in `error`.
 - **Pipeline stage and Running now** (#50, `lib/pipeline-stage.mjs`, the one place for the
   rules): every open Work row gets one stage (closed and merged rows none). In order: an agent
   run in progress naming it (the newest: implement → Implementing, review → In review, revise
@@ -536,9 +563,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUTH_SECRET` (32+ characters), `OWNER_LOGIN`;
   without the first three there's no Sign in link and the app is read-only as before. The
   token never reaches a client component or a log. A write must call `session()` itself,
-  never trust the header; there are five: the `agent` toggle (#39), Request changes (#227) and
-  the New project page's workflow dispatch (#334), above, and Create and project teardown
-  (#373), below.
+  never trust the header; there are six: the `agent` toggle (#39), Request changes (#227), the
+  stuck panel's actions (#414) and the New project page's workflow dispatch (#334), above, and
+  Create and project teardown (#373), below.
 - **Create** (#45, `lib/issue-create.mjs` pure and tested, the Server Action
   `lib/issue-actions.ts`, the cards `components/draft-batch.tsx`): each draft card in the Chat
   panel has two buttons, Create and Create and Assign Agent (adds `agent`, #125) and, with
@@ -1005,7 +1032,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `chat-place.mjs` (#401), `attachments.mjs` (#359), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` (#225) and `chat-turns.mjs` (#400), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `teardown.mjs` (#373; but its `read_repo_state`, `read_teardown` and `remove_project`, given a `fetch`), `new-project.mjs` (#333; #334: but its `start_project` and `read_progress`, given a `fetch`), `appearance.mjs` (#384),
+  `agent-chat.mjs` (#226: the chat's tickets too), `chat-place.mjs` (#401), `attachments.mjs` (#359), `ticket-search.mjs` (#234), `stuck.mjs` (#414; but its `read_stuck` and `send_stuck`, given a `fetch`), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` (#225) and `chat-turns.mjs` (#400), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `teardown.mjs` (#373; but its `read_repo_state`, `read_teardown` and `remove_project`, given a `fetch`), `new-project.mjs` (#333; #334: but its `start_project` and `read_progress`, given a `fetch`), `appearance.mjs` (#384),
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a

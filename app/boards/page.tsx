@@ -270,6 +270,7 @@ async function boards_view(read: BoardsRead, query: Awaited<Props['searchParams'
                             now={now}
                             stage_of={g.key === 'needs_you' ? needs_stage_of : stage_of}
                             can_write={can_write}
+                            reason_of={g.key === 'needs_you' ? reason_of(live) : undefined}
                         />
                     ) : (
                         <p className="muted">
@@ -301,6 +302,16 @@ function owner_states(live: LivePipeline): StageOf {
             mergeable: fresh?.mergeable ?? null
         });
         return state ? { ...state, detail: null, run: null } : null;
+    };
+}
+
+/**
+ * The first line of why a stuck row in Needs you is (#414), from the copy: its PR's, else its own.
+ */
+function reason_of(live: LivePipeline) {
+    return (item: BoardItem) => {
+        const pr = owner_row(item) as BoardItem;
+        return live.reasons?.[`${pr.repo}#${pr.number}`] ?? live.reasons?.[`${item.repo}#${item.number}`] ?? null;
     };
 }
 
@@ -380,13 +391,15 @@ function WorkTable({
     done,
     now,
     stage_of,
-    can_write
+    can_write,
+    reason_of
 }: {
     rows: BoardItem[];
     done: boolean;
     now: number;
     stage_of: StageOf;
     can_write: boolean;
+    reason_of?: (item: BoardItem) => string | null;
 }) {
     return (
         // The columns are fitted to this box's width (#385, #389, app/globals.css)
@@ -413,6 +426,7 @@ function WorkTable({
                             now={now}
                             stage={stage_of(item)}
                             can_write={can_write}
+                            reason={reason_of?.(item) ?? null}
                         />
                     ))}
                 </tbody>
@@ -426,13 +440,15 @@ function Row({
     done,
     now,
     stage,
-    can_write
+    can_write,
+    reason
 }: {
     item: BoardItem;
     done: boolean;
     now: number;
     stage: Stage | null;
     can_write: boolean;
+    reason: string | null;
 }) {
     const ref = item.repo && item.number ? `${item.repo.split('/')[1]}#${item.number}` : 'draft';
     const page = ticket_path(item);
@@ -470,6 +486,7 @@ function Row({
                         <span className="work-ref num">{ref}</span>
                     )}
                 </div>
+                {reason && <div className="work-reason muted">{reason}</div>}
                 {(labels || pr_link || badge) && (
                     <div className="work-sub">
                         {badge}

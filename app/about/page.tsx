@@ -172,6 +172,11 @@ export default function AboutPage() {
                         chats that mention the ticket or filed it.
                     </li>
                     <li>
+                        On a stuck ticket’s page, “Reply and retry”, which posts the owner’s reply
+                        and takes <code>agent-stuck</code> off so the agents try again, or “I’ll do
+                        it myself”, which swaps it for <code>you</code>.
+                    </li>
+                    <li>
                         On Work, “New project”, which starts the workflow that makes a public repo
                         for the agents, with its board and workflows, and shows its steps.
                     </li>

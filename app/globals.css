@@ -1899,6 +1899,47 @@ a.ticket-link {
 .request-error {
     color: var(--critical-text);
 }
+/* (#414) Why a ticket is stuck and what the owner can do, at the top of the Ticket section */
+.stuck p {
+    margin: var(--px8) 0;
+}
+.stuck-meta {
+    font-size: var(--px12);
+}
+.stuck-text,
+.stuck-note {
+    overflow-wrap: anywhere;
+}
+.stuck-text {
+    padding-left: var(--px12);
+    border-left: 2px solid var(--border);
+}
+.stuck-note summary {
+    cursor: pointer;
+    color: var(--ink-2);
+    font-size: var(--px12);
+}
+.stuck-form {
+    margin-top: var(--px12);
+    padding-top: var(--px12);
+    border-top: 1px solid var(--border);
+}
+.stuck-form textarea {
+    display: block;
+    width: 100%;
+    padding: var(--px8) var(--px10);
+    font: inherit;
+    color: var(--ink);
+    background: var(--page);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    resize: vertical;
+}
+/* The line under a stuck row on Work */
+.work-reason {
+    font-size: var(--px12);
+    overflow-wrap: anywhere;
+}
 /* (#232) A ticket's changes: the size line, then each file, closed until opened. Long lines
    scroll inside their file's block; a line is marked by its sign as well as its colour. */
 .changes-size {

@@ -209,6 +209,12 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   one is tied only by its run-name, such as `Revise PR #12`), on `agent-stuck` or after both
   revise rounds. A failure says what was and wasn't done; a retry doesn't repeat the comment.
   No InvokeDB write.
+- **Why a ticket is stuck** (#414, `lib/stuck.mjs`): on a ticket whose issue or PR is open and
+  labelled `agent-stuck`, `needs-owner` or `you`, a panel at the top of the Ticket section says
+  why: the Claude app's last comment before the pipeline's note, else the note, with the run.
+  Public for a public repo. The signed-in owner can reply and retry, take it over (`you`) or
+  chat about it with the explanation attached; only what agent-pipeline acts on is offered. Work
+  shows the reason's first line under a stuck row, from the live copy.
 - **Telegram notices** (#213, `lib/notify.mjs`): after each refresh the pinger compares the
   boards copy with what it saw a minute before and tells the owner through dash (on the Mac
   mini, `POST /api/notify`) when an agent's issue is done or its PR merged, and when an item

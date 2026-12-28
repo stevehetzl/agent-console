@@ -357,6 +357,8 @@ export interface AgentChatProps {
     about?: string;
     /** Text to start the box with, not sent ("Chat about this", #226) */
     draft?: string;
+    /** Files attached to the box as it starts, not sent (#414) */
+    files?: Attachment[];
     /** The projects chosen as a new conversation starts (#226) */
     working?: string[];
     /** Focus the box once it shows (the tab row's +, #287) */
@@ -385,6 +387,7 @@ export function AgentChat({
     onResume,
     about,
     draft = '',
+    files: startFiles = [],
     working = [],
     focus = false,
     focusAgain = 0,
@@ -439,7 +442,7 @@ export function AgentChat({
     // The screenshots (#99) and files (#359) attached to the message being written, why some
     // weren't, and the screenshot open full size
     const [attached, setAttachedState] = useState<Image[]>([]);
-    const [attachedFiles, setFilesState] = useState<Attachment[]>([]);
+    const [attachedFiles, setFilesState] = useState<Attachment[]>(startFiles);
     const [attachError, setAttachError] = useState('');
     // Whether the bridge says it takes files
     const takesFiles = useRef(false);
@@ -568,7 +571,7 @@ export function AgentChat({
     };
     // The attached screenshots and files too, so two quick pastes count each other's
     const attachedRef = useRef<Image[]>([]);
-    const filesRef = useRef<Attachment[]>([]);
+    const filesRef = useRef<Attachment[]>(startFiles);
     const setAttached = useCallback((images: Image[], files: Attachment[]) => {
         attachedRef.current = images;
         setAttachedState(images);

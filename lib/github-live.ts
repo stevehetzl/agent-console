@@ -7,6 +7,7 @@
 import 'server-only';
 import { cacheLife } from 'next/cache';
 import { read_pr_changes, type PrChanges } from './changes.mjs';
+import { read_stuck, type StuckRead } from './stuck.mjs';
 import { is_public_repo, ticket_body } from './ticket.mjs';
 
 const API = 'https://api.github.com';
@@ -98,6 +99,22 @@ export async function ticket_body_read(repo: string, number: number): Promise<Ti
     if (!is_public_repo(meta)) return { ok: false, reason: 'private' };
     const issue = await get<{ body?: string | null }>(token, `/repos/${repo}/issues/${number}`);
     return ticket_body(meta, issue) as TicketBody;
+}
+
+/**
+ * Why a stuck ticket waits (#414), for its page's visitors, cached a minute. Like
+ * `ticket_body_read`, a private repo's comments are never read (`read_stuck`). The signed-in
+ * owner's read is uncached, with their own token (the page's read.ts). Throws on a GitHub error.
+ */
+export async function stuck_read(repo: string, issue: number | null, pr: number | null): Promise<StuckRead> {
+    'use cache';
+    cacheLife({ stale: 60, revalidate: 60, expire: 300 });
+    const token = process.env.GITHUB_READ_TOKEN || '';
+    // The cache above is the only one: `read_stuck`'s reads ask fetch for none of its own
+    const plain = (url: string | URL | Request, init?: RequestInit) => fetch(url, { ...init, cache: undefined });
+    const read = (await read_stuck({ fetch: plain as typeof fetch, token, repo, issue, pr })) as StuckRead;
+    // The comments themselves aren't shown to a visitor, so they aren't kept
+    return read.public ? { ...read, comments: [] } : read;
 }
 
 export type ChangesRead = PrChanges | { ok: false; reason: 'private' | 'error' };

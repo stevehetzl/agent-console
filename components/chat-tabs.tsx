@@ -27,6 +27,8 @@ export interface Tab {
     id: string | null;
     /** "Chat about this" (#226, #228): the box's first text */
     draft?: string;
+    /** And the files attached as it starts (#414) */
+    files?: { name: string; media_type: string; data: string }[];
     /** The projects a new chat starts with: its ticket's, or copied by /clear, + or /new (#411) */
     working?: string[];
     /** Added by + (#287) or /clear (#367): its box takes the focus */
@@ -348,6 +350,7 @@ function ChatTab({
     // The conversation to open is the tab's when it was opened; later ids come from the chat
     const [initial] = useState(tab.id);
     const [draft] = useState(tab.draft);
+    const [files] = useState(tab.files);
     const [working] = useState(() => tab_working(tab, newWorking));
     const [focus] = useState(tab.focus);
     return (
@@ -373,6 +376,7 @@ function ChatTab({
                 onResume={onResume}
                 about={about}
                 draft={draft}
+                files={files}
                 working={working}
                 focus={focus}
                 focusAgain={tab.refocus}
