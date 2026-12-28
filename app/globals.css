@@ -3630,6 +3630,14 @@ span.agent-open-chat {
     border-radius: var(--radius);
     overflow: hidden;
 }
+/* "Claude is answering in the Chat panel" (#397): a strip above the tab row, its text starting
+   where the first tab's name does. A conversation's notes get their side padding from its list */
+.chat-main > .agent-note-line {
+    flex: none;
+    margin: 0;
+    padding: var(--px6) var(--px12);
+    border-bottom: 1px solid var(--border);
+}
 /* The tabs scroll; + and the history button after them stay in view */
 .chat-tab-row {
     position: relative;
