@@ -1,7 +1,7 @@
 'use client';
 
-// The agent's chat (#44, #63), one per tab of the Chat panel, the Chat page and a ticket's Chats
-// (components/chat-tabs.tsx). Talks to the bridge on the owner's Mac mini straight from the
+// The agent's chat (#44, #63), one per tab of the Chat panel and page (one set, #401) and of a
+// ticket's Chats (components/chat-tabs.tsx). Talks to the bridge on the owner's Mac mini straight from the
 // browser (bridge/README.md): GET /health to see whether
 // it's reachable, POST /plan for each turn, streamed as server-sent events. There's no repo to
 // pick: Claude works out which of the bridge's repos the owner means, and each draft names
@@ -25,8 +25,10 @@
 // and /new, `onClearBusy` a /clear that must not stop a reply), and share a `lock`
 // (lib/turn-lock.mjs) so only one chat answers at a time: a message sent while another chat
 // answers waits as pending and goes once that turn ends. A ticket's tabs also pass the ticket
-// (`about`, #297), which a new conversation's first message gets in front of it. Next keeps a left page hidden (#295): shown again, a chat has its box and screenshots as
-// they were, and reads its conversation again in case it went on elsewhere.
+// (`about`, #297), which a new conversation's first message gets in front of it. Next keeps a left
+// page hidden (#295): shown again, a ticket's chat has its box and screenshots as they were, and
+// reads its conversation again in case it went on elsewhere. The panel's chats are never hidden
+// that way; they read it again each time the Chat page shows them (`visits`, #401).
 //
 // Tickets (#226): `#` at the start of a word lists Work's tickets (components/chat-tickets.ts,
 // read when the menu first opens), filtered by number or title and by the projects chosen in the
@@ -326,7 +328,7 @@ export interface AgentChatProps {
     /** A conversation to open first (the tab's) */
     initial?: string | null;
     onConversation?: (id: string | null) => void;
-    /** Whether the chat holds text, screenshots or messages (the Chat page never takes it then) */
+    /** Whether the chat holds text, screenshots or messages (no link or past chat takes it then) */
     onFilled?: (filled: boolean) => void;
     /** The title Claude wrote for a new conversation arrived (#270) */
     onTitle?: (id: string, title: string) => void;
@@ -351,6 +353,8 @@ export interface AgentChatProps {
     shown?: boolean;
     /** Ticket links open in a new browser tab (on a page, where leaving cuts a reply off) */
     ticketsInNewTab?: boolean;
+    /** Counts the showings of the Chat page (#401): the conversation is read again on each */
+    visits?: number;
 }
 
 export function AgentChat({
@@ -370,7 +374,8 @@ export function AgentChat({
     focus = false,
     focusAgain = 0,
     shown = true,
-    ticketsInNewTab = false
+    ticketsInNewTab = false,
+    visits = 0
 }: AgentChatProps) {
     const [status, setStatus] = useState<BridgeStatus>('checking');
     const [why, setWhy] = useState('');
@@ -486,12 +491,17 @@ export function AgentChat({
         const css = getComputedStyle(el);
         const line = parseFloat(css.lineHeight) || 20;
         const padding = (parseFloat(css.paddingTop) || 0) + (parseFloat(css.paddingBottom) || 0);
+        // A conversation at its newest message stays there as the box takes or gives up room
+        // (moved between the panel and the Chat page, #401)
+        const turns = list.current;
+        const newest = !!turns && turns.scrollHeight - turns.scrollTop - turns.clientHeight < 2;
         el.style.height = 'auto';
         // Measured without a scrollbar, which would narrow the text
         el.style.overflowY = 'hidden';
         const { height, scroll } = composer_height(el.scrollHeight, line, padding);
         el.style.height = `${height}px`;
         el.style.overflowY = scroll ? 'auto' : 'hidden';
+        if (turns && newest) turns.scrollTop = turns.scrollHeight;
         fitted.current = { font: css.fontSize, width: el.offsetWidth };
     }, []);
     // And again when it gets narrower or wider (the panel, the drawer, the window: #391) or the
@@ -667,8 +677,8 @@ export function AgentChat({
     useEffect(() => onFilled?.(filled), [filled, onFilled]);
 
     // The tab opens its conversation once the bridge answers; one the bridge doesn't
-    // have leaves a new chat saying so. One that couldn't be read is tried again when the page
-    // shows again.
+    // have leaves a new chat saying so. One that couldn't be read is tried again when its page
+    // shows again: a ticket's chat has its effects run again, the panel's go by `visits` (#401).
     const opened = useRef(false);
     useEffect(() => {
         if (status !== 'online' || !initial || opened.current) return;
@@ -687,7 +697,7 @@ export function AgentChat({
                 opened.current = false;
                 setOpening(err instanceof TypeError ? LOST : err instanceof Error ? err.message : String(err));
             });
-    }, [status, initial, fetch_conversation, show]);
+    }, [status, initial, visits, fetch_conversation, show]);
 
     // The conversation may have gone on elsewhere (#295: the panel, another tab or device): read
     // again, and merged into the view if the bridge's has changed since this chat last saw it
@@ -718,6 +728,11 @@ export function AgentChat({
             left.current = true;
         };
     }, [read_again]);
+
+    // And each time the Chat page shows the panel's chats (#401), which are never hidden with it
+    useEffect(() => {
+        if (visits) read_again();
+    }, [visits, read_again]);
 
     // And when another chat's turn ends: it may have been in this conversation, and a read made
     // while it ran has only part of the reply. This chat's own turns are already here; `run` reads

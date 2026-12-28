@@ -1,7 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { is_panel_key, panel_key } from '../lib/turn-lock.mjs';
 import {
     MAX_TABS,
+    MIRRORED,
+    mirror_href,
+    named_of_search,
+    named_of_visit,
     about_of_href,
     about_tab,
     active_tab,
@@ -464,4 +469,49 @@ test('about_tab: nothing usable named changes nothing', () => {
     for (const named of [{}, { ticket: '#3' }, { doc: '../x.md' }, { doc: 'a.md', repo: '..' }]) {
         assert.equal(about_tab(kept, named, keys()), kept, JSON.stringify(named));
     }
+});
+
+test('named_of_search: what the Chat page’s address names', () => {
+    assert.deepEqual(named_of_search(''), { c: null, ticket: null, doc: null, repo: null });
+    assert.deepEqual(named_of_search(`?c=${A}`), { c: A, ticket: null, doc: null, repo: null });
+    assert.equal(named_of_search('?ticket=stevehetzl%2Fdash%233').ticket, 'stevehetzl/dash#3');
+    const doc = named_of_search('?repo=dash&doc=docs%2Fa.md');
+    assert.deepEqual([doc.doc, doc.repo], ['docs/a.md', 'dash']);
+});
+
+test('named_of_visit: an address the page wrote itself is used once, so Back changes nothing', () => {
+    const written = { [MIRRORED]: true };
+    // A first load (a reload, a bookmark) goes by the address
+    assert.equal(named_of_visit(`?c=${A}`, written, false).c, A);
+    // A link there, as "Open in Chat" is, names it
+    assert.equal(named_of_visit(`?c=${A}`, { __NA: true }, true).c, A);
+    assert.equal(named_of_visit(`?c=${A}`, null, true).c, A);
+    // Coming back to it doesn't: a tab closed or switched in the panel since stays so
+    const named = named_of_visit(`?c=${A}`, written, true);
+    assert.deepEqual(named, { c: null, ticket: null, doc: null, repo: null });
+    const closed = { tabs: [{ key: 'b', id: B }], active: 'b' };
+    assert.equal(linked_tabs(closed, named, keys()), closed);
+});
+
+test('mirror_href: the shown conversation’s address, written on /chat alone', () => {
+    const at = (pathname, search = '') => ({ pathname, search });
+    const written = { [MIRRORED]: true };
+    assert.equal(mirror_href(at('/chat'), A, written), `/chat?c=${A}`);
+    assert.equal(mirror_href(at('/chat', `?c=${A}`), B, written), `/chat?c=${B}`);
+    assert.equal(mirror_href(at('/chat', '?ticket=x'), null, null), '/chat');
+    assert.equal(mirror_href(at('/chat', `?c=${A}`), A, written), null);
+    // The same address not yet marked is written again, so it's marked
+    assert.equal(mirror_href(at('/chat', `?c=${A}`), A, { __NA: true }), `/chat?c=${A}`);
+    for (const path of ['/boards', '/boards/dash/3', '/library', '/chatter', '/']) {
+        assert.equal(mirror_href(at(path), A, null), null, path);
+    }
+});
+
+test('saved tabs: the panel and the page start from the same ones, keyed as the panel’s', () => {
+    const make_key = keys();
+    const panel = () => panel_key(make_key());
+    const state = parse_tabs(JSON.stringify({ ids: [A, B], active: B }), panel);
+    assert.ok(state.tabs.every(t => is_panel_key(t.key)));
+    assert.equal(active_tab(state).id, B);
+    assert.equal(linked_tabs(state, named_of_search(''), panel), state);
 });

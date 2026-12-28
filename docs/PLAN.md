@@ -230,20 +230,23 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   request id, the page reads that run's jobs and steps every 5 s, and at the end links the repo,
   its board and the live site. No InvokeDB write: the workflow adds the project.
 - **Chat** (`/chat`, #225, owner only; `app/chat/page.tsx`, `components/chat-page.tsx`, the
-  tabs' rules `lib/chat-tabs.mjs`): the Chat panel's chat (`AgentChat`, one implementation)
-  full size. The conversations opened here are tabs (close ×, + for new), each its own mounted
-  chat so switching never cuts a reply off, remembered in localStorage `chat-tabs`; past ones
-  are under a history button at the right end of the tab row (#243), a menu of the bridge's
-  conversations, newest activity first. The Chat panel has the same tabs and history button
-  (#320, `components/chat-tabs.tsx`, `components/conversation-history.tsx`), its tabs starting
-  with one new chat and kept only until a reload; one reply at a time across every tab, the
-  page's and the panel's (a shared turn, `lib/turn-lock.mjs`: a message sent while another chat
-  answers waits, the answering tab is marked, the panel's turn noted above the page's tabs).
+  tabs' rules `lib/chat-tabs.mjs`): the Chat panel's chats full size. The open conversations
+  are tabs (close ×, + for new), each its own mounted `AgentChat` so switching never cuts a
+  reply off; past ones are under a history button at the right end of the tab row (#243), a menu
+  of the bridge's conversations, newest activity first (#320, `components/chat-tabs.tsx`,
+  `components/conversation-history.tsx`). The panel and the page are **one set of tabs** (#401):
+  rendered once by the panel into one element, which moves between the panel's body and a slot
+  on the page (`lib/chat-place.mjs`), so nothing is remounted and unsent text, attachments,
+  waiting messages and a streaming reply go both ways. They're remembered in localStorage
+  `chat-tabs` and, on `/chat` only, the shown one is in the URL. One reply at a time across
+  every tab, these and a ticket's Chats' (a shared turn, `lib/turn-lock.mjs`: a message sent
+  while another chat answers waits, the answering tab is marked).
   `/chat?c=<id>` opens and shows a conversation (an id the bridge lacks says so and starts a new
-  chat). The page checks `session()`; anyone else gets a card and never the bridge's address.
-  On `/chat` the panel (floating, or docked as a side drawer, #319) is hidden; elsewhere it links its shown tab's conversation ("Open in
-  Chat", waiting while one of its tabs answers). Conversation text goes only between the browser and the
-  bridge.
+  chat); what the URL names is used once, so Back doesn't reopen a tab closed since. The page
+  checks `session()`; anyone else gets a card and never the bridge's address. On `/chat` the
+  panel's frame (floating, or docked as a side drawer, #319) is hidden; elsewhere it links its
+  shown tab's conversation ("Open in Chat"). Conversation text goes only between the browser and
+  the bridge.
 - **Titles for new chats** (#270, `bridge/`): when a conversation starts, the bridge runs a
   second, short `claude` beside the reply (`claude-haiku-5-5`, one turn, no tools, no session,
   30 s) that names it from the first message, given on stdin as text to name. Until then, and if
