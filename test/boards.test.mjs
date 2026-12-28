@@ -485,14 +485,26 @@ test("label_tone: the owner's labels, the review's verdicts, everything else mut
     }
 });
 
-test("label_badges: the owner's first, then the review's, then the rest in order", () => {
+test("label_badges: agent first, then the owner's, the review's and the rest in order", () => {
     assert.deepEqual(label_badges(row({ labels: 'bug, review-ok, agent, you' })), [
+        { name: 'agent', tone: 'muted' },
         { name: 'you', tone: 'owner' },
         { name: 'review-ok', tone: 'good' },
-        { name: 'bug', tone: 'muted' },
-        { name: 'agent', tone: 'muted' }
+        { name: 'bug', tone: 'muted' }
     ]);
     assert.deepEqual(label_badges(row({ labels: null })), []);
+    for (const other of ['needs-owner', 'you', 'review-ok', 'review-changes']) {
+        const names = label_badges(row({ labels: `${other}, agent` })).map(b => b.name);
+        assert.deepEqual(names, ['agent', other]);
+    }
+});
+
+test('label_badges: only the exact agent label moves, not the others named like it', () => {
+    const badges = label_badges(row({ labels: 'agent-pr, agent-found, review-ok, agent-stuck' }));
+    assert.deepEqual(
+        badges.map(b => b.name),
+        ['agent-stuck', 'review-ok', 'agent-pr', 'agent-found']
+    );
 });
 
 test("pr_of: an issue's linked PR, a PR item itself, none for a draft", () => {
@@ -780,7 +792,7 @@ test('work_view: an issue and its PR waiting on the owner are one row, the issue
         assert.equal(pr_of(r).number, 312);
         assert.equal(r.updated_at, '2026-11-29T11:00:00Z');
         // the issue's labels and the PR's that say why, the meaningful ones first
-        assert.deepEqual(label_badges(r).map(b => b.name), ['needs-owner', 'review-ok', 'agent']);
+        assert.deepEqual(label_badges(r).map(b => b.name), ['agent', 'needs-owner', 'review-ok']);
         const groups = ids_by_group(view);
         assert.deepEqual(groups.needs_you, ['i290']);
         assert.deepEqual(groups.in_progress, []);

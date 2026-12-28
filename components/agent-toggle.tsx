@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, useTransition } from 'react';
 import { toggle_agent_label } from '@/app/work-actions';
 import { PENDING_MS, shown_has } from '@/lib/label-toggle.mjs';
@@ -21,12 +22,28 @@ const set_toggled = (key: string, value: { has: boolean; at: number } | null) =>
     for (const fn of listeners) fn();
 };
 
+/** How often a page that doesn't refresh by itself is read again after a toggle (#410). */
+const REFRESH_MS = 15_000;
+
 /**
- * "+ agent" or "agent ×" on an open issue's row, for the signed-in owner only (#39): adds or
- * removes the `agent` label on GitHub through the Server Action, which checks the session and
- * the issue again. A failure says why on the row and changes nothing.
+ * "+ agent" or "agent ×" on an open issue's row or page, for the signed-in owner only (#39):
+ * adds or removes the `agent` label on GitHub through the Server Action, which checks the session
+ * and the issue again. A failure says why beside it and changes nothing. `refresh` is for a page
+ * that doesn't refresh by itself (a ticket's, #410): after a toggle it's read again every 15 s
+ * until the boards' copy agrees, for `PENDING_MS` at most, so the label and the stage catch up.
  */
-export function AgentToggle({ repo, number, has }: { repo: string; number: number; has: boolean }) {
+export function AgentToggle({
+    repo,
+    number,
+    has,
+    refresh = false
+}: {
+    repo: string;
+    number: number;
+    has: boolean;
+    refresh?: boolean;
+}) {
+    const router = useRouter();
     const key = `${repo}#${number}`;
     const mine = useSyncExternalStore(
         subscribe,
@@ -48,6 +65,20 @@ export function AgentToggle({ repo, number, has }: { repo: string; number: numbe
         const t = setTimeout(() => set_now(Date.now()), Math.max(0, left));
         return () => clearTimeout(t);
     }, [mine, has, key]);
+
+    // When the toggle this page is still waiting for was made, else null
+    const waiting_since = refresh && mine && mine.has !== has ? mine.at : null;
+    useEffect(() => {
+        if (waiting_since === null) return;
+        const left = waiting_since + PENDING_MS - Date.now();
+        if (left <= 0) return;
+        const every = setInterval(() => router.refresh(), REFRESH_MS);
+        const stop = setTimeout(() => clearInterval(every), left);
+        return () => {
+            clearInterval(every);
+            clearTimeout(stop);
+        };
+    }, [waiting_since, router]);
 
     const on = shown_has(has, mine, Math.max(now, mine?.at ?? 0));
     const click = () => {

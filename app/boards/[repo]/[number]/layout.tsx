@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { Suspense, type ReactNode } from 'react';
+import { AgentToggle } from '@/components/agent-toggle';
 import { ChatAboutLink } from '@/components/chat-about-link';
 import { GitHubLink } from '@/components/github-link';
 import { RequestChanges } from '@/components/request-changes';
@@ -12,6 +13,7 @@ import { label_badges, pr_of } from '@/lib/boards.mjs';
 import { chat_about_href } from '@/lib/chat-tabs.mjs';
 import { type BoardItem } from '@/lib/data';
 import { repo_url } from '@/lib/format';
+import { AGENT_LABEL, can_toggle, has_agent_label } from '@/lib/label-toggle.mjs';
 import { header_detail } from '@/lib/pipeline-stage.mjs';
 import {
     read_request_state,
@@ -92,6 +94,12 @@ async function Ticket({ params, children }: { params: Props['params']; children:
     const { who, bridge } = await viewer();
     // "Request changes" (#227): for the signed-in owner, on a ticket with an open PR
     const requested = who ? request_pr(item, copy.live) : null;
+    // The `agent` toggle, by Work's rule (#39, #410): it takes the `agent` badge's place
+    const toggle =
+        who && can_toggle(item) ? (
+            <AgentToggle repo={repo} number={Number(item.number)} has={has_agent_label(item)} refresh />
+        ) : null;
+    const shown = toggle ? badges.filter(b => b.name !== AGENT_LABEL) : badges;
 
     const { sections } = await read_sections(repo, !!bridge);
 
@@ -112,7 +120,7 @@ async function Ticket({ params, children }: { params: Props['params']; children:
                         {item.kind === 'pr' ? 'Pull request' : 'Issue'} in {repo}
                     </span>
                     {stage && <HeaderStage stage={stage} now={now} badges={badges} repo={repo} />}
-                    {badges.length > 0 && <Labels badges={badges} />}
+                    {(shown.length > 0 || toggle) && <Labels badges={shown} toggle={toggle} />}
                     {pr && item.kind !== 'pr' && (
                         <span>
                             <a href={pr.url} className="ticket-link num">

@@ -1,11 +1,11 @@
 'use server';
 
-// The app's one write (#39): the owner adds or removes the `agent` label on an open issue from
-// the Work table. It checks the session again (never the client's word), checks the issue
-// against InvokeDB's copy of the boards (read only, never refreshed here), then writes to
-// GitHub with the owner's own token. Nothing is written to InvokeDB; the row shows the change
-// at once from this answer, and the copy catches up on its next refresh. The rules are
-// lib/label-toggle.mjs.
+// The app's first write (#39): the owner adds or removes the `agent` label on an open issue from
+// the Work table or the issue's ticket page (#410). It checks the session again (never the
+// client's word), checks the issue against InvokeDB's copy of the boards (read only, never
+// refreshed here), then writes to GitHub with the owner's own token. Nothing is written to
+// InvokeDB; the toggle shows the change at once from this answer, and the copy catches up on its
+// next refresh. The rules are lib/label-toggle.mjs.
 import { board_copy_rows } from '@/lib/data';
 import { check_toggle, label_error, label_request } from '@/lib/label-toggle.mjs';
 import { session, sign_in_config } from '@/lib/session';

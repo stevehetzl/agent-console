@@ -158,8 +158,9 @@ export default function AboutPage() {
                 <ul>
                     <li>The Chat button and page, the Library and Admin.</li>
                     <li>
-                        On Work, adding or removing the <code>agent</code> label on an open issue
-                        (“+ agent” or “agent ×”), which hands it to the agents or takes it back.
+                        On Work and on an issue’s ticket page, adding or removing the{' '}
+                        <code>agent</code> label while it’s open (“+ agent” or “agent ×”), which
+                        hands it to the agents or takes it back.
                     </li>
                     <li>
                         In the chat, filing its draft issues: “Create”, or “Create and Assign
