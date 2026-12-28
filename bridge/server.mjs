@@ -390,6 +390,9 @@ const server = http.createServer(async (req, res) => {
     // after the repo it's on, since busy is set)
     if (syncing) await syncing;
     if (res.destroyed) {
+        // Left before Claude started: a reply with no error reads as still being written (#404)
+        conv = record_event(conv, { type: 'error', message: 'Stopped.' });
+        save_conversation(conv);
         current = null;
         free();
         return;
