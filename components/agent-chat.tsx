@@ -477,7 +477,8 @@ export function AgentChat({
     }, [turns, queue]);
 
     // The message box grows with its text, from 2 lines to 10, then scrolls
-    const fittedFont = useRef('');
+    // The text size and width it was last fitted to
+    const fitted = useRef({ font: '', width: 0 });
     const fit_box = useCallback(() => {
         const el = box.current;
         // A hidden box (another tab's) has no height to measure
@@ -486,12 +487,15 @@ export function AgentChat({
         const line = parseFloat(css.lineHeight) || 20;
         const padding = (parseFloat(css.paddingTop) || 0) + (parseFloat(css.paddingBottom) || 0);
         el.style.height = 'auto';
+        // Measured without a scrollbar, which would narrow the text
+        el.style.overflowY = 'hidden';
         const { height, scroll } = composer_height(el.scrollHeight, line, padding);
         el.style.height = `${height}px`;
         el.style.overflowY = scroll ? 'auto' : 'hidden';
-        fittedFont.current = css.fontSize;
+        fitted.current = { font: css.fontSize, width: el.offsetWidth };
     }, []);
-    // And again when the size setting changes its text (#385), a box hidden then once it shows
+    // And again when it gets narrower or wider (the panel, the drawer, the window: #391) or the
+    // size setting changes its text (#385), a box hidden then once it shows
     useEffect(() => {
         const el = box.current;
         if (!el) return;
@@ -500,7 +504,9 @@ export function AgentChat({
             cancelAnimationFrame(frame);
             // Outside the observer's own call, since fitting resizes the box
             frame = requestAnimationFrame(() => {
-                if (getComputedStyle(el).fontSize !== fittedFont.current) fit_box();
+                // Not on a change of height alone, which fitting makes
+                const { font, width } = fitted.current;
+                if (el.offsetWidth !== width || getComputedStyle(el).fontSize !== font) fit_box();
             });
         });
         seen.observe(el);
