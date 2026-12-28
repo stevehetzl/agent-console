@@ -614,7 +614,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `result_id`; only then is the row added. Nothing is deleted. A retired slug's cases are left
   out of a project's Replays tab and comparison. A protected repo's rows never move. A
   `projects` row made by hand in InvokeDB skips this. **A new table with a `project` column
-  goes in `PROJECT_TABLES`.**
+  goes in `PROJECT_TABLES`.** The chats on the Mac mini are kept whole (owner's history): the
+  bridge leaves those about the earlier repo off the new one's tickets (#382, below).
 - **The bridge** (#43, `bridge/`, read `bridge/README.md`): a small Node service on the owner's
   Mac mini that runs `claude -p` (the owner's Claude subscription) for the **Chat** panel
   (#44, #63; in the header on every page since #71; called Agent until #240), reachable only over the owner's Tailscale (`tailscale serve`, port 8443) and
@@ -642,7 +643,11 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   after each successful lookup, so also after a restart, GitHub is asked about each clone no
   default or found repo uses, and only a 404 deletes it, between turns and syncs; only a real
   direct child of the mirrors folder whose `origin` is that repo, never a default's, and nothing
-  with `BRIDGE_REPOS` set. Claude works out the
+  with `BRIDGE_REPOS` set. **A repo made again** (#382) lists no chat about the earlier one on
+  its tickets: the lookup reads each repo's `createdAt` (`repo_dates`), and
+  `conversation_tickets` leaves out a mention sent before it and a filed ticket of a chat whose
+  first draft for that name (else its start) came before it, never by when the ticket was
+  recorded (the console sends them again). No conversation is changed. Claude works out the
   repo from the request, and returns draft issues
   naming their repo; the console files them (#45). **Conversations** (#80) are kept by the
   bridge, one JSON file each in `~/.console-bridge/conversations` (`BRIDGE_CONVERSATIONS`),

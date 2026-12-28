@@ -83,7 +83,7 @@ export function discover_args() {
         '--limit',
         '100',
         '--json',
-        'nameWithOwner'
+        'nameWithOwner,createdAt'
     ];
 }
 
@@ -98,6 +98,20 @@ export function found_repos(output) {
     return list
         .map(r => r?.nameWithOwner)
         .filter(n => typeof n === 'string' && REPO.test(n) && n.split('/')[0].toLowerCase() === REPO_OWNER);
+}
+
+/**
+ * When the repos in the lookup's output were made on GitHub (#382), for those it gives a date:
+ * lower-case `owner/name` → milliseconds.
+ * @returns {Map<string, number>}
+ */
+export function repo_dates(output) {
+    const out = new Map();
+    for (const r of JSON.parse(output)) {
+        const at = Date.parse(r?.createdAt);
+        if (typeof r?.nameWithOwner === 'string' && Number.isFinite(at)) out.set(r.nameWithOwner.toLowerCase(), at);
+    }
+    return out;
 }
 
 /**
@@ -208,6 +222,8 @@ export function settings(env = process.env) {
         // The list in use, which the repos found by the lookup join and leave; `defaults` stay
         repos: new Map(defaults),
         defaults,
+        // When each repo was made (`repo_dates`), filled in by the lookup
+        created: new Map(),
         discover: !env.BRIDGE_REPOS,
         mirrors,
         sync_ms: Math.max(15, Number(env.BRIDGE_SYNC_SECONDS) || 60) * 1000,
@@ -917,21 +933,37 @@ const TICKET_REF = new RegExp(String.raw`(?<![\w./#-])${REF}(?![\w#])`, 'g');
 // The same as the whole of a string
 const WHOLE_REF = new RegExp(`^${REF}$`);
 
+// A repo deleted and made again under the same name (#382, a torn-down project's) counts its
+// issues from #1 again, so what a chat said of `owner/name#n` before this repo was made is about
+// another ticket. The conversation itself is left as it is: only its list of tickets leaves it out
+
+/**
+ * Whether something said at `at` came before the repo was made. A repo without a known date
+ * (`made`, from `repo_dates`) has nothing before it; with one, an unreadable `at` does.
+ */
+const before_repo = (at, repo, made) => {
+    const since = made.get(repo.toLowerCase());
+    return since !== undefined && !(Date.parse(at) >= since);
+};
+
 /**
  * The tickets a conversation is about (#229): the `owner/name#123` references in the owner's
  * messages (never Claude's), only for the bridge's repos (`known`, whose spelling is used),
- * each once, in the order first mentioned.
+ * each once, in the order first mentioned. With `made` (#382), not those in a message sent
+ * before the repo was made (`began`, the conversation's start, dates a turn without a date).
  * @param {Iterable<string>} known
+ * @param {Map<string, number>} [made]
+ * @param {string} [began]
  * @returns {string[]}
  */
-export function mentioned_tickets(turns, known) {
+export function mentioned_tickets(turns, known, made = new Map(), began) {
     const held = new Map([...known].map(r => [r.toLowerCase(), r]));
     const out = new Set();
     for (const t of turns) {
         if (t?.role !== 'you') continue;
         for (const [, name, number] of String(t.text || '').matchAll(TICKET_REF)) {
             const repo = held.get(name.toLowerCase());
-            if (repo) out.add(`${repo}#${number}`);
+            if (repo && !before_repo(t.at ?? began, repo, made)) out.add(`${repo}#${number}`);
         }
     }
     return [...out];
@@ -973,21 +1005,39 @@ export function add_created_ticket(conv, ticket) {
 }
 
 /**
+ * When a conversation first drafted for a repo, else when it began. It dates a filed ticket,
+ * which comes from a draft, and a draft names only a repo the bridge holds, so one that exists.
+ * Not when the ticket was recorded: the console sends a chat's filed tickets again each time it's
+ * opened (#317).
+ */
+function first_drafted(conv, repo) {
+    const want = repo.toLowerCase();
+    const turn = conv.turns.find(
+        t => Array.isArray(t?.drafts) && t.drafts.some(d => String(d?.repo).toLowerCase() === want)
+    );
+    return turn?.at ?? conv.created_at;
+}
+
+/**
  * A conversation's tickets: those the owner's messages mention, then those filed from it, each
- * once, only for the bridge's repos.
+ * once, only for the bridge's repos. With `made` (#382), not a mention from before the ticket's
+ * repo was made, nor a filed ticket of a chat that drafted for that name before then.
  * @param {Iterable<string>} known
+ * @param {Map<string, number>} [made] from `repo_dates`
  * @returns {string[]}
  */
-export function conversation_tickets(conv, known) {
+export function conversation_tickets(conv, known, made = new Map()) {
     const repos = [...known];
     const created = (Array.isArray(conv.created_tickets) ? conv.created_tickets : []).flatMap(ticket => {
         try {
-            return [ticket_request({ ticket }, repos)];
+            const ref = ticket_request({ ticket }, repos);
+            const repo = ref.slice(0, ref.indexOf('#'));
+            return before_repo(first_drafted(conv, repo), repo, made) ? [] : [ref];
         } catch {
             return [];
         }
     });
-    return [...new Set([...mentioned_tickets(conv.turns, repos), ...created])];
+    return [...new Set([...mentioned_tickets(conv.turns, repos, made, conv.created_at), ...created])];
 }
 
 // A new conversation's title (#270): a second, short `claude` run beside the reply names it
@@ -1173,10 +1223,12 @@ export function parse_conversation(text) {
 /**
  * The list the panel shows: newest activity first, each with its title, dates, message count and
  * its tickets (`conversation_tickets`): those it mentions (#229, read from its turns, so older
- * conversations have them too) and those filed from it (#317).
+ * conversations have them too) and those filed from it (#317), without those of an earlier repo
+ * of the same name (#382).
  * @param {Iterable<string>} [known] the bridge's repos
+ * @param {Map<string, number>} [made] when they were made (`repo_dates`)
  */
-export function conversation_list(convs, limit = 200, known = []) {
+export function conversation_list(convs, limit = 200, known = [], made = new Map()) {
     const repos = [...known];
     return convs
         .filter(Boolean)
@@ -1186,7 +1238,7 @@ export function conversation_list(convs, limit = 200, known = []) {
             created_at: c.created_at,
             updated_at: c.updated_at,
             messages: c.turns.filter(t => t.role === 'you').length,
-            tickets: conversation_tickets(c, repos)
+            tickets: conversation_tickets(c, repos, made)
         }))
         .sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0))
         .slice(0, limit);

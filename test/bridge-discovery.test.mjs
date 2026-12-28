@@ -22,6 +22,7 @@ import {
     listed_repos,
     removable_repo,
     repo_args,
+    repo_dates,
     repo_list,
     settings,
     sync_commands
@@ -34,7 +35,7 @@ const gh_output = (...names) => JSON.stringify(names.map(nameWithOwner => ({ nam
 test('the lookup asks for the owner\'s own, unarchived repos with the topic, every 5 minutes', () => {
     assert.deepEqual(discover_args(), [
         'repo', 'list', 'stevehetzl', '--topic', 'agent-pipeline', '--no-archived', '--source',
-        '--limit', '100', '--json', 'nameWithOwner'
+        '--limit', '100', '--json', 'nameWithOwner,createdAt'
     ]);
     assert.equal(DISCOVER_MS, 300_000);
 });
@@ -67,6 +68,16 @@ test('found_repos: only the owner\'s repos with a plain name', () => {
     assert.deepEqual(found_repos('[]'), []);
     // Anything else is a failed lookup, not an empty one
     for (const bad of ['', 'not json', '{}', 'null']) assert.throws(() => found_repos(bad), undefined, bad);
+});
+
+test('repo_dates: when each repo was made, by its name in lower case', () => {
+    const output = JSON.stringify([
+        { nameWithOwner: 'SteveHetzl/Docket', createdAt: '2026-12-10T08:30:00Z' },
+        { nameWithOwner: 'stevehetzl/undated' },
+        { nameWithOwner: 'stevehetzl/odd', createdAt: 'soon' },
+        null
+    ]);
+    assert.deepEqual([...repo_dates(output)], [[DOCKET, Date.UTC(2026, 11, 10, 8, 30)]]);
 });
 
 test('found_mirrors: each in the mirrors folder under its name, never a folder in use', () => {
@@ -292,6 +303,7 @@ async function start_bridge(t, env, prepare) {
         log,
         errors: () => errors,
         health: async () => (await fetch(`${url}/health`, { headers })).json(),
+        get: async route => (await fetch(`${url}${route}`, { headers })).json(),
         plan: prompt =>
             fetch(`${url}/plan`, {
                 method: 'POST',
@@ -434,6 +446,38 @@ test('a clone left from before a restart goes; links, other folders and defaults
     }
     assert.match(bridge.log('gh.log'), /repos\/stevehetzl\/old/);
     assert.doesNotMatch(bridge.log('gh.log'), /repos\/(stevehetzl|someone)\/(linked|other|nogit|dash)/);
+});
+
+test('a repo made again lists no chat about the earlier one on its tickets, and keeps them all', async t => {
+    const made = '2026-12-10T00:00:00Z';
+    const chat = (id, at, text) => ({
+        id,
+        title: text,
+        created_at: at,
+        updated_at: at,
+        session_id: null,
+        turns: [{ role: 'you', text, at }]
+    });
+    const old = chat('3a54b24a-3677-47b2-a1a2-806436cd3643', '2026-12-01T00:00:00.000Z', `Fix ${DOCKET}#1`);
+    old.created_tickets = [`${DOCKET}#2`];
+    const fresh = chat('5c1f0d9e-8b7a-4f3c-9d2e-1a0b4c6d8e90', '2026-12-11T00:00:00.000Z', `Plan ${DOCKET}#1`);
+    const bridge = await start_bridge(t, {}, dir => {
+        write_json(dir, 'list.json', [{ nameWithOwner: DOCKET, createdAt: made }]);
+        mkdirSync(path.join(dir, 'conversations'));
+        for (const c of [old, fresh]) write_json(path.join(dir, 'conversations'), `${c.id}.json`, c);
+    });
+    bridge.release('clone-docket');
+    await until(async () => (await bridge.health()).repos.includes(DOCKET), 'docket in the list');
+    const { conversations } = await bridge.get('/conversations');
+    assert.deepEqual(
+        conversations.map(c => [c.id, c.tickets]),
+        [
+            [fresh.id, [`${DOCKET}#1`]],
+            [old.id, []]
+        ]
+    );
+    // The history keeps the old chat whole
+    assert.deepEqual(await bridge.get(`/conversations/${old.id}`), old);
 });
 
 test('with BRIDGE_REPOS set, nothing is looked up or deleted', async t => {

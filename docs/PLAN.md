@@ -304,7 +304,9 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   again** (#375, `lib/retire.mjs`): `scripts/projects.mjs add`, which the New project workflow
   registers with, first moves the rows still under the slug in `runs`, `work_items`,
   `eval_cases` and `eval_results` (the slug in `result_id` too) to `<slug>~<UTC time>`, which no
-  project can have, so the new project's PR numbers meet no old work item or judgment.
+  project can have, so the new project's PR numbers meet no old work item or judgment. The
+  bridge keeps the chats, and leaves those about the earlier repo off the new one's tickets
+  (#382): by each repo's creation date, against when a chat named or drafted for it.
 - A collector (a script, then a scheduled GitHub Action in this repo) pulls new runs since the
   last one, idempotent on `run_id`.
 - Later: a tracing SDK (`POST /api/traces`) for other agents; an InvokeDB webhook on

@@ -37,6 +37,7 @@ import {
     plan_request,
     record_event,
     refuse,
+    repo_dates,
     search_files,
     settings,
     sse,
@@ -163,7 +164,10 @@ async function discover() {
     if (discovering) return;
     discovering = true;
     try {
-        found = found_mirrors(found_repos(await gh(discover_args())), s);
+        const listed = await gh(discover_args());
+        found = found_mirrors(found_repos(listed), s);
+        // One no longer listed keeps its date; one made again gets its new one (#382)
+        for (const [repo, at] of repo_dates(listed)) s.created.set(repo, at);
         // One that lost the topic is synced afresh if it comes back; its clone stays on disk
         for (const repo of cloned) if (!found.has(repo)) cloned.delete(repo);
         for (const repo of Object.keys(mirrors)) {
@@ -293,7 +297,7 @@ const server = http.createServer(async (req, res) => {
         return send_json(res, 200, health, cors);
     }
     if (req.method === 'GET' && url.pathname === '/conversations') {
-        const list = conversation_list(all_conversations(), undefined, s.repos.keys());
+        const list = conversation_list(all_conversations(), undefined, s.repos.keys(), s.created);
         return send_json(res, 200, { conversations: list }, cors);
     }
     // File names for the chat's `@` picker (#229); `q` is only compared with them

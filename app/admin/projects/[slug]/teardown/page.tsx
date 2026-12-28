@@ -178,8 +178,9 @@ function Lost({ repo, view }: { repo: string; view: Teardown }) {
             <p className="muted">
                 Kept: the runs, judgements and other rows already collected for this project (a new project of
                 the same name starts empty: registering it moves them aside first), your chats about it on the
-                Mac mini, any notes on it in <code>workspace</code>, and any replays of it in{' '}
-                <code>pipeline-sandbox</code>, which hold copies of its code.
+                Mac mini (in the chat history, not listed on a new repo’s tickets), any notes on it in{' '}
+                <code>workspace</code>, and any replays of it in <code>pipeline-sandbox</code>, which hold
+                copies of its code.
             </p>
         </section>
     );

@@ -29,7 +29,7 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   asks at start and every 5 minutes for the owner's repos with the topic `agent-pipeline` (which
   agent-pipeline's bootstrap sets), with its own `gh` sign-in:
   `gh repo list stevehetzl --topic agent-pipeline --no-archived --source --limit 100 --json
-  nameWithOwner` (`execFile`, no shell). The list is the default repos and those found: only a
+  nameWithOwner,createdAt` (`execFile`, no shell). The list is the default repos and those found: only a
   plain `owner/name` of `stevehetzl`, cloned into `BRIDGE_MIRRORS` under the repo's name (one
   whose folder another repo uses is left out). A found repo joins once its first clone succeeds,
   and the list only changes between turns, never during one, so a turn's tools and prompt agree.
@@ -50,6 +50,16 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   logged. GitHub also answers 404 for a private repo the `gh` sign-in can't see: such a clone
   goes too, and is made again once the lookup finds the repo. A repo deleted and made again
   between two lookups is never seen as gone, so its old clone stays and is synced as before.
+- **A repo made again lists no chats about the earlier one (#382).** Its issues count from #1
+  again, so the lookup also reads each repo's `createdAt`, and `GET /conversations` leaves out of
+  a conversation's `tickets`:
+  - an `owner/name#n` in a message sent before the repo was made;
+  - a filed ticket (`created_tickets`) of a conversation whose first draft for that repo (with
+    none, whose start) came before then. So a chat that drafted for the earlier repo lists what
+    it files in the new one only once a message names it.
+
+  Nothing is changed or deleted: the conversations stay whole in the history. A repo the lookup
+  gives no date (one without the topic, or any with `BRIDGE_REPOS` set) is listed as before.
 - **Claude can only read.** Each turn runs `claude -p` in an empty folder (`BRIDGE_WORKDIR`,
   default `~/.console-bridge/workspace`, the same every turn so `--resume` finds the session)
   with the tools Read, Grep, Glob and Bash (and WebFetch for linked sites, below),
@@ -191,7 +201,8 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   tickets }] }`, the newest activity first (200 at most). `tickets` are the `owner/name#123`
   references in the owner's messages (never Claude's) to the bridge's repos (#229), kept on the
   conversation and read from its messages, so older ones have them too, and then those filed
-  from it (`created_tickets`, #317), each once.
+  from it (`created_tickets`, #317), each once. Those of an earlier repo of the same name are
+  left out (#382, above).
 - `POST /conversations/<id>/tickets` with `{ "ticket": "owner/name#123" }` → `{ ticket }` (#317):
   records a ticket filed from that conversation. Only one whole reference to a repo the bridge
   holds, kept as the bridge spells it; anything else is a 400, an unknown conversation a 404, one

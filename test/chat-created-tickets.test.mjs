@@ -15,6 +15,7 @@ import {
     conversation_list,
     conversation_tickets,
     new_conversation,
+    record_event,
     ticket_request
 } from '../bridge/lib.mjs';
 import { ticket_chats } from '../lib/chat-tabs.mjs';
@@ -71,6 +72,45 @@ test('a conversation lists what it mentions and what it filed, each once, throug
     // A repo the bridge no longer holds, and anything odd in a file edited by hand, isn't listed
     const edited = { ...conv, turns: [], created_tickets: ['me/gone#1', 7, 'me/app#2'] };
     assert.deepEqual(conversation_tickets(edited, KNOWN), ['me/app#2']);
+});
+
+// #382: `me/app` was deleted and made again at MADE, so its tickets count from #1 again
+const MADE = Date.UTC(2026, 11, 10);
+const BEFORE = Date.UTC(2026, 11, 1);
+const AFTER = Date.UTC(2026, 11, 11);
+const made = new Map([['me/app', MADE]]);
+const drafted = (conv, repo) => record_event(conv, { type: 'drafts', drafts: [{ repo, title: 'T', body: '' }] });
+
+test('a mention from before the ticket’s repo was made isn’t listed; a later one is', () => {
+    let conv = begin_turn(new_conversation(ID, BEFORE), 'About me/app#1 and me/Other#3', BEFORE, 0, KNOWN);
+    assert.deepEqual(conversation_tickets(conv, KNOWN, made), ['me/Other#3']);
+    // The same chat, naming the new repo's ticket
+    conv = begin_turn(conv, 'Now ME/App#2', AFTER, 0, KNOWN);
+    assert.deepEqual(conversation_tickets(conv, KNOWN, made), ['me/Other#3', 'me/app#2']);
+    assert.deepEqual(conversation_list([conv], 200, KNOWN, made)[0].tickets, ['me/Other#3', 'me/app#2']);
+    // Without the date nothing is left out
+    assert.deepEqual(conversation_tickets(conv, KNOWN), ['me/app#1', 'me/Other#3', 'me/app#2']);
+    // A turn without a date counts from the chat's start
+    const undated = { ...conv, turns: [{ role: 'you', text: 'me/app#4' }] };
+    assert.deepEqual(conversation_tickets(undated, KNOWN, made), []);
+});
+
+test('a filed ticket of a chat that drafted for the earlier repo isn’t listed, however late it’s sent', () => {
+    let old = drafted(begin_turn(new_conversation(ID, BEFORE), 'Draft it', BEFORE, 0, KNOWN), 'me/app');
+    old = add_created_ticket(old, 'me/app#1');
+    assert.deepEqual(conversation_tickets(old, KNOWN, made), []);
+    // Gone on with since, and drafting again: the console sends the old ones on each open
+    old = drafted(begin_turn(old, 'And more', AFTER, 0, KNOWN), 'me/app');
+    assert.deepEqual(conversation_tickets(old, KNOWN, made), []);
+});
+
+test('a filed ticket of a chat begun before the repo, which first drafted for it after, is listed', () => {
+    let conv = begin_turn(new_conversation(ID, BEFORE), 'Plan a new app', BEFORE, 0, KNOWN);
+    conv = drafted(begin_turn(conv, 'Now draft it', AFTER, 0, KNOWN), 'me/app');
+    conv = add_created_ticket(conv, 'me/app#1');
+    assert.deepEqual(conversation_tickets(conv, KNOWN, made), ['me/app#1']);
+    // With no draft to date it by, the chat's start does
+    assert.deepEqual(conversation_tickets({ ...conv, turns: [] }, KNOWN, made), []);
 });
 
 const OWNER = 'owner@example.com';
