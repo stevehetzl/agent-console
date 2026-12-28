@@ -153,7 +153,8 @@ title, and picking one (↑/↓ and Enter or Tab, or a click) puts its full refe
 `owner/name#123`, in the box. The menu lists only the tickets of the projects chosen with the
 **+ Add projects** button above the conversation, a multi-select dropdown with "All
 projects"; with none chosen it offers no tickets, and its one line, "Pick a project first",
-opens the dropdown. The choice is remembered per conversation in this browser. A ticket's
+opens the dropdown. The choice is remembered per conversation in this browser, and a new chat
+from **+** or `/new` starts with the projects of the chat that was showing. A ticket's
 page has **Chat about this**, which opens the Chat panel over the ticket, floating or docked as
 you last had it, on a new chat with that reference in the box and its project chosen, not sent.
 The panel's other chats stay as they are (a reply there goes on), and pressing it again shows
@@ -172,8 +173,9 @@ project named in the message wins, and Claude can still read every repo. A ticke
 the **Chats** that mention it or filed it from a draft (for the owner, read by the browser from
 the bridge) with the Chat page's tabs: the latest one to start with, to read and reply to there, and **Past chats**
 at the end of the row for the others. **+** (or `/new`), or the empty chat a ticket with none
-shows, starts one about the ticket right there: the first message gets its reference in front,
-which is what ties the chat to it. These tabs stay on the ticket's page: they aren't added to
+shows, starts one about the ticket right there, with the shown chat's projects (with none
+ticked, the ticket's): the first message gets its reference in front, which is what ties the
+chat to it. These tabs stay on the ticket's page: they aren't added to
 the Chat page's.
 
 ### Library: the plans, handoffs and instructions

@@ -784,7 +784,10 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   menu fit its 320px (`.agent-panel .chat-main`, a size container for the menu's height).
   **+** (#287) always adds a new empty tab at the end and shows it, its
   message box focused (the `focus` prop), even with an empty one already open; `/new` and
-  "Chat about this" (`new_tab`) show an idle empty chat instead when there is one. Past ones
+  "Chat about this" (`new_tab`) show an idle empty chat instead when there is one. A tab that
+  **+** or `/new` adds starts with a copy of the projects ticked in the shown chat (#411; each
+  chat reports its own, `onTicked`; `add_tab`), with none when none are ticked (on a ticket's
+  Chats, the ticket's repo); an empty chat `/new` shows again keeps its own. Past ones
   are under a history (clock) button at the right end of the tab row (#243,
   `components/chat-history.tsx`; the tabs scroll, + and the button stay in view): a
   menu of the bridge's conversations, newest activity first (`newest_first`), read again when
@@ -860,8 +863,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   dropdown on Enter or a click. A reference typed by hand and the ticket links don't depend on
   the choice. Kept per conversation in
   localStorage `chat-working` (`WORKING_KEY`, `parse_working`, `working_of`, `with_working`,
-  at most `WORKING_MAX`): a new conversation starts with none (or, from "Chat about this", the
-  ticket's repo) and saves its choice under the id the bridge gives it. **Ticket links**
+  at most `WORKING_MAX`): a new conversation starts with the shown chat's when **+** or `/new`
+  adds its tab (#411, above; `/clear` keeps them too), with the ticket's repo from "Chat about
+  this", else with none, and saves its choice under the id the bridge gives it. **Ticket links**
   (`link_tickets` over `parse_markdown`'s blocks, `Markdown`'s `tickets` prop): in both the
   owner's and Claude's messages, `owner/name#123` or a bare GitHub address of an issue or PR
   (`parse_inline` marks bare addresses `auto`) that has a ticket page (`chat_ticket_pages`,
@@ -929,7 +933,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   (`ChatHistory` with a `label`; not shown with none): the ticket's conversations, newest first
   with title, last active and messages; a choice opens its tab or shows the open one. `/resume`
   opens it (with none, says so); `/new` does as on Chat. **A new chat is tied to the ticket**:
-  it has the ticket's repo chosen (`tab_working`), and `AgentChat`'s `about` puts the reference
+  it has the ticket's repo chosen (`tab_working`; one that **+** or `/new` adds has the shown
+  chat's projects instead, when any are ticked, #411), and `AgentChat`'s `about` puts the reference
   in front of the first message unless it's there in any case (`with_ticket_ref`,
   `lib/agent-chat.mjs`, the word boundaries of the bridge's `mentioned_tickets`), which is all
   that ties it; nothing is saved before a message is sent. These tabs are only in the page:

@@ -25,8 +25,9 @@ import { shared_turns } from '@/lib/chat-turns.mjs';
 export interface Tab {
     key: string;
     id: string | null;
-    /** "Chat about this" (#226, #228): the box's first text and the projects chosen */
+    /** "Chat about this" (#226, #228): the box's first text */
     draft?: string;
+    /** The projects a new chat starts with: its ticket's, or copied by /clear, + or /new (#411) */
     working?: string[];
     /** Added by + (#287) or /clear (#367): its box takes the focus */
     focus?: boolean;
@@ -58,6 +59,11 @@ export function useChatTabs(onChanged: () => void, initial: () => Tabs, keys: ()
     const set_filled = useCallback((key: string, has: boolean) => {
         if (has) filled.current.add(key);
         else filled.current.delete(key);
+    }, []);
+    // The projects ticked in each tab's chat, as each chat says: + and /new copy the shown one's
+    const ticked = useRef(new Map<string, string[]>());
+    const set_ticked = useCallback((key: string, repos: string[]) => {
+        ticked.current.set(key, repos);
     }, []);
     // The tabs a conversation opened from elsewhere never takes (#295, #298): answering or with a
     // message waiting to send, or holding something
@@ -95,7 +101,7 @@ export function useChatTabs(onChanged: () => void, initial: () => Tabs, keys: ()
     function add() {
         setState(s => {
             if (!s) return s;
-            const next = add_tab(s, keys) as Tabs;
+            const next = add_tab(s, keys, ticked.current.get(s.active)) as Tabs;
             return { ...next, tabs: next.tabs.map(t => (t.key === next.active ? { ...t, focus: true } : t)) };
         });
         setMenuOpen(false);
@@ -103,7 +109,7 @@ export function useChatTabs(onChanged: () => void, initial: () => Tabs, keys: ()
     // /new in a chat: an idle empty chat is reused
     const start_new = useCallback(() => {
         const busy = shared_turns.busy();
-        setState(s => (s ? (new_tab(s, keys, busy) as Tabs) : s));
+        setState(s => (s ? (new_tab(s, keys, busy, ticked.current.get(s.active)) as Tabs) : s));
         setMenuOpen(false);
     }, [keys]);
     // /clear in a chat that is answering or waiting (#367): a new chat beside it
@@ -123,6 +129,7 @@ export function useChatTabs(onChanged: () => void, initial: () => Tabs, keys: ()
         if (message && !window.confirm(message)) return;
         shared_turns.drop(key);
         filled.current.delete(key);
+        ticked.current.delete(key);
         setState(s => (s ? (close_tab(s, key, keys) as Tabs) : s));
     }
     // Opening the menu reads the list again, so its times and counts are current
@@ -145,6 +152,7 @@ export function useChatTabs(onChanged: () => void, initial: () => Tabs, keys: ()
         menuOpen,
         show_menu,
         set_filled,
+        set_ticked,
         set_id,
         kept,
         open,
@@ -268,6 +276,7 @@ export function ChatTabs({
                                 bridge={bridge}
                                 setId={tabs.set_id}
                                 setFilled={tabs.set_filled}
+                                setTicked={tabs.set_ticked}
                                 onTitle={tabs.on_title}
                                 onStatus={onStatus}
                                 onNew={tabs.start_new}
@@ -293,6 +302,7 @@ function ChatTab({
     bridge,
     setId,
     setFilled,
+    setTicked,
     onTitle,
     onStatus,
     onNew,
@@ -308,6 +318,7 @@ function ChatTab({
     bridge: string;
     setId: (key: string, id: string | null) => void;
     setFilled: (key: string, has: boolean) => void;
+    setTicked: (key: string, repos: string[]) => void;
     onTitle: (id: string, title: string) => void;
     onStatus?: (s: BridgeStatus) => void;
     onNew: () => void;
@@ -333,6 +344,7 @@ function ChatTab({
     const onConversation = useCallback((id: string | null) => setId(key, id), [setId, key]);
     const clear_busy = useCallback((repos: string[]) => onClearBusy(key, repos), [onClearBusy, key]);
     const onFilled = useCallback((has: boolean) => setFilled(key, has), [setFilled, key]);
+    const onTicked = useCallback((repos: string[]) => setTicked(key, repos), [setTicked, key]);
     // The conversation to open is the tab's when it was opened; later ids come from the chat
     const [initial] = useState(tab.id);
     const [draft] = useState(tab.draft);
@@ -353,6 +365,7 @@ function ChatTab({
                 turn={turn}
                 onConversation={onConversation}
                 onFilled={onFilled}
+                onTicked={onTicked}
                 onTitle={onTitle}
                 onStatus={shown ? onStatus : undefined}
                 onNew={onNew}

@@ -21,11 +21,12 @@
 // waits, the new one opens beside it.
 //
 // The tabs pass each chat the conversation to open (`initial`), hear which conversation it has
-// (`onConversation`), keep the conversation list themselves (`onResume`, `onNew` take /resume
-// and /new, `onClearBusy` a /clear that must not stop a reply), and record its turns (`turn`,
-// lib/chat-turns.mjs). Each chat sends as soon as its own conversation is free (#400): a message
-// the bridge refuses (full, or that conversation still answering elsewhere) waits as pending and
-// goes by itself once there's a place. A ticket's tabs also pass the ticket
+// (`onConversation`) and which projects are ticked in it (`onTicked`, #411), keep the
+// conversation list themselves (`onResume`, `onNew` take /resume and /new, `onClearBusy` a /clear
+// that must not stop a reply), and record its turns (`turn`, lib/chat-turns.mjs). Each chat
+// sends as soon as its own conversation is free (#400): a message the bridge refuses (full, or
+// that conversation still answering elsewhere) waits as pending and goes by itself once there's a
+// place. A ticket's tabs also pass the ticket
 // (`about`, #297), which a new conversation's first message gets in front of it. Next keeps a left
 // page hidden (#295): shown again, a ticket's chat has its box and screenshots as they were, and
 // reads its conversation again in case it went on elsewhere. The panel's chats are never hidden
@@ -341,6 +342,8 @@ export interface AgentChatProps {
     onConversation?: (id: string | null) => void;
     /** Whether the chat holds text, screenshots or messages (no link or past chat takes it then) */
     onFilled?: (filled: boolean) => void;
+    /** The projects ticked here, at the start and on each change (+ and /new copy them, #411) */
+    onTicked?: (repos: string[]) => void;
     /** The title Claude wrote for a new conversation arrived (#270) */
     onTitle?: (id: string, title: string) => void;
     turn: ChatTurn;
@@ -374,6 +377,7 @@ export function AgentChat({
     initial = null,
     onConversation,
     onFilled,
+    onTicked,
     onTitle,
     turn,
     onNew,
@@ -483,6 +487,8 @@ export function AgentChat({
 
     // The panel's title bar and the Chat page's head show it
     useEffect(() => onStatus?.(status), [status, onStatus]);
+    // And the projects ticked here, however they changed (the dropdown, a conversation's restored)
+    useEffect(() => onTicked?.(ticked), [ticked, onTicked]);
     // The tabs follow it, and so the panel's "Open in Chat" link (#225)
     useEffect(() => onConversation?.(conversationId), [conversationId, onConversation]);
 
