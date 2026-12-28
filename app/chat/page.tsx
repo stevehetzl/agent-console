@@ -8,10 +8,10 @@ import { session } from '@/lib/session';
 export const metadata: Metadata = { title: 'Chat · agent-console' };
 
 /**
- * Chat (#225): the Agent panel's chat full size, for the owner only. The page checks `session()`
- * itself; anyone else gets a card and never the bridge's address. The conversations go between
- * the browser and the bridge on the Mac mini (components/chat-page.tsx); this server only
- * renders the frame.
+ * Chat (#225): the Chat panel's chats full size, for the owner only. The page checks `session()`
+ * itself; anyone else gets a card and never the bridge's address. The chats are the panel's own
+ * (#401, components/chat-page.tsx gives them their place), and the conversations go between
+ * the browser and the bridge on the Mac mini; this server only renders the frame.
  */
 export default function Chat() {
     return (
@@ -44,5 +44,5 @@ async function Owner() {
             </>
         );
     }
-    return <ChatPage bridge={bridge} />;
+    return <ChatPage />;
 }

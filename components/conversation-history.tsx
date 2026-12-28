@@ -1,7 +1,7 @@
 'use client';
 
-// The history button of every past conversation (#243): the Chat page's and the Chat panel's
-// (#320). The browser reads the bridge's list (GET /conversations) and the menu
+// The history button of every past conversation (#243): the Chat panel's and page's (#320, one
+// set of tabs, #401). The browser reads the bridge's list (GET /conversations) and the menu
 // (components/chat-history.tsx) shows it newest activity first; a choice opens its tab. A
 // ticket's Chats lists only its own (components/ticket-chats.tsx).
 import { useCallback, useState } from 'react';

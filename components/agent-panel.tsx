@@ -7,10 +7,15 @@
 // them. A smaller window fits the panel on screen only, and a larger one gives them back. At
 // 560px and narrower it's a fixed sheet along the bottom, with no corner handles and no drag.
 //
-// Its chats are tabs (#320), the Chat page's (components/chat-tabs.tsx), with the history button
-// for past ones at the right end of the row. Every page load starts closed, and the first open
-// shows one new chat (#177). Closing only hides it, so the tabs are still there when it's opened
-// again without a reload (moving between pages included); they're never saved or put in the URL.
+// Its chats are tabs (#320, components/chat-tabs.tsx), with the history button for past ones at
+// the right end of the row, and they are the Chat page's too (#401): one set of tabs, mounted
+// here once, in an element of their own that shows in the panel's body, or in the Chat page's
+// slot while that page is showing (lib/chat-place.mjs). Moving it remounts no chat, so a reply
+// goes on and unsent text, attachments and waiting messages stay. The chats mount on the panel's
+// first open, or on /chat. The open tabs are remembered in this browser (localStorage
+// `chat-tabs`, lib/chat-tabs.mjs); every page load starts with the panel closed (#177), and
+// closing it only hides it. While the Chat page shows, the shown tab is in its address
+// (`?c=<id>`); no other page's address is ever changed.
 //
 // "Dock to side" in the title bar makes it a drawer (#319): full height on the right, its left
 // edge the handle for its width. Above 900px wide it pushes the page over (`--drawer-w`, the
@@ -24,10 +29,8 @@
 // (lib/panel-requests.mjs) waits for the tabs to be there; `about_tab` in lib/chat-tabs.mjs
 // says which tab it gets.
 //
-// On the Chat page (#225) the button and the panel are hidden (still mounted, so a reply in it
-// goes on), so there aren't two chats on one page. Elsewhere the title bar links the shown tab's
-// conversation in Chat; while any of its tabs is answering the link waits, since leaving would
-// stop the reply.
+// On the Chat page (#225) the button and the panel's frame are hidden, and are as they were when
+// the page is left. Elsewhere the title bar links the shown tab's conversation in Chat.
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -35,9 +38,11 @@ import {
     useEffect,
     useLayoutEffect,
     useState,
+    useSyncExternalStore,
     type KeyboardEvent as ReactKeyboardEvent,
     type PointerEvent as ReactPointerEvent
 } from 'react';
+import { createPortal } from 'react-dom';
 import { type BridgeStatus } from '@/components/agent-chat';
 import { ChatTabs, make_key, useChatTabs, type Tabs } from '@/components/chat-tabs';
 import { ConversationHistory, useConversationList } from '@/components/conversation-history';
@@ -60,15 +65,26 @@ import {
     resize_box,
     shown_box
 } from '@/lib/agent-panel.mjs';
-import { about_tab, chat_href, fresh_tabs, type about_of_href } from '@/lib/chat-tabs.mjs';
+import { shared_chats } from '@/lib/chat-place.mjs';
+import {
+    CHAT_TABS_KEY,
+    MIRRORED,
+    about_tab,
+    chat_href,
+    linked_tabs,
+    mirror_href,
+    parse_tabs,
+    save_tabs,
+    type about_of_href
+} from '@/lib/chat-tabs.mjs';
 import { shared_panel } from '@/lib/panel-requests.mjs';
 import { section_of } from '@/lib/sidebar.mjs';
-import { is_panel_key, panel_key } from '@/lib/turn-lock.mjs';
+import { panel_key } from '@/lib/turn-lock.mjs';
 
-// The panel's tabs share the pages' turn (lib/turn-lock.mjs): the panel stays mounted on /chat,
-// so a reply it's giving there holds the turn and a message sent in a Chat tab waits for it
+// These tabs' keys say they're the panel's, so a ticket's chats can note that it's answering
+// (lib/turn-lock.mjs)
 const panel_tab_key = () => panel_key(make_key());
-const first_tabs = () => fresh_tabs(panel_tab_key) as Tabs;
+const saved_tabs = () => parse_tabs(load(CHAT_TABS_KEY), panel_tab_key) as Tabs;
 
 /** What "Chat about this" named (#348) */
 type About = ReturnType<typeof about_of_href>;
@@ -131,37 +147,46 @@ function follow(e: ReactPointerEvent<HTMLDivElement>, move: (dx: number, dy: num
     el.addEventListener('pointercancel', up);
 }
 
+/** The element the chats are rendered into, to be moved between the panel and the Chat page. */
+function chats_element() {
+    if (typeof document === 'undefined') return null;
+    const el = document.createElement('div');
+    el.className = 'chat-host';
+    return el;
+}
+
 /**
- * The panel's tabs. Mounted on the panel's first open and kept from then on, so the bridge is
- * only asked once the panel is wanted and the tabs last until a reload.
+ * The one set of chat tabs, the panel's and the Chat page's (#401). Mounted on the panel's first
+ * open or on /chat and kept from then on, so the bridge is only asked once a chat is wanted.
  */
-function PanelChats({
+function SharedChats({
     bridge,
     about,
     onAboutTaken,
-    onStatus,
     onShown,
-    onAnswering
+    moved
 }: {
     bridge: string;
     /** A "Chat about this" still to be given its tab */
     about: About | null;
     /** It has its tab: it's used once */
     onAboutTaken: () => void;
-    onStatus: (s: BridgeStatus) => void;
     /** The shown tab's conversation */
     onShown: (id: string | null) => void;
-    /** Whether any of these tabs is answering */
-    onAnswering: (answering: boolean) => void;
+    /** Counts up when the chats show again somewhere they were moved to */
+    moved: number;
 }) {
+    const { on_page: onPage, arrival, visits } = useSyncExternalStore(
+        shared_chats.subscribe,
+        shared_chats.read,
+        shared_chats.initial
+    );
     const conversations = useConversationList(bridge);
     const { list, load_list } = conversations;
-    const tabs = useChatTabs(load_list, first_tabs, panel_tab_key);
-    const { shownId, setState, kept } = tabs;
-    const answering = is_panel_key(tabs.answering);
+    const tabs = useChatTabs(load_list, saved_tabs, panel_tab_key);
+    const { state, shownId, setState, kept } = tabs;
 
-    // After the chats have said what they hold (their effects run first), on the panel's first
-    // open too
+    // After the chats have said what they hold (their effects run first), on the first open too
     useEffect(() => {
         if (!about) return;
         const keep = kept();
@@ -169,30 +194,63 @@ function PanelChats({
         onAboutTaken();
     }, [about, kept, setState, onAboutTaken]);
 
+    // What the Chat page's address named: a conversation, a ticket or a document
+    useEffect(() => {
+        if (!arrival || shared_chats.read().arrival !== arrival) return;
+        const keep = kept();
+        setState(s => (s ? (linked_tabs(s, arrival, panel_tab_key, keep) as Tabs) : s));
+        shared_chats.arrived(arrival);
+    }, [arrival, kept, setState]);
+
+    // The list is read as the chats start, and again each time the Chat page shows
     useEffect(() => {
         void load_list();
-    }, [load_list]);
+    }, [load_list, visits]);
     useEffect(() => onShown(shownId), [shownId, onShown]);
-    useEffect(() => onAnswering(answering), [answering, onAnswering]);
+
+    // Remember the tabs, wherever they were changed
+    useEffect(() => {
+        if (state) save(CHAT_TABS_KEY, save_tabs(state));
+    }, [state]);
+    // And on the Chat page only, keep the shown conversation in the URL (once what it named has
+    // been taken)
+    useEffect(() => {
+        if (!state || !onPage || arrival) return;
+        const href = mirror_href(window.location, shownId, window.history.state);
+        if (href !== null) window.history.replaceState({ [MIRRORED]: true }, '', href);
+    }, [state, shownId, onPage, arrival]);
 
     return (
         <ChatTabs
             tabs={tabs}
             bridge={bridge}
             list={list}
-            onStatus={onStatus}
+            onStatus={shared_chats.say}
             menu={<ConversationHistory tabs={tabs} conversations={conversations} />}
-            // The panel stays across pages, so a ticket link can open in place
-            ticketsInNewTab={false}
+            // The panel stays across pages, so a ticket link can open in place; on the Chat page,
+            // leaving would take the chat out of sight
+            ticketsInNewTab={onPage}
+            moved={moved}
+            visits={visits}
         />
     );
 }
 
 export function AgentPanel({ bridge }: { bridge: string }) {
+    const { on_page: onPage, status, moves } = useSyncExternalStore(
+        shared_chats.subscribe,
+        shared_chats.read,
+        shared_chats.initial
+    );
+    // The chats' element, made once
+    const [host] = useState(chats_element);
+    useLayoutEffect(() => (host ? shared_chats.hold(host) : undefined), [host]);
+    const home = useCallback((el: HTMLDivElement | null) => (el ? shared_chats.settle(el) : undefined), []);
     const [open, setOpen] = useState(false);
-    // The chats mount on first open (so the bridge is only checked once it's wanted) and then
-    // stay mounted while hidden, keeping their tabs
+    // The chats mount on first open, or on the Chat page (so the bridge is only checked once a
+    // chat is wanted), and then stay mounted, keeping their tabs
     const [started, setStarted] = useState(false);
+    if (onPage && !started) setStarted(true);
     // The floating box the owner chose, null until they drag or resize it. It's the one saved;
     // what's on screen is this fitted to the window
     const [chosen, setChosen] = useState<Box | null>(null);
@@ -201,22 +259,24 @@ export function AgentPanel({ bridge }: { bridge: string }) {
     const [mode, setMode] = useState<Mode | null>(null);
     const [wanted, setWanted] = useState<number | null>(null);
     const [view, setView] = useState<View>({ vw: 0, vh: 0, taken: 0 });
-    const [status, setStatus] = useState<BridgeStatus>('checking');
-    // The shown tab's conversation and whether a panel tab is answering, for "Open in Chat"
+    // The shown tab's conversation, for "Open in Chat"
     const [conversation, setConversation] = useState<string | null>(null);
-    const [answering, setAnswering] = useState(false);
     // A "Chat about this" (#348) until the tabs have taken it
     const [about, setAbout] = useState<About | null>(null);
     const about_taken = useCallback(() => setAbout(null), []);
     const onChat = section_of(usePathname()) === 'chat';
     const docked = mode === 'drawer';
     // The floating box on screen; the window is measured when the panel is first opened
-    const box = started ? shown_box(chosen, view.vw, view.vh) : null;
+    const box = view.vw ? shown_box(chosen, view.vw, view.vh) : null;
     // The width on screen: what was asked for, as far as this window has room
     const width = fit_drawer(wanted ?? DRAWER_W, view.vw, view.taken);
     const limits = drawer_limits(view.vw, view.taken);
     const pushing = docked && open && !onChat;
     const squeezed = drawer_squeezes(width, view.vw, view.taken);
+    // Moving the chats loses their scroll position: each time they're in sight again after a move,
+    // they're told, and show their newest message
+    const [moved, setMoved] = useState(0);
+    if ((onPage || (open && !onChat)) && moved !== moves) setMoved(moves);
 
     const show = useCallback((value: boolean) => {
         setOpen(value);
@@ -404,18 +464,9 @@ export function AgentPanel({ bridge }: { bridge: string }) {
                                 {STATUS_WORDS[status]}
                             </span>
                         </span>
-                        {answering ? (
-                            <span
-                                className="agent-open-chat muted"
-                                title="Leaving now would stop Claude’s reply; the link comes back when it ends"
-                            >
-                                Open in Chat after this reply
-                            </span>
-                        ) : (
-                            <Link className="agent-open-chat" href={chat_href(conversation)} onClick={() => show(false)}>
-                                Open in Chat
-                            </Link>
-                        )}
+                        <Link className="agent-open-chat" href={chat_href(conversation)}>
+                            Open in Chat
+                        </Link>
                         <button
                             type="button"
                             className="agent-dock"
@@ -448,16 +499,8 @@ export function AgentPanel({ bridge }: { bridge: string }) {
                             </svg>
                         </button>
                     </div>
-                    <div className="agent-body">
-                        <PanelChats
-                            bridge={bridge}
-                            about={about}
-                            onAboutTaken={about_taken}
-                            onStatus={setStatus}
-                            onShown={setConversation}
-                            onAnswering={setAnswering}
-                        />
-                    </div>
+                    {/* The chats' element goes here, unless the Chat page has it */}
+                    <div className="agent-body" ref={home} />
                     {!docked &&
                         CORNERS.map(corner => (
                             <div
@@ -470,6 +513,18 @@ export function AgentPanel({ bridge }: { bridge: string }) {
                         ))}
                 </div>
             )}
+            {started &&
+                host &&
+                createPortal(
+                    <SharedChats
+                        bridge={bridge}
+                        about={about}
+                        onAboutTaken={about_taken}
+                        onShown={setConversation}
+                        moved={moved}
+                    />,
+                    host
+                )}
         </>
     );
 }
