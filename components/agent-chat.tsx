@@ -677,8 +677,8 @@ export function AgentChat({
     useEffect(() => onFilled?.(filled), [filled, onFilled]);
 
     // The tab opens its conversation once the bridge answers; one the bridge doesn't
-    // have leaves a new chat saying so. One that couldn't be read is tried again when the page
-    // shows again.
+    // have leaves a new chat saying so. One that couldn't be read is tried again when its page
+    // shows again: a ticket's chat has its effects run again, the panel's go by `visits` (#401).
     const opened = useRef(false);
     useEffect(() => {
         if (status !== 'online' || !initial || opened.current) return;
@@ -697,7 +697,7 @@ export function AgentChat({
                 opened.current = false;
                 setOpening(err instanceof TypeError ? LOST : err instanceof Error ? err.message : String(err));
             });
-    }, [status, initial, fetch_conversation, show]);
+    }, [status, initial, visits, fetch_conversation, show]);
 
     // The conversation may have gone on elsewhere (#295: the panel, another tab or device): read
     // again, and merged into the view if the bridge's has changed since this chat last saw it
