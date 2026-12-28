@@ -186,6 +186,11 @@ export function removable_repo(dir, origin, found, s) {
 /** The model that names a new conversation (#270): the smallest. */
 export const DEFAULT_TITLE_MODEL = 'claude-haiku-5-5';
 
+/** How many turns run at once (#400): each `claude` took about 200 MB on the Mac mini. */
+export const DEFAULT_MAX_TURNS = 3;
+/** How long overlapping turns may keep the clones from being synced, in seconds (#400). */
+export const DEFAULT_MAX_STALE_S = 600;
+
 /**
  * The bridge's settings from its environment.
  * BRIDGE_OWNER: the Tailscale login allowed to call it (required).
@@ -195,6 +200,9 @@ export const DEFAULT_TITLE_MODEL = 'claude-haiku-5-5';
  * Only paths in the mirrors folder are synced; others are left alone.
  * BRIDGE_MIRRORS: the folder of the bridge's own clones (default DEFAULT_MIRRORS, #103).
  * BRIDGE_SYNC_SECONDS: how often they're reset to GitHub (default 60, at least 15).
+ * BRIDGE_MAX_TURNS: how many conversations are answered at once (default 3, at least 1, #400).
+ * BRIDGE_MAX_STALE_SECONDS: how long running turns may keep the clones from being reset before
+ * new turns wait for that (default 600, #400).
  * BRIDGE_PORT (default 8787), BRIDGE_MODEL (optional), BRIDGE_TIMEOUT_S (default 300).
  * BRIDGE_TITLE_MODEL (default DEFAULT_TITLE_MODEL) and BRIDGE_TITLE_TIMEOUT_S (default 30): the
  * run that names a new conversation (#270).
@@ -228,6 +236,8 @@ export function settings(env = process.env) {
         discover: !env.BRIDGE_REPOS,
         mirrors,
         sync_ms: Math.max(15, Number(env.BRIDGE_SYNC_SECONDS) || 60) * 1000,
+        stale_ms: (Number(env.BRIDGE_MAX_STALE_SECONDS) || DEFAULT_MAX_STALE_S) * 1000,
+        max_turns: Math.max(1, Math.floor(Number(env.BRIDGE_MAX_TURNS) || DEFAULT_MAX_TURNS)),
         workdir: path.resolve(
             String(env.BRIDGE_WORKDIR || '').trim() || path.join(os.homedir(), '.console-bridge', 'workspace')
         ),
@@ -379,6 +389,29 @@ export function plan_request(body) {
     const conversation_id = body.conversation_id ? String(body.conversation_id) : null;
     if (conversation_id && !UUID.test(conversation_id)) throw new Error('conversation_id must be a UUID');
     return { prompt, images, files, session_id, conversation_id };
+}
+
+/**
+ * Why a turn can't start now (#400), or null: its conversation is answering (both would resume and
+ * save the same session), `s.max_turns` are running, or the clones are overdue a sync
+ * (`updating`). `wait` says which to the console, which keeps the message and sends it later.
+ * @param {string | null} conversation_id null for a new conversation
+ * @param {{ has: (id: string) => boolean, size: number }} running the turns, by conversation
+ * @returns {{ status: number, error: string, wait: 'conversation' | 'full' | 'updating', max_turns: number } | null}
+ */
+export function turn_refusal(conversation_id, running, updating, s) {
+    const refused = (status, wait, error) => ({ status, error, wait, max_turns: s.max_turns });
+    if (conversation_id && running.has(conversation_id)) {
+        return refused(409, 'conversation', 'this conversation is still answering: one message at a time in each');
+    }
+    if (running.size >= s.max_turns) {
+        const many = s.max_turns === 1 ? 'chat' : 'chats';
+        return refused(429, 'full', `the bridge is answering ${s.max_turns} ${many}, its limit (BRIDGE_MAX_TURNS)`);
+    }
+    if (updating) {
+        return refused(429, 'updating', 'the repo copies are overdue a sync, which waits for the running replies to end');
+    }
+    return null;
 }
 
 /** A Claude Code permission rule for everything under an absolute folder: `//abs/path/**`. */

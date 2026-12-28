@@ -238,15 +238,21 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   rendered once by the panel into one element, which moves between the panel's body and a slot
   on the page (`lib/chat-place.mjs`), so nothing is remounted and unsent text, attachments,
   waiting messages and a streaming reply go both ways. They're remembered in localStorage
-  `chat-tabs` and, on `/chat` only, the shown one is in the URL. One reply at a time across
-  every tab, these and a ticket's Chats' (a shared turn, `lib/turn-lock.mjs`: a message sent
-  while another chat answers waits, the answering tab is marked).
+  `chat-tabs` and, on `/chat` only, the shown one is in the URL.
   `/chat?c=<id>` opens and shows a conversation (an id the bridge lacks says so and starts a new
   chat); what the URL names is used once, so Back doesn't reopen a tab closed since. The page
   checks `session()`; anyone else gets a card and never the bridge's address. On `/chat` the
   panel's frame (floating, or docked as a side drawer, #319) is hidden; elsewhere it links its
   shown tab's conversation ("Open in Chat"). Conversation text goes only between the browser and
   the bridge.
+- **Several chats at once** (#400, `bridge/`, `lib/chat-turns.mjs`): each tab sends as soon as
+  its own conversation is free, and every answering tab is marked. The bridge runs up to 3 turns
+  (`BRIDGE_MAX_TURNS`; about 200 MB of memory each on the Mac mini), one a conversation, so no two
+  resume and save the same session, from any tab or device. A message it refuses (full, or that
+  conversation answering) waits in the chat, says so, and is sent when `GET /health` shows a
+  place. Its repo copies change only with no turn running; if overlapping turns have kept them
+  from a whole sync for 10 minutes (`BRIDGE_MAX_STALE_SECONDS`), new turns wait until the running
+  ones end and the sync has run.
 - **Titles for new chats** (#270, `bridge/`): when a conversation starts, the bridge runs a
   second, short `claude` beside the reply (`claude-haiku-5-5`, one turn, no tools, no session,
   30 s) that names it from the first message, given on stdin as text to name. Until then, and if

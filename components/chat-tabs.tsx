@@ -3,13 +3,12 @@
 // The chat's tabs (#225, #309): the Chat panel's and the Chat page's, which are one set (#401,
 // components/agent-panel.tsx), and a ticket's Chats section's (components/ticket-chats.tsx).
 // Each tab is its own AgentChat (components/agent-chat.tsx), all kept mounted so switching tabs
-// never cuts a reply off; + adds a new chat. Still one reply at a time: every tab shares one turn
-// (lib/turn-lock.mjs), a message sent while another chat answers waits, and the answering tab is
-// marked. What's each set's own: where its tabs come from and whether they're remembered, their
-// keys, where ticket links open, and the menu of past chats at the right end of the row. The rules
-// are lib/chat-tabs.mjs's.
+// never cuts a reply off; + adds a new chat. Several tabs can answer at once (#400), each marked;
+// the turns of every tab are recorded in one place (lib/chat-turns.mjs). What's each set's own:
+// where its tabs come from and whether they're remembered, their keys, where ticket links open,
+// and the menu of past chats at the right end of the row. The rules are lib/chat-tabs.mjs's.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AgentChat, type BridgeStatus, type TurnLock } from '@/components/agent-chat';
+import { AgentChat, type BridgeStatus, type ChatTurn } from '@/components/agent-chat';
 import {
     active_tab,
     add_tab,
@@ -21,7 +20,7 @@ import {
     tab_title,
     tab_working
 } from '@/lib/chat-tabs.mjs';
-import { is_panel_key, shared_turn } from '@/lib/turn-lock.mjs';
+import { shared_turns } from '@/lib/chat-turns.mjs';
 
 export interface Tab {
     key: string;
@@ -43,16 +42,16 @@ export const make_key = () => Math.random().toString(36).slice(2, 10);
 /**
  * A set of tabs and what's done with them. `onChanged`: the conversations changed (a new one, a
  * turn that ended) or their menu opened, so the list is read again. `initial` gives the tabs to
- * start with. `keys` names each new tab, in the shared turn too (the panel's say they're the
- * panel's).
+ * start with. `keys` names each new tab, in the shared record of turns too (the panel's say
+ * they're the panel's).
  */
 export function useChatTabs(onChanged: () => void, initial: () => Tabs, keys: () => string = make_key) {
     const [state, setState] = useState<Tabs | null>(initial);
     // The titles Claude wrote for new conversations, as their events arrived (#270)
     const [named, setNamed] = useState<Record<string, string>>({});
     const on_title = useCallback((id: string, title: string) => setNamed(n => ({ ...n, [id]: title })), []);
-    // The tab whose turn it is (Claude answering there), and the menu of past chats open
-    const [answering, setAnswering] = useState<string | null>(null);
+    // The tabs Claude is answering in (the panel's too), and the menu of past chats open
+    const [answering, setAnswering] = useState<string[]>([]);
     const [menuOpen, setMenuOpen] = useState(false);
     // The tabs whose chat holds something (text, screenshots, messages), as each chat says
     const filled = useRef(new Set<string>());
@@ -61,23 +60,20 @@ export function useChatTabs(onChanged: () => void, initial: () => Tabs, keys: ()
         else filled.current.delete(key);
     }, []);
     // The tabs a conversation opened from elsewhere never takes (#295, #298): answering or with a
-    // message waiting for the turn, or holding something
-    const kept = useCallback(() => [...shared_turn.busy(), ...filled.current], []);
+    // message waiting to send, or holding something
+    const kept = useCallback(() => [...shared_turns.busy(), ...filled.current], []);
 
-    // One turn at a time across the panel's tabs and a ticket's: the browser tab's one lock,
-    // lib/turn-lock.mjs
+    // The turns of the panel's tabs and a ticket's, in the browser tab's one record
+    // (lib/chat-turns.mjs)
     useEffect(() => {
-        let last = shared_turn.holder();
-        const frame = requestAnimationFrame(() => setAnswering(shared_turn.holder()));
-        const stop = shared_turn.subscribe(holder => {
-            setAnswering(holder);
-            // A turn ended: its conversation's title and time changed
-            if (last !== null && holder === null) onChanged();
-            last = holder;
-        });
+        const frame = requestAnimationFrame(() => setAnswering(shared_turns.answering()));
+        const stop = shared_turns.subscribe(setAnswering);
+        // A turn ended: its conversation's title and time changed
+        const stop_ended = shared_turns.on_end(onChanged);
         return () => {
             cancelAnimationFrame(frame);
             stop();
+            stop_ended();
         };
     }, [onChanged]);
 
@@ -106,7 +102,7 @@ export function useChatTabs(onChanged: () => void, initial: () => Tabs, keys: ()
     }
     // /new in a chat: an idle empty chat is reused
     const start_new = useCallback(() => {
-        const busy = shared_turn.busy();
+        const busy = shared_turns.busy();
         setState(s => (s ? (new_tab(s, keys, busy) as Tabs) : s));
         setMenuOpen(false);
     }, [keys]);
@@ -119,15 +115,13 @@ export function useChatTabs(onChanged: () => void, initial: () => Tabs, keys: ()
         [keys]
     );
     function close(key: string) {
-        const answering = key === shared_turn.holder();
-        const message =
-            answering
-                ? 'Claude is still answering in this tab. Close it and stop the reply? The conversation stays.'
-                : shared_turn.busy().includes(key)
-                  ? 'This tab has a message waiting to send. Close it and drop the message?'
-                  : null;
+        const message = shared_turns.answering().includes(key)
+            ? 'Claude is still answering in this tab. Close it and stop the reply? The conversation stays.'
+            : shared_turns.busy().includes(key)
+              ? 'This tab has a message waiting to send. Close it and drop the message?'
+              : null;
         if (message && !window.confirm(message)) return;
-        shared_turn.drop(key);
+        shared_turns.drop(key);
         filled.current.delete(key);
         setState(s => (s ? (close_tab(s, key, keys) as Tabs) : s));
     }
@@ -201,8 +195,6 @@ export function ChatTabs({
 }) {
     const { state, setState, named, answering, show_menu } = tabs;
     const panels = useRef<HTMLDivElement | null>(null);
-    const claim = useCallback((key: string, start: () => void) => shared_turn.claim(key, start), []);
-    const release = useCallback((key: string) => shared_turn.release(key), []);
 
     // A tab shown again, or the chats after a move (#401), opens on its newest message (it may
     // have streamed while hidden)
@@ -225,12 +217,6 @@ export function ChatTabs({
 
     return (
         <section className="chat-main">
-            {/* Only on a ticket's page: the panel's own tab is marked */}
-            {is_panel_key(answering) && !is_panel_key(state?.active) && (
-                <p className="agent-note-line" role="status">
-                    Claude is answering in the Chat panel; a message sent here waits for that reply to end.
-                </p>
-            )}
             {state && (
                 <>
                     <div className="chat-tab-row">
@@ -250,7 +236,7 @@ export function ChatTabs({
                                             title={title}
                                             onClick={() => setState(s => (s ? { ...s, active: t.key } : s))}
                                         >
-                                            {answering === t.key && (
+                                            {answering.includes(t.key) && (
                                                 <span className="chat-tab-busy" role="img" aria-label="Answering" title="Claude is answering here" />
                                             )}
                                             {title}
@@ -280,8 +266,6 @@ export function ChatTabs({
                                 tab={t}
                                 shown={t.key === state.active}
                                 bridge={bridge}
-                                claim={claim}
-                                release={release}
                                 setId={tabs.set_id}
                                 setFilled={tabs.set_filled}
                                 onTitle={tabs.on_title}
@@ -307,8 +291,6 @@ function ChatTab({
     tab,
     shown,
     bridge,
-    claim,
-    release,
     setId,
     setFilled,
     onTitle,
@@ -324,8 +306,6 @@ function ChatTab({
     tab: Tab;
     shown: boolean;
     bridge: string;
-    claim: (key: string, start: () => void) => boolean;
-    release: (key: string) => void;
     setId: (key: string, id: string | null) => void;
     setFilled: (key: string, has: boolean) => void;
     onTitle: (id: string, title: string) => void;
@@ -339,14 +319,16 @@ function ChatTab({
     visits: number;
 }) {
     const { key } = tab;
-    const lock = useMemo<TurnLock>(
+    const turn = useMemo<ChatTurn>(
         () => ({
-            claim: start => claim(key, start),
-            release: () => release(key),
-            drop: () => shared_turn.drop(key),
-            on_free: fn => shared_turn.on_free(fn)
+            start: () => shared_turns.start(key),
+            end: () => shared_turns.end(key),
+            refused: () => shared_turns.refused(key),
+            wait: (free, send) => shared_turns.wait(key, free, send),
+            drop: () => shared_turns.drop(key),
+            on_end: fn => shared_turns.on_end(fn)
         }),
-        [claim, release, key]
+        [key]
     );
     const onConversation = useCallback((id: string | null) => setId(key, id), [setId, key]);
     const clear_busy = useCallback((repos: string[]) => onClearBusy(key, repos), [onClearBusy, key]);
@@ -368,7 +350,7 @@ function ChatTab({
             <AgentChat
                 bridge={bridge}
                 initial={initial}
-                lock={lock}
+                turn={turn}
                 onConversation={onConversation}
                 onFilled={onFilled}
                 onTitle={onTitle}

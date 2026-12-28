@@ -640,11 +640,11 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `BRIDGE_REPOS` is set, the owner's repos with the topic `agent-pipeline` join the default ones
   (#329; looked up with `gh` every 5 minutes; `found_repos`, `found_mirrors`, `listed_repos` in
   `bridge/lib.mjs`, tested in `test/bridge-discovery.test.mjs`): only `stevehetzl`'s, each after
-  its first clone, the list changed only between turns; one that loses the topic leaves, a
+  its first clone, the list changed only when no turn is running; one that loses the topic leaves, a
   default never does. **A deleted repo's clone is deleted**
   (#374, `bridge/clones.mjs`; `removable_repo` and `is_gone` in `bridge/lib.mjs`, tested there):
   after each successful lookup, so also after a restart, GitHub is asked about each clone no
-  default or found repo uses, and only a 404 deletes it, between turns and syncs; only a real
+  default or found repo uses, and only a 404 deletes it, with no turn or sync running; only a real
   direct child of the mirrors folder whose `origin` is that repo, never a default's, and nothing
   with `BRIDGE_REPOS` set. **A repo made again** (#382) lists no chat about the earlier one on
   its tickets: the lookup reads each repo's `createdAt` (`repo_dates`), and
@@ -667,7 +667,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   records a ticket filed from a conversation's draft, in `created_tickets` (never `tickets`,
   which `begin_turn` works out from the messages again): one whole reference to a held repo, else
   400 (`ticket_request`), 404 for an unknown conversation, the same one twice changes nothing,
-  at most `MAX_CREATED_TICKETS` (100, then 409). It works while a turn runs (into `current`'s
+  at most `MAX_CREATED_TICKETS` (100, then 409). It works while a turn runs (into that turn's
   copy, as titles do), leaves `updated_at` and the messages alone and tells Claude nothing.
   `GET /conversations` returns both kinds as `tickets`, each once (`conversation_tickets`).
   A reload starts the panel closed (#177), with the saved tabs (below); closing the panel or
@@ -711,6 +711,30 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   whose `/health` lacks `attachments: true`. It's not part of the Next.js app or Vercel (but
   for `drafts-block.mjs`, above, which the app bundles too); pm2 runs it as `console-bridge`. **`bridge/` is a held path**: it decides what runs on the Mac.
   Never loosen its tool lists or checks without the owner.
+- **Several chats at once** (#400; tested in `test/chat-concurrency.test.mjs`, the real bridge
+  with a stub `claude` and `git`, and `test/chat-turns.test.mjs`). **The bridge** runs up to
+  `BRIDGE_MAX_TURNS` (3; each `claude` took about 200 MB on the mini) turns at once, one a
+  conversation (`turns` in `server.mjs`, by conversation id). `turn_refusal` (`bridge/lib.mjs`)
+  refuses a second turn for a conversation that is answering (409: both would resume and save the
+  same session), one over the limit (429) and, below, one while the clones are overdue, each
+  with `wait` (`conversation`, `full`, `updating`) and `max_turns`. All that a turn saves (its
+  events, a title written later, a filed ticket, Stop, the time limit) goes to its own copy; a
+  turn holds its place until its `claude` has exited. **The clones are never changed while any
+  turn runs** (sync, the repo list, deleting a gone clone all wait for none), and a turn waits out
+  a sync under way. So that overlapping chats can't keep them old: once no whole round has run for
+  `BRIDGE_MAX_STALE_SECONDS` (600) and turns are running, no new turn starts (`holding`) until
+  they end and a round has run; an overdue round isn't cut short by a new turn. `GET /health`
+  has `busy`, `turns`, `max_turns`, `answering` (conversation ids) and `updating`. **The
+  console**: a chat sends at once (`run` in `components/agent-chat.tsx`); a refusal
+  (`refusal_wait`) takes the message out of the conversation and back to the head of its queue,
+  saying why (`waiting_note`, with Remove), and `lib/chat-turns.mjs` (`shared_turns`, the
+  browser tab's record of which chats answer and which wait, the panel's too: `start`, `end`,
+  `refused`, `wait`, `drop`; a panel tab's key starts with `PANEL_KEY`: `panel_key`,
+  `is_panel_key`) asks `/health` every `WAIT_MS` (2 s), and at once when a turn there ends, and
+  sends it when `place_free`, the longest waiting first, so turns in another browser tab or
+  device count too. A chat's own queued messages still go as its next turn. Just after a Stop a
+  refusal is retried quietly (the stopped `claude` takes a moment to exit). A bridge not yet
+  restarted answers one at a time (429 without `wait`), and messages wait for it the same way.
 - **Chat titles** (#270; the bridge's rules in `bridge/lib.mjs`, its run `bridge/title.mjs`,
   tested with a stub `claude` in `test/chat-titles.test.mjs`): when a **new** conversation
   starts with text, the bridge runs a second `claude` beside the reply (`title_args`:
@@ -718,8 +742,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   the planner's prompt; 30 s), the message on stdin marked as text to name (`title_stdin`).
   `clean_title` keeps one line of plain text, 40 characters at most, and drops anything empty or
   odd; then, and until it answers, the title is the start of the message. The reply never waits
-  and the bridge isn't busy for it. The title goes into the running turn's copy of the
-  conversation (`current` in `server.mjs`, so neither save overwrites the other), else into the
+  and it takes none of the turns' places. The title goes into its running turn's copy of the
+  conversation (`live_turn` in `server.mjs`, so neither save overwrites the other), else into the
   file, and as a `title` event while a reply streams; the console takes it from the event
   (`title_event`, `with_titles`: a list read earlier can't put the old one back) and works
   without it. Later messages never rename a conversation.
@@ -729,7 +753,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   address isn't rendered; with no `NEXT_PUBLIC_BRIDGE_URL` a card says so; an unreachable
   bridge shows the panel's own notes). One chat, `AgentChat`: a tab passes `initial` (the
   conversation to open), `onConversation`, `onNew` / `onResume` (/new and /resume go to the tabs
-  and their menu of past chats; the chat has no list of its own) and a `TurnLock`. The
+  and their menu of past chats; the chat has no list of its own) and a `ChatTurn`. The
   chat fills the width: the conversations opened here are tabs (`open_tab`, `add_tab`,
   `new_tab`, `close_tab`, `set_tab_id`; × closes one, never deleting the conversation), each
   its own `AgentChat` kept mounted (hidden when not shown), so switching never stops a reply.
@@ -758,14 +782,11 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `components/chat-history.tsx`; the tabs scroll, + and the button stay in view): a
   menu of the bridge's conversations, newest activity first (`newest_first`), read again when
   opened (and by `/resume`); ↑ / ↓ move, a choice opens its tab or shows the open one, and it
-  closes on a choice, Esc or a click outside. One reply at a time: every tab, these and a
-  ticket's Chats', shares one turn (`shared_turn` in
-  `lib/turn-lock.mjs`, pure and tested: `claim` / `release`, a tab's own key, these tabs'
-  starting with `PANEL_KEY`: `panel_key`, `is_panel_key`), a message sent
-  while another chat answers waits as pending and goes when that turn ends, the answering tab is marked
-  (the panel's turn also by a note above a ticket's tabs); closing a tab answering asks first (closing
+  closes on a choice, Esc or a click outside. Several tabs can answer at once (#400, above),
+  each marked; Stop, Esc and closing act on their own tab's reply alone; closing a tab answering
+  asks first (closing
   stops the turn), as does closing one with a message waiting. Opening a conversation or a new
-  chat never takes over a tab that is answering or waiting (`shared_turn.busy()`, passed to
+  chat never takes over a tab that is answering or waiting (`shared_turns.busy()`, passed to
   `open_tab` / `new_tab`), so a waiting message is never lost. A conversation chosen from the
   history (#298), like one a link names, also never takes a new chat that holds text,
   screenshots or messages (`onFilled`); an untouched one gives way.
@@ -786,8 +807,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   the Chat page shows them, reads its conversation
   again (it may have gone on elsewhere) and, if the bridge's changed since the chat last saw
   it (`turns_mark`: what every turn says, since a reply fills in without `updated_at` moving),
-  merges it into the view; one that couldn't be opened is tried again. Every chat with a lock
-  also reads again when another chat's turn ends (`on_free`), and after the last of its own
+  merges it into the view; one that couldn't be opened is tried again. Every chat also reads
+  again when another chat's turn ends (`on_end`), and after the last of its own
   turns, so a reply read half written is finished. **The bridge's copy never just replaces the
   view** (#302, `merge_turns`), since after a stop it can be poorer: a message on screen stays,
   with its screenshots (its text and their count say which of the bridge's it is); a reply
@@ -893,7 +914,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   keeps the list).
 - **A ticket's chats** (#309, replacing #292's and #297's layout;
   `components/ticket-chats.tsx`): the section is the Chat page's tabs (`ChatTabs`, above; its
-  rules of closing, one reply at a time, waiting messages and reusing an empty tab), with **no
+  rules of closing, replies going at once, waiting messages and reusing an empty tab), with **no
   card round it**, so the chat is one `--surface` box on `--page`, the heading where the other
   sections' cards put theirs. It starts with one tab (`ticket_tabs`): the ticket's newest chat,
   else an empty New chat (live: the owner replies there, draft cards keep Create), and never
@@ -972,7 +993,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `chat-place.mjs` (#401), `attachments.mjs` (#359), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `teardown.mjs` (#373; but its `read_repo_state`, `read_teardown` and `remove_project`, given a `fetch`), `new-project.mjs` (#333; #334: but its `start_project` and `read_progress`, given a `fetch`), `appearance.mjs` (#384),
+  `agent-chat.mjs` (#226: the chat's tickets too), `chat-place.mjs` (#401), `attachments.mjs` (#359), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` (#225) and `chat-turns.mjs` (#400), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `teardown.mjs` (#373; but its `read_repo_state`, `read_teardown` and `remove_project`, given a `fetch`), `new-project.mjs` (#333; #334: but its `start_project` and `read_progress`, given a `fetch`), `appearance.mjs` (#384),
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a

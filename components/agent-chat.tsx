@@ -22,9 +22,10 @@
 //
 // The tabs pass each chat the conversation to open (`initial`), hear which conversation it has
 // (`onConversation`), keep the conversation list themselves (`onResume`, `onNew` take /resume
-// and /new, `onClearBusy` a /clear that must not stop a reply), and share a `lock`
-// (lib/turn-lock.mjs) so only one chat answers at a time: a message sent while another chat
-// answers waits as pending and goes once that turn ends. A ticket's tabs also pass the ticket
+// and /new, `onClearBusy` a /clear that must not stop a reply), and record its turns (`turn`,
+// lib/chat-turns.mjs). Each chat sends as soon as its own conversation is free (#400): a message
+// the bridge refuses (full, or that conversation still answering elsewhere) waits as pending and
+// goes by itself once there's a place. A ticket's tabs also pass the ticket
 // (`about`, #297), which a new conversation's first message gets in front of it. Next keeps a left
 // page hidden (#295): shown again, a ticket's chat has its box and screenshots as they were, and
 // reads its conversation again in case it went on elsewhere. The panel's chats are never hidden
@@ -83,7 +84,9 @@ import {
     parse_files,
     parse_slash,
     parse_working,
+    place_free,
     REF_JOIN,
+    refusal_wait,
     remember,
     returned_text,
     screenshots,
@@ -101,10 +104,12 @@ import {
     turn_parts,
     turns_mark,
     unqueue,
+    waiting_note,
     with_ticket_ref,
     with_working,
     working_of,
-    WORKING_KEY
+    WORKING_KEY,
+    type Wait
 } from '@/lib/agent-chat.mjs';
 import { short_repo } from '@/lib/boards.mjs';
 import type { ChatTicket } from '@/lib/chat-actions';
@@ -171,6 +176,9 @@ interface FileResult {
     files: ChatFile[];
     error: string;
 }
+
+/** How long after a Stop a refusal is taken as the stopped turn still finishing (killed within 5 s). */
+const STOP_WAIT_MS = 8000;
 
 /** How long typing pauses before the bridge is asked for files. */
 const FILES_WAIT_MS = 100;
@@ -309,17 +317,20 @@ export type BridgeStatus = 'checking' | 'online' | 'offline' | 'refused';
 /** A network failure in plain words, not the browser's "Failed to fetch" / "Load failed". */
 const LOST = 'Lost the connection to the bridge. Check that this device is on Tailscale and the Mac mini is awake, then try again.';
 
-/**
- * One turn at a time across the chat tabs (#225): `claim` takes the turn if nobody holds
- * it, else keeps `start` and calls it when the holder lets go; `release` lets go.
- */
-export interface TurnLock {
-    claim: (start: () => void) => boolean;
-    release: () => void;
+/** This chat's turns among the browser tab's (#400, lib/chat-turns.mjs). */
+export interface ChatTurn {
+    /** It's sending: its tab shows it */
+    start: () => void;
+    /** Its turn is over (nothing to do without one) */
+    end: () => void;
+    /** The bridge didn't take the message, so there was no turn */
+    refused: () => void;
+    /** Calls `send` once `free` says the bridge has a place */
+    wait: (free: () => Promise<boolean>, send: () => void) => void;
     /** Forgets this chat's waiting message, so it isn't sent once the chat is gone. */
     drop: () => void;
     /** Calls `fn` each time a turn ends, any chat's (#295); returns the unsubscribe. */
-    on_free: (fn: () => void) => () => void;
+    on_end: (fn: () => void) => () => void;
 }
 
 export interface AgentChatProps {
@@ -332,7 +343,7 @@ export interface AgentChatProps {
     onFilled?: (filled: boolean) => void;
     /** The title Claude wrote for a new conversation arrived (#270) */
     onTitle?: (id: string, title: string) => void;
-    lock?: TurnLock;
+    turn: ChatTurn;
     /** /new */
     onNew: () => void;
     /** /clear while this chat answers or waits (#367): a new chat beside it, with these projects */
@@ -364,7 +375,7 @@ export function AgentChat({
     onConversation,
     onFilled,
     onTitle,
-    lock,
+    turn,
     onNew,
     onClearBusy,
     onResume,
@@ -415,11 +426,11 @@ export function AgentChat({
     const [running, setRunning] = useState(false);
     // The initial conversation: still to read from the bridge, read, or why it couldn't be
     const [opening, setOpening] = useState<string>(initial ? 'pending' : 'done');
-    // A message waits for another chat's turn to end (#225)
-    const [waiting, setWaiting] = useState(false);
-    // Whether this chat holds the page's turn
-    const holding = useRef(false);
-    // Messages sent while Claude works, oldest first: the next turn
+    // The bridge didn't take the message, and why: it's sent again when there's a place (#400)
+    const [waiting, setWaiting] = useState<Wait | null>(null);
+    // When a turn was last stopped here: the bridge takes a moment to finish it
+    const stopped = useRef(0);
+    // Messages not sent yet, oldest first: the next turn
     const [queue, setQueue] = useState<Queued[]>([]);
     // The screenshots (#99) and files (#359) attached to the message being written, why some
     // weren't, and the screenshot open full size
@@ -618,22 +629,15 @@ export function AgentChat({
         setAttached(back.images as Image[], back.files);
     }, [setAttached]);
 
+    /** This chat's turn is over (nothing without one). */
+    const let_go = useCallback(() => {
+        releasing.current = true;
+        turn.end();
+        releasing.current = false;
+    }, [turn]);
+
     // Shows a stored conversation (null: a new one), leaving whatever was showing: a turn still
     // running is stopped and the queue dropped
-    /** Takes the shared turn (always, without a lock); false: another chat holds it. */
-    const take_turn = (start: () => void) => {
-        if (holding.current || !lock) return true;
-        holding.current = lock.claim(start);
-        return holding.current;
-    };
-    const let_go = useCallback(() => {
-        if (!holding.current) return;
-        holding.current = false;
-        releasing.current = true;
-        lock?.release();
-        releasing.current = false;
-    }, [lock]);
-
     const show = useCallback(
         (id: string | null, shown: Turn[]) => {
             generation.current++;
@@ -642,7 +646,8 @@ export function AgentChat({
             abort.current?.abort();
             abort.current = null;
             let_go();
-            setWaiting(false);
+            turn.drop();
+            setWaiting(null);
             setRunning(false);
             queued.current = [];
             setQueue([]);
@@ -658,7 +663,7 @@ export function AgentChat({
             // Tickets filed from it that the bridge may not know of (#317)
             if (id) link_remembered(bridge, id);
         },
-        [bridge, setConversation, let_go]
+        [bridge, setConversation, let_go, turn]
     );
 
     const fetch_conversation = useCallback(
@@ -739,26 +744,26 @@ export function AgentChat({
     // again after the last of them
     useEffect(
         () =>
-            lock?.on_free(() => {
+            turn.on_end(() => {
                 if (!releasing.current) read_again();
             }),
-        [lock, read_again]
+        [turn, read_again]
     );
 
-    // A chat that goes away (its tab closed, or its section or page left) stops its turn, lets the
-    // others go on, and sends nothing more (#293): the queue is emptied here, before the stopped
-    // turn ends and would send it. It goes back in the box, for a page only hidden (Next keeps it)
-    // that shows again with this chat.
+    // A chat that goes away (its tab closed, or its section or page left) stops its turn and
+    // sends nothing more (#293): the queue is emptied here, before the stopped turn ends and
+    // would send it. It goes back in the box, for a page only hidden (Next keeps it) that shows
+    // again with this chat.
     useEffect(() => {
         const mine = abort;
         return () => {
             mine.current?.abort();
             let_go();
-            lock?.drop();
+            turn.drop();
             give_back();
-            setWaiting(false);
+            setWaiting(null);
         };
-    }, [let_go, lock, give_back]);
+    }, [let_go, turn, give_back]);
 
     // Changes the last turn, Claude's reply, unless another conversation is showing by now
     const update = (mine: number, fn: (t: Turn) => Turn) => {
@@ -799,7 +804,7 @@ export function AgentChat({
         [bridge]
     );
 
-    /** POST /plan; a bridge still finishing a stopped turn says busy (429) for a moment. */
+    /** POST /plan; a bridge still finishing a turn just stopped here refuses for a moment. */
     async function post_plan(
         { text, images, files }: Queued,
         repos: string[],
@@ -818,7 +823,8 @@ export function AgentChat({
                 }),
                 signal
             });
-            if (res.status !== 429 || tries >= 7) return res;
+            const refused = res.status === 409 || res.status === 429;
+            if (!refused || Date.now() - stopped.current > STOP_WAIT_MS || tries >= 7) return res;
             await new Promise(ok => setTimeout(ok, 1000));
             if (signal.aborted) return res;
         }
@@ -834,6 +840,7 @@ export function AgentChat({
         const mine = generation.current;
         asked.current++;
         setRunning(true);
+        turn.start();
         let you: Turn = {
             role: 'you',
             text,
@@ -855,6 +862,8 @@ export function AgentChat({
         const c = new AbortController();
         abort.current = c;
         let lost = false;
+        // Why the bridge didn't take the message, when it's to be sent again
+        let held: Wait | null = null;
         try {
             // The projects chosen as the message goes (#229), so a change counts from the next one
             const { res, left_out } = await send_with_projects({
@@ -870,6 +879,12 @@ export function AgentChat({
                 setTurns(all => all.map(t => (t === sent ? named : t)));
             }
             if (!res.ok || !res.body) {
+                const why = await res.json().catch(() => ({}));
+                const wait = refusal_wait(res.status, why);
+                if (wait && !c.signal.aborted && generation.current === mine) {
+                    held = wait;
+                    return;
+                }
                 // The bridge no longer has this conversation: the next message starts a new one
                 if (res.status === 404 && generation.current === mine) {
                     setConversation(null);
@@ -877,10 +892,10 @@ export function AgentChat({
                 }
                 // The bridge answers with an error before it keeps anything
                 refused = !res.ok;
-                const why = await res.json().catch(() => ({}));
                 throw new Error(why.error || `the bridge answered ${res.status}`);
             }
             reached = true;
+            turn.drop();
             const parser = sse_parser();
             const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
             for (;;) {
@@ -911,41 +926,74 @@ export function AgentChat({
                     : String(err);
             change(t => ({ ...t, error: message, ...(refused ? { refused } : {}) }));
         } finally {
-            change(t => ({ ...t, done: true }));
-            if (generation.current === mine) {
-                // The bridge has these two now; if it says otherwise, a read shows its version
-                if (reached && seen.current !== null) seen.current += turns_mark([you, reply]);
+            if (held) {
+                // It leaves the conversation and waits at the head of the queue (#400)
                 abort.current = null;
                 setRunning(false);
-                if (lost || !queued.current.length) let_go();
-                if (lost) {
-                    // The bridge is out of reach: what was queued goes back in the box, not lost
-                    give_back();
-                } else if (queued.current.length) {
-                    // What was sent meanwhile goes as the next turn, its screenshots and files together
-                    const next = next_queued();
-                    setQueued(next.rest);
-                    void run(next.prompt, next.images as Image[], next.files);
-                } else if (reached) {
-                    // A turn ahead may have been read half written, and the read made as it
-                    // ended dropped for this one (#295)
-                    read_again();
+                turn.refused();
+                setTurns(all => all.filter(t => t !== you && t !== reply));
+                setQueued([{ text: typed, images, files }, ...queued.current]);
+                setWaiting(held);
+                turn.wait(bridge_free, resume);
+            } else {
+                change(t => ({ ...t, done: true }));
+                if (generation.current === mine) {
+                    // The bridge has these two now; if it says otherwise, a read shows its version
+                    if (reached && seen.current !== null) seen.current += turns_mark([you, reply]);
+                    abort.current = null;
+                    setRunning(false);
+                    turn.drop();
+                    let_go();
+                    if (lost) {
+                        // The bridge is out of reach: what was queued goes back in the box, not lost
+                        give_back();
+                    } else if (queued.current.length) {
+                        // What was sent meanwhile goes as the next turn, screenshots and files together
+                        const next = next_queued();
+                        setQueued(next.rest);
+                        void run(next.prompt, next.images as Image[], next.files);
+                    } else if (reached) {
+                        // A turn ahead may have been read half written, and the read made as it
+                        // ended dropped for this one (#295)
+                        read_again();
+                    }
                 }
             }
         }
     }
 
-    /** Another tab's turn ended: what waited here goes now (or nothing, and the turn passes on). */
+    /** Whether the bridge has a place for what waits here. */
+    async function bridge_free(): Promise<boolean> {
+        const c = new AbortController();
+        const timer = setTimeout(() => c.abort(), 8000);
+        try {
+            const r = await fetch(`${bridge}/health`, { signal: c.signal });
+            return r.ok && place_free(await r.json(), conversation.current);
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    /** There's a place: what waited goes now, as one turn. */
     function resume() {
-        setWaiting(false);
-        if (!take_turn(resume)) return setWaiting(true);
-        if (!queued.current.length) return let_go();
+        setWaiting(null);
+        if (!queued.current.length) return turn.drop();
         const next = next_queued();
         setQueued(next.rest);
         void run(next.prompt, next.images as Image[], next.files);
     }
 
+    function remove_queued(i: number) {
+        const rest = unqueue(queued.current, i);
+        setQueued(rest);
+        if (waiting && !rest.length) {
+            turn.drop();
+            setWaiting(null);
+        }
+    }
+
     function stop() {
+        stopped.current = Date.now();
         abort.current?.abort();
     }
 
@@ -991,11 +1039,8 @@ export function AgentChat({
         setAttachError('');
         recalled.current = -1;
         save_history(remember(load_history(), text));
-        if (running) setQueued([...queued.current, { text, images, files }]);
-        else if (!take_turn(resume)) {
-            setQueued([...queued.current, { text, images, files }]);
-            setWaiting(true);
-        } else void run(text, images, files);
+        if (running || waiting) setQueued([...queued.current, { text, images, files }]);
+        else void run(text, images, files);
     }
 
     function pasted_or_dropped(files: FileList | null | undefined): File[] {
@@ -1254,7 +1299,7 @@ export function AgentChat({
             )}
             <ol className="plan-turns" ref={list}>
                 {turns.length === 0 && note && <li className="agent-note-line">{note}</li>}
-                {turns.length === 0 && !note && (
+                {turns.length === 0 && queue.length === 0 && !note && (
                     <li className="agent-welcome">
                         <p className="agent-welcome-title">What should get done?</p>
                         <p className="agent-welcome-text">Describe a change. Claude drafts the issues.</p>
@@ -1327,9 +1372,9 @@ export function AgentChat({
                         {q.images.length > 0 && <Thumbs images={q.images} onOpen={setViewing} />}
                         {q.files.length > 0 && <Chips files={chips_of(q.files)} />}
                         {q.text && <div className="plan-text">{q.text}</div>}
-                        <div className="plan-pending">
-                            {waiting ? 'Sends when the other reply ends' : 'Sends when Claude finishes'} ·{' '}
-                            <button type="button" className="link-button" onClick={() => setQueued(unqueue(queued.current, i))}>
+                        <div className="plan-pending" role={waiting && i === 0 ? 'status' : undefined}>
+                            {waiting ? waiting_note(waiting) : 'Sends when Claude finishes'} ·{' '}
+                            <button type="button" className="link-button" onClick={() => remove_queued(i)}>
                                 Remove
                             </button>
                         </div>
@@ -1545,7 +1590,7 @@ export function AgentChat({
                             running
                                 ? 'Claude is working; what you send goes next'
                                 : waiting
-                                  ? 'Claude is answering in another chat; what you send waits'
+                                  ? 'Waiting to send; what you write goes with it'
                                 : turns.length
                                   ? 'Answer, or ask for changes'
                                   : 'Describe what you want done… (paste or drop a file to attach)'

@@ -136,8 +136,11 @@ size: the panel's own tabs, not a copy. What you open, close or switch in one pl
 the other, and moving between them keeps unsent text, attachments, waiting messages and a reply
 that's streaming. `/chat?c=<id>` opens a conversation, so it survives a reload or a bookmark.
 The panel links its shown tab's conversation there ("Open in Chat", also while Claude answers)
-and is hidden on that page. Claude still answers one message at a time across all these chats:
-another waits.
+and is hidden on that page.
+
+Several chats can be answered at the same time, up to 3, each tab marked while Claude answers in
+it; Stop, Esc and closing a tab act on that tab alone. A conversation answers one message at a
+time. When the bridge is full, a message waits, says so, and sends by itself once there's room.
 
 A new conversation is named by Claude: at first its tab shows the start of the message, and a
 few seconds later a short title ("Mobile sign-out button"), which the history menu and a ticket

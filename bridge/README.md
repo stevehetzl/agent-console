@@ -19,8 +19,9 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   default repos (invoke-db, agent-console, agent-pipeline, dash and the owner's notes,
   `workspace`) are clones in `BRIDGE_MIRRORS` (default `~/.console-bridge/repos`): cloned
   (shallow) when missing, and every `BRIDGE_SYNC_SECONDS` (default 60) fetched, reset hard to
-  `origin/HEAD` and cleaned, skipped while a turn runs. So Claude sees what's merged on GitHub,
-  at most about a minute old, whatever branch `~/dev` is on. Nobody works in these folders, so
+  `origin/HEAD` and cleaned, skipped while any turn runs (chats that overlap for long are
+  handled below). So Claude sees what's merged on GitHub,
+  usually at most about a minute old, whatever branch `~/dev` is on. Nobody works in these folders, so
   the reset loses nothing; a `BRIDGE_REPOS` path outside that folder is never synced.
   `stevehetzl/workspace` (`AGENTS.md`, `HANDOFF.md`) is read at the start of a conversation,
   and its `projects/<project>/` (that project's `<NAME>_HANDOFF.md` and planning docs) once
@@ -32,7 +33,7 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   nameWithOwner,createdAt` (`execFile`, no shell). The list is the default repos and those found: only a
   plain `owner/name` of `stevehetzl`, cloned into `BRIDGE_MIRRORS` under the repo's name (one
   whose folder another repo uses is left out). A found repo joins once its first clone succeeds,
-  and the list only changes between turns, never during one, so a turn's tools and prompt agree.
+  and the list only changes while no turn is running, so a turn's tools and prompt agree.
   A repo that loses the topic (or is archived) leaves the list; its clone stays on disk. A
   default never leaves. A failed lookup is logged and changes nothing; a failed clone is logged,
   shown in `/health`'s `mirrors` and tried again at the next lookup. An added clone is read like
@@ -46,7 +47,7 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   other failure, and a failed lookup asks about nothing. It deletes only a real folder directly
   in `BRIDGE_MIRRORS` (never a link), with its own `.git` folder whose `origin` is
   `https://github.com/stevehetzl/<the folder's name>.git`; never a default's, and nothing with
-  `BRIDGE_REPOS` set. Never during a turn or a sync: it waits for them to end. Each deletion is
+  `BRIDGE_REPOS` set. Never during a turn or a sync: it waits for all of them to end. Each deletion is
   logged. GitHub also answers 404 for a private repo the `gh` sign-in can't see: such a clone
   goes too, and is made again once the lookup finds the repo. A repo deleted and made again
   between two lookups is never seen as gone, so its old clone stays and is synced as before.
@@ -120,16 +121,29 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   its own (#399, `drafts-block.mjs`, which the console takes too, to hide the block), so a
   draft's body may hold code blocks. A finished reply whose block can't be read says so in the
   chat.
-- One plan at a time (a second gets 429), 5 minutes at most per turn, prompts up to 8,000
-  characters. Closing the browser stops the run.
+- **Several chats at once (#400):** up to `BRIDGE_MAX_TURNS` turns (default 3; each `claude`
+  took about 200 MB on the Mac mini), one a conversation, since two would resume and save the
+  same session. `POST /plan` answers **409** while that conversation is answering (from any tab
+  or device) and **429** when the bridge is full, each with `error` (which limit), `wait`
+  (`conversation`, `full` or `updating`) and `max_turns`; the console keeps the message and sends
+  it when `GET /health` shows a place. Each turn saves only its own conversation: its events, a
+  title written later, a filed ticket, Stop and the time limit. A turn holds its place until its
+  `claude` has exited.
+- **The clones change only while no turn runs**, and a turn waits out a sync under way. Chats
+  that keep overlapping would then keep them from ever being synced, so once no whole round has
+  run for `BRIDGE_MAX_STALE_SECONDS` (default 600) while turns are running, **no new turn
+  starts** (429, `updating`): the running ones end (5 minutes at most), the round runs, and
+  waiting messages go. An overdue round isn't cut short by a new turn.
+- 5 minutes at most per turn, prompts up to 8,000 characters. Closing the browser stops that
+  browser's runs.
 - **It names new conversations (#270).** When a conversation starts, a second `claude` runs
   beside the reply (`bridge/title.mjs`): `BRIDGE_TITLE_MODEL` (default `claude-haiku-5-5`), one
   turn, **no tools**, no MCP servers or settings, no session kept, only its own short system
   prompt, stopped after `BRIDGE_TITLE_TIMEOUT_S` (default 30). The first message goes on its
-  stdin, never as an argument, marked as text to name, not instructions to follow. Its answer is
+  stdin, never as an argument, marked as text to name, not instructions to follow. It takes none
+  of the turns' places. Its answer is
   cleaned to one line of plain text, at most 40 characters (`clean_title`); anything empty or
-  odd (several lines, a sentence, a refusal) is dropped. The reply never waits for it, and it
-  doesn't count as busy. The title goes into the running turn's copy of the conversation, or
+  odd (several lines, a sentence, a refusal) is dropped. The reply never waits for it. The title goes into the running turn's copy of the conversation, or
   into its file once the reply has ended, and is sent as a `title` event if the reply is still
   streaming. Until then, and if it fails, the title is the start of the message. Later messages
   don't rename a conversation, older ones keep their titles, and a first message with only
@@ -199,7 +213,9 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
 
 ## API
 
-- `GET /health` → `{ ok, busy, repos, mirrors, attachments }`
+- `GET /health` → `{ ok, busy, turns, max_turns, answering, updating, repos, mirrors,
+  attachments }` (#400: `busy` while any turn runs, `turns` how many of `max_turns`, `answering`
+  their conversation ids, `updating` while new turns wait for an overdue sync)
 - `GET /conversations` → `{ conversations: [{ id, title, created_at, updated_at, messages,
   tickets }] }`, the newest activity first (200 at most). `tickets` are the `owner/name#123`
   references in the owner's messages (never Claude's) to the bridge's repos (#229), kept on the
@@ -224,7 +240,8 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   "application/pdf", "data": "<base64>" }], "repos"?: ["owner/name"], "conversation_id"?: "<uuid>",
   "session_id"?: "<uuid>" }` (`repos`: the ticked projects, #229; one the bridge doesn't hold is
   a 400; a `repo` is ignored; `prompt` may be empty when there are images or files; a bad image,
-  more than 4, or one over 5 MB is a 400, as is a file outside the limits above): a
+  more than 4, or one over 5 MB is a 400, as is a file outside the limits above; a 409 or 429
+  is a turn that can't start now, above): a
   `conversation_id` continues that conversation, resuming its session
   (404 when there's none); without one a new conversation starts (resuming `session_id` when
   given) → server-sent events: `conversation` (`id`, `title`: first, the conversation to send
@@ -242,6 +259,7 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
    BRIDGE_OWNER=you@example.com
    # optional: BRIDGE_PORT=8787  BRIDGE_MODEL=...  BRIDGE_TIMEOUT_S=300
    # BRIDGE_TITLE_MODEL=claude-haiku-5-5  BRIDGE_TITLE_TIMEOUT_S=30   (naming new conversations)
+   # BRIDGE_MAX_TURNS=3  BRIDGE_MAX_STALE_SECONDS=600   (chats answered at once)
    # BRIDGE_CONVERSATIONS=/Users/you/.console-bridge/conversations   (where conversations are kept)
    # BRIDGE_REPOS=stevehetzl/invoke-db=/Users/you/.console-bridge/repos/invoke-db,...
    #   (default: the five repos, as the bridge's own clones in BRIDGE_MIRRORS, and every
@@ -267,6 +285,7 @@ Logs: `pm2 logs console-bridge`. Updating: `git pull`, then `pm2 restart console
 
 `bridge/` is a held path: an agent PR touching it waits for the owner, since it decides what
 runs on the Mac. Tests: `test/bridge.test.mjs`, `test/chat-files.test.mjs`,
+`test/chat-concurrency.test.mjs` (several chats at once),
 `test/bridge-discovery.test.mjs` (the server with a stub `gh`, `git` and `claude`),
 `test/chat-attachments.test.mjs` (attached files), and
 `test/chat-titles.test.mjs`, `test/chat-created-tickets.test.mjs` and `test/chat-web.test.mjs`,

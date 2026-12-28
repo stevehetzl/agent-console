@@ -79,10 +79,10 @@ import {
 } from '@/lib/chat-tabs.mjs';
 import { shared_panel } from '@/lib/panel-requests.mjs';
 import { section_of } from '@/lib/sidebar.mjs';
-import { panel_key } from '@/lib/turn-lock.mjs';
+import { panel_key } from '@/lib/chat-turns.mjs';
 
-// These tabs' keys say they're the panel's, so a ticket's chats can note that it's answering
-// (lib/turn-lock.mjs)
+// The panel's tabs record their turns beside a ticket's (lib/chat-turns.mjs), under keys that say
+// they're the panel's
 const panel_tab_key = () => panel_key(make_key());
 const saved_tabs = () => parse_tabs(load(CHAT_TABS_KEY), panel_tab_key) as Tabs;
 

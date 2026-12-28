@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { is_panel_key, panel_key } from '../lib/turn-lock.mjs';
+import { is_panel_key, panel_key } from '../lib/chat-turns.mjs';
 import {
     MAX_TABS,
     MIRRORED,
