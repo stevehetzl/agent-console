@@ -1,15 +1,18 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { connection } from 'next/server';
 import { Suspense, type ReactNode } from 'react';
 import { BridgeHealth } from '@/components/bridge-health';
 import { StatusBadge } from '@/components/status-badge';
 import { admin_health, COLLECT_WORKFLOW, STATUS_BADGES } from '@/lib/admin-health.mjs';
 import { relative_time } from '@/lib/boards.mjs';
-import { board_sync_row, judge_costs } from '@/lib/data';
+import { board_sync_row, judge_costs, project_rows } from '@/lib/data';
 import { money } from '@/lib/format';
 import { collect_runs } from '@/lib/github-live';
 import { bridge_url } from '@/lib/plan-stream.mjs';
+import { active_projects } from '@/lib/projects.mjs';
 import { session } from '@/lib/session';
+import { is_protected, teardown_path } from '@/lib/teardown.mjs';
 
 export const metadata: Metadata = { title: 'Admin · agent-console' };
 
@@ -19,21 +22,75 @@ const CONSOLE_REPO = 'stevehetzl/agent-console';
 type Status = keyof typeof STATUS_BADGES;
 
 /**
- * Admin (#79): the health of the parts that keep the console running, for the owner only.
- * Read-only: each part is judged by what it leaves behind (lib/admin-health.mjs).
+ * Admin (#79), for the owner only: the health of the parts that keep the console running, each
+ * judged by what it leaves behind (lib/admin-health.mjs), and the projects, each with its
+ * teardown page (#373).
  */
 export default function AdminPage() {
     return (
         <>
             <h1>Admin</h1>
             <p className="page-note">
-                Whether each part that keeps the console running is alive: the Mac mini’s
-                pinger and bridge, the copy of the boards, the hourly collect and the judges.
+                Whether each part that keeps the console running is alive (the Mac mini’s pinger
+                and bridge, the copy of the boards, the hourly collect and the judges), and the
+                projects.
             </p>
             <Suspense fallback={<p className="empty">Checking…</p>}>
                 <Health />
             </Suspense>
+            <Suspense fallback={null}>
+                <Projects />
+            </Suspense>
         </>
+    );
+}
+
+/** The active projects, each but a protected one with a link to tear it down (#373). */
+async function Projects() {
+    await connection();
+    // Signed out, `Health` says so; there's no list
+    if (!(await session())) return null;
+    const list = await project_rows()
+        .then(rows => active_projects(rows))
+        .catch(() => null);
+    return (
+        <section className="card" aria-labelledby="projects-title">
+            <h2 id="projects-title">Projects</h2>
+            {!list ? (
+                <p className="muted">Couldn’t read the projects from InvokeDB just now.</p>
+            ) : (
+                <div className="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Project</th>
+                                <th>Repo</th>
+                                <th>Teardown</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {list.map(p => (
+                                <tr key={p.project}>
+                                    <td>{p.project}</td>
+                                    <td>
+                                        <a href={`https://github.com/${p.repo}`}>{p.repo}</a>
+                                    </td>
+                                    <td>
+                                        {is_protected(p.repo) ? (
+                                            <span className="muted">Protected</span>
+                                        ) : (
+                                            <Link href={teardown_path(p.project)} prefetch={false}>
+                                                Tear down
+                                            </Link>
+                                        )}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </section>
     );
 }
 

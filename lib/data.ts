@@ -2,7 +2,7 @@
 // The keys stay on the server: `server-only` makes any import of this file from a client
 // component a build error.
 import 'server-only';
-import { cacheLife } from 'next/cache';
+import { cacheLife, cacheTag } from 'next/cache';
 import { after } from 'next/server';
 import { DEFAULT_OWNER } from './auth.mjs';
 import { copy_state } from './boards.mjs';
@@ -79,11 +79,36 @@ interface Filter {
 
 const in_project = (project: string): Filter => ({ column: 'project', op: 'eq', value: project });
 
+/** The cache tag of `projects()`, expired when a project is removed (#373). */
+export const PROJECTS_TAG = 'projects';
+
 /** The active projects, in the table's order. */
 export async function projects(): Promise<Project[]> {
     'use cache';
     cacheLife('minutes');
+    cacheTag(PROJECTS_TAG);
     return active_projects(await db().query_all(TABLE.projects)) as Project[];
+}
+
+export interface ProjectRow {
+    _id: string;
+    project: string;
+    repo: string;
+}
+
+/** Every `projects` row as stored, not cached: what teardown (#373) lists and checks. */
+export async function project_rows(): Promise<ProjectRow[]> {
+    return (await db().query_all(TABLE.projects)) as ProjectRow[];
+}
+
+/**
+ * Deletes one `projects` row (#373), with INVOKEDB_PROJECTS_KEY (read-write on `projects`
+ * only). Null when it isn't set: then teardown can't remove the row.
+ */
+export function project_row_deleter(): ((id: string) => Promise<void>) | null {
+    const key = process.env.INVOKEDB_PROJECTS_KEY;
+    if (!key) return null;
+    return id => new InvokeDB({ key }).delete(TABLE.projects, [id]);
 }
 
 export async function project(slug: string): Promise<Project | null> {

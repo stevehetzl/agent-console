@@ -239,7 +239,7 @@ Chat panel (browser)  ──► bridge on the Mac mini (Tailscale only) ──�
 | **Chat panel** | Plans work with Claude, CLI-style, with saved conversations; files the drafted issues across repos in one click, optionally handed to the agents |
 | **Chat** | The Chat panel's chat full size, for the owner: the open conversations as tabs, each with its own link, past ones under a history button; `#` picks a ticket and `@` a file from the chosen projects, mentioned tickets link to their pages, and a ticket page starts a chat about it and shows the chats that mention or filed it |
 | **Library** | For the owner: the private workspace repo's plans and handoffs, and every repo's instructions for agents, as folder trees and rendered documents |
-| **Admin** | Whether the pinger, bridge, boards copy, collect and judges are alive |
+| **Admin** | Whether the pinger, bridge, boards copy, collect and judges are alive, and a guided teardown of a project |
 | **In the terminal** | `npm run status`: the Work view for a CLI session |
 | **Deploy checks** | A Playwright test after every Vercel deploy; a failed deploy or test reported with its build log |
 
@@ -289,6 +289,12 @@ The owner can also start it from the console: **New project** on Work (`/project
 name, a one-line description and whether to deploy to Vercel, refuses a repo that already
 exists, then shows the run's jobs and steps as they go, and at the end links the repo, its board
 and the live site. A run that stopped part way is started again from Actions.
+
+To take a project down again, **Admin** lists the projects, each with **Tear down**: it shows
+what would be lost, links to where you delete the repo, the Vercel project and the board, and,
+once GitHub answers 404 for the repo and you've typed the name, removes the project's row (with
+`INVOKEDB_PROJECTS_KEY`). The console can't delete repos. The console's own repos and a few
+others are protected (`lib/teardown.mjs`). Runs and judgements already collected are kept.
 
 The name is lower-case letters, digits and hyphens, 40 at most. A failed run can be started
 again with the same name: what's done is skipped. It needs, and stops naming what's missing:
@@ -431,8 +437,9 @@ log), and `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (the report).
 
 | Env var | What |
 | --- | --- |
-| `INVOKEDB_API_KEY`, `INVOKEDB_BASE` | A **read-only** InvokeDB key: the app only reads |
+| `INVOKEDB_API_KEY`, `INVOKEDB_BASE` | A **read-only** InvokeDB key, for everything the app reads |
 | `INVOKEDB_BOARDS_KEY` | Read-write on the boards copy's tables only (`board_items`, `board_sync`, `live_pipeline`) |
+| `INVOKEDB_PROJECTS_KEY` | Read-write on `projects` only, for Admin's teardown to remove a project's row |
 | `GITHUB_READ_TOKEN` | A classic token with `repo` and `read:project`, to refresh the copy and to read the Library’s files (the private workspace repo, and each repo’s instructions) |
 | `BOARDS_REFRESH_SECRET` | 32+ random characters, the pinger's bearer secret |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUTH_SECRET`, `OWNER_LOGIN` | Sign in with GitHub, owner only (below) |
@@ -443,7 +450,7 @@ Keys and tokens stay on the server; nothing secret is `NEXT_PUBLIC_*`.
 **Signing in:** the app is public and read-only. Only `OWNER_LOGIN` can sign in (GitHub OAuth;
 an encrypted, httpOnly session cookie for 7 days), which turns on the Chat panel and page, the `agent`
 toggle on Work (it labels issues with the owner's token), Request changes on a ticket's page, New
-project, the Library and Admin.
+project, the Library and Admin (with its project teardown).
 Set up a GitHub OAuth App with the callback `https://console.stevehetzel.com/auth/callback`
 (and a second one with `http://localhost:3000/auth/callback` for local use), and put the four
 sign-in vars in Vercel's Production environment.

@@ -289,7 +289,12 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   **Preview / Raw** (`&view=raw`) shows the file's text with a Copy button. No raw HTML.
 - **Admin** (`/admin`, #79, owner only, from the account menu): the health of the pinger, the
   boards copy, the bridge, the hourly collect and the judges (rules in
-  `lib/admin-health.mjs`). Read-only to start.
+  `lib/admin-health.mjs`), all read-only. Below them, the projects, each with a **guided
+  teardown** (#373, `/admin/projects/<slug>/teardown`, rules in `lib/teardown.mjs`): the owner
+  deletes the repo, the Vercel project and the board on their sites (the console holds no token
+  that can delete a repo), and the console removes the `projects` row once GitHub answers 404
+  for the repo and the name is typed (`INVOKEDB_PROJECTS_KEY`, read-write on `projects` only).
+  The console's own repos and a few others are protected; collected rows are kept.
 - A collector (a script, then a scheduled GitHub Action in this repo) pulls new runs since the
   last one, idempotent on `run_id`.
 - Later: a tracing SDK (`POST /api/traces`) for other agents; an InvokeDB webhook on
