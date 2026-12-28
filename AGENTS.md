@@ -580,16 +580,18 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   only for `BRIDGE_OWNER`. Claude gets read-only tools over the bridge's own clones of the
   repos' `main` (#103: `~/.console-bridge/repos`, reset every minute, never `~/dev`; with the
   owner's notes, `stevehetzl/workspace`, read but never drafted into) (no
-  writes, no secret files; it also lists file names for the chat's `@`, #229). **Web pages**
-  (#331): it may `WebFetch` only the hosts of `http(s)` links in the owner's own messages of
+  writes, no secret files; it also lists file names for the chat's `@`, #229). **Shell
+  commands** (#347, `gh_allowed` in `bridge/lib.mjs`, tested in `test/chat-gh.test.mjs`): a
+  `PreToolUse` hook on Bash (`bridge/bash-guard.mjs`) on every planning turn allows only a plain
+  `gh issue list`, or `gh issue view <number>`, with `--repo owner/name` (no host) and known
+  flags (never `--jq`, which reads the environment), and refuses everything else, also when it
+  can't run or read the call. **Web pages** (#331): it may `WebFetch` only the hosts of `http(s)` links in the owner's own messages of
   the conversation (`linked_hosts`, never from Claude's replies or anything it read; plain
   public host names, at most `MAX_WEB_HOSTS`), a `domain:` rule each, plus a `PreToolUse` hook
   (`bridge/web-guard.mjs`) that refuses every other host, Claude Code's own preapproved
-  documentation domains too; with no links the command is as before. No WebSearch, and the
-  title run keeps no tools. A fetch's URL shows in the reply's steps. The risks that remain: a
-  linked site can still receive what Claude puts in a URL on it, and the allowed
-  `gh issue list/view` take another host (`--repo HOST/OWNER/REPO`), which the hook doesn't
-  check, so an injected page could still reach an unlinked server (#347). Unless
+  documentation domains too; with no links there's no web tool. No WebSearch, and the
+  title run keeps no tools. A fetch's URL shows in the reply's steps. The risk that remains: a
+  linked site can still receive what Claude puts in a URL on it. Unless
   `BRIDGE_REPOS` is set, the owner's repos with the topic `agent-pipeline` join the default ones
   (#329; looked up with `gh` every 5 minutes; `found_repos`, `found_mirrors`, `listed_repos` in
   `bridge/lib.mjs`, tested in `test/bridge-discovery.test.mjs`): only `stevehetzl`'s, each after

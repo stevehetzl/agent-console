@@ -21,7 +21,7 @@ import {
     stream_events,
     title_args,
     web_host,
-    web_settings
+    hook_settings
 } from '../bridge/lib.mjs';
 import { sse_parser } from '../lib/plan-stream.mjs';
 
@@ -129,7 +129,7 @@ test('linked_hosts: at most MAX_WEB_HOSTS, the latest messages first', () => {
     assert.equal(hosts_of(many.map(t => t.text).join(' ')).length, MAX_WEB_HOSTS);
 });
 
-test('claude_args: without links, no web tool and no hook', () => {
+test('claude_args: without links, no web tool and no WebFetch hook', () => {
     const plan = { prompt: 'x', images: [], session_id: null };
     const args = claude_args({ ...plan, hosts: [] }, S, 'P');
     assert.deepEqual(args, claude_args(plan, S, 'P'));
@@ -153,8 +153,14 @@ test('claude_args: without links, no web tool and no hook', () => {
         '--append-system-prompt',
         'P',
         '--system-prompt-snapshot',
-        'off'
+        'off',
+        '--settings',
+        JSON.stringify(hook_settings())
     ]);
+    assert.deepEqual(
+        hook_settings().hooks.PreToolUse.map(h => h.matcher),
+        ['Bash']
+    );
 });
 
 test('claude_args: with links, WebFetch for those hosts alone', () => {
@@ -173,7 +179,7 @@ test('claude_args: with links, WebFetch for those hosts alone', () => {
     assert.ok(!args.some(a => a.includes('WebSearch')));
     assert.equal(after('--permission-mode'), 'dontAsk');
     assert.equal(after('--setting-sources'), '');
-    assert.deepEqual(JSON.parse(after('--settings')), web_settings(hosts));
+    assert.deepEqual(JSON.parse(after('--settings')), hook_settings(hosts));
     // The title run keeps no tools
     const title = title_args(S);
     assert.equal(title[title.indexOf('--tools') + 1], '');
@@ -181,9 +187,9 @@ test('claude_args: with links, WebFetch for those hosts alone', () => {
 });
 
 /** Runs the hook's command as Claude Code does, in a shell with the call on stdin. */
+const web_hook = hosts => hook_settings(hosts).hooks.PreToolUse.find(h => h.matcher === 'WebFetch');
 const run_hook = (hosts, input) => {
-    const [{ matcher, hooks }] = web_settings(hosts).hooks.PreToolUse;
-    assert.equal(matcher, 'WebFetch');
+    const { hooks } = web_hook(hosts);
     return spawnSync('sh', ['-c', hooks[0].command], { input, encoding: 'utf8' });
 };
 const call = url => JSON.stringify({ tool_name: 'WebFetch', tool_input: { url, prompt: 'p' } });
@@ -214,7 +220,7 @@ test('the hook refuses any host that wasn’t linked, a documentation site too',
 });
 
 test('the hook refuses when its script can’t run', () => {
-    const [{ hooks }] = web_settings(['example.com']).hooks.PreToolUse;
+    const { hooks } = web_hook(['example.com']);
     const broken = hooks[0].command.replace('web-guard.mjs', 'no-such-guard.mjs');
     assert.equal(spawnSync('sh', ['-c', broken], { input: call('https://example.com') }).status, 2);
 });
@@ -300,5 +306,7 @@ test('the bridge allows the sites linked in a conversation, in that turn and lat
     const rules = args => args.filter(a => a.startsWith('WebFetch'));
     const linked = ['WebFetch(domain:example.com)'];
     assert.deepEqual(turns.map(rules), [[], linked, linked]);
-    assert.ok(!turns[0].includes('--settings'));
+    // The Bash hook on every turn (#347), the WebFetch hook only with a linked site
+    const matchers = args => JSON.parse(args[args.indexOf('--settings') + 1]).hooks.PreToolUse.map(h => h.matcher);
+    assert.deepEqual(turns.map(matchers), [['Bash'], ['Bash', 'WebFetch'], ['Bash', 'WebFetch']]);
 });

@@ -335,10 +335,11 @@ const under = (tool, dir) => `${tool}(/${dir.replace(/\/+$/, '')}/**)`;
 
 /**
  * The tools Claude gets (plus WebFetch for sites the owner linked, #331: `claude_args`): reading
- * the repos' checkouts and listing or viewing issues, nothing else. Every turn runs in an empty folder (`workdir`), and the file tools are allowed
- * only under each repo's checkout, by absolute path: a bare `Read` would allow any file on the
- * Mac mini (`~/.ssh`, other projects' secrets), and dontAsk denies what isn't allowed. Shell
- * reads (`cat`) follow the same Read rules.
+ * the repos' checkouts and listing or viewing issues, nothing else. Every turn runs in an empty
+ * folder (`workdir`), and the file tools are allowed only under each repo's checkout, by absolute
+ * path: a bare `Read` would allow any file on the Mac mini (`~/.ssh`, other projects' secrets),
+ * and dontAsk denies what isn't allowed. The Bash rules alone would let `gh` take any argument,
+ * so a hook checks every command first (`gh_allowed`, #347).
  */
 export const TOOLS = ['Read', 'Grep', 'Glob', 'Bash'];
 export const BASH_ALLOWED = ['Bash(gh issue list:*)', 'Bash(gh issue view:*)'];
@@ -444,6 +445,132 @@ export function working_note(repos = []) {
     ].join('\n');
 }
 
+// Shell commands (#347): `gh` takes a host in `--repo HOST/OWNER/REPO` and in an issue's address,
+// so a page or file that injects instructions could have Claude send private text (as a
+// `--search`, say) to another server. Only a plain `gh issue list` or `gh issue view` runs, and
+// whatever isn't understood is refused: looking for bad hosts is easy to get around with quoting.
+
+// What a word may hold outside quotes: nothing that bash or zsh treats specially
+const PLAIN_CHAR = /[A-Za-z0-9_.,:/=@+-]/;
+
+/**
+ * A command's words, when it is one simple command of plain and quoted text, so the shell passes
+ * on exactly these; else null: a control character (a new line too), an operator, a redirect, a
+ * glob, a variable, a substitution, a backslash outside single quotes, an open quote.
+ * @returns {string[] | null}
+ */
+export function shell_words(command) {
+    if (typeof command !== 'string' || /[^\P{Cc}\t]/u.test(command)) return null;
+    const words = [];
+    let word = null;
+    for (let i = 0; i < command.length; i++) {
+        const c = command[i];
+        if (c === ' ' || c === '\t') {
+            if (word !== null) words.push(word);
+            word = null;
+        } else if (c === "'" || c === '"') {
+            const end = command.indexOf(c, i + 1);
+            if (end < 0) return null;
+            const quoted = command.slice(i + 1, end);
+            if (c === '"' && /[$`\\!]/.test(quoted)) return null;
+            word = (word ?? '') + quoted;
+            i = end;
+        } else {
+            // A word starting with `=` is a path expansion in zsh
+            if (!PLAIN_CHAR.test(c) || (word === null && c === '=')) return null;
+            word = (word ?? '') + c;
+        }
+    }
+    if (word !== null) words.push(word);
+    return words;
+}
+
+// The flags each command may have: those that take a value, and those that don't. Never `--jq`
+// (its `env` reads the environment), `--template` or `--web`
+const GH_FLAGS = {
+    list: {
+        value: [
+            '--repo',
+            '--state',
+            '--limit',
+            '--search',
+            '--label',
+            '--author',
+            '--assignee',
+            '--milestone',
+            '--mention',
+            '--json'
+        ],
+        bare: []
+    },
+    view: { value: ['--repo', '--json'], bare: ['--comments'] }
+};
+// Their short forms, only as a word of their own (never `-Rowner/name`)
+const GH_SHORT = {
+    '-R': '--repo',
+    '-s': '--state',
+    '-L': '--limit',
+    '-S': '--search',
+    '-l': '--label',
+    '-A': '--author',
+    '-a': '--assignee',
+    '-m': '--milestone',
+    '-c': '--comments'
+};
+
+/**
+ * Whether Claude may run a command: `gh issue list`, or `gh issue view` with one issue number,
+ * with only the flags above and `--repo owner/name`, which has no room for a host, so it's
+ * github.com's.
+ */
+export function gh_allowed(command) {
+    const [gh, issue, action, ...rest] = shell_words(command) ?? [];
+    if (gh !== 'gh' || issue !== 'issue' || !Object.hasOwn(GH_FLAGS, action)) return false;
+    const flags = GH_FLAGS[action];
+    let repo = false;
+    let numbers = 0;
+    for (let i = 0; i < rest.length; i++) {
+        const word = rest[i];
+        if (!word.startsWith('-')) {
+            if (!/^[1-9]\d*$/.test(word)) return false;
+            numbers++;
+            continue;
+        }
+        const long = word.startsWith('--');
+        const at = long ? word.indexOf('=') : -1;
+        const name = long ? (at < 0 ? word : word.slice(0, at)) : GH_SHORT[word];
+        if (flags.bare.includes(name) && at < 0) continue;
+        if (!flags.value.includes(name)) return false;
+        // A value in the next word may not look like a flag, so gh and this agree on which it is
+        const value = at < 0 ? rest[++i] : word.slice(at + 1);
+        if (value === undefined || (at < 0 && value.startsWith('-'))) return false;
+        if (name === '--repo') {
+            if (!REPO.test(value)) return false;
+            repo = true;
+        }
+    }
+    return repo && numbers === (action === 'view' ? 1 : 0);
+}
+
+/**
+ * Why the hook refuses a Bash call, or null to leave it to the permission rules.
+ * @param {string} input the hook's stdin: Claude Code's JSON with `tool_input.command`
+ * @returns {string | null}
+ */
+export function bash_refusal(input) {
+    let command;
+    try {
+        command = JSON.parse(input)?.tool_input?.command;
+    } catch {}
+    if (gh_allowed(command)) return null;
+    return [
+        'Only `gh issue list` and `gh issue view <number>` run here, each on its own, with',
+        '`--repo owner/name`. Other flags: --state, --limit, --search, --label, --author, --assignee,',
+        '--milestone, --mention and --json for list; --comments and --json for view. No --jq,',
+        'pipes, `;`, `&&`, redirects, `$` or backslashes.'
+    ].join(' ');
+}
+
 // Web pages (#331): Claude may fetch only from the sites the owner linked in the conversation,
 // since a page could tell it to put what it read here (the owner's private notes) into a URL.
 
@@ -500,21 +627,28 @@ export function linked_hosts(turns, max = MAX_WEB_HOSTS) {
     return [...hosts];
 }
 
-/** The script of the hook that checks each fetch (`web_settings`). */
+/** The scripts of the hooks that check each shell command and fetch (`hook_settings`). */
+const BASH_GUARD = fileURLToPath(new URL('./bash-guard.mjs', import.meta.url));
 const WEB_GUARD = fileURLToPath(new URL('./web-guard.mjs', import.meta.url));
 
 const shell_quote = v => `'${String(v).replaceAll("'", `'\\''`)}'`;
 
+// A hook that fails would let the call go on, so any failure (`|| exit 2`) refuses it instead
+const guard = (matcher, script, args = []) => ({
+    matcher,
+    hooks: [{ type: 'command', command: `${[process.execPath, script, ...args].map(shell_quote).join(' ')} || exit 2` }]
+});
+
 /**
- * The `--settings` of a turn with linked hosts: a hook run before every WebFetch
- * (bridge/web-guard.mjs) that refuses any other host. The permission rules aren't enough alone:
- * Claude Code allows a built-in list of documentation domains without a rule. A hook that fails
- * would let the call go on, so any failure (`|| exit 2`) refuses it instead.
- * @param {string[]} hosts from `linked_hosts`
+ * The `--settings` of a planning turn: a hook run before every Bash call (bridge/bash-guard.mjs,
+ * `gh_allowed`, #347) and, with linked hosts, one before every WebFetch (bridge/web-guard.mjs)
+ * that refuses any other host. The permission rules aren't enough alone: they allow `gh` with any
+ * argument, and Claude Code allows a built-in list of documentation domains without a rule.
+ * @param {string[]} [hosts] from `linked_hosts`
  */
-export function web_settings(hosts) {
-    const command = `${[process.execPath, WEB_GUARD, ...hosts].map(shell_quote).join(' ')} || exit 2`;
-    return { hooks: { PreToolUse: [{ matcher: 'WebFetch', hooks: [{ type: 'command', command }] }] } };
+export function hook_settings(hosts = []) {
+    const web = hosts.length ? [guard('WebFetch', WEB_GUARD, hosts)] : [];
+    return { hooks: { PreToolUse: [guard('Bash', BASH_GUARD), ...web] } };
 }
 
 /**
@@ -570,9 +704,11 @@ export function claude_args({ session_id, images, files, repos, hosts = [] }, s,
         // A resumed session would else keep its first turn's system prompt (#345): not the
         // projects ticked now, an edited planner prompt or its rules for web pages
         '--system-prompt-snapshot',
-        'off'
+        'off',
+        // The hooks that check each shell command (every turn, #347) and fetch
+        '--settings',
+        JSON.stringify(hook_settings(hosts))
     ];
-    if (web) args.push('--settings', JSON.stringify(web_settings(hosts)));
     if (s.model) args.push('--model', s.model);
     if (session_id) args.push('--resume', session_id);
     return args;
