@@ -62,32 +62,47 @@ function one(v: string | string[] | undefined): string {
 export default function WorkPage({ searchParams }: Props) {
     return (
         <>
-            <div className="page-head">
-                <h1>Work</h1>
-                <Suspense fallback={null}>
-                    <NewProjectLink />
-                </Suspense>
-            </div>
+            <h1>Work</h1>
             <p className="page-note">
                 Every <Term id="board">board</Term>’s issues and PRs by status, with each one’s{' '}
                 <Term id="pipeline_stage">pipeline stage</Term>. Updated from GitHub every minute.
             </p>
-            <Suspense fallback={<p className="empty">Loading boards…</p>}>
+            <Suspense
+                fallback={
+                    <>
+                        <NewProject alone />
+                        <p className="empty">Loading boards…</p>
+                    </>
+                }
+            >
                 <Work searchParams={searchParams} />
             </Suspense>
         </>
     );
 }
 
-/** "New project" (#334), for the signed-in owner only; its page checks the session itself. */
-async function NewProjectLink() {
+/**
+ * "New project" (#334), for the signed-in owner only; its page checks the session itself. It ends
+ * the filter row (#370). `alone`, it's a row of its own, for when there are no filters to end (the
+ * boards loading, unread or empty), so it never depends on reading them.
+ */
+function NewProject({ alone = false }: { alone?: boolean }) {
+    return (
+        <Suspense fallback={null}>
+            <NewProjectLink alone={alone} />
+        </Suspense>
+    );
+}
+
+async function NewProjectLink({ alone }: { alone: boolean }) {
     await connection();
     if (!(await session())) return null;
-    return (
-        <Link href="/projects/new" className="button-link" prefetch={false}>
+    const link = (
+        <Link href="/projects/new" className="button-link work-new" prefetch={false}>
             New project
         </Link>
     );
+    return alone ? <div className="controls work-filters">{link}</div> : link;
 }
 
 /** What /auth/callback sends back when it gave no session (#38). */
@@ -140,9 +155,12 @@ async function Boards({ query }: { query: Awaited<Props['searchParams']> }) {
             <KeepBoards
                 failure={failure}
                 card={
-                    <div className="card empty error-box" role="alert">
-                        {BOARDS_ERRORS[kind]}
-                    </div>
+                    <>
+                        <NewProject alone />
+                        <div className="card empty error-box" role="alert">
+                            {BOARDS_ERRORS[kind]}
+                        </div>
+                    </>
                 }
             />
         );
@@ -158,11 +176,14 @@ function failure_of(error: unknown): RefreshFailure {
 async function boards_view(read: BoardsRead, query: Awaited<Props['searchParams']>) {
     if (!read.ok) {
         return (
-            <div className="card empty">
-                {read.reason === 'syncing'
-                    ? 'The boards are being read from GitHub for the first time. Reload in a few seconds.'
-                    : 'Work shows a copy of the boards kept in InvokeDB, and nothing can fill it here: GITHUB_READ_TOKEN (a classic token with repo and read:project) and INVOKEDB_BOARDS_KEY (read-write on board_items and board_sync) need to be in Vercel’s env vars.'}
-            </div>
+            <>
+                <NewProject alone />
+                <div className="card empty">
+                    {read.reason === 'syncing'
+                        ? 'The boards are being read from GitHub for the first time. Reload in a few seconds.'
+                        : 'Work shows a copy of the boards kept in InvokeDB, and nothing can fill it here: GITHUB_READ_TOKEN (a classic token with repo and read:project) and INVOKEDB_BOARDS_KEY (read-write on board_items and board_sync) need to be in Vercel’s env vars.'}
+                </div>
+            </>
         );
     }
     const rows = read.rows;
@@ -195,6 +216,7 @@ async function boards_view(read: BoardsRead, query: Awaited<Props['searchParams'
         return (
             <>
                 <LiveRefresh fetched_at={read.fetched_at} />
+                <NewProject alone />
                 <div className="card empty">No boards with items yet.</div>
             </>
         );
@@ -208,7 +230,9 @@ async function boards_view(read: BoardsRead, query: Awaited<Props['searchParams'
                 ticked={ticked}
                 q={q}
                 note={q ? search_note(found, q, filter.length) : ''}
-            />
+            >
+                <NewProject />
+            </WorkControls>
             {live.failed.length > 0 && (
                 <p className="live-note muted">
                     Couldn’t read {live.failed.join(', ')} from GitHub just now: its stages come

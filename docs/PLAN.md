@@ -211,8 +211,8 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 - **Create** (#45): the Chat panel's draft cards file Claude's draft issues with the owner's
   token, one at a time or all at once, optionally handed to the agents (`agent`).
 - **New project** (`/projects/new`, #334, owner only; `app/projects/new/page.tsx`,
-  `app/new-project-actions.ts`, rules in `lib/new-project.mjs`): a button on Work opens a form
-  that dispatches this repo's New project workflow (#333) with the owner's token, after
+  `app/new-project-actions.ts`, rules in `lib/new-project.mjs`): a button on Work, after the
+  search box (#370), opens a form that dispatches this repo's New project workflow (#333) with the owner's token, after
   refusing a bad name, an existing repo or a run for the name still going. The URL keeps the
   request id, the page reads that run's jobs and steps every 5 s, and at the end links the repo,
   its board and the live site. No InvokeDB write: the workflow adds the project.

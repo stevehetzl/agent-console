@@ -4,9 +4,10 @@
 // URL (`?board=2&board=5&q=`), replaced as the owner ticks or types (no history entry for each),
 // and the server filters the tickets by them. The text and the open list live here, so the 15 s
 // refresh keeps them and the focus. A change of projects carries what's in the box, even before
-// the URL has caught up. The rules: lib/boards.mjs, lib/ticket-search.mjs.
+// the URL has caught up. The row ends in the page's `children` (#370: New project). The rules:
+// lib/boards.mjs, lib/ticket-search.mjs.
 import { useRouter } from 'next/navigation';
-import { useEffect, useOptimistic, useRef, useState, useTransition } from 'react';
+import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from 'react';
 import { ProjectsDropdown } from '@/components/projects-dropdown';
 import { filter_label } from '@/lib/agent-chat.mjs';
 import { toggle_choice } from '@/lib/boards.mjs';
@@ -19,7 +20,8 @@ export function WorkControls({
     boards,
     ticked,
     q,
-    note
+    note,
+    children
 }: {
     boards: { board: number; title: string }[];
     /** The boards the URL chooses; none shows them all. */
@@ -28,6 +30,8 @@ export function WorkControls({
     q: string;
     /** How many match, or that none do; '' while not searching. */
     note: string;
+    /** What follows the search box in the row. */
+    children?: ReactNode;
 }) {
     const router = useRouter();
     const [pending, start] = useTransition();
@@ -158,6 +162,7 @@ export function WorkControls({
                         }}
                     />
                 </form>
+                {children}
             </div>
             {/* Always there, so a screen reader hears it change */}
             <p className="search-note muted" role="status">

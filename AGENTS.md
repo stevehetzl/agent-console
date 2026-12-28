@@ -48,7 +48,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   tested in `test/new-project-page.test.mjs`; the Server Action `app/new-project-actions.ts`;
   `components/new-project-form.tsx`, `new-project-progress.tsx`): `/projects/new`, owner only
   (the page checks `session()`; anyone else gets Admin's kind of card), opened by **New
-  project** beside Work's title, shown only to the owner; no sidebar entry. A form (name,
+  project** in Work's filter row, shown only to the owner; no sidebar entry. A form (name,
   one-line description, "Deploy to Vercel", on) whose action (`start_project`) calls
   `session()` again, checks the name (`SLUG`, the workflow's rule) and the description (at most
   `DESCRIPTION_MAX`, 200), refuses a repo that exists under the owner (read with the owner's
@@ -309,8 +309,10 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   mount, kept through the 15 s refresh; nothing saved or no storage, each group's default,
   #144: Done and Backlog (#160) closed, the rest open, and Done open on its later pages so a pager link lands on it). It's read-only
   (owner's call, 2026-11-29) but for the owner's writes, the `agent` toggle (#39), Create (#45)
-  and Request changes (#227), below; this app is meant to become the pipeline's console. Beside
-  its title the owner has **New project** (#334, above).
+  and Request changes (#227), below; this app is meant to become the pipeline's console. In its
+  filter row, after the search box, the owner has **New project** (#334, above; #370): an outline
+  button in the accent (`.work-new`), under the box up to 700px wide, and a row of its own while
+  the boards load, can't be read or are empty, so it never depends on that read.
 - **Search on Work** (#234, `lib/ticket-search.mjs`, the one place for the matching rule, pure
   and tested in `test/ticket-search.test.mjs`): `matches_search`: a number (`224`, `#224`) goes
   by the ticket's number, those starting with it; anything else by the title, which must have
