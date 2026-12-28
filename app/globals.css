@@ -3045,7 +3045,7 @@ a.pager-link:hover {
     width: min(280px, calc(100% - 28px));
     max-height: calc(100% - 48px);
 }
-/* What a command did (/clear), or that a /word isn't one */
+/* A command's answer (/resume with no past chats), or that a /word isn't one */
 .agent-note-line {
     padding: 6px 0;
     font-size: 11px;

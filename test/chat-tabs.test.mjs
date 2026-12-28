@@ -6,6 +6,7 @@ import {
     about_tab,
     active_tab,
     add_tab,
+    beside_tab,
     chat_about_href,
     chat_doc_href,
     chat_href,
@@ -191,6 +192,58 @@ test('set_tab_id: a new chat gets its id; a second tab of the same conversation 
     // Unchanged or unknown: the same state
     assert.equal(set_tab_id(state, 'a', A), state);
     assert.equal(set_tab_id(state, 'zz', C), state);
+});
+
+test('/clear: the tab stays in place as an unused one, and a reload never brings the old chat back', () => {
+    const list = [{ id: B, title: 'Fix the boards' }];
+    const state = { tabs: [{ key: 'a', id: A }, { key: 'b', id: B }, { key: 'c', id: C }], active: 'b' };
+    const cleared = set_tab_id(state, 'b', null);
+    assert.deepEqual(cleared, { tabs: [{ key: 'a', id: A }, { key: 'b', id: null }, { key: 'c', id: C }], active: 'b' });
+    assert.equal(tab_title(active_tab(cleared), list, { [B]: 'Fix the boards' }), 'New chat');
+    const reloaded = parse_tabs(save_tabs(cleared), keys());
+    assert.deepEqual(
+        reloaded.tabs.map(t => t.id),
+        [A, C]
+    );
+    // The only tab: a reload is one new chat
+    const only = set_tab_id({ tabs: [{ key: 'a', id: A }], active: 'a' }, 'a', null);
+    assert.equal(active_tab(parse_tabs(save_tabs(only), keys())).id, null);
+    // The old conversation, picked from the menu, takes the emptied tab
+    assert.deepEqual(
+        open_tab(cleared, B, keys()).tabs.map(t => t.id),
+        [A, B, C]
+    );
+    // And the next message's conversation is the tab's from then on
+    assert.equal(active_tab(set_tab_id(cleared, 'b', 'd')).id, 'd');
+});
+
+test('/clear: a tab started by "Chat about this" is a new chat like any other afterwards', () => {
+    const make_key = keys();
+    const named = { ticket: 'stevehetzl/dash#3' };
+    const first = about_tab(fresh_tabs(make_key), named, make_key);
+    const cleared = set_tab_id(set_tab_id(first, first.active, A), first.active, null);
+    assert.equal('draft' in active_tab(cleared), false);
+    // Holding new text, it isn't taken for the ticket's chat: the ticket gets its own
+    const next = about_tab(cleared, named, make_key, [first.active]);
+    assert.equal(next.tabs.length, 2);
+    assert.equal(active_tab(next).draft, 'stevehetzl/dash#3');
+});
+
+test('beside_tab: /clear while a chat answers leaves it and opens a new one after it', () => {
+    const state = { tabs: [{ key: 'a', id: A }, { key: 'b', id: B }], active: 'a' };
+    const next = beside_tab(state, 'a', ['stevehetzl/dash'], keys());
+    assert.deepEqual(next, {
+        tabs: [
+            { key: 'a', id: A },
+            { key: 'k1', id: null, working: ['stevehetzl/dash'], focus: true },
+            { key: 'b', id: B }
+        ],
+        active: 'k1'
+    });
+    // Its projects are the answering chat's, none included, not a ticket page's own
+    assert.deepEqual(tab_working(active_tab(next), ['stevehetzl/invoke-db']), ['stevehetzl/dash']);
+    const none = beside_tab(state, 'a', [], keys());
+    assert.deepEqual(tab_working(active_tab(none), ['stevehetzl/invoke-db']), []);
 });
 
 test('tab_title: the list’s title, New chat, or Conversation until listed', () => {

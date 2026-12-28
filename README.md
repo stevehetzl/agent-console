@@ -112,7 +112,9 @@ on the owner's Mac mini. Describe a change in any repo; Claude reads the code an
 issues, asks what it needs, and drafts issues for the agents. It only plans: it can read the
 repos but never edits code. It feels like the Claude Code CLI: conversations are kept and can
 be resumed, messages queue while Claude works, Esc stops a turn, ↑/↓ recall history, Claude's
-steps show as they run, and `/new`, `/resume` and `/clear` work in the box.
+steps show as they run, and `/new`, `/resume` and `/clear` work in the box. `/clear` starts a
+new conversation in the same tab, with the same projects; the old one stays under `/resume`.
+(While Claude is answering there, the new one opens in a tab beside it, so the reply goes on.)
 
 The panel holds its chats in tabs: + starts another, × closes one (the conversation stays), and
 the history button at the right end of the row lists the past ones. The tabs stay while you move
