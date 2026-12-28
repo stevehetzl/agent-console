@@ -53,6 +53,7 @@ test('section_of: each section and the pages under it', () => {
     assert.equal(section_of('/boards'), 'work');
     assert.equal(section_of('/boards/agent-console/222'), 'work');
     assert.equal(section_of('/about'), 'about');
+    assert.equal(section_of('/settings'), 'settings');
     assert.equal(section_of('/admin'), 'admin');
     assert.equal(section_of('/chat'), 'chat');
     assert.equal(section_of('/chat?c=abc'), 'chat');
@@ -71,10 +72,10 @@ test('section_of: a query or hash is ignored; a lookalike or unknown path is non
     assert.equal(section_of(undefined), null);
 });
 
-test('SECTIONS for the owner: Chat, Evals, Work, Runs, Library, Docs, Admin', () => {
+test('SECTIONS for the owner: Chat, Evals, Work, Runs, Library, Settings, Docs, Admin', () => {
     assert.deepEqual(
         SECTIONS.map(s => s.label),
-        ['Chat', 'Evals', 'Work', 'Runs', 'Library', 'Docs', 'Admin']
+        ['Chat', 'Evals', 'Work', 'Runs', 'Library', 'Settings', 'Docs', 'Admin']
     );
     assert.deepEqual(
         SECTIONS.filter(s => s.owner).map(s => s.key),
@@ -88,13 +89,14 @@ test('section_of: /runs is Runs, a project’s own Runs tab stays Evals', () => 
     assert.equal(section_of('/evals/invokedb/runs'), 'evals');
 });
 
-test('SECTIONS for everyone else: Evals, Work, Runs, Docs, and Docs keeps /about', () => {
+test('SECTIONS for everyone else: Evals, Work, Runs, Settings, Docs, and Docs keeps /about', () => {
     assert.deepEqual(
         SECTIONS.filter(s => !s.owner).map(s => [s.label, s.href]),
         [
             ['Evals', '/evals'],
             ['Work', '/boards'],
             ['Runs', '/runs'],
+            ['Settings', '/settings'],
             ['Docs', '/about']
         ]
     );

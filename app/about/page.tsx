@@ -63,6 +63,13 @@ export default function AboutPage() {
                         instructions for agents, as folder trees and rendered pages. Read-only.
                     </dd>
                     <dt>
+                        <Link href="/settings">Settings</Link>
+                    </dt>
+                    <dd>
+                        How the console looks in this browser: the theme, Dark (the default), Light
+                        or System, which follows the device.
+                    </dd>
+                    <dt>
                         <Link href="/about">Docs</Link>
                     </dt>
                     <dd>

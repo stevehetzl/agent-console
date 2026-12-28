@@ -268,7 +268,7 @@ const contrast = (a, b) => {
 
 test('the syntax colours read at 4.5:1 or more, light and dark, and both dark blocks agree', () => {
     const light = tokens('\n:root');
-    const device = tokens(":root:not([data-theme='light'])");
+    const device = tokens(":root[data-theme='system']");
     const chosen = tokens("\n:root[data-theme='dark']");
     const names = Object.keys(light).filter(n => n.startsWith('syn-'));
     assert.equal(names.length, 6);

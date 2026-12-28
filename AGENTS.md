@@ -943,7 +943,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `attachments.mjs` (#359), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `teardown.mjs` (#373; but its `read_repo_state`, `read_teardown` and `remove_project`, given a `fetch`), `new-project.mjs` (#333; #334: but its `start_project` and `read_progress`, given a `fetch`),
+  `agent-chat.mjs` (#226: the chat's tickets too), `attachments.mjs` (#359), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `teardown.mjs` (#373; but its `read_repo_state`, `read_teardown` and `remove_project`, given a `fetch`), `new-project.mjs` (#333; #334: but its `start_project` and `read_progress`, given a `fetch`), `appearance.mjs` (#384),
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
@@ -967,10 +967,11 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - **The sidebar** (#223, `components/sidebar.tsx` `Shell`, the sections `components/nav.tsx`,
   the rules `lib/sidebar.mjs`, pure and tested): every page has a left sidebar, sticky as the
   page scrolls: the brand, then each section with a small inline SVG icon and its label
-  (`SECTIONS`, in order: Chat (#225), Evals, Work, Runs (#233), Library (#228), Docs, Admin;
-  its `owner` entries, Chat, Library and Admin, only for the signed-in owner, so anyone else
-  sees Evals, Work, Runs, Docs.
-  A new section goes between Work and Docs: Docs stays right above Admin, #240. Each owner link
+  (`SECTIONS`, in order: Chat (#225), Evals, Work, Runs (#233), Library (#228), Settings
+  (#384), Docs, Admin; its `owner` entries, Chat, Library and Admin, only for the signed-in
+  owner, so anyone else sees Evals, Work, Runs, Settings, Docs.
+  A new section goes between Work and Docs: Docs stays right above Admin, #240, and Settings
+  right above Docs. Each owner link
   has its own server slot, `components/nav-admin.tsx`, so it streams into its own place; until
   then a blank row holds it where `<html data-owner>` is set, from the `sidebar-owner` hint
   cookie (`OWNER_COOKIE`: set at sign in, cleared at sign out, kept in step by the slots,
@@ -994,7 +995,19 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   expired included, decided by `session()`, never the `sidebar-owner` hint. The redirect is
   temporary (307) and `Cache-Control: private, no-store`. `next.config.ts` must not redirect a
   plain `/` (it would run first).
-- Routes (#49; nav: the sidebar, #223: Chat · Evals · Work · Runs · Library · Docs · Admin, Chat, Library and Admin for the owner only, #112, #225, #228, #240; `/chat` is Chat, `/runs` Runs and `/library` the Library, all above): `/` is home, above
+- **Settings** (#384, `app/settings/page.tsx`): `/settings`, public and static (every choice
+  belongs to the browser: no sign-in, InvokeDB or GitHub read, or server write). A list of
+  panes beside the open one, laid out like a ticket page's section list (`.ticket-body`,
+  `.ticket-nav`, a row above the pane at phone width and under `data-drawer-narrow`), with one
+  pane, **Appearance**; another setting of how the console looks goes in it. **Theme**: a radio
+  group, Dark (the default), Light or System ("Follows this device"), applied at once
+  (`components/theme.tsx`, its rules `lib/appearance.mjs`, pure and tested in
+  `test/appearance.test.mjs`). The server renders `<html data-theme="dark">`; `theme_script()`,
+  inline in `<head>` beside `sidebar_script()`, sets a saved `light` or `system` from
+  localStorage `appearance-theme` (`THEME_KEY`) before the first paint, so there's no flash.
+  `ThemeSync`, in the root layout, takes another tab's change (the `storage` event) on every
+  page. A refused storage keeps the choice until a reload.
+- Routes (#49; nav: the sidebar, #223: Chat · Evals · Work · Runs · Library · Settings · Docs · Admin, Chat, Library and Admin for the owner only, #112, #225, #228, #240; `/chat` is Chat, `/runs` Runs, `/library` the Library and `/settings` Settings, all above): `/` is home, above
   (with `?board=` or `?done=`, Work's old links, to `/boards`). `/boards` is Work
   (#30: every board of the owner, below); `/boards/<repo>/<number>` is a ticket's
   page (#222, above); `/projects/new` is the New project page (#334, above; owner only). For the signed-in owner, a **Chat** button at the top right of the content (every page,
@@ -1086,15 +1099,17 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   Keyboard focus is a 2px `--accent` outline on every link, button, input and summary. Work's
   group headings take their group's colour (`data-group`) after ▾ / ▸ and their count; the
   Chat panel has a `❯` prompt before the box and shows steps as Claude Code does,
-  `⏺ Name(detail)` (`step_view` in `lib/agent-chat.mjs`). The dark values are in two places,
-  the `prefers-color-scheme` block and `data-theme='dark'`: change both together. Code in the
+  `⏺ Name(detail)` (`step_view` in `lib/agent-chat.mjs`). The theme is `<html data-theme>`,
+  dark by default (Settings, above). The dark values are in two places, the
+  `prefers-color-scheme` block (only for `data-theme='system'`) and `data-theme='dark'`: change
+  both together. Code in the
   Library (#325) is coloured by the `--syn-*` tokens (keyword, string, number, comment, name,
   deleted; 4.5:1 or more on `--page` and `--surface`, tested), styling highlight.js's `.hljs-*`
   classes under `.library-doc`: no theme from the package, never `--series-*`. Charts keep
   the `--series-*` and status colours (a checked palette); only their text, grid and frame
   follow the look.
-- Colours: light by default, dark from the device or `data-theme`; the chart colours are
-  from the dataviz reference palette: each agent has a fixed categorical slot
+- Colours: dark by default, or light, or the device's, by `data-theme` (the reader's choice on
+  Settings, #384); the chart colours are from the dataviz reference palette: each agent has a fixed categorical slot
   (`agent_color` in `lib/format.ts`: InvokeDB's agent names keep theirs everywhere, others take
   one by their place in the project's `agent_workflows`), outcomes use the
   status colours with their word. Charts are hand-drawn SVG (`components/bar-chart.tsx`, hover
