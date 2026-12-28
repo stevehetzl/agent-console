@@ -389,7 +389,7 @@ function WorkTable({
     can_write: boolean;
 }) {
     return (
-        // What Comfortable's columns are fitted to (#385, app/globals.css)
+        // The columns are fitted to this box's width (#385, #389, app/globals.css)
         <div className="work-box">
             <table className="work-table">
                 <thead>

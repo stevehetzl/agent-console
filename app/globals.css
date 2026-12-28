@@ -2318,7 +2318,7 @@ a.label:hover {
     cursor: default;
     text-decoration: none;
 }
-/* Labels and PR under the title, only at phone width */
+/* Labels and PR under the title, only in a narrow table */
 .work-sub {
     display: none;
 }
@@ -2353,30 +2353,13 @@ a.pager-link:hover {
     min-width: var(--px96);
     text-align: center;
 }
-@media (max-width: 640px) {
-    .work-table .wide {
-        display: none;
-    }
-    .work-table .c-project {
-        width: 34%;
-    }
-    .work-sub {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--px4) var(--px8);
-        margin-top: var(--px4);
-        font-size: var(--px12);
-    }
-}
-
-/* Comfortable's columns leave the titles no room in a narrower table (#385), whether the window,
-   the sidebar or the drawer narrowed it: then as on a phone, the labels and PR under the title.
-   Compact has no such container, so the query never matches there */
-:where(:root:not([data-size='compact'])) .work-box {
+/* The fixed columns leave the titles no room in a narrow table (#385, #389), whether the window,
+   the sidebar or the drawer narrowed it: then the labels and PR go under the title, as on a
+   phone. In em, so one width fits both sizes: about 960px in Comfortable, 834px in Compact */
+.work-box {
     container: work / inline-size;
 }
-@container work (max-width: 960px) {
+@container work (max-width: 64.2em) {
     .work-table .wide {
         display: none;
     }
@@ -3567,21 +3550,6 @@ span.agent-open-chat {
 }
 :root[data-drawer-narrow] .grid-2 {
     grid-template-columns: minmax(0, 1fr);
-}
-/* Work's table as on a phone: the labels and PR under the title */
-:root[data-drawer-narrow] .work-table .wide {
-    display: none;
-}
-:root[data-drawer-narrow] .work-table .c-project {
-    width: 34%;
-}
-:root[data-drawer-narrow] .work-sub {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--px4) var(--px8);
-    margin-top: var(--px4);
-    font-size: var(--px12);
 }
 /* Runs' list and run take turns, as up to 900px (components/run-focus.tsx moves focus) */
 :root[data-drawer-narrow] .runs-split {

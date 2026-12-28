@@ -1043,8 +1043,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   and `MIN_PAGE_W` (480px) of page (`drawer_limits`; where both can't fit, just above 900px,
   `MIN_W` wins); it's fitted again as the window or sidebar changes, the chosen width kept.
   Media queries don't see the pushed page, so under 700px `<html data-drawer-narrow>` stacks
-  what wouldn't fit (tiles, `.grid-2`, the Library's tree, Work's columns, Runs' two panes, a
-  trace's bars, a ticket page's section list): a new multi-column layout needs a rule there.
+  what wouldn't fit (tiles, `.grid-2`, the Library's tree, Runs' two panes, a trace's bars, a
+  ticket page's section list): a new multi-column layout needs a rule there, or a container
+  query, as Work's tables have.
   Mode and width are in localStorage `agent-panel-mode` and `agent-panel-width`, apart from the
   floating box:
   `components/agent-panel.tsx`, its geometry `lib/agent-panel.mjs`, its chats in tabs (#320,
@@ -1108,10 +1109,12 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   handles and limits (`lib/agent-panel.mjs`) stay in real pixels; never CSS `zoom` or a
   `transform` on the page. An SVG icon beside text keeps its Compact `width`/`height` and is
   scaled by a rule in `globals.css`. Where Comfortable doesn't fit, let it wrap or scroll in its
-  own box, in Comfortable only (`:where(:root:not([data-size='compact']))`): Work's tables
-  switch to the phone's columns when under 960px (a container query on `.work-box`), the
+  own box, in Comfortable only (`:where(:root:not([data-size='compact']))`): the
   Library's tree narrows and its document header wraps. A container query set by how wide text
-  is (the chat's key hints) needs a Comfortable copy at 1.15 times the width. Text is monospace and
+  is needs a Comfortable width 1.15 times Compact's: in `em`, one query does both (Work's
+  tables, in both sizes, move labels and PR under the title when `.work-box` is under 64.2em,
+  about 960px in Comfortable and 834px in Compact, #389), else in px a Comfortable copy (the
+  chat's key hints). Text is monospace and
   runs wide: keep tables in `.table-wrap` and let rows of links wrap. Shape: flat panels
   (`--surface` on `--page`) with 1px `--border` and one corner radius, `--radius` (3px); no
   shadows (a floating panel takes the stronger `--axis` border). Text: `--ink`, `--ink-2` for
