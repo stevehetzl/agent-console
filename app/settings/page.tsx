@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ThemeChoice } from '@/components/theme';
+import { SizeChoice, ThemeChoice } from '@/components/theme';
 
 export const metadata: Metadata = { title: 'Settings · agent-console' };
 
@@ -23,6 +23,7 @@ export default function SettingsPage() {
                 <section className="card" aria-labelledby="appearance">
                     <h2 id="appearance">Appearance</h2>
                     <ThemeChoice />
+                    <SizeChoice />
                 </section>
             </div>
         </>

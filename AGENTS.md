@@ -1006,7 +1006,11 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   inline in `<head>` beside `sidebar_script()`, sets a saved `light` or `system` from
   localStorage `appearance-theme` (`THEME_KEY`) before the first paint, so there's no flash.
   `ThemeSync`, in the root layout, takes another tab's change (the `storage` event) on every
-  page. A refused storage keeps the choice until a reload.
+  page. A refused storage keeps the choice until a reload. **Size** (#385), below it, works the
+  same way: Comfortable (the default: no `data-size`, or `comfortable`) or Compact, saved as
+  `appearance-size` (`SIZE_KEY`) and set by `size_script()` before the first paint (the sizes,
+  Look below). The Chat's message box is fitted again when its text's size changes, one in a
+  hidden panel once it shows (`fit_box`, `components/agent-chat.tsx`).
 - Routes (#49; nav: the sidebar, #223: Chat · Evals · Work · Runs · Library · Settings · Docs · Admin, Chat, Library and Admin for the owner only, #112, #225, #228, #240; `/chat` is Chat, `/runs` Runs, `/library` the Library and `/settings` Settings, all above): `/` is home, above
   (with `?board=` or `?done=`, Work's old links, to `/boards`). `/boards` is Work
   (#30: every board of the owner, below); `/boards/<repo>/<number>` is a ticket's
@@ -1085,8 +1089,22 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - **Look** (#224, the app's one look, no style switcher): a **terminal** style, all in
   `app/globals.css`'s tokens and shared rules; a new page uses them, never its own values.
   Type: `--font-mono` (`ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`, a system
-  stack, no download) everywhere, body 13px, small text 11–12px, h1 18px, h2 14px (monospace
-  runs wide: keep tables in `.table-wrap` and let rows of links wrap). Shape: flat panels
+  stack, no download) everywhere, in two sizes (#385, Settings): **Comfortable** (the default,
+  body about 15px) and **Compact** (`<html data-size="compact">`, the #224 look: body 13px,
+  small text 11–12px, h1 18px, h2 14px). One `--scale` token (1.15, and 1 in Compact) makes the
+  difference, through the **`--pxN` tokens** (`--px13: calc(13px * var(--scale))`, named by
+  their Compact pixels). **New styles must use them** for every font size and every px size that
+  holds text or spaces it (heights, paddings, gaps, column and sidebar widths), adding a token
+  in `:root` when one is missing (`test/appearance.test.mjs` fails on a fixed px `font-size`,
+  the charts' `.tick` aside). 1px borders, `--radius`, focus outlines, media and container query
+  widths, the page's maximum widths, the text inside the SVG charts and the Chat panel's box,
+  handles and limits (`lib/agent-panel.mjs`) stay in real pixels; never CSS `zoom` or a
+  `transform` on the page. An SVG icon beside text keeps its Compact `width`/`height` and is
+  scaled by a rule in `globals.css`. Where Comfortable doesn't fit, let it wrap or scroll in its
+  own box, in Comfortable only (`:where(:root:not([data-size='compact']))`): Work's tables
+  switch to the phone's columns when under 960px (a container query on `.work-box`), the
+  Library's tree narrows and its document header wraps. Text is monospace and
+  runs wide: keep tables in `.table-wrap` and let rows of links wrap. Shape: flat panels
   (`--surface` on `--page`) with 1px `--border` and one corner radius, `--radius` (3px); no
   shadows (a floating panel takes the stronger `--axis` border). Text: `--ink`, `--ink-2` for
   secondary text; `--accent` (lavender in dark, a darker violet in light) for the current item,

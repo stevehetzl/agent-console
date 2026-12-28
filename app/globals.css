@@ -9,6 +9,64 @@
     color-scheme: light;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --radius: 3px;
+    /* Size (#385, lib/appearance.mjs): Comfortable by default, Compact under data-size. Every
+       font size, and every px size that holds text or spaces it, is one of the --pxN tokens,
+       named by its Compact pixels: a new style uses them, adding one here if it must. 1px
+       borders, --radius, focus rings, media and container query widths, the page's maximum
+       widths, the charts' own text and the Chat panel's box and handles stay in real pixels. */
+    --scale: 1.15;
+    --px1: calc(1px * var(--scale));
+    --px2: calc(2px * var(--scale));
+    --px3: calc(3px * var(--scale));
+    --px4: calc(4px * var(--scale));
+    --px5: calc(5px * var(--scale));
+    --px6: calc(6px * var(--scale));
+    --px7: calc(7px * var(--scale));
+    --px8: calc(8px * var(--scale));
+    --px9: calc(9px * var(--scale));
+    --px10: calc(10px * var(--scale));
+    --px11: calc(11px * var(--scale));
+    --px12: calc(12px * var(--scale));
+    --px13: calc(13px * var(--scale));
+    --px14: calc(14px * var(--scale));
+    --px15: calc(15px * var(--scale));
+    --px16: calc(16px * var(--scale));
+    --px17: calc(17px * var(--scale));
+    --px18: calc(18px * var(--scale));
+    --px20: calc(20px * var(--scale));
+    --px22: calc(22px * var(--scale));
+    --px24: calc(24px * var(--scale));
+    --px28: calc(28px * var(--scale));
+    --px30: calc(30px * var(--scale));
+    --px34: calc(34px * var(--scale));
+    --px36: calc(36px * var(--scale));
+    --px40: calc(40px * var(--scale));
+    --px48: calc(48px * var(--scale));
+    --px52: calc(52px * var(--scale));
+    --px57: calc(57px * var(--scale));
+    --px64: calc(64px * var(--scale));
+    --px72: calc(72px * var(--scale));
+    --px84: calc(84px * var(--scale));
+    --px90: calc(90px * var(--scale));
+    --px96: calc(96px * var(--scale));
+    --px112: calc(112px * var(--scale));
+    --px120: calc(120px * var(--scale));
+    --px140: calc(140px * var(--scale));
+    --px150: calc(150px * var(--scale));
+    --px160: calc(160px * var(--scale));
+    --px180: calc(180px * var(--scale));
+    --px188: calc(188px * var(--scale));
+    --px208: calc(208px * var(--scale));
+    --px220: calc(220px * var(--scale));
+    --px240: calc(240px * var(--scale));
+    --px280: calc(280px * var(--scale));
+    --px300: calc(300px * var(--scale));
+    --px320: calc(320px * var(--scale));
+    --px340: calc(340px * var(--scale));
+    --px360: calc(360px * var(--scale));
+    --px400: calc(400px * var(--scale));
+    --px420: calc(420px * var(--scale));
+    --px720: calc(720px * var(--scale));
     --page: #f5f5f7;
     --surface: #ffffff;
     --ink: #1c1c21;
@@ -41,6 +99,10 @@
     --syn-deleted: #b42324;
     /* The selects' caret, in --ink-2 (an SVG background can't read a CSS variable) */
     --caret: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%235f5f6b' stroke-width='1.6' stroke-linecap='square'/%3E%3C/svg%3E");
+}
+
+:root[data-size='compact'] {
+    --scale: 1;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -117,7 +179,7 @@ body {
     background: var(--page);
     color: var(--ink);
     font-family: var(--font-mono);
-    font-size: 13px;
+    font-size: var(--px13);
     line-height: 1.5;
 }
 
@@ -132,7 +194,7 @@ a:hover {
 .github-link {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: var(--px5);
     white-space: nowrap;
 }
 .github-link svg {
@@ -172,10 +234,10 @@ summary:focus-visible,
     flex: none;
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    width: 208px;
+    gap: var(--px2);
+    width: var(--px208);
     height: 100vh;
-    padding: 10px 10px 12px;
+    padding: var(--px10) var(--px10) var(--px12);
     background: var(--surface);
     border-right: 1px solid var(--border);
 }
@@ -187,22 +249,22 @@ summary:focus-visible,
 main {
     max-width: 1440px;
     margin: 0 auto;
-    padding: 0 24px;
+    padding: 0 var(--px24);
 }
 .page-top {
     display: flex;
     align-items: center;
-    gap: 12px;
-    height: 52px;
+    gap: var(--px12);
+    height: var(--px52);
 }
 main {
-    padding-top: 4px;
-    padding-bottom: 48px;
+    padding-top: var(--px4);
+    padding-bottom: var(--px48);
 }
 .brand {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--px8);
     font-weight: 650;
     color: var(--ink);
 }
@@ -210,37 +272,37 @@ main {
     text-decoration: none;
 }
 .brand-mark {
-    width: 20px;
-    height: 20px;
+    width: var(--px20);
+    height: var(--px20);
     flex: none;
 }
 .side-brand {
     position: relative;
-    height: 36px;
-    padding: 0 9px;
-    margin: 0 0 10px;
+    height: var(--px36);
+    padding: 0 var(--px9);
+    margin: 0 0 var(--px10);
     border-radius: var(--radius);
     white-space: nowrap;
 }
 .nav {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--px2);
 }
 .side-link {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--px10);
     width: 100%;
-    height: 34px;
-    padding: 0 10px;
+    height: var(--px34);
+    padding: 0 var(--px10);
     border: 0;
     border-radius: var(--radius);
     background: none;
     color: var(--ink-2);
     font: inherit;
-    font-size: 13px;
+    font-size: var(--px13);
     text-align: left;
     white-space: nowrap;
     cursor: pointer;
@@ -267,6 +329,36 @@ main {
 .side-icon {
     flex: none;
 }
+/* Icons beside text: the width and height on each <svg> are Compact's, scaled here */
+.side-icon,
+.menu-button svg {
+    width: var(--px18);
+    height: var(--px18);
+}
+.agent-icon {
+    width: var(--px16);
+    height: var(--px16);
+}
+.agent-attach svg,
+.chat-history-button svg {
+    width: var(--px15);
+    height: var(--px15);
+}
+.agent-close svg,
+.agent-dock svg,
+button.hint svg,
+.agent-send[type='submit'] svg {
+    width: var(--px14);
+    height: var(--px14);
+}
+.agent-send[type='button'] svg {
+    width: var(--px12);
+    height: var(--px12);
+}
+.account-caret {
+    width: var(--px10);
+    height: var(--px10);
+}
 /* An owner link's place until the server answers (#240): kept only in the owner's browser
    (html[data-owner]) and blank, so the links around it don't move */
 .side-link.side-reserve {
@@ -278,7 +370,7 @@ main {
 }
 .side-collapse {
     margin-top: auto;
-    font-size: 12px;
+    font-size: var(--px12);
 }
 .collapse-icon path:last-child {
     transition: transform 0.15s ease;
@@ -291,9 +383,9 @@ main {
 .menu-button {
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 34px;
-    margin-left: -6px;
+    width: var(--px34);
+    height: var(--px34);
+    margin-left: calc(-1 * var(--px6));
     padding: 0;
     border: 0;
     border-radius: var(--radius);
@@ -307,7 +399,7 @@ main {
 }
 @media (min-width: 701px) {
     :root[data-sidebar='collapsed'] .sidebar {
-        width: 57px;
+        width: var(--px57);
     }
     /* Hidden but still read: the label names the icon */
     :root[data-sidebar='collapsed'] .sidebar .side-label {
@@ -327,13 +419,13 @@ main {
         content: attr(data-tip);
         position: absolute;
         top: 50%;
-        left: calc(100% + 10px);
+        left: calc(100% + var(--px10));
         transform: translateY(-50%);
-        padding: 4px 8px;
+        padding: var(--px4) var(--px8);
         border-radius: var(--radius);
         background: var(--ink);
         color: var(--surface);
-        font-size: 11px;
+        font-size: var(--px11);
         font-weight: 500;
         white-space: nowrap;
         pointer-events: none;
@@ -349,13 +441,13 @@ main {
     .sidebar[data-open] {
         display: flex;
         position: fixed;
-        top: 52px;
-        left: 8px;
-        right: 8px;
+        top: var(--px52);
+        left: var(--px8);
+        right: var(--px8);
         z-index: 45;
         width: auto;
         height: auto;
-        padding: 6px;
+        padding: var(--px6);
         border: 1px solid var(--border);
         border-radius: var(--radius);
     }
@@ -368,22 +460,22 @@ main {
         display: inline-flex;
     }
     .page-top {
-        padding: 0 12px;
+        padding: 0 var(--px12);
         border-bottom: 1px solid var(--border);
         background: var(--surface);
     }
     main {
-        padding: 20px 12px 48px;
+        padding: var(--px20) var(--px12) var(--px48);
     }
 }
 /* The content header's right side (#71, #223): the Chat button, then the login's menu */
 .account {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--px8);
     margin: 0 0 0 auto;
     color: var(--ink-2);
-    font-size: 12px;
+    font-size: var(--px12);
 }
 /* A flex box, not a block (#110): the login button doesn't sit on a text line, so the wrapper
    is exactly the button's height and nothing below it shifts the group off the bar's middle */
@@ -395,14 +487,14 @@ main {
 .account-login {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    height: 30px;
-    padding: 0 8px 0 10px;
+    gap: var(--px6);
+    height: var(--px30);
+    padding: 0 var(--px8) 0 var(--px10);
     border: 1px solid transparent;
     border-radius: var(--radius);
     background: none;
     color: var(--ink);
-    font-size: 12px;
+    font-size: var(--px12);
     font-weight: 600;
 }
 .account-login:hover,
@@ -418,11 +510,11 @@ main {
 }
 .account-list {
     position: absolute;
-    top: calc(100% + 6px);
+    top: calc(100% + var(--px6));
     right: 0;
     z-index: 60;
-    min-width: 160px;
-    padding: 4px;
+    min-width: var(--px160);
+    padding: var(--px4);
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -433,12 +525,12 @@ main {
 .account-item {
     display: block;
     width: 100%;
-    padding: 7px 10px;
+    padding: var(--px7) var(--px10);
     border: 0;
     border-radius: var(--radius);
     background: none;
     color: var(--ink);
-    font-size: 12px;
+    font-size: var(--px12);
     text-align: left;
 }
 .account-item:hover,
@@ -463,13 +555,13 @@ a.account-item {
    its icon alone */
 @media (max-width: 400px) {
     .page-top {
-        gap: 8px;
+        gap: var(--px8);
     }
     .page-top .account {
-        gap: 6px;
+        gap: var(--px6);
     }
     .page-top .account-login {
-        padding: 0 4px 0 6px;
+        padding: 0 var(--px4) 0 var(--px6);
     }
     /* Hidden but still read: it names the button */
     .page-top .agent-label {
@@ -491,7 +583,7 @@ a.account-item {
 .health-table td {
     text-align: left;
     vertical-align: top;
-    padding: 8px 10px 8px 0;
+    padding: var(--px8) var(--px10) var(--px8) 0;
     border-bottom: 1px solid var(--border);
 }
 .health-table tbody tr:last-child th,
@@ -521,7 +613,7 @@ a.account-item {
         display: grid;
         grid-template-columns: 1fr auto;
         border-bottom: 1px solid var(--border);
-        padding: 8px 0;
+        padding: var(--px8) 0;
     }
     .health-table tbody tr:last-child {
         border-bottom: 0;
@@ -529,7 +621,7 @@ a.account-item {
     .health-table th,
     .health-table td {
         border-bottom: 0;
-        padding: 0 0 4px;
+        padding: 0 0 var(--px4);
     }
     .health-table td:nth-child(3) {
         grid-column: 1 / -1;
@@ -547,31 +639,31 @@ a.account-item {
     text-decoration: underline;
 }
 h1 {
-    font-size: 18px;
-    margin: 0 0 4px;
+    font-size: var(--px18);
+    margin: 0 0 var(--px4);
 }
 h2 {
-    font-size: 14px;
-    margin: 0 0 12px;
+    font-size: var(--px14);
+    margin: 0 0 var(--px12);
 }
 .sub {
     color: var(--ink-2);
-    margin: 0 0 20px;
+    margin: 0 0 var(--px20);
 }
 
 .card {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 16px;
-    margin-bottom: 16px;
+    padding: var(--px16);
+    margin-bottom: var(--px16);
     min-width: 0;
 }
 
 .grid-2 {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 16px;
+    gap: var(--px16);
 }
 @media (max-width: 800px) {
     .grid-2 {
@@ -583,8 +675,8 @@ h2 {
 .tiles {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 16px;
-    margin-bottom: 16px;
+    gap: var(--px16);
+    margin-bottom: var(--px16);
 }
 .tiles.tiles-3 {
     grid-template-columns: repeat(3, 1fr);
@@ -598,34 +690,34 @@ h2 {
 /* The dates a chart covers (#185), beside its title */
 .chart-span {
     color: var(--ink-2);
-    font-size: 12px;
+    font-size: var(--px12);
     font-weight: 400;
-    margin-left: 6px;
+    margin-left: var(--px6);
     white-space: nowrap;
 }
 .tile {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 14px 16px;
+    padding: var(--px14) var(--px16);
 }
 .tile-label {
     color: var(--ink-2);
-    font-size: 12px;
+    font-size: var(--px12);
 }
 .tile-value {
-    font-size: 22px;
+    font-size: var(--px22);
     font-weight: 600;
-    margin-top: 2px;
+    margin-top: var(--px2);
 }
 
 /* Range and filter controls */
 .controls {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--px8);
     align-items: center;
-    margin-bottom: 16px;
+    margin-bottom: var(--px16);
 }
 .seg {
     display: inline-flex;
@@ -635,9 +727,9 @@ h2 {
     background: var(--surface);
 }
 .seg a {
-    padding: 6px 12px;
+    padding: var(--px6) var(--px12);
     color: var(--ink-2);
-    font-size: 13px;
+    font-size: var(--px13);
 }
 .seg a + a {
     border-left: 1px solid var(--border);
@@ -666,7 +758,7 @@ button {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 6px 10px;
+    padding: var(--px6) var(--px10);
 }
 button {
     background: none;
@@ -680,7 +772,7 @@ select:focus-visible {
     border-color: var(--accent);
 }
 input {
-    width: 90px;
+    width: var(--px90);
 }
 /* A checkbox or radio keeps its natural size, not the text box's width and padding (#243) */
 input[type='checkbox'],
@@ -689,40 +781,49 @@ input[type='radio'] {
     padding: 0;
     accent-color: var(--accent);
 }
+/* In Comfortable they grow with the text beside them; Compact keeps the browser's own size */
+:root:not([data-size='compact']) input[type='checkbox'],
+:root:not([data-size='compact']) input[type='radio'] {
+    width: var(--px13);
+    height: var(--px13);
+}
 /* A setting on Settings (#384): its name over its choices, one a line */
 .setting {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--px2);
     min-width: 0;
     margin: 0;
     padding: 0;
     border: 0;
 }
+.setting + .setting {
+    margin-top: var(--px16);
+}
 .setting legend {
-    margin-bottom: 6px;
+    margin-bottom: var(--px6);
     padding: 0;
     font-weight: 700;
 }
 .setting label {
     display: flex;
     align-items: baseline;
-    gap: 8px;
-    padding: 4px 0;
+    gap: var(--px8);
+    padding: var(--px4) 0;
     cursor: pointer;
 }
 .setting-note {
-    margin-left: 8px;
-    font-size: 12px;
+    margin-left: var(--px8);
+    font-size: var(--px12);
 }
 /* Our own caret, with room around it (the native one sits on the right edge) */
 select {
     appearance: none;
-    padding-right: 34px;
+    padding-right: var(--px34);
     background-image: var(--caret);
     background-repeat: no-repeat;
-    background-position: right 12px center;
-    background-size: 12px 12px;
+    background-position: right var(--px12) center;
+    background-size: var(--px12) var(--px12);
     cursor: pointer;
 }
 button {
@@ -736,18 +837,18 @@ button {
 table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 13px;
+    font-size: var(--px13);
 }
 th {
     text-align: left;
     color: var(--ink-2);
     font-weight: 500;
-    padding: 8px 10px;
+    padding: var(--px8) var(--px10);
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
 }
 td {
-    padding: 8px 10px;
+    padding: var(--px8) var(--px10);
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
 }
@@ -764,11 +865,11 @@ td.r {
 
 .swatch {
     display: inline-block;
-    width: 10px;
-    height: 10px;
+    width: var(--px10);
+    height: var(--px10);
     border-radius: var(--radius);
-    margin-right: 6px;
-    vertical-align: -1px;
+    margin-right: var(--px6);
+    vertical-align: calc(-1 * var(--px1));
 }
 
 /* Outcome badges, outlined: the word and its border in the status's text colour (a status
@@ -776,17 +877,17 @@ td.r {
 .badge {
     display: inline-flex;
     align-items: center;
-    padding: 0 6px;
+    padding: 0 var(--px6);
     border: 1px solid currentColor;
     border-radius: var(--radius);
     color: var(--ink-2);
-    font-size: 12px;
-    line-height: 18px;
+    font-size: var(--px12);
+    line-height: var(--px18);
     white-space: nowrap;
 }
 /* (#212) A marker after a label, e.g. "baseline" on the Replays tab: apart from the label */
 .badge.label-marker {
-    margin-left: 8px;
+    margin-left: var(--px8);
 }
 .badge.success,
 .badge.merged,
@@ -812,18 +913,18 @@ td.r {
 .pager {
     display: flex;
     justify-content: space-between;
-    margin-top: 12px;
-    font-size: 13px;
+    margin-top: var(--px12);
+    font-size: var(--px13);
 }
 
 /* Charts */
 .legend {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 14px;
+    gap: var(--px4) var(--px14);
     color: var(--ink-2);
-    font-size: 12px;
-    margin-bottom: 8px;
+    font-size: var(--px12);
+    margin-bottom: var(--px8);
 }
 .chart {
     position: relative;
@@ -836,6 +937,7 @@ td.r {
 }
 .chart .tick {
     fill: var(--ink-2);
+    /* In the chart's own units, so it grows with the chart: not scaled */
     font-size: 11px;
 }
 .chart .gridline {
@@ -859,36 +961,36 @@ td.r {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 8px 10px;
-    font-size: 12px;
-    min-width: 140px;
+    padding: var(--px8) var(--px10);
+    font-size: var(--px12);
+    min-width: var(--px140);
     z-index: 2;
 }
 .tooltip-title {
     font-weight: 600;
-    margin-bottom: 4px;
+    margin-bottom: var(--px4);
 }
 .tooltip-row {
     display: flex;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--px12);
 }
 details.data-table {
-    margin-top: 10px;
-    font-size: 12px;
+    margin-top: var(--px10);
+    font-size: var(--px12);
     color: var(--ink-2);
 }
 
 /* Run page */
 .facts {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 12px 20px;
+    grid-template-columns: repeat(auto-fill, minmax(var(--px150), 1fr));
+    gap: var(--px12) var(--px20);
     margin: 0;
 }
 .facts dt {
     color: var(--ink-2);
-    font-size: 12px;
+    font-size: var(--px12);
 }
 .facts dd {
     margin: 0;
@@ -896,14 +998,14 @@ details.data-table {
 }
 
 .waterfall {
-    font-size: 12px;
+    font-size: var(--px12);
 }
 .wf-row {
     display: grid;
-    grid-template-columns: minmax(120px, 280px) 1fr 72px;
-    gap: 0 12px;
+    grid-template-columns: minmax(var(--px120), var(--px280)) 1fr var(--px72);
+    gap: 0 var(--px12);
     align-items: center;
-    padding: 2px 4px;
+    padding: var(--px2) var(--px4);
     border-radius: var(--radius);
 }
 .wf-head {
@@ -916,13 +1018,13 @@ details.data-table {
 }
 .wf-track {
     position: relative;
-    height: 18px;
+    height: var(--px18);
     border-radius: var(--radius);
 }
 .wf-bar {
     position: absolute;
-    top: 3px;
-    height: 12px;
+    top: var(--px3);
+    height: var(--px12);
     min-width: 2px;
     border-radius: var(--radius);
     background: var(--series-1);
@@ -942,7 +1044,7 @@ details.data-table {
 }
 @media (max-width: 600px) {
     .wf-row {
-        grid-template-columns: 1fr 64px;
+        grid-template-columns: 1fr var(--px64);
     }
     .wf-track {
         grid-column: 1 / -1;
@@ -952,7 +1054,7 @@ details.data-table {
 
 .empty {
     color: var(--ink-2);
-    padding: 24px 0;
+    padding: var(--px24) 0;
     text-align: center;
 }
 .error-box {
@@ -960,17 +1062,17 @@ details.data-table {
 }
 .notice {
     color: var(--ink-2);
-    padding: 10px 16px;
+    padding: var(--px10) var(--px16);
 }
 
 /* The Evals pages' project picker (#49) and the All table */
 .evals-bar {
-    margin-bottom: 12px;
+    margin-bottom: var(--px12);
 }
 .picker {
     position: relative;
     display: inline-block;
-    font-size: 13px;
+    font-size: var(--px13);
 }
 .picker summary,
 .picker-summary {
@@ -978,8 +1080,8 @@ details.data-table {
     list-style: none;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: var(--surface) var(--caret) no-repeat right 12px center / 12px 12px;
-    padding: 6px 34px 6px 10px;
+    background: var(--surface) var(--caret) no-repeat right var(--px12) center / var(--px12) var(--px12);
+    padding: var(--px6) var(--px34) var(--px6) var(--px10);
     cursor: pointer;
 }
 .picker summary::-webkit-details-marker {
@@ -988,11 +1090,11 @@ details.data-table {
 .picker-menu {
     position: absolute;
     z-index: 3;
-    top: calc(100% + 4px);
+    top: calc(100% + var(--px4));
     left: 0;
-    min-width: 240px;
+    min-width: var(--px240);
     margin: 0;
-    padding: 4px 0;
+    padding: var(--px4) 0;
     list-style: none;
     background: var(--surface);
     border: 1px solid var(--border);
@@ -1000,7 +1102,7 @@ details.data-table {
 }
 .picker-menu a {
     display: block;
-    padding: 6px 12px;
+    padding: var(--px6) var(--px12);
     color: var(--ink);
     white-space: nowrap;
 }
@@ -1017,32 +1119,32 @@ details.data-table {
 }
 .sub-inline {
     color: var(--ink-2);
-    font-size: 12px;
+    font-size: var(--px12);
 }
 .project-desc {
     color: var(--ink-2);
-    font-size: 13px;
-    margin: 0 0 16px;
+    font-size: var(--px13);
+    margin: 0 0 var(--px16);
 }
 
 /* A project's header: name, repo, and its Overview / Runs tabs */
 .project-header {
-    margin-bottom: 20px;
+    margin-bottom: var(--px20);
     border-bottom: 1px solid var(--border);
 }
 .project-header .sub {
-    margin-bottom: 12px;
+    margin-bottom: var(--px12);
 }
 /* The tabs wrap at phone width rather than run off it (monospace is wide) */
 .tabs {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 18px;
+    gap: 0 var(--px18);
     margin-bottom: -1px;
 }
 .tabs a {
     color: var(--ink-2);
-    padding: 8px 0 10px;
+    padding: var(--px8) 0 var(--px10);
     border-bottom: 2px solid transparent;
 }
 .tabs a:hover {
@@ -1055,26 +1157,26 @@ details.data-table {
     border-bottom-color: var(--accent);
 }
 h1.page-title {
-    font-size: 16px;
+    font-size: var(--px16);
 }
 
 /* (#168) The Judgments list's filters */
 .judgment-filters {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 20px;
-    margin: 0 0 12px;
+    gap: var(--px8) var(--px20);
+    margin: 0 0 var(--px12);
 }
 .judgment-filter {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 8px;
-    font-size: 12px;
+    gap: var(--px6) var(--px8);
+    font-size: var(--px12);
 }
 .judgments-count {
-    margin: 0 0 4px;
-    font-size: 12px;
+    margin: 0 0 var(--px4);
+    font-size: var(--px12);
 }
 .judgments {
     list-style: none;
@@ -1082,7 +1184,7 @@ h1.page-title {
     margin: 0;
 }
 .judgments > li {
-    padding: 12px 0;
+    padding: var(--px12) 0;
     border-top: 1px solid var(--border);
 }
 .judgments > li:first-child {
@@ -1092,34 +1194,34 @@ h1.page-title {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 4px 12px;
+    gap: var(--px4) var(--px12);
 }
 /* (#316) The judge's name and its outcome badge, kept together when the line wraps */
 .judgment-judge {
     display: inline-flex;
     align-items: baseline;
-    gap: 6px;
+    gap: var(--px6);
 }
 .judgments p {
-    margin: 6px 0;
+    margin: var(--px6) 0;
 }
 .judgments details ul {
-    margin: 6px 0 0;
-    padding-left: 18px;
+    margin: var(--px6) 0 0;
+    padding-left: var(--px18);
 }
 .judgments details li {
-    margin: 4px 0;
+    margin: var(--px4) 0;
     overflow-wrap: anywhere;
 }
 .tile-note {
     color: var(--ink-2);
-    font-size: 11px;
-    margin-top: 2px;
+    font-size: var(--px11);
+    margin-top: var(--px2);
 }
 .card-note {
     color: var(--ink-2);
-    font-size: 12px;
-    margin: -6px 0 10px;
+    font-size: var(--px12);
+    margin: calc(-1 * var(--px6)) 0 var(--px10);
 }
 .muted {
     color: var(--ink-2);
@@ -1143,7 +1245,7 @@ tr.total-row td {
 }
 .replay-marks {
     list-style: none;
-    margin: 4px 0;
+    margin: var(--px4) 0;
     padding: 0;
 }
 .replay-marks li.lost {
@@ -1151,18 +1253,18 @@ tr.total-row td {
     color: var(--critical-text);
 }
 .flag {
-    margin-left: 8px;
-    font-size: 11px;
+    margin-left: var(--px8);
+    font-size: var(--px11);
     font-weight: 600;
     color: var(--ink-2);
     border: 1px solid currentColor;
     border-radius: var(--radius);
-    padding: 0 6px;
+    padding: 0 var(--px6);
 }
 .multiples {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 20px 24px;
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--px300), 100%), 1fr));
+    gap: var(--px20) var(--px24);
 }
 @media (max-width: 400px) {
     .multiples {
@@ -1170,11 +1272,11 @@ tr.total-row td {
     }
 }
 .multiple h3 {
-    font-size: 13px;
+    font-size: var(--px13);
     margin: 0;
 }
 .multiple .chart {
-    margin-top: 6px;
+    margin-top: var(--px6);
 }
 .chart .series-line {
     fill: none;
@@ -1218,7 +1320,7 @@ button.hint {
     border-radius: 50%;
     padding: 0;
     cursor: help;
-    vertical-align: -2px;
+    vertical-align: calc(-1 * var(--px2));
 }
 button.hint:hover {
     color: var(--ink);
@@ -1231,13 +1333,13 @@ button.hint:focus-visible {
 .term-tip {
     position: fixed;
     z-index: 10;
-    max-width: min(300px, calc(100vw - 16px));
+    max-width: min(var(--px300), calc(100vw - var(--px16)));
     background: var(--surface);
     color: var(--ink);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 8px 10px;
-    font-size: 12px;
+    padding: var(--px8) var(--px10);
+    font-size: var(--px12);
     font-weight: 400;
     line-height: 1.4;
     text-align: left;
@@ -1246,8 +1348,8 @@ button.hint:focus-visible {
 /* A project page's one line: what it answers */
 .page-note {
     color: var(--ink-2);
-    font-size: 13px;
-    margin: 0 0 16px;
+    font-size: var(--px13);
+    margin: 0 0 var(--px16);
 }
 
 /* Docs (/about) */
@@ -1255,16 +1357,16 @@ button.hint:focus-visible {
     max-width: 720px;
 }
 .prose p {
-    margin: 0 0 12px;
+    margin: 0 0 var(--px12);
 }
 .prose h2 {
-    margin-top: 20px;
+    margin-top: var(--px20);
 }
 .glossary {
     display: grid;
-    grid-template-columns: minmax(120px, 180px) 1fr;
-    gap: 8px 16px;
-    margin: 0 0 8px;
+    grid-template-columns: minmax(var(--px120), var(--px180)) 1fr;
+    gap: var(--px8) var(--px16);
+    margin: 0 0 var(--px8);
 }
 .glossary dt {
     font-weight: 600;
@@ -1276,10 +1378,10 @@ button.hint:focus-visible {
 @media (max-width: 500px) {
     .glossary {
         grid-template-columns: 1fr;
-        gap: 2px;
+        gap: var(--px2);
     }
     .glossary dd {
-        margin-bottom: 8px;
+        margin-bottom: var(--px8);
     }
 }
 
@@ -1290,7 +1392,7 @@ button.hint:focus-visible {
     flex-wrap: nowrap;
 }
 .work-projects {
-    flex: 0 1 240px;
+    flex: 0 1 var(--px240);
 }
 /* A dropdown that filters a list (Work, #269; Runs, #271) */
 .list-filter {
@@ -1298,7 +1400,7 @@ button.hint:focus-visible {
     min-width: 0;
 }
 .list-filter .projects-button {
-    padding: 6px 10px;
+    padding: var(--px6) var(--px10);
 }
 .list-filter button.projects-button {
     display: block;
@@ -1316,14 +1418,14 @@ button.hint:focus-visible {
     left: 0;
     width: max-content;
     min-width: 100%;
-    max-width: min(320px, calc(100vw - 28px));
-    max-height: min(360px, 60vh);
+    max-width: min(var(--px320), calc(100vw - var(--px28)));
+    max-height: min(var(--px360), 60vh);
 }
 /* (#234) The search box beside it */
 .work-search {
-    flex: 1 1 220px;
+    flex: 1 1 var(--px220);
     min-width: 0;
-    max-width: 320px;
+    max-width: var(--px320);
 }
 .work-search input {
     width: 100%;
@@ -1334,10 +1436,10 @@ button.hint:focus-visible {
     flex: none;
     align-self: stretch;
     align-items: center;
-    padding: 6px 10px;
+    padding: var(--px6) var(--px10);
     border-color: var(--accent);
     color: var(--accent);
-    font-size: 13px;
+    font-size: var(--px13);
     line-height: 1.5;
 }
 .work-filters .work-new:hover {
@@ -1348,7 +1450,7 @@ button.hint:focus-visible {
 @media (max-width: 700px) {
     .work-filters {
         display: grid;
-        grid-template-columns: minmax(0, 240px) minmax(0, 320px);
+        grid-template-columns: minmax(0, var(--px240)) minmax(0, var(--px320));
     }
     .work-filters .work-new {
         justify-self: start;
@@ -1358,8 +1460,8 @@ button.hint:focus-visible {
     }
 }
 .search-note {
-    margin: -8px 0 12px;
-    font-size: 12px;
+    margin: calc(-1 * var(--px8)) 0 var(--px12);
+    font-size: var(--px12);
     overflow-wrap: anywhere;
 }
 .search-note:empty {
@@ -1405,7 +1507,7 @@ button.hint:focus-visible {
     --group: var(--good-text);
 }
 .work-group[open] summary {
-    margin-bottom: 8px;
+    margin-bottom: var(--px8);
 }
 .work-table {
     table-layout: fixed;
@@ -1428,10 +1530,10 @@ button.hint:focus-visible {
     width: 20%;
 }
 .work-table .c-pr {
-    width: 112px;
+    width: var(--px112);
 }
 .work-table .c-updated {
-    width: 96px;
+    width: var(--px96);
 }
 .work-title a {
     color: var(--ink);
@@ -1439,17 +1541,17 @@ button.hint:focus-visible {
 .work-ref,
 .work-title a.work-ref {
     color: var(--ink-2);
-    font-size: 12px;
+    font-size: var(--px12);
     white-space: nowrap;
 }
 /* (#334) A link that looks like a button */
 .button-link {
-    padding: 2px 10px;
+    padding: var(--px2) var(--px10);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     color: var(--ink);
-    font-size: 11px;
-    line-height: 20px;
+    font-size: var(--px11);
+    line-height: var(--px20);
     white-space: nowrap;
 }
 .button-link:hover {
@@ -1465,12 +1567,12 @@ button.hint:focus-visible {
 .new-project {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: var(--px14);
 }
 .new-project label {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--px4);
 }
 .new-project label input:not([type='checkbox']) {
     width: 100%;
@@ -1478,14 +1580,14 @@ button.hint:focus-visible {
 .new-project label.new-project-check {
     flex-direction: row;
     align-items: center;
-    gap: 8px;
+    gap: var(--px8);
 }
 .new-project p {
     margin: 0;
 }
 .new-project-run h3 {
-    font-size: 13px;
-    margin: 16px 0 6px;
+    font-size: var(--px13);
+    margin: var(--px16) 0 var(--px6);
 }
 .run-job ol {
     margin: 0;
@@ -1495,14 +1597,14 @@ button.hint:focus-visible {
 .run-job li {
     display: flex;
     align-items: baseline;
-    gap: 8px;
-    margin-bottom: 4px;
+    gap: var(--px8);
+    margin-bottom: var(--px4);
 }
 /* One width, so the steps' names line up */
 .run-job li .label {
     flex: none;
     justify-content: center;
-    width: 84px;
+    width: var(--px84);
 }
 
 /* Tearing a project down (#373): what would be lost, then the checklist */
@@ -1511,13 +1613,13 @@ button.hint:focus-visible {
     overflow-wrap: anywhere;
 }
 .teardown p {
-    margin: 0 0 8px;
+    margin: 0 0 var(--px8);
 }
 .teardown-lost {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
-    gap: 4px 16px;
-    margin: 0 0 12px;
+    gap: var(--px4) var(--px16);
+    margin: 0 0 var(--px12);
 }
 .teardown-lost dt {
     color: var(--ink-2);
@@ -1527,46 +1629,46 @@ button.hint:focus-visible {
 }
 .teardown-steps {
     margin: 0;
-    padding-left: 24px;
+    padding-left: var(--px24);
 }
 .teardown-steps li + li {
-    margin-top: 16px;
-    padding-top: 12px;
+    margin-top: var(--px16);
+    padding-top: var(--px12);
     border-top: 1px solid var(--border);
 }
 .teardown-steps h3 {
-    font-size: 13px;
-    margin: 0 0 6px;
+    font-size: var(--px13);
+    margin: 0 0 var(--px6);
 }
 .teardown-tick {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--px8);
 }
 .teardown-name {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    margin-bottom: 8px;
+    gap: var(--px4);
+    margin-bottom: var(--px8);
 }
 .teardown-name input {
     width: 100%;
-    max-width: 320px;
+    max-width: var(--px320);
 }
 
 /* A ticket's page (#222), under its breadcrumb (#282) */
 .breadcrumb ol {
     display: flex;
-    gap: 8px;
-    margin: 0 0 16px;
+    gap: var(--px8);
+    margin: 0 0 var(--px16);
     padding: 0;
     list-style: none;
-    font-size: 15px;
+    font-size: var(--px15);
     font-weight: 600;
 }
 .breadcrumb li {
     display: flex;
-    gap: 8px;
+    gap: var(--px8);
 }
 .breadcrumb a {
     color: var(--ink);
@@ -1585,11 +1687,11 @@ button.hint:focus-visible {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
-    gap: 8px 16px;
-    margin-bottom: 10px;
+    gap: var(--px8) var(--px16);
+    margin-bottom: var(--px10);
 }
 .ticket-head h1 {
-    flex: 1 1 320px;
+    flex: 1 1 var(--px320);
     min-width: 0;
     margin: 0;
     overflow-wrap: anywhere;
@@ -1597,16 +1699,16 @@ button.hint:focus-visible {
 .ticket-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: var(--px8);
     margin-left: auto;
 }
 .ticket-actions a {
-    padding: 2px 10px;
+    padding: var(--px2) var(--px10);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     color: var(--ink);
-    font-size: 11px;
-    line-height: 20px;
+    font-size: var(--px11);
+    line-height: var(--px20);
     white-space: nowrap;
 }
 .ticket-actions a:hover {
@@ -1617,8 +1719,8 @@ button.hint:focus-visible {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 8px;
-    line-height: 20px;
+    gap: var(--px6) var(--px8);
+    line-height: var(--px20);
 }
 .ticket-facts > span {
     min-width: 0;
@@ -1638,7 +1740,7 @@ button.hint:focus-visible {
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 8px;
+    gap: var(--px4) var(--px8);
 }
 /* A link in a line of text, underlined so it's plain that it is one */
 a.ticket-link {
@@ -1655,26 +1757,26 @@ a.ticket-link {
 }
 /* The owner's Request changes, the header card's last part */
 .ticket-request {
-    margin: 12px 0 0;
-    padding-top: 12px;
+    margin: var(--px12) 0 0;
+    padding-top: var(--px12);
     border-top: 1px solid var(--border);
 }
 /* (#283) The section list beside the open section; at phone width a row above it. Settings'
    panes (#384) are laid out by the same */
 .ticket-body {
     display: grid;
-    grid-template-columns: 140px minmax(0, 1fr);
+    grid-template-columns: var(--px140) minmax(0, 1fr);
     align-items: start;
-    gap: 16px;
+    gap: var(--px16);
 }
 .ticket-nav {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--px2);
     min-width: 0;
 }
 .ticket-nav a {
-    padding: 6px 10px;
+    padding: var(--px6) var(--px10);
     border: 1px solid transparent;
     border-radius: var(--radius);
     color: var(--ink);
@@ -1695,18 +1797,18 @@ a.ticket-link {
 @media (max-width: 700px) {
     .ticket-body {
         grid-template-columns: minmax(0, 1fr);
-        gap: 12px;
+        gap: var(--px12);
     }
     .ticket-nav {
         flex-direction: row;
         overflow-x: auto;
     }
     .ticket-nav a {
-        padding: 6px 8px;
+        padding: var(--px6) var(--px8);
     }
 }
 .ticket-section {
-    margin-bottom: 16px;
+    margin-bottom: var(--px16);
 }
 .ticket-section h2 {
     margin-top: 0;
@@ -1716,7 +1818,7 @@ a.ticket-link {
     padding: 0;
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--px6);
 }
 /* A long path or address in a description wraps instead of widening the page */
 .ticket-section .plan-text.md {
@@ -1727,24 +1829,24 @@ a.ticket-link {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: var(--px8);
 }
 .request-changes p {
     margin: 0;
 }
 .request-changes .request-reason {
-    margin-top: 6px;
+    margin-top: var(--px6);
 }
 .request-changes form,
 .request-changes .request-sent,
 .request-changes > .request-error {
-    margin-top: 10px;
+    margin-top: var(--px10);
 }
 .request-changes textarea {
     display: block;
     width: 100%;
-    margin-bottom: 8px;
-    padding: 8px 10px;
+    margin-bottom: var(--px8);
+    padding: var(--px8) var(--px10);
     font: inherit;
     color: var(--ink);
     background: var(--page);
@@ -1764,15 +1866,15 @@ a.ticket-link {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 12px;
-    margin: 0 0 12px;
+    gap: var(--px4) var(--px12);
+    margin: 0 0 var(--px12);
 }
 .changes-cut {
     color: var(--warning-text);
 }
 .changes-files {
     list-style: none;
-    margin: 12px 0 0;
+    margin: var(--px12) 0 0;
     padding: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -1784,8 +1886,8 @@ a.ticket-link {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 10px;
-    padding: 6px 10px;
+    gap: var(--px4) var(--px10);
+    padding: var(--px6) var(--px10);
 }
 summary.changes-head {
     list-style: none;
@@ -1824,17 +1926,17 @@ details[open] > summary.changes-head::before {
 }
 .changes-note {
     margin: 0;
-    padding: 0 10px 8px;
-    font-size: 12px;
+    padding: 0 var(--px10) var(--px8);
+    font-size: var(--px12);
 }
 .changes-file .diff + .changes-note {
-    padding-top: 6px;
+    padding-top: var(--px6);
 }
 .diff {
     overflow-x: auto;
     border-top: 1px solid var(--border);
     background: var(--page);
-    font-size: 11px;
+    font-size: var(--px11);
     line-height: 1.6;
 }
 .diff:focus-visible {
@@ -1846,7 +1948,7 @@ details[open] > summary.changes-head::before {
 }
 .diff-line {
     min-height: 1.6em;
-    padding: 0 10px;
+    padding: 0 var(--px10);
     white-space: pre;
     tab-size: 4;
 }
@@ -1876,48 +1978,48 @@ details[open] > summary.changes-head::before {
 .changes-others {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 8px;
-    margin: 12px 0 0;
+    gap: var(--px4) var(--px8);
+    margin: var(--px12) 0 0;
 }
 /* The ticket's chats (#309): the Chat page's box, with no card round the section, so it stands
    on the page's background. The heading stays where the other sections' cards put theirs (their
    padding and border), and the messages scroll inside a box sized to the window */
 .ticket-chats {
-    padding-top: 17px;
+    padding-top: calc(var(--px16) + 1px);
 }
 .ticket-chats > h2,
 .ticket-chats > p {
-    padding: 0 17px;
+    padding: 0 calc(var(--px16) + 1px);
 }
 .ticket-chats .chat-main {
-    height: clamp(360px, 100dvh - 320px, 720px);
+    height: clamp(var(--px360), 100dvh - var(--px320), var(--px720));
 }
 /* The box cuts off what overflows it: the menu of past chats fits the shortest one */
 .ticket-chats .chat-history {
-    max-height: min(320px, 55dvh);
+    max-height: min(var(--px320), 55dvh);
 }
 /* A phone's header card and section row take more of the window */
 @media (max-width: 700px) {
     .ticket-chats .chat-main {
-        height: clamp(360px, 100dvh - 400px, 720px);
+        height: clamp(var(--px360), 100dvh - var(--px400), var(--px720));
     }
 }
 .work-labels {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px;
+    gap: var(--px4);
 }
 /* Labels and stages (label_tone, the stages): outlined, the word and border in the tone's
    colour. Muted ones (plain labels) take a quiet border so the meaningful ones stand out. */
 .label {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: var(--px5);
     border: 1px solid currentColor;
     border-radius: var(--radius);
-    padding: 0 6px;
-    font-size: 11px;
-    line-height: 18px;
+    padding: 0 var(--px6);
+    font-size: var(--px11);
+    line-height: var(--px18);
     color: var(--ink);
     white-space: nowrap;
 }
@@ -1945,12 +2047,12 @@ details[open] > summary.changes-head::before {
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
+    gap: var(--px4);
 }
 .label.toggle {
     background: none;
     font: inherit;
-    font-size: 11px;
+    font-size: var(--px11);
     color: var(--ink-2);
     border-style: dashed;
     cursor: pointer;
@@ -1968,12 +2070,12 @@ details[open] > summary.changes-head::before {
 }
 .toggle-error {
     color: var(--critical-text);
-    font-size: 11px;
+    font-size: var(--px11);
 }
 /* (#50) The pipeline stage: a badge, linked to its run while one is going (wide enough for
    "Resolving conflicts" in monospace) */
 .work-table .c-stage {
-    width: 188px;
+    width: var(--px188);
 }
 a.label {
     text-decoration: none;
@@ -1987,54 +2089,54 @@ a.label:hover {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 4px;
+    gap: var(--px4);
 }
 .stage-detail {
     color: var(--ink-2);
-    font-size: 11px;
+    font-size: var(--px11);
     line-height: 1.35;
     white-space: normal;
     overflow-wrap: anywhere;
 }
 .running-now {
-    margin-bottom: 16px;
+    margin-bottom: var(--px16);
 }
 .running-now h2 {
-    margin: 0 0 8px;
+    margin: 0 0 var(--px8);
 }
 .running-now ul {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 6px;
+    gap: var(--px6);
 }
 .running-now li {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 10px;
-    font-size: 13px;
+    gap: var(--px4) var(--px10);
+    font-size: var(--px13);
 }
 .live-note {
-    margin: -6px 0 16px;
-    font-size: 12px;
+    margin: calc(-1 * var(--px6)) 0 var(--px16);
+    font-size: var(--px12);
 }
 /* Runs (#233): the list on the left, the chosen run beside it; up to 900px wide they take turns
    (components/run-focus.tsx uses the same width) */
 .runs-split {
     display: grid;
     grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
-    gap: 16px;
+    gap: var(--px16);
     align-items: start;
 }
 /* (#271) The status, project and agent dropdowns side by side, at phone width too */
 .runs-dropdowns {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 240px));
-    gap: 8px;
-    margin-bottom: 12px;
+    grid-template-columns: repeat(3, minmax(0, var(--px240)));
+    gap: var(--px8);
+    margin-bottom: var(--px12);
 }
 /* The last one's list opens leftwards, so it stays on the page */
 .runs-dropdowns .list-filter:last-child .projects-menu {
@@ -2043,11 +2145,11 @@ a.label:hover {
 }
 @media (max-width: 500px) {
     .runs-dropdowns {
-        gap: 4px;
+        gap: var(--px4);
     }
     .runs-dropdowns .list-filter .projects-button {
-        padding: 6px 4px;
-        font-size: 11px;
+        padding: var(--px6) var(--px4);
+        font-size: var(--px11);
     }
     /* Each list takes the row's width, under it */
     .runs-dropdowns .list-filter {
@@ -2062,8 +2164,8 @@ a.label:hover {
     }
 }
 .runs-on {
-    margin: 0 0 12px;
-    font-size: 12px;
+    margin: 0 0 var(--px12);
+    font-size: var(--px12);
     overflow-wrap: anywhere;
 }
 .runs-rows {
@@ -2076,8 +2178,8 @@ a.label:hover {
 }
 .runs-row {
     display: grid;
-    gap: 4px;
-    padding: 8px;
+    gap: var(--px4);
+    padding: var(--px8);
     color: var(--ink);
     overflow-wrap: anywhere;
 }
@@ -2095,8 +2197,8 @@ a.label:hover {
 /* Shown only when a keyboard reaches it */
 .runs-skip {
     display: inline-block;
-    margin: 4px 8px;
-    font-size: 12px;
+    margin: var(--px4) var(--px8);
+    font-size: var(--px12);
 }
 .runs-skip:not(:focus) {
     position: absolute;
@@ -2111,32 +2213,32 @@ a.label:hover {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 10px;
-    font-size: 12px;
+    gap: var(--px4) var(--px10);
+    font-size: var(--px12);
 }
 .runs-detail {
     position: sticky;
-    top: 12px;
-    max-height: calc(100vh - 24px);
+    top: var(--px12);
+    max-height: calc(100vh - var(--px24));
     overflow-y: auto;
     overflow-wrap: anywhere;
 }
 .runs-ticket {
-    margin: 0 0 16px;
+    margin: 0 0 var(--px16);
 }
 /* A running run's note sits below its facts, not under a heading like other card notes */
 .runs-detail .card-note {
-    margin: 12px 0 0;
+    margin: var(--px12) 0 0;
 }
 .runs-links {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 20px;
-    margin: 16px 0 0;
+    gap: var(--px8) var(--px20);
+    margin: var(--px16) 0 0;
 }
 .runs-back {
     display: none;
-    margin: 0 0 12px;
+    margin: 0 0 var(--px12);
 }
 @media (max-width: 900px) {
     .runs-split {
@@ -2160,9 +2262,9 @@ a.label:hover {
 .live-refresh {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin: -6px 0 12px;
-    font-size: 12px;
+    gap: var(--px10);
+    margin: calc(-1 * var(--px6)) 0 var(--px12);
+    font-size: var(--px12);
 }
 /* Read by screen readers, not shown */
 .sr-only {
@@ -2192,20 +2294,20 @@ a.label:hover {
     display: none;
 }
 .work-more {
-    margin: 8px 0 0;
-    font-size: 12px;
+    margin: var(--px8) 0 0;
+    font-size: var(--px12);
 }
 /* Done's pages (#75) */
 .pager {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
-    margin: 12px 0 0;
-    font-size: 12px;
+    gap: var(--px12);
+    margin: var(--px12) 0 0;
+    font-size: var(--px12);
 }
 .pager-link {
-    padding: 4px 10px;
+    padding: var(--px4) var(--px10);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     color: var(--ink);
@@ -2219,7 +2321,7 @@ a.pager-link:hover {
     opacity: 0.5;
 }
 .pager-where {
-    min-width: 96px;
+    min-width: var(--px96);
     text-align: center;
 }
 @media (max-width: 640px) {
@@ -2233,38 +2335,61 @@ a.pager-link:hover {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 4px 8px;
-        margin-top: 4px;
-        font-size: 12px;
+        gap: var(--px4) var(--px8);
+        margin-top: var(--px4);
+        font-size: var(--px12);
+    }
+}
+
+/* Comfortable's columns leave the titles no room in a narrower table (#385), whether the window,
+   the sidebar or the drawer narrowed it: then as on a phone, the labels and PR under the title.
+   Compact has no such container, so the query never matches there */
+:where(:root:not([data-size='compact'])) .work-box {
+    container: work / inline-size;
+}
+@container work (max-width: 960px) {
+    .work-table .wide {
+        display: none;
+    }
+    .work-table .c-project {
+        width: 34%;
+    }
+    .work-sub {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--px4) var(--px8);
+        margin-top: var(--px4);
+        font-size: var(--px12);
     }
 }
 
 /* The agent chat (#44, #63) */
 .plan-turns {
     list-style: none;
-    margin: 0 0 16px;
+    margin: 0 0 var(--px16);
     padding: 0;
 }
 .plan-turn {
-    padding: 8px 0;
+    padding: var(--px8) 0;
 }
 .plan-who {
-    font-size: 11px;
+    font-size: var(--px11);
     font-weight: 600;
     color: var(--ink-2);
-    margin-bottom: 4px;
+    margin-bottom: var(--px4);
 }
 /* The owner's messages as flat panels on the right, marked by the accent; Claude's as plain text */
 .plan-turn.you {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: 6px;
+    gap: var(--px6);
 }
 .plan-turn.you .plan-text {
     max-width: 85%;
     min-width: 0;
-    padding: 6px 10px;
+    padding: var(--px6) var(--px10);
     border: 1px solid var(--border);
     border-left: 2px solid var(--accent);
     border-radius: var(--radius);
@@ -2273,12 +2398,12 @@ a.pager-link:hover {
 }
 .plan-thinking {
     display: inline-flex;
-    gap: 4px;
-    padding: 6px 0;
+    gap: var(--px4);
+    padding: var(--px6) 0;
 }
 .plan-thinking span {
-    width: 6px;
-    height: 6px;
+    width: var(--px6);
+    height: var(--px6);
     border-radius: 50%;
     background: var(--ink-2);
     animation: plan-pulse 1.2s ease-in-out infinite;
@@ -2310,7 +2435,7 @@ a.pager-link:hover {
 .plan-text {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    font-size: 13px;
+    font-size: var(--px13);
     line-height: 1.5;
 }
 /* Claude's steps, one line each between its text, as they run (#84), shown as Claude Code
@@ -2318,16 +2443,16 @@ a.pager-link:hover {
 .plan-step {
     display: flex;
     align-items: baseline;
-    gap: 8px;
-    margin: 2px 0;
-    font-size: 12px;
+    gap: var(--px8);
+    margin: var(--px2) 0;
+    font-size: var(--px12);
     color: var(--ink-2);
     overflow-wrap: anywhere;
 }
 .plan-step-mark {
     flex: none;
     color: var(--good-text);
-    font-size: 10px;
+    font-size: var(--px10);
 }
 .plan-step-name {
     color: var(--ink);
@@ -2335,13 +2460,13 @@ a.pager-link:hover {
 }
 .plan-step-note {
     display: block;
-    padding-left: 2px;
+    padding-left: var(--px2);
     color: var(--critical-text);
 }
 /* Claude's replies as Markdown (#84) */
 .plan-text.md {
     white-space: normal;
-    margin: 4px 0;
+    margin: var(--px4) 0;
 }
 .plan-text.md > :first-child {
     margin-top: 0;
@@ -2354,11 +2479,11 @@ a.pager-link:hover {
 .plan-text.md ol,
 .plan-text.md pre,
 .plan-text.md blockquote {
-    margin: 0 0 8px;
+    margin: 0 0 var(--px8);
 }
 .plan-text.md ul,
 .plan-text.md ol {
-    padding-left: 20px;
+    padding-left: var(--px20);
 }
 .plan-text.md li > p,
 .plan-text.md li > ul,
@@ -2367,27 +2492,27 @@ a.pager-link:hover {
 }
 .plan-text.md h4,
 .plan-text.md h5 {
-    margin: 12px 0 6px;
-    font-size: 13px;
+    margin: var(--px12) 0 var(--px6);
+    font-size: var(--px13);
     font-weight: 600;
 }
 .plan-text.md h5 {
-    font-size: 12px;
+    font-size: var(--px12);
 }
 .plan-text.md code {
-    padding: 1px 4px;
+    padding: var(--px1) var(--px4);
     border-radius: var(--radius);
     background: var(--hover);
     font-size: 0.92em;
 }
 .plan-text.md pre {
-    padding: 8px 10px;
+    padding: var(--px8) var(--px10);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--page);
     overflow-x: auto;
     white-space: pre;
-    font-size: 11px;
+    font-size: var(--px11);
     line-height: 1.45;
 }
 .plan-text.md pre code {
@@ -2395,14 +2520,14 @@ a.pager-link:hover {
     background: none;
 }
 .plan-text.md blockquote {
-    padding-left: 10px;
+    padding-left: var(--px10);
     border-left: 3px solid var(--border);
     color: var(--ink-2);
 }
 .plan-text.md hr {
     border: 0;
     border-top: 1px solid var(--border);
-    margin: 10px 0;
+    margin: var(--px10) 0;
 }
 .plan-text.md a {
     color: var(--accent);
@@ -2411,16 +2536,16 @@ a.pager-link:hover {
 .plan-text.md .md-table {
     max-width: 100%;
     overflow-x: auto;
-    margin: 0 0 8px;
+    margin: 0 0 var(--px8);
 }
 .plan-text.md table {
     border-collapse: collapse;
-    font-size: 12px;
+    font-size: var(--px12);
     line-height: 1.4;
 }
 .plan-text.md th,
 .plan-text.md td {
-    padding: 4px 8px;
+    padding: var(--px4) var(--px8);
     border: 1px solid var(--border);
     text-align: left;
     vertical-align: top;
@@ -2432,13 +2557,13 @@ a.pager-link:hover {
 }
 .plan-error {
     color: var(--critical-text);
-    font-size: 12px;
-    margin: 6px 0 0;
+    font-size: var(--px12);
+    margin: var(--px6) 0 0;
 }
 .plan-drafts {
     display: grid;
-    gap: 12px;
-    margin-top: 12px;
+    gap: var(--px12);
+    margin-top: var(--px12);
 }
 .draft {
     margin: 0;
@@ -2447,21 +2572,21 @@ a.pager-link:hover {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 10px;
-    font-size: 11px;
+    gap: var(--px6) var(--px10);
+    font-size: var(--px11);
 }
 .draft-head .link-button {
     margin-left: auto;
 }
 .draft-title {
-    font-size: 14px;
-    margin: 8px 0;
+    font-size: var(--px14);
+    margin: var(--px8) 0;
 }
 .draft-body {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     font: inherit;
-    font-size: 12px;
+    font-size: var(--px12);
     color: var(--ink-2);
     margin: 0;
     line-height: 1.5;
@@ -2480,18 +2605,18 @@ a.pager-link:hover {
     overflow-y: auto;
 }
 .draft-more {
-    margin-top: 4px;
-    font-size: 12px;
+    margin-top: var(--px4);
+    font-size: var(--px12);
 }
 .draft-title-input,
 .draft-body-input {
     width: 100%;
     box-sizing: border-box;
     font: inherit;
-    margin-top: 8px;
+    margin-top: var(--px8);
 }
 .draft-body-input {
-    font-size: 12px;
+    font-size: var(--px12);
 }
 /* Create (#45): Create all below the cards (#100), a card's checkbox, toggle and result */
 .draft-batch-bar,
@@ -2499,19 +2624,19 @@ a.pager-link:hover {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 12px;
-    font-size: 12px;
+    gap: var(--px6) var(--px12);
+    font-size: var(--px12);
 }
 .draft-batch-bar {
-    margin-top: 4px;
+    margin-top: var(--px4);
 }
 .draft-actions {
-    margin-top: 10px;
+    margin-top: var(--px10);
 }
 .draft-check {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--px4);
 }
 .draft.left-out {
     opacity: 0.55;
@@ -2521,10 +2646,10 @@ a.pager-link:hover {
 .agent-button {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    height: 30px;
-    padding: 0 10px;
-    font-size: 12px;
+    gap: var(--px6);
+    height: var(--px30);
+    padding: 0 var(--px10);
+    font-size: var(--px12);
     font-weight: 500;
     color: var(--ink);
     transition:
@@ -2599,8 +2724,8 @@ a.pager-link:hover {
 .agent-bar {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px 10px 10px 12px;
+    gap: var(--px10);
+    padding: var(--px10) var(--px10) var(--px10) var(--px12);
     border-bottom: 1px solid var(--border);
     cursor: grab;
     user-select: none;
@@ -2613,8 +2738,8 @@ a.pager-link:hover {
     display: grid;
     place-items: center;
     flex: none;
-    width: 30px;
-    height: 30px;
+    width: var(--px30);
+    height: var(--px30);
     border: 1px solid var(--accent);
     border-radius: var(--radius);
     color: var(--accent);
@@ -2627,13 +2752,13 @@ a.pager-link:hover {
 }
 .agent-title {
     font-weight: 600;
-    font-size: 13px;
+    font-size: var(--px13);
 }
 .agent-sub {
     display: flex;
     align-items: center;
-    gap: 6px;
-    font-size: 11px;
+    gap: var(--px6);
+    font-size: var(--px11);
     color: var(--ink-2);
     overflow: hidden;
     white-space: nowrap;
@@ -2641,8 +2766,8 @@ a.pager-link:hover {
 }
 .agent-dot {
     flex: none;
-    width: 7px;
-    height: 7px;
+    width: var(--px7);
+    height: var(--px7);
     border-radius: 50%;
     background: var(--axis);
 }
@@ -2658,8 +2783,8 @@ a.pager-link:hover {
     display: grid;
     place-items: center;
     flex: none;
-    width: 28px;
-    height: 28px;
+    width: var(--px28);
+    height: var(--px28);
     margin-left: auto;
     padding: 0;
     border: 0;
@@ -2692,22 +2817,22 @@ a.pager-link:hover {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 6px;
+    gap: var(--px6);
     list-style: none;
     margin: 0;
     padding: 0;
 }
 .agent-input > .agent-thumbs {
     justify-content: flex-start;
-    margin-bottom: 6px;
+    margin-bottom: var(--px6);
 }
 .agent-thumbs li {
     position: relative;
 }
 .agent-thumb {
     display: block;
-    width: 64px;
-    height: 48px;
+    width: var(--px64);
+    height: var(--px48);
     padding: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -2719,30 +2844,30 @@ a.pager-link:hover {
 }
 .agent-thumb-remove {
     position: absolute;
-    top: -6px;
-    right: -6px;
+    top: calc(-1 * var(--px6));
+    right: calc(-1 * var(--px6));
     display: grid;
     place-items: center;
-    width: 18px;
-    height: 18px;
+    width: var(--px18);
+    height: var(--px18);
     padding: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
     color: var(--ink);
-    font-size: 11px;
+    font-size: var(--px11);
     line-height: 1;
 }
 .agent-attach-error {
-    margin: 0 0 6px;
-    font-size: 11px;
+    margin: 0 0 var(--px6);
+    font-size: var(--px11);
 }
 /* Attached files (#359): a chip each with name, size and ×, where the thumbnails sit */
 .agent-chips {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 6px;
+    gap: var(--px6);
     max-width: 100%;
     list-style: none;
     margin: 0;
@@ -2750,18 +2875,18 @@ a.pager-link:hover {
 }
 .agent-input > .agent-chips {
     justify-content: flex-start;
-    margin-bottom: 6px;
+    margin-bottom: var(--px6);
 }
 .agent-chip {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--px6);
     max-width: 100%;
     min-width: 0;
-    padding: 2px 8px;
+    padding: var(--px2) var(--px8);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    font-size: 11px;
+    font-size: var(--px11);
 }
 .agent-chip-name {
     min-width: 0;
@@ -2775,11 +2900,11 @@ a.pager-link:hover {
 }
 .agent-chip button {
     flex: none;
-    padding: 0 2px;
+    padding: 0 var(--px2);
     border: 0;
     background: none;
     color: var(--ink-2);
-    font-size: 13px;
+    font-size: var(--px13);
     line-height: 1;
 }
 .agent-chip button:hover {
@@ -2788,15 +2913,15 @@ a.pager-link:hover {
 /* The chosen projects a message went without (#342) */
 .plan-left-out {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--px11);
     color: var(--warning-text);
 }
 /* A stored message's screenshots, which the bridge doesn't keep: only how many */
 .plan-shots {
-    padding: 2px 10px;
+    padding: var(--px2) var(--px10);
     border: 1px dashed var(--border);
     border-radius: var(--radius);
-    font-size: 11px;
+    font-size: var(--px11);
     color: var(--ink-2);
 }
 /* A screenshot full size, over the chat; a click or Esc closes it */
@@ -2804,7 +2929,7 @@ a.pager-link:hover {
     position: absolute;
     inset: 0;
     z-index: 5;
-    padding: 12px;
+    padding: var(--px12);
     background: color-mix(in srgb, var(--page) 92%, transparent);
     cursor: zoom-out;
 }
@@ -2817,16 +2942,16 @@ a.pager-link:hover {
 }
 .agent-viewer-close {
     position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 28px;
-    height: 28px;
+    top: var(--px8);
+    right: var(--px8);
+    width: var(--px28);
+    height: var(--px28);
     padding: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
     color: var(--ink);
-    font-size: 14px;
+    font-size: var(--px14);
     line-height: 1;
 }
 .agent-chat .plan-turns {
@@ -2836,7 +2961,7 @@ a.pager-link:hover {
     min-height: 0;
     overflow-y: auto;
     margin: 0;
-    padding: 8px 14px;
+    padding: var(--px8) var(--px14);
 }
 /* The empty chat: a short welcome, centred in the panel */
 .agent-welcome {
@@ -2844,36 +2969,36 @@ a.pager-link:hover {
     flex-direction: column;
     justify-content: center;
     min-height: 100%;
-    padding: 24px 12px;
+    padding: var(--px24) var(--px12);
     text-align: center;
 }
 .agent-welcome-title {
-    margin: 0 0 6px;
-    font-size: 14px;
+    margin: 0 0 var(--px6);
+    font-size: var(--px14);
     font-weight: 600;
 }
 .agent-welcome-text {
-    max-width: 340px;
+    max-width: var(--px340);
     margin: 0 auto;
     color: var(--ink-2);
-    font-size: 12px;
+    font-size: var(--px12);
     line-height: 1.55;
 }
 .agent-note {
-    padding: 16px;
-    font-size: 13px;
+    padding: var(--px16);
+    font-size: var(--px13);
     line-height: 1.5;
     overflow-y: auto;
 }
 .agent-input {
-    padding: 4px 12px 10px;
+    padding: var(--px4) var(--px12) var(--px10);
 }
 /* The message box and its send button, one field, a ❯ prompt before the text (#224) */
 .agent-composer {
     display: flex;
     align-items: flex-end;
-    gap: 8px;
-    padding: 8px 8px 8px 10px;
+    gap: var(--px8);
+    padding: var(--px8) var(--px8) var(--px8) var(--px10);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--page);
@@ -2886,7 +3011,7 @@ a.pager-link:hover {
 .agent-prompt {
     flex: none;
     align-self: flex-start;
-    padding: 4px 0;
+    padding: var(--px4) 0;
     color: var(--accent);
     font-weight: 700;
     line-height: 1.45;
@@ -2894,12 +3019,12 @@ a.pager-link:hover {
 .agent-composer textarea {
     flex: 1;
     min-width: 0;
-    padding: 4px 0;
+    padding: var(--px4) 0;
     border: 0;
     outline: none;
     background: none;
     font: inherit;
-    font-size: 13px;
+    font-size: var(--px13);
     line-height: 1.45;
     resize: none;
 }
@@ -2907,8 +3032,8 @@ a.pager-link:hover {
     display: grid;
     place-items: center;
     flex: none;
-    width: 30px;
-    height: 30px;
+    width: var(--px30);
+    height: var(--px30);
     padding: 0;
     border: 0;
     border-radius: var(--radius);
@@ -2923,8 +3048,8 @@ a.pager-link:hover {
     display: grid;
     place-items: center;
     flex: none;
-    width: 30px;
-    height: 30px;
+    width: var(--px30);
+    height: var(--px30);
     padding: 0;
     border: 1px solid var(--accent);
     border-radius: var(--radius);
@@ -2944,10 +3069,10 @@ a.pager-link:hover {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    margin-top: 8px;
-    padding: 0 2px;
-    font-size: 11px;
+    gap: var(--px8);
+    margin-top: var(--px8);
+    padding: 0 var(--px2);
+    font-size: var(--px11);
     color: var(--ink-2);
 }
 /* The keyboard hint takes the line under the box, right-aligned; each hint is one unbroken piece
@@ -2958,7 +3083,7 @@ a.pager-link:hover {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    row-gap: 2px;
+    row-gap: var(--px2);
     text-align: right;
 }
 .agent-key {
@@ -2966,22 +3091,22 @@ a.pager-link:hover {
 }
 .agent-key + .agent-key::before {
     content: '·';
-    margin: 0 6px;
+    margin: 0 var(--px6);
 }
 /* The slash commands typing / lists (#84), just above the box */
 .agent-slash {
     list-style: none;
-    margin: 0 0 6px;
-    padding: 4px;
+    margin: 0 0 var(--px6);
+    padding: var(--px4);
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
-    font-size: 12px;
+    font-size: var(--px12);
 }
 .agent-slash li {
     display: flex;
-    gap: 10px;
-    padding: 5px 8px;
+    gap: var(--px10);
+    padding: var(--px5) var(--px8);
     border-radius: var(--radius);
     cursor: pointer;
 }
@@ -3019,12 +3144,12 @@ a.pager-link:hover {
 .agent-ticket-done {
     flex: none;
     margin-left: auto;
-    font-size: 11px;
+    font-size: var(--px11);
     color: var(--ink-2);
 }
 .agent-menu-note {
     margin: 0;
-    padding: 5px 8px;
+    padding: var(--px5) var(--px8);
     color: var(--ink-2);
 }
 /* The files typing @ lists (#229): the path, then a note's title beside it, under it when the
@@ -3058,7 +3183,7 @@ a.pager-link:hover {
 .agent-input > .agent-slash {
     position: relative;
     flex-shrink: 1;
-    min-height: 40px;
+    min-height: var(--px40);
     overflow-y: auto;
 }
 .agent-chat:has(> .agent-input > .agent-slash) > .agent-projects {
@@ -3095,18 +3220,18 @@ a.pager-link:hover {
     position: absolute;
     z-index: 4;
     overflow-y: auto;
-    margin-top: 2px;
-    padding: 4px;
+    margin-top: var(--px2);
+    padding: var(--px4);
     border: 1px solid var(--axis);
     border-radius: var(--radius);
     background: var(--surface);
-    font-size: 12px;
+    font-size: var(--px12);
 }
 .projects-menu label {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 8px;
+    gap: var(--px8);
+    padding: var(--px6) var(--px8);
     border-radius: var(--radius);
     cursor: pointer;
 }
@@ -3125,29 +3250,29 @@ a.pager-link:hover {
 }
 .projects-hint {
     margin: 0;
-    padding: 6px 8px 4px;
-    font-size: 11px;
+    padding: var(--px6) var(--px8) var(--px4);
+    font-size: var(--px11);
     color: var(--ink-2);
 }
 /* The chat's (#226): a small button above the conversation. Its list has no top, so it sits
    where it falls, under the button, and is at most the chat's height */
 .agent-projects .projects-row {
-    padding: 6px 14px;
+    padding: var(--px6) var(--px14);
     border-bottom: 1px solid var(--border);
 }
 .agent-projects .projects-button {
-    padding: 2px 8px;
-    font-size: 11px;
+    padding: var(--px2) var(--px8);
+    font-size: var(--px11);
 }
 .agent-projects .projects-menu {
-    left: 14px;
-    width: min(280px, calc(100% - 28px));
-    max-height: calc(100% - 48px);
+    left: var(--px14);
+    width: min(var(--px280), calc(100% - var(--px28)));
+    max-height: calc(100% - var(--px48));
 }
 /* A command's answer (/resume with no past chats), or that a /word isn't one */
 .agent-note-line {
-    padding: 6px 0;
-    font-size: 11px;
+    padding: var(--px6) 0;
+    font-size: var(--px11);
     color: var(--ink-2);
 }
 /* A message sent while Claude works (#80): faded until it goes as the next turn */
@@ -3160,8 +3285,8 @@ a.pager-link:hover {
     border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .plan-pending {
-    margin-top: 4px;
-    font-size: 11px;
+    margin-top: var(--px4);
+    font-size: var(--px11);
     color: var(--ink-2);
 }
 /* The past conversations (#80), in the history button's menu (.chat-history) */
@@ -3169,11 +3294,11 @@ a.pager-link:hover {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 6px 8px;
+    padding: var(--px6) var(--px8);
 }
 .agent-list .empty,
 .agent-list .plan-error {
-    padding: 8px 6px;
+    padding: var(--px8) var(--px6);
 }
 .agent-list ul {
     list-style: none;
@@ -3183,9 +3308,9 @@ a.pager-link:hover {
 .agent-list-item {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: var(--px2);
     width: 100%;
-    padding: 8px 10px;
+    padding: var(--px8) var(--px10);
     border: 0;
     border-radius: var(--radius);
     background: none;
@@ -3201,19 +3326,19 @@ a.pager-link:hover {
     background: color-mix(in srgb, var(--accent) 12%, var(--surface));
 }
 .agent-list-name {
-    font-size: 13px;
+    font-size: var(--px13);
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
 }
 .agent-list-meta {
-    font-size: 11px;
+    font-size: var(--px11);
     color: var(--ink-2);
 }
 .agent-keys kbd {
     font: inherit;
-    font-size: 11px;
-    padding: 0 4px;
+    font-size: var(--px11);
+    padding: 0 var(--px4);
     border: 1px solid var(--border);
     border-radius: var(--radius);
 }
@@ -3293,7 +3418,7 @@ a.pager-link:hover {
 /* The panel's link to its conversation in Chat (#225), in the title bar before Close */
 .agent-open-chat {
     margin-left: auto;
-    font-size: 11px;
+    font-size: var(--px11);
     white-space: nowrap;
 }
 /* Short of room, the note about a running reply is cut off, not the buttons */
@@ -3378,9 +3503,9 @@ span.agent-open-chat {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 8px;
-    margin-top: 4px;
-    font-size: 12px;
+    gap: var(--px4) var(--px8);
+    margin-top: var(--px4);
+    font-size: var(--px12);
 }
 /* Runs' list and run take turns, as up to 900px (components/run-focus.tsx moves focus) */
 :root[data-drawer-narrow] .runs-split {
@@ -3400,7 +3525,7 @@ span.agent-open-chat {
 }
 /* A trace's bars under their names, as on a phone */
 :root[data-drawer-narrow] .wf-row {
-    grid-template-columns: 1fr 64px;
+    grid-template-columns: 1fr var(--px64);
 }
 :root[data-drawer-narrow] .wf-track {
     grid-column: 1 / -1;
@@ -3409,17 +3534,17 @@ span.agent-open-chat {
 /* A ticket's section list in a row above the section, and its chats box as tall, as on a phone */
 :root[data-drawer-narrow] .ticket-body {
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    gap: var(--px12);
 }
 :root[data-drawer-narrow] .ticket-nav {
     flex-direction: row;
     overflow-x: auto;
 }
 :root[data-drawer-narrow] .ticket-nav a {
-    padding: 6px 8px;
+    padding: var(--px6) var(--px8);
 }
 :root[data-drawer-narrow] .ticket-chats .chat-main {
-    height: clamp(360px, 100dvh - 400px, 720px);
+    height: clamp(var(--px360), 100dvh - var(--px400), var(--px720));
 }
 :root[data-drawer-narrow] .library {
     display: block;
@@ -3428,7 +3553,7 @@ span.agent-open-chat {
     position: static;
     width: auto;
     max-height: 40vh;
-    margin-bottom: 12px;
+    margin-bottom: var(--px12);
 }
 
 /* The Chat page (#225): the open conversations as tabs, the chat under them filling the width,
@@ -3438,14 +3563,15 @@ span.agent-open-chat {
     display: flex;
     flex-direction: column;
     /* The viewport less the header and main's padding, so the page doesn't scroll */
-    height: calc(100dvh - 52px - 4px - 48px);
+    height: calc(100dvh - var(--px52) - var(--px4) - var(--px48));
+    /* Real pixels: scaled, it would push the message box off a short window */
     min-height: 420px;
 }
 .chat-head {
     display: flex;
     align-items: baseline;
-    gap: 12px;
-    margin-bottom: 10px;
+    gap: var(--px12);
+    margin-bottom: var(--px10);
 }
 .chat-head h1 {
     margin: 0;
@@ -3479,7 +3605,7 @@ span.agent-open-chat {
     place-items: center;
     flex: none;
     margin-left: auto;
-    padding: 4px 12px;
+    padding: var(--px4) var(--px12);
     border: 0;
     border-left: 1px solid var(--border);
     border-radius: 0;
@@ -3499,18 +3625,18 @@ span.agent-open-chat {
 /* A ticket's "Past chats" (#309): words, where the Chat page has the clock */
 .chat-history-button.words {
     grid-auto-flow: column;
-    gap: 6px;
-    font-size: 12px;
+    gap: var(--px6);
+    font-size: var(--px12);
     white-space: nowrap;
 }
 .chat-history {
     position: absolute;
     z-index: 20;
     top: 100%;
-    right: 4px;
-    width: min(340px, calc(100% - 8px));
-    max-height: min(420px, 55dvh);
-    margin-top: 2px;
+    right: var(--px4);
+    width: min(var(--px340), calc(100% - var(--px8)));
+    max-height: min(var(--px420), 55dvh);
+    margin-top: var(--px2);
     border: 1px solid var(--axis);
     border-radius: var(--radius);
     background: var(--surface);
@@ -3518,7 +3644,7 @@ span.agent-open-chat {
 .chat-tab {
     display: flex;
     align-items: center;
-    max-width: 220px;
+    max-width: var(--px220);
     border-right: 1px solid var(--border);
     border-bottom: 2px solid transparent;
 }
@@ -3529,13 +3655,13 @@ span.agent-open-chat {
 .chat-tab-name {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--px6);
     min-width: 0;
-    padding: 7px 4px 7px 12px;
+    padding: var(--px7) var(--px4) var(--px7) var(--px12);
     border: 0;
     border-radius: 0;
     color: var(--ink-2);
-    font-size: 12px;
+    font-size: var(--px12);
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -3547,8 +3673,8 @@ span.agent-open-chat {
 /* The tab Claude is answering in */
 .chat-tab-busy {
     flex: none;
-    width: 7px;
-    height: 7px;
+    width: var(--px7);
+    height: var(--px7);
     border-radius: 50%;
     background: var(--accent);
     animation: chat-busy 1.2s ease-in-out infinite;
@@ -3566,11 +3692,11 @@ span.agent-open-chat {
 .chat-tab-close,
 .chat-tab-new {
     flex: none;
-    padding: 4px 8px;
+    padding: var(--px4) var(--px8);
     border: 0;
     border-radius: 0;
     color: var(--ink-2);
-    font-size: 14px;
+    font-size: var(--px14);
     line-height: 1;
     cursor: pointer;
 }
@@ -3596,11 +3722,11 @@ span.agent-open-chat {
     border-radius: 0;
 }
 .agent-panel .chat-history {
-    max-height: min(420px, 100cqh - 40px);
+    max-height: min(var(--px420), 100cqh - var(--px40));
 }
 @media (max-width: 700px) {
     .chat-page {
-        height: calc(100dvh - 52px - 20px - 48px);
+        height: calc(100dvh - var(--px52) - var(--px20) - var(--px48));
     }
 }
 
@@ -3608,7 +3734,7 @@ span.agent-open-chat {
    wide the tree opens from a button, above the document */
 /* Its two tabs (#273), above both */
 .library-tabs {
-    margin-bottom: 12px;
+    margin-bottom: var(--px12);
     border-bottom: 1px solid var(--border);
 }
 /* What GitHub refused, above the tree and shown at phone width too */
@@ -3619,7 +3745,7 @@ span.agent-open-chat {
 .library {
     display: flex;
     align-items: flex-start;
-    gap: 12px;
+    gap: var(--px12);
 }
 .library-main {
     flex: 1;
@@ -3627,24 +3753,29 @@ span.agent-open-chat {
 }
 .library-side {
     position: sticky;
-    top: 8px;
+    top: var(--px8);
     flex: none;
-    width: 300px;
-    max-height: calc(100dvh - 16px);
+    width: var(--px300);
+    max-height: calc(100dvh - var(--px16));
     overflow-y: auto;
-    padding: 8px;
+    padding: var(--px8);
+}
+/* Comfortable's wider tree would leave the document no room on a narrower page (#385). The
+   :where keeps the phone's and the drawer's full-width rules on top */
+:where(:root:not([data-size='compact'])) .library-side {
+    width: min(var(--px300), 40%);
 }
 .library-toggle {
     display: none;
     width: 100%;
-    padding: 5px 8px;
-    font-size: 12px;
+    padding: var(--px5) var(--px8);
+    font-size: var(--px12);
 }
 .library-filter {
     width: 100%;
-    margin-bottom: 8px;
+    margin-bottom: var(--px8);
     font: inherit;
-    font-size: 12px;
+    font-size: var(--px12);
 }
 .library-tree ul {
     list-style: none;
@@ -3652,23 +3783,23 @@ span.agent-open-chat {
     padding: 0;
 }
 .library-tree ul ul {
-    margin-left: 7px;
-    padding-left: 7px;
+    margin-left: var(--px7);
+    padding-left: var(--px7);
     border-left: 1px solid var(--grid);
 }
 .library-folder,
 .library-file {
     display: flex;
     align-items: baseline;
-    gap: 6px;
+    gap: var(--px6);
     width: 100%;
-    padding: 3px 6px;
+    padding: var(--px3) var(--px6);
     border: 0;
     border-radius: var(--radius);
     background: none;
     color: var(--ink);
     font: inherit;
-    font-size: 12px;
+    font-size: var(--px12);
     text-align: left;
 }
 .library-folder {
@@ -3696,49 +3827,56 @@ span.agent-open-chat {
 .library-ago {
     flex: none;
     color: var(--ink-2);
-    font-size: 11px;
+    font-size: var(--px11);
     font-weight: 400;
 }
 .library-note {
-    margin: 6px;
-    font-size: 12px;
+    margin: var(--px6);
+    font-size: var(--px12);
 }
 .library-doc-head {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 10px;
-    padding-bottom: 10px;
-    margin-bottom: 14px;
+    gap: var(--px10);
+    padding-bottom: var(--px10);
+    margin-bottom: var(--px14);
     border-bottom: 1px solid var(--border);
-    font-size: 12px;
+    font-size: var(--px12);
 }
 .library-doc-meta {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 6px 14px;
+    gap: var(--px6) var(--px14);
     min-width: 0;
+}
+/* In Comfortable, Preview / Raw goes under the path when both don't fit a line (#385) */
+:where(:root:not([data-size='compact'])) .library-doc-head {
+    flex-wrap: wrap;
+}
+:where(:root:not([data-size='compact'])) .library-doc-meta {
+    flex: 1 1 var(--px180);
 }
 /* Preview / Raw (#274), at the top right */
 .library-view {
     flex: none;
 }
 .library-view a {
-    padding: 2px 8px;
-    font-size: 12px;
+    padding: var(--px2) var(--px8);
+    font-size: var(--px12);
 }
 .library-raw button {
     display: block;
-    margin: 0 0 8px auto;
-    padding: 2px 8px;
+    margin: 0 0 var(--px8) auto;
+    padding: var(--px2) var(--px8);
 }
 .library-raw pre {
     margin: 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     font: inherit;
-    font-size: 12px;
+    font-size: var(--px12);
 }
 .library-raw code {
     font: inherit;
@@ -3808,7 +3946,7 @@ span.agent-open-chat {
 .library-doc .plan-text.md li.task > input {
     position: absolute;
     top: 0.25em;
-    left: -18px;
+    left: calc(-1 * var(--px18));
     margin: 0;
 }
 .library-doc .plan-text.md .md-front td {
@@ -3823,19 +3961,19 @@ span.agent-open-chat {
 .library-doc .plan-text.md h4,
 .library-doc .plan-text.md h5,
 .library-doc .plan-text.md h6 {
-    margin: 18px 0 8px;
+    margin: var(--px18) 0 var(--px8);
     font-weight: 600;
 }
 .library-doc .plan-text.md h2 {
-    font-size: 17px;
+    font-size: var(--px17);
 }
 .library-doc .plan-text.md h3 {
-    font-size: 14px;
+    font-size: var(--px14);
 }
 .library-doc .plan-text.md h4,
 .library-doc .plan-text.md h5,
 .library-doc .plan-text.md h6 {
-    font-size: 13px;
+    font-size: var(--px13);
 }
 @media (max-width: 700px) {
     .library {
@@ -3854,6 +3992,6 @@ span.agent-open-chat {
     }
     .library-side[data-open] .library-tree {
         display: block;
-        margin-top: 8px;
+        margin-top: var(--px8);
     }
 }

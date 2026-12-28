@@ -389,32 +389,35 @@ function WorkTable({
     can_write: boolean;
 }) {
     return (
-        <table className="work-table">
-            <thead>
-                <tr>
-                    <th className="c-title">Title</th>
-                    <th className="c-project">Project</th>
-                    <th className="c-stage wide">
-                        <Term id="pipeline_stage">Pipeline</Term>
-                    </th>
-                    <th className="c-labels wide">Labels</th>
-                    <th className="c-pr wide">PR</th>
-                    <th className="c-updated wide">{done ? 'Closed' : 'Updated'}</th>
-                </tr>
-            </thead>
-            <tbody>
-                {rows.map(item => (
-                    <Row
-                        key={item.item_id}
-                        item={item}
-                        done={done}
-                        now={now}
-                        stage={stage_of(item)}
-                        can_write={can_write}
-                    />
-                ))}
-            </tbody>
-        </table>
+        // What Comfortable's columns are fitted to (#385, app/globals.css)
+        <div className="work-box">
+            <table className="work-table">
+                <thead>
+                    <tr>
+                        <th className="c-title">Title</th>
+                        <th className="c-project">Project</th>
+                        <th className="c-stage wide">
+                            <Term id="pipeline_stage">Pipeline</Term>
+                        </th>
+                        <th className="c-labels wide">Labels</th>
+                        <th className="c-pr wide">PR</th>
+                        <th className="c-updated wide">{done ? 'Closed' : 'Updated'}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.map(item => (
+                        <Row
+                            key={item.item_id}
+                            item={item}
+                            done={done}
+                            now={now}
+                            stage={stage_of(item)}
+                            can_write={can_write}
+                        />
+                    ))}
+                </tbody>
+            </table>
+        </div>
     );
 }
 

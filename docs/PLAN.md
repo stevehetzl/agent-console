@@ -104,9 +104,14 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   360px (#306), and up to 400px the Chat button shows its icon alone.
 - **Settings** (`/settings`, #384, public): what this browser chooses, so no sign-in, read or
   write. A list of panes beside the open one, with one for now, Appearance: the theme, Dark
-  (the default), Light or System (follows the device). Kept in localStorage, set on
-  `<html data-theme>` before the first paint by an inline script (the server renders dark), and
+  (the default), Light or System (follows the device), and the size (#385), Comfortable (the
+  default) or Compact. Kept in localStorage, set on `<html data-theme>` and `<html data-size>`
+  before the first paint by inline scripts (the server renders dark, with no size), and
   taken by the console's other open tabs (`lib/appearance.mjs`, `components/theme.tsx`).
+  Compact is the 13px look of #224. Comfortable multiplies every font size, and the px sizes
+  that hold text or space it, by one `--scale` token in `app/globals.css` (1.15; never CSS
+  `zoom`, which would upset the Chat panel's dragging and the popups' placing). Where the
+  larger columns don't fit (Work's table, the Library's tree) they give way, in Comfortable only.
 - Evals pages, under `/evals`: All, the front page across every project (#185: over All, 7,
   30 or 90 days, tiles for runs, cost, success, agent PRs merged, median time to signal and
   escape rate; runs and cost per day or week stacked by project, the runs succeeded and failed

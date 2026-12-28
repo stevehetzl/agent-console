@@ -2,11 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+    DEFAULT_SIZE,
     DEFAULT_THEME,
+    SIZES,
+    SIZE_ATTR,
+    SIZE_KEY,
     THEMES,
     THEME_ATTR,
     THEME_KEY,
+    parse_size,
     parse_theme,
+    size_of_storage_event,
+    size_script,
     theme_of_storage_event,
     theme_script
 } from '../lib/appearance.mjs';
@@ -76,6 +83,95 @@ test('the server renders the default theme, with the script in <head>', () => {
     const layout = source('app/layout.tsx');
     assert.match(layout, /<html lang="en" data-theme=\{DEFAULT_THEME\} suppressHydrationWarning>/);
     assert.match(layout, /<head>[\s\S]*theme_script\(\)[\s\S]*<\/head>/);
+});
+
+test('the sizes: Comfortable (the default) and Compact', () => {
+    assert.deepEqual(
+        SIZES.map(s => [s.value, s.label]),
+        [
+            ['comfortable', 'Comfortable'],
+            ['compact', 'Compact']
+        ]
+    );
+    assert.equal(DEFAULT_SIZE, 'comfortable');
+});
+
+test('parse_size: a stored choice; missing or unknown means comfortable', () => {
+    for (const { value } of SIZES) assert.equal(parse_size(value), value);
+    for (const raw of [null, undefined, '', 'Compact', 'small', '"compact"']) {
+        assert.equal(parse_size(raw), 'comfortable');
+    }
+});
+
+test('size_of_storage_event: only the size’s key, or a cleared storage', () => {
+    assert.equal(size_of_storage_event({ key: SIZE_KEY, newValue: 'compact' }), 'compact');
+    assert.equal(size_of_storage_event({ key: SIZE_KEY, newValue: null }), 'comfortable');
+    assert.equal(size_of_storage_event({ key: null, newValue: null }), 'comfortable');
+    assert.equal(size_of_storage_event({ key: THEME_KEY, newValue: 'light' }), null);
+});
+
+/** The size attribute on <html> after the script ran, undefined when it set none. */
+function run_size(get_item) {
+    const attrs = {};
+    new Function('localStorage', 'document', size_script())(
+        { getItem: get_item },
+        { documentElement: { setAttribute: (k, v) => (attrs[k] = v) } }
+    );
+    return attrs[SIZE_ATTR];
+}
+const saved_size = value => run_size(key => (key === SIZE_KEY ? value : null));
+
+test('size_script: Compact is on <html> before paint; anything else sets nothing', () => {
+    assert.equal(saved_size('compact'), 'compact');
+    assert.equal(saved_size('comfortable'), undefined);
+    assert.equal(saved_size(null), undefined);
+    assert.equal(saved_size('tiny'), undefined);
+    assert.equal(
+        run_size(() => {
+            throw new Error('no');
+        }),
+        undefined
+    );
+    assert.doesNotThrow(() => new Function('document', size_script())({}));
+    assert.match(source('app/layout.tsx'), /<head>[\s\S]*size_script\(\)[\s\S]*<\/head>/);
+});
+
+// The stylesheet without its comments, and every declaration in it with its rule's selector
+const css = source('app/globals.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const declarations = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selector, body]) =>
+    body
+        .split(';')
+        .map(d => d.match(/^\s*([\w-]+)\s*:\s*([\s\S]+?)\s*$/))
+        .filter(Boolean)
+        .map(([, property, value]) => ({ selector: selector.trim(), property, value }))
+);
+
+test('the scale: 1.15, and 1 in Compact', () => {
+    const scales = declarations.filter(d => d.property === '--scale').map(d => [d.selector, d.value]);
+    assert.deepEqual(scales, [
+        [':root', '1.15'],
+        [":root[data-size='compact']", '1']
+    ]);
+});
+
+test('every --pxN token is N scaled pixels, and every one used is defined', () => {
+    const tokens = declarations.filter(d => /^--px\d+$/.test(d.property));
+    for (const { property, value } of tokens) {
+        assert.equal(value, `calc(${property.slice(4)}px * var(--scale))`, property);
+    }
+    const defined = new Set(tokens.map(d => d.property));
+    const used = [...css.matchAll(/var\((--px\d+)\)/g)].map(m => m[1]);
+    assert.ok(used.length > 0);
+    assert.deepEqual([...new Set(used.filter(t => !defined.has(t)))], []);
+});
+
+test('no font size is a fixed px that skips the scale, but the charts’ own text', () => {
+    // `font-size` and the `font` shorthand; 1px borders and the like don't matter here
+    const fixed = declarations
+        .filter(d => d.property === 'font-size' || d.property === 'font')
+        .filter(d => /\d(px|pt|rem)\b/.test(d.value))
+        .map(d => d.selector);
+    assert.deepEqual(fixed, ['.chart .tick']);
 });
 
 test('the device’s dark colours apply only on System, and both dark blocks are the same', () => {

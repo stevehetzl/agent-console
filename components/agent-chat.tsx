@@ -477,7 +477,8 @@ export function AgentChat({
     }, [turns, queue]);
 
     // The message box grows with its text, from 2 lines to 10, then scrolls
-    useLayoutEffect(() => {
+    const fittedFont = useRef('');
+    const fit_box = useCallback(() => {
         const el = box.current;
         // A hidden box (another tab's) has no height to measure
         if (!el || !el.getClientRects().length) return;
@@ -488,6 +489,30 @@ export function AgentChat({
         const { height, scroll } = composer_height(el.scrollHeight, line, padding);
         el.style.height = `${height}px`;
         el.style.overflowY = scroll ? 'auto' : 'hidden';
+        fittedFont.current = css.fontSize;
+    }, []);
+    // And again when the size setting changes its text (#385), a box hidden then once it shows
+    useEffect(() => {
+        const el = box.current;
+        if (!el) return;
+        let frame = 0;
+        const seen = new ResizeObserver(() => {
+            cancelAnimationFrame(frame);
+            // Outside the observer's own call, since fitting resizes the box
+            frame = requestAnimationFrame(() => {
+                if (getComputedStyle(el).fontSize !== fittedFont.current) fit_box();
+            });
+        });
+        seen.observe(el);
+        return () => {
+            cancelAnimationFrame(frame);
+            seen.disconnect();
+        };
+    }, [status, opening, fit_box]);
+    useLayoutEffect(() => {
+        const el = box.current;
+        if (!el || !el.getClientRects().length) return;
+        fit_box();
         // A picked ticket (or "Chat about this") leaves the caret after what it put in
         if (placeCaret.current !== null) {
             const at = Math.min(placeCaret.current, el.value.length);
@@ -495,7 +520,7 @@ export function AgentChat({
             el.focus();
             el.setSelectionRange(at, at);
         }
-    }, [prompt, status, opening, shown]);
+    }, [prompt, status, opening, shown, fit_box]);
 
     // Shown again by "Chat about this" (#348): the box as it was left, caret and all
     useEffect(() => {

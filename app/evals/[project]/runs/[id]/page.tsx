@@ -122,7 +122,7 @@ async function Run({ params }: { params: Props['params'] }) {
                         })}
                     </div>
                 )}
-                <p className="sub" style={{ marginTop: 12, marginBottom: 0 }}>
+                <p className="sub" style={{ marginTop: 'var(--px12)', marginBottom: 0 }}>
                     Each bar is a <Term id="span">span</Term>; steps run one after another, and
                     the purple bar is Claude.
                 </p>
