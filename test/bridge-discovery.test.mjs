@@ -256,16 +256,23 @@ async function start_bridge(t, env, prepare) {
             STUB_DIR: dir,
             ...env
         },
-        stdio: ['ignore', 'pipe', 'pipe']
+        stdio: ['ignore', 'pipe', 'pipe'],
+        // Its own process group, so the teardown can stop the stubs it started too
+        detached: true
     });
+    const exited = new Promise(done => server.once('exit', done));
     let errors = '';
     server.stderr.on('data', c => (errors += c));
     t.after(async () => {
-        // Let a stub still waiting finish, so it doesn't outlive the test
-        for (const file of ['clone-docket', 'reply']) writeFileSync(path.join(dir, file), '');
-        await pause(200);
-        server.kill();
-        rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+        // Kill the bridge and every stub it started, waiting or mid-write: one writing into dir
+        // while it's removed fails with ENOTEMPTY (rmSync's retries don't cover that on Linux)
+        try {
+            process.kill(-server.pid, 'SIGKILL');
+        } catch (e) {
+            if (e.code !== 'ESRCH') throw e;
+        }
+        await exited;
+        rmSync(dir, { recursive: true, force: true });
     });
     await new Promise((done, fail) => {
         server.stdout.once('data', done);
