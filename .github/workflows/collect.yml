@@ -52,7 +52,8 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
+          # No npm cache: another job on main could have written it, and this one holds write keys
+          package-manager-cache: false
       - if: steps.secrets.outputs.ok == 'true'
         run: npm ci --no-audit --no-fund
       - if: steps.secrets.outputs.ok == 'true'

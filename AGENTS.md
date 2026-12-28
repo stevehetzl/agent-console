@@ -1176,6 +1176,9 @@ The workflows in `.github/workflows/` other than `ci.yml` and `collect.yml` are 
 ## Secrets and safety
 
 - The repo is **public**: never commit keys, tokens or `.env*` files.
+- **A job that holds a write key or token restores no Actions cache** (#351): any process of
+  a job on `main` can write that cache, an npm package's included. Its `setup-node` steps have
+  `package-manager-cache: false` and no `cache:` (`test/workflow-caches.test.mjs`).
 - Read GitHub data with `gh` (public repo, the owner's login); no tokens in code.
 - `ANTHROPIC_API_KEY` (the judges, #5) is in `.env.local` and the repo secrets: a key of the
   Anthropic Console workspace `agent-evals`, capped at $5 a month. Server-side and scripts only.
