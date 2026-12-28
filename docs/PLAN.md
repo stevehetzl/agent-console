@@ -86,9 +86,10 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 
 - Server side only talks to InvokeDB (API key in env, never in the browser).
 - Nav (#49, ordered since #240, Chat first since #267): Chat · Evals (`/evals`) ·
-  Work (`/boards`) · Runs (`/runs`, #233) · Library · Settings (`/settings`, #384) · Docs
-  (`/about`) · Admin, with Chat, Library and Admin for the owner only, so anyone else sees
-  Evals · Work · Runs · Settings · Docs (a new section goes between Work and Docs). Home (`/`, `app/route.ts`, and the brand) goes by
+  Work (`/boards`) · Runs (`/runs`, #233) · Library · Docs (`/about`) · Settings
+  (`/settings`, #384) · Admin, with Chat, Library and Admin for the owner only, so anyone else
+  sees Evals · Work · Runs · Docs · Settings (a new section goes between Work and Docs,
+  Settings stays right below Docs, and Admin is last). Home (`/`, `app/route.ts`, and the brand) goes by
   `session()`: the owner to `/chat`, everyone else to `/evals`, a temporary redirect that is
   never stored. So nothing moves as the page loads, each owner link streams into its own place, held
   meanwhile by a blank row only where the browser has the `sidebar-owner` hint cookie (set at
@@ -104,7 +105,8 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   360px (#306), up to 400px the Chat button shows its icon alone, and in Comfortable up to
   440px the signed-in owner's brand shows its mark alone.
 - **Settings** (`/settings`, #384, public): what this browser chooses, so no sign-in, read or
-  write. A list of panes beside the open one, with one for now, Appearance: the theme, Dark
+  write. A list of panes beside the open one, with one for now, Appearance, each setting a
+  row of joined buttons (radios underneath): the theme, Dark
   (the default), Light or System (follows the device), and the size (#385), Comfortable (the
   default) or Compact. Kept in localStorage, set on `<html data-theme>` and `<html data-size>`
   before the first paint by inline scripts (the server renders dark, with no size), and

@@ -9,8 +9,8 @@ import { SECTIONS, owner_cookie, section_of } from '@/lib/sidebar.mjs';
 /**
  * The sidebar's sections (#49, #223), in `SECTIONS`' order: Chat (#225), Evals (every project
  * and each one's pages, under /evals), Work (/boards, every board, #30, and a
- * ticket's page below it), Runs (/runs, every project's agent runs, #233), Library (#228), Settings
- * (#384), Docs (/about) and Admin (#112). Chat, Library and
+ * ticket's page below it), Runs (/runs, every project's agent runs, #233), Library (#228), Docs
+ * (/about), Settings (#384) and Admin (#112). Chat, Library and
  * Admin are the signed-in owner's: each one's place is filled by its `owner` slot (from
  * `components/nav-admin.tsx`, server slots, so this never learns who is signed in). The current
  * section (`section_of`) gets `aria-current="page"`. A project's own pages have their tabs in its

@@ -21,8 +21,8 @@ a working showcase of the product it measures. (Called agent-evals until 2026-11
 
 ## Screenshots
 
-The sections (Evals, Work, Runs, Settings and Docs; for the owner Chat, Evals, Work, Runs, Library,
-Settings, Docs and Admin) are in a **left sidebar** that stays put while the page scrolls; its
+The sections (Evals, Work, Runs, Docs and Settings; for the owner Chat, Evals, Work, Runs, Library,
+Docs, Settings and Admin) are in a **left sidebar** that stays put while the page scrolls; its
 button at the foot collapses it to icons, and this browser remembers that. On a phone a menu
 button at the top opens the same sections. Sign in, the account menu and the Chat button sit at
 the top right of the page.

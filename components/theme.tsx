@@ -25,7 +25,7 @@ function subscribe(changed: () => void) {
         listeners.delete(changed);
     };
 }
-// The server can't know this browser's choice, so no radio is on until it's read
+// The server can't know this browser's choice, so no button is on until it's read
 const unknown = () => null;
 
 /** One setting: saved under `key`, shown as `attr` on <html>. */
@@ -91,7 +91,7 @@ export function ThemeSync() {
     return null;
 }
 
-/** A radio group: a choice applies at once and is kept in this browser. */
+/** A radio group shown as a row of buttons: a choice applies at once, kept in this browser. */
 function Choice({
     name,
     legend,
@@ -100,28 +100,27 @@ function Choice({
 }: {
     name: string;
     legend: string;
-    choices: { value: string; label: string; note: string }[];
+    choices: { value: string; label: string }[];
     of: ReturnType<typeof setting>;
 }) {
     const value = useSyncExternalStore(subscribe, of.shown, unknown);
     return (
         <fieldset className="setting">
             <legend>{legend}</legend>
-            {choices.map(c => (
-                <label key={c.value}>
-                    <input
-                        type="radio"
-                        name={name}
-                        value={c.value}
-                        checked={value === c.value}
-                        onChange={() => of.choose(c.value)}
-                    />
-                    <span>
+            <div className="seg">
+                {choices.map(c => (
+                    <label key={c.value}>
+                        <input
+                            type="radio"
+                            name={name}
+                            value={c.value}
+                            checked={value === c.value}
+                            onChange={() => of.choose(c.value)}
+                        />
                         {c.label}
-                        {c.note && <span className="muted setting-note">{c.note}</span>}
-                    </span>
-                </label>
-            ))}
+                    </label>
+                ))}
+            </div>
         </fieldset>
     );
 }

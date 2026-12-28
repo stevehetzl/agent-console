@@ -972,11 +972,11 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - **The sidebar** (#223, `components/sidebar.tsx` `Shell`, the sections `components/nav.tsx`,
   the rules `lib/sidebar.mjs`, pure and tested): every page has a left sidebar, sticky as the
   page scrolls: the brand, then each section with a small inline SVG icon and its label
-  (`SECTIONS`, in order: Chat (#225), Evals, Work, Runs (#233), Library (#228), Settings
-  (#384), Docs, Admin; its `owner` entries, Chat, Library and Admin, only for the signed-in
-  owner, so anyone else sees Evals, Work, Runs, Settings, Docs.
-  A new section goes between Work and Docs: Docs stays right above Admin, #240, and Settings
-  right above Docs. Each owner link
+  (`SECTIONS`, in order: Chat (#225), Evals, Work, Runs (#233), Library (#228), Docs,
+  Settings (#384), Admin; its `owner` entries, Chat, Library and Admin, only for the signed-in
+  owner, so anyone else sees Evals, Work, Runs, Docs, Settings.
+  A new section goes between Work and Docs: Settings stays right below Docs, and Admin is
+  last. Each owner link
   has its own server slot, `components/nav-admin.tsx`, so it streams into its own place; until
   then a blank row holds it where `<html data-owner>` is set, from the `sidebar-owner` hint
   cookie (`OWNER_COOKIE`: set at sign in, cleared at sign out, kept in step by the slots,
@@ -1005,8 +1005,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   belongs to the browser: no sign-in, InvokeDB or GitHub read, or server write). A list of
   panes beside the open one, laid out like a ticket page's section list (`.ticket-body`,
   `.ticket-nav`, a row above the pane at phone width and under `data-drawer-narrow`), with one
-  pane, **Appearance**; another setting of how the console looks goes in it. **Theme**: a radio
-  group, Dark (the default), Light or System ("Follows this device"), applied at once
+  pane, **Appearance**; another setting of how the console looks goes in it. Each of its
+  settings is a radio group shown as a row of joined buttons (`.seg`, the radios visually
+  hidden). **Theme**: Dark (the default), Light or System (the device's), applied at once
   (`components/theme.tsx`, its rules `lib/appearance.mjs`, pure and tested in
   `test/appearance.test.mjs`). The server renders `<html data-theme="dark">`; `theme_script()`,
   inline in `<head>` beside `sidebar_script()`, sets a saved `light` or `system` from
@@ -1017,7 +1018,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `appearance-size` (`SIZE_KEY`) and set by `size_script()` before the first paint (the sizes,
   Look below). The Chat's message box is fitted again when its text's size changes, one in a
   hidden panel once it shows (`fit_box`, `components/agent-chat.tsx`).
-- Routes (#49; nav: the sidebar, #223: Chat · Evals · Work · Runs · Library · Settings · Docs · Admin, Chat, Library and Admin for the owner only, #112, #225, #228, #240; `/chat` is Chat, `/runs` Runs, `/library` the Library and `/settings` Settings, all above): `/` is home, above
+- Routes (#49; nav: the sidebar, #223: Chat · Evals · Work · Runs · Library · Docs · Settings · Admin, Chat, Library and Admin for the owner only, #112, #225, #228, #240; `/chat` is Chat, `/runs` Runs, `/library` the Library and `/settings` Settings, all above): `/` is home, above
   (with `?board=` or `?done=`, Work's old links, to `/boards`). `/boards` is Work
   (#30: every board of the owner, below); `/boards/<repo>/<number>` is a ticket's
   page (#222, above); `/projects/new` is the New project page (#334, above; owner only). For the signed-in owner, a **Chat** button at the top right of the content (every page,
