@@ -16,14 +16,16 @@
 // conversation's, then those this browser kept), Claude's steps show between its text as they
 // run, its replies and the owner's messages (#98) render as Markdown (components/markdown.tsx,
 // never as HTML), and /new,
-// /resume and /clear work in the box (typing / lists them).
+// /resume and /clear work in the box (typing / lists them). /clear (#367) leaves the conversation
+// on the bridge and starts a new one here, with the same projects; while this chat answers or
+// waits, the new one opens beside it.
 //
 // The tabs pass each chat the conversation to open (`initial`), hear which conversation it has
 // (`onConversation`), keep the conversation list themselves (`onResume`, `onNew` take /resume
-// and /new), and share a `lock` (lib/turn-lock.mjs) so only one chat answers at a time: a message
-// sent while another chat answers waits as pending and goes once that turn ends. A ticket's tabs
-// also pass the ticket (`about`, #297), which a new conversation's first message gets in front of
-// it. Next keeps a left page hidden (#295): shown again, a chat has its box and screenshots as
+// and /new, `onClearBusy` a /clear that must not stop a reply), and share a `lock`
+// (lib/turn-lock.mjs) so only one chat answers at a time: a message sent while another chat
+// answers waits as pending and goes once that turn ends. A ticket's tabs also pass the ticket
+// (`about`, #297), which a new conversation's first message gets in front of it. Next keeps a left page hidden (#295): shown again, a chat has its box and screenshots as
 // they were, and reads its conversation again in case it went on elsewhere.
 //
 // Tickets (#226): `#` at the start of a word lists Work's tickets (components/chat-tickets.ts,
@@ -72,7 +74,6 @@ import {
     image_src,
     IMAGE_TYPES,
     insert_ticket,
-    marked_turns,
     MAX_PROMPT,
     menu_key,
     merge_turns,
@@ -332,6 +333,8 @@ export interface AgentChatProps {
     lock?: TurnLock;
     /** /new */
     onNew: () => void;
+    /** /clear while this chat answers or waits (#367): a new chat beside it, with these projects */
+    onClearBusy: (working: string[]) => void;
     /** /resume; what it returns shows as the command's answer */
     onResume: () => string | void;
     /** The ticket (`owner/name#123`) a new conversation here is about (#297) */
@@ -359,6 +362,7 @@ export function AgentChat({
     onTitle,
     lock,
     onNew,
+    onClearBusy,
     onResume,
     about,
     draft = '',
@@ -429,8 +433,6 @@ export function AgentChat({
     const seen = useRef<string | null>(initial ? null : turns_mark([]));
     const asked = useRef(0);
     const releasing = useRef(false);
-    // How many of the bridge's first turns /clear took off the view (#302)
-    const cleared = useRef(0);
     const list = useRef<HTMLOListElement | null>(null);
     const box = useRef<HTMLTextAreaElement | null>(null);
     const form = useRef<HTMLFormElement | null>(null);
@@ -596,7 +598,6 @@ export function AgentChat({
             generation.current++;
             asked.current++;
             seen.current = turns_mark(shown);
-            cleared.current = 0;
             abort.current?.abort();
             abort.current = null;
             let_go();
@@ -672,8 +673,7 @@ export function AgentChat({
                 const mark = turns_mark(stored);
                 if (mark === seen.current) return;
                 seen.current = mark;
-                const off = cleared.current;
-                setTurns(all => merge_turns(all, stored, off) as Turn[]);
+                setTurns(all => merge_turns(all, stored) as Turn[]);
             })
             // What's here stays
             .catch(() => {});
@@ -828,7 +828,6 @@ export function AgentChat({
                 if (res.status === 404 && generation.current === mine) {
                     setConversation(null);
                     seen.current = turns_mark([]);
-                    cleared.current = 0;
                 }
                 // The bridge answers with an error before it keeps anything
                 refused = !res.ok;
@@ -915,11 +914,12 @@ export function AgentChat({
             const answer = onResume();
             if (answer) setNote(answer);
         } else if (name === 'clear') {
-            // The view empties and the conversation goes on (a turn still running stays)
-            setTurns(all => (running ? all.slice(-2) : []));
-            // A running turn isn't marked yet, so it stays
-            cleared.current = marked_turns(seen.current ?? '');
-            setNote('View cleared; the conversation goes on.');
+            const repos = tickedRef.current;
+            // Never over a reply or a waiting message, as with a conversation picked from the menu
+            if (running || waiting) return onClearBusy(repos);
+            // No conversation until the next message; the old one stays on the bridge
+            show(null, []);
+            setTicked(repos);
         }
     }
 

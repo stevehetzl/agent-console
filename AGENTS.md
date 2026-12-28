@@ -622,8 +622,15 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `history_step`: this conversation's, then the ones this browser kept in `agent-history`,
   `remember`); a reply's text and steps keep their streamed order (`parts`, `turn_parts`; a
   stored turn shows its steps, then its text, since the bridge keeps them apart); `/new`,
-  `/resume` and `/clear` (`SLASH_COMMANDS`, `slash_menu`, `parse_slash`; `/clear` empties the
-  view, the conversation goes on). Replies and the owner's messages (#98; queued ones stay
+  `/resume` and `/clear` (`SLASH_COMMANDS`, `slash_menu`, `parse_slash`). **`/clear`** (#367)
+  starts a new conversation in the same tab, like Claude Code's: the chat shows a new one
+  (`show(null, [])`), so the tab is "New chat" with no conversation until the next message, keeps
+  its place and ticked projects, and after a reload doesn't show the old one (a ticket's Chats,
+  whose tabs are never saved, starts with its newest chat as ever). The old conversation stays on
+  the bridge, in the list and under `/resume`. While the chat is answering or has a message
+  waiting, it does what picking another conversation does: that tab is left alone, its reply
+  going on, and the new chat opens beside it with the same projects (`beside_tab`). Replies and
+  the owner's messages (#98; queued ones stay
   plain) are Markdown, GFM pipe tables included (aligned per column, a wide one scrolling
   sideways): `lib/markdown.mjs` reads them into plain data that `components/markdown.tsx`
   renders as React elements, never as HTML, with only http(s) and mailto links. **Screenshots**
@@ -717,8 +724,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   off here that the bridge finished, whose stored text is only its last message, keeps what
   streamed and gets the missed steps and that text after it (`finish_reply`); a reply that was
   read from the bridge takes the newer read; a message the bridge never kept stays; ones
-  sent elsewhere are added where they happened; and what `/clear` took off stays off. A hidden
-  box isn't sized until it shows (`shown`).
+  sent elsewhere are added where they happened. A hidden box isn't sized until it shows
+  (`shown`).
   On `/chat` the floating Chat button and panel are
   hidden (still mounted: `section_of` is `chat`); elsewhere the panel's title bar has "Open in
   Chat" to `chat_href` of its shown tab's conversation, replaced while any panel tab is answering

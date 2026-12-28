@@ -10,7 +10,17 @@
 // are lib/chat-tabs.mjs's.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AgentChat, type BridgeStatus, type TurnLock } from '@/components/agent-chat';
-import { active_tab, add_tab, close_tab, new_tab, open_tab, set_tab_id, tab_title, tab_working } from '@/lib/chat-tabs.mjs';
+import {
+    active_tab,
+    add_tab,
+    beside_tab,
+    close_tab,
+    new_tab,
+    open_tab,
+    set_tab_id,
+    tab_title,
+    tab_working
+} from '@/lib/chat-tabs.mjs';
 import { is_panel_key, shared_turn } from '@/lib/turn-lock.mjs';
 
 export interface Tab {
@@ -19,7 +29,7 @@ export interface Tab {
     /** "Chat about this" (#226, #228): the box's first text and the projects chosen */
     draft?: string;
     working?: string[];
-    /** Added by + (#287): its box takes the focus */
+    /** Added by + (#287) or /clear (#367): its box takes the focus */
     focus?: boolean;
     /** Counts up when "Chat about this" shows this chat again (#348): its box takes the focus */
     refocus?: number;
@@ -104,6 +114,14 @@ export function useChatTabs(
         setState(s => (s ? (new_tab(s, keys, busy) as Tabs) : s));
         setMenuOpen(false);
     }, [keys]);
+    // /clear in a chat that is answering or waiting (#367): a new chat beside it
+    const clear_busy = useCallback(
+        (key: string, working: string[]) => {
+            setState(s => (s ? (beside_tab(s, key, working, keys) as Tabs) : s));
+            setMenuOpen(false);
+        },
+        [keys]
+    );
     function close(key: string) {
         const answering = key === shared_turn.holder();
         const message =
@@ -142,6 +160,7 @@ export function useChatTabs(
         open,
         add,
         start_new,
+        clear_busy,
         close
     };
 }
@@ -264,6 +283,7 @@ export function ChatTabs({
                                 onTitle={tabs.on_title}
                                 onStatus={onStatus}
                                 onNew={tabs.start_new}
+                                onClearBusy={tabs.clear_busy}
                                 onResume={resume}
                                 about={about}
                                 newWorking={newWorking}
@@ -289,6 +309,7 @@ function ChatTab({
     onTitle,
     onStatus,
     onNew,
+    onClearBusy,
     onResume,
     about,
     newWorking,
@@ -304,6 +325,7 @@ function ChatTab({
     onTitle: (id: string, title: string) => void;
     onStatus?: (s: BridgeStatus) => void;
     onNew: () => void;
+    onClearBusy: (key: string, working: string[]) => void;
     onResume: () => string | void;
     about?: string;
     newWorking?: string[];
@@ -320,6 +342,7 @@ function ChatTab({
         [claim, release, key]
     );
     const onConversation = useCallback((id: string | null) => setId(key, id), [setId, key]);
+    const clear_busy = useCallback((repos: string[]) => onClearBusy(key, repos), [onClearBusy, key]);
     const onFilled = useCallback((has: boolean) => setFilled(key, has), [setFilled, key]);
     // The conversation to open is the tab's when it was opened; later ids come from the chat
     const [initial] = useState(tab.id);
@@ -344,6 +367,7 @@ function ChatTab({
                 onTitle={onTitle}
                 onStatus={shown ? onStatus : undefined}
                 onNew={onNew}
+                onClearBusy={clear_busy}
                 onResume={onResume}
                 about={about}
                 draft={draft}

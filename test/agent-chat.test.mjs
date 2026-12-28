@@ -7,7 +7,6 @@ import {
     data_url_image,
     image_src,
     IMAGE_TYPES,
-    marked_turns,
     merge_turns,
     STOPPED,
     MAX_IMAGE_BYTES,
@@ -260,19 +259,6 @@ test('merge_turns: a message the bridge never kept stays, apart from the one sen
     assert.deepEqual(merge_turns(refused, stored), [...refused, ...stored]);
 });
 
-test('merge_turns: a cleared view stays cleared, with what comes after', () => {
-    const stored = kept(['One', { text: '1' }], ['Two', { text: '2' }]);
-    const cleared = marked_turns(turns_mark(stored.slice(0, 2)) + turns_mark(stored.slice(2)));
-    assert.equal(cleared, 4);
-    assert.equal(marked_turns(turns_mark([])), 0);
-    assert.deepEqual(merge_turns([], stored, cleared), []);
-    const later = kept(['One', { text: '1' }], ['Two', { text: '2' }], ['Three', { text: '3' }]);
-    assert.deepEqual(merge_turns([], later, cleared), later.slice(4));
-    // What this chat sent after clearing stays as it was here
-    const own = [said('Three'), streamed([delta('3')])];
-    assert.deepEqual(merge_turns(own, later, cleared), own);
-});
-
 test('take_queued sends what was typed meanwhile as one turn, as much as fits', () => {
     const q = (...texts) => texts.map(text => ({ text, images: [] }));
     const sent = (prompt, rest = []) => ({ prompt, images: [], files: [], rest });
@@ -520,6 +506,7 @@ test('slash commands: / lists them, a known one runs, another /word is unknown',
     assert.deepEqual(parse_slash('/new'), { command: 'new' });
     assert.deepEqual(parse_slash(' /Resume '), { command: 'resume' });
     assert.deepEqual(parse_slash('/clear'), { command: 'clear' });
+    assert.equal(slash_menu('/clear')[0].about, 'Start a new conversation in this tab');
     assert.deepEqual(parse_slash('/help'), { unknown: 'help' });
     // A message that starts with a path, or has words after the command, is a message
     assert.equal(parse_slash('/etc/hosts is wrong'), null);
