@@ -8,6 +8,7 @@ import { SLUG } from '@/lib/projects.mjs';
 import { session } from '@/lib/session';
 import {
     board_page_url,
+    BRIDGE_CLONE_MINUTES,
     is_protected,
     parse_links,
     read_teardown,
@@ -21,8 +22,9 @@ type Props = PageProps<'/admin/projects/[slug]/teardown'>;
 
 /**
  * Tearing one project down (#373), for the owner only: what would be lost, then a checklist.
- * The owner deletes the repo, the Vercel project and the board on their sites; the console
- * removes its own `projects` row. The page checks `session()` itself and reads GitHub here.
+ * The owner deletes the repo, the Vercel project and the board on their sites, and the local
+ * checkouts on their computers; the console removes its own `projects` row. The page checks
+ * `session()` itself and reads GitHub here.
  */
 export default function TeardownPage({ params, searchParams }: Props) {
     return (
@@ -98,8 +100,9 @@ async function Owner({ params, searchParams }: Props) {
         <>
             <h1>Tear down {slug}</h1>
             <p className="page-note">
-                Delete what New project made, then remove the project from agent-console. The console can’t
-                delete anything on GitHub or Vercel: you do that there.
+                Delete what New project made and your own checkouts, then remove the project from
+                agent-console. The console can’t delete anything on GitHub, Vercel or your computers: you do
+                that there.
             </p>
             <Lost repo={repo} view={view} />
             <TeardownChecklist
@@ -168,8 +171,15 @@ function Lost({ repo, view }: { repo: string; view: Teardown }) {
                 <dd>{links.site ? <a href={links.site}>{links.site}</a> : <span className="muted">none known</span>}</dd>
             </dl>
             <p className="muted">
-                The runs, judgements and other rows already collected for this project are kept. A new project
-                of the same name starts empty: registering it moves them aside first.
+                Goes by itself: the bridge on the Mac mini deletes its own clone within about{' '}
+                {BRIDGE_CLONE_MINUTES} minutes of the repo being gone. Wait for that before using the name
+                again: a repo made again sooner keeps the old clone.
+            </p>
+            <p className="muted">
+                Kept: the runs, judgements and other rows already collected for this project (a new project of
+                the same name starts empty: registering it moves them aside first), your chats about it on the
+                Mac mini, any notes on it in <code>workspace</code>, and any replays of it in{' '}
+                <code>pipeline-sandbox</code>, which hold copies of its code.
             </p>
         </section>
     );

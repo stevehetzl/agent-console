@@ -588,8 +588,14 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `public_repo`** (owner's call): the page shows what would be lost (commits, issues, PRs, board,
   live site; GraphQL with `GITHUB_READ_TOKEN`), then a checklist: delete the repo (a link to its
   settings), the Vercel project (under `steve-cfd0`, named like the repo, when a Vercel
-  deployment or a `vercel.app` homepage shows there is one) and the board (`pick_board`), the
-  last two ticked by hand, then remove the project. The repo is **gone** only when the owner's
+  deployment or a `vercel.app` homepage shows there is one), the board (`pick_board`) and the
+  local checkouts (#381: `~/dev/<repo name>`, `checkout_folder`, on every computer, after
+  saving work never pushed), the last three ticked by hand (no tick blocks removing), then
+  remove the project. The page also says the bridge's clone goes by itself (#374) within about
+  `BRIDGE_CLONE_MINUTES` (a test holds it to the bridge's `DISCOVER_MS`), to be waited for
+  before the name is used again, and names what's kept (collected rows, chats, notes in
+  `workspace`, replays in `pipeline-sandbox`): **anything else a teardown leaves behind gets a
+  step or a mention there**. The repo is **gone** only when the owner's
   token and `GITHUB_READ_TOKEN` both get a 404 (`public_repo` gets one for a private repo too);
   any other failure is "couldn't check" (`repo_answer`). The URL keeps the links
   (`?repo=&board=&site=&vercel=`, `teardown_href`, set with `history.replaceState`), so a reload

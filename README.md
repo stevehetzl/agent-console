@@ -291,10 +291,15 @@ exists, then shows the run's jobs and steps as they go, and at the end links the
 and the live site. A run that stopped part way is started again from Actions.
 
 To take a project down again, **Admin** lists the projects, each with **Tear down**: it shows
-what would be lost, links to where you delete the repo, the Vercel project and the board, and,
+what would be lost, links to where you delete the repo, the Vercel project and the board, tells
+you to delete your local checkouts (`~/dev/<repo>`, on every computer, after saving any work
+that was never pushed), and,
 once GitHub answers 404 for the repo and you've typed the name, removes the project's row (with
 `INVOKEDB_PROJECTS_KEY`). The console can't delete repos. The console's own repos and a few
-others are protected (`lib/teardown.mjs`). Runs and judgements already collected are kept: when
+others are protected (`lib/teardown.mjs`). The bridge deletes its own clone within about
+5 minutes of the repo being gone: wait for that before using the name again. Your chats about
+the project, any notes on it in `workspace` and any replays of it in `pipeline-sandbox` are
+kept. So are the runs and judgements already collected: when
 the name is used again, `projects.mjs add` (which New project registers with) first moves them to
 a slug no project can have (`my-app~<time>`), so the new project starts empty. A `projects` row
 made by hand in InvokeDB skips that.

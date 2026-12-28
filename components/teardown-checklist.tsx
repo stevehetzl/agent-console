@@ -1,14 +1,17 @@
 'use client';
 
-// The teardown checklist (#373): three deletions the owner does on GitHub and Vercel, then the
-// console's own, which unlocks once GitHub answers 404 for the repo and the project's name is
-// typed. The Server Action checks it all again. The rules are lib/teardown.mjs.
+// The teardown checklist (#373): the deletions the owner does on GitHub, Vercel and their own
+// computers (#381), then the console's own, which unlocks once GitHub answers 404 for the repo
+// and the project's name is typed. The Server Action checks it all again. The rules are
+// lib/teardown.mjs.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { remove_torn_down_project } from '@/app/teardown-actions';
 import {
     board_settings_url,
+    BRIDGE_CLONE_MINUTES,
+    checkout_folder,
     name_matches,
     repo_settings_url,
     VERCEL_TEAM,
@@ -47,6 +50,7 @@ export function TeardownChecklist({
     const router = useRouter();
     const [vercel_done, set_vercel_done] = useState(false);
     const [board_done, set_board_done] = useState(false);
+    const [checkouts_done, set_checkouts_done] = useState(false);
     const [typed, set_typed] = useState('');
     const [refused, set_refused] = useState<string | null>(null);
     const [sent, set_sent] = useState(false);
@@ -160,6 +164,26 @@ export function TeardownChecklist({
                     )}
                 </li>
                 <li>
+                    <h3>Delete the local checkouts</h3>
+                    <p>
+                        The console can’t do this. Delete <code>{checkout_folder(repo)}</code> on every computer
+                        that has one.
+                    </p>
+                    <p>
+                        First check each for work that was never pushed (uncommitted changes, stashes, local
+                        branches), and save anything you want from it: once the repo is deleted, the checkout can
+                        be the only copy.
+                    </p>
+                    <label className="teardown-tick">
+                        <input
+                            type="checkbox"
+                            checked={checkouts_done}
+                            onChange={e => set_checkouts_done(e.target.checked)}
+                        />
+                        Deleted
+                    </label>
+                </li>
+                <li>
                     <h3>
                         Remove it from agent-console {gone && <span className="label tone-good">done</span>}
                     </h3>
@@ -167,7 +191,9 @@ export function TeardownChecklist({
                         <p role="status">
                             <code>{slug}</code> is no longer a project here.{' '}
                             <Link href="/projects/new">New project</Link> takes the name again once the repo, the
-                            Vercel project and the board are gone. <Link href="/admin">Back to Admin</Link>
+                            Vercel project and the board are gone. Delete the local checkouts first too, and give
+                            the bridge about {BRIDGE_CLONE_MINUTES} minutes from deleting the repo to delete its
+                            clone. <Link href="/admin">Back to Admin</Link>
                         </p>
                     ) : (
                         <form
