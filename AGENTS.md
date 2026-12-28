@@ -988,8 +988,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   wide there's no sidebar: that header shows the brand and a menu button opening the same
   sections, closed by Esc, a tap outside or a choice. The brand stays on one line there (#306):
   up to 400px the gaps tighten and the Chat button shows its icon alone ("Chat" still read);
-  under 360px the brand may wrap. A new button in that header must still fit at 360px. The brand, in both, links home (`/`,
-  with `prefetch={false}`, since where it goes depends on who's asking).
+  in Comfortable, up to 440px, the signed-in owner's brand shows its mark alone (#385); under
+  360px the brand may wrap. A new button in that header must still fit at 360px. The brand, in both,
+  links home (`/`, with `prefetch={false}`, since where it goes depends on who's asking).
 - **Home** (#267, `app/route.ts`, its rule `home_path` in `lib/sidebar.mjs`): `/` opens `/chat`
   for the signed-in owner and `/evals` for everyone else, sign-in not set up or a session
   expired included, decided by `session()`, never the `sidebar-owner` hint. The redirect is
@@ -1103,7 +1104,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   scaled by a rule in `globals.css`. Where Comfortable doesn't fit, let it wrap or scroll in its
   own box, in Comfortable only (`:where(:root:not([data-size='compact']))`): Work's tables
   switch to the phone's columns when under 960px (a container query on `.work-box`), the
-  Library's tree narrows and its document header wraps. Text is monospace and
+  Library's tree narrows and its document header wraps. A container query set by how wide text
+  is (the chat's key hints) needs a Comfortable copy at 1.15 times the width. Text is monospace and
   runs wide: keep tables in `.table-wrap` and let rows of links wrap. Shape: flat panels
   (`--surface` on `--page`) with 1px `--border` and one corner radius, `--radius` (3px); no
   shadows (a floating panel takes the stronger `--axis` border). Text: `--ink`, `--ink-2` for

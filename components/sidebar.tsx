@@ -146,7 +146,7 @@ export function Shell({ nav, account, children }: { nav: ReactNode; account: Rea
                     </button>
                     <Link href="/" prefetch={false} className="brand phone-brand">
                         <BrandMark />
-                        agent-console
+                        <span className="brand-name">agent-console</span>
                     </Link>
                     {account}
                 </header>

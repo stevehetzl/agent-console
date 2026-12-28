@@ -101,7 +101,8 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   beside it is up to 1440px wide (prose keeps 720px), its header holding the Chat button and
   the account. Up to 700px wide: no sidebar, a top bar with a menu button opening the same
   sections (closes on Esc, a tap outside or a choice). There the brand stays on one line from
-  360px (#306), and up to 400px the Chat button shows its icon alone.
+  360px (#306), up to 400px the Chat button shows its icon alone, and in Comfortable up to
+  440px the signed-in owner's brand shows its mark alone.
 - **Settings** (`/settings`, #384, public): what this browser chooses, so no sign-in, read or
   write. A list of panes beside the open one, with one for now, Appearance: the theme, Dark
   (the default), Light or System (follows the device), and the size (#385), Comfortable (the

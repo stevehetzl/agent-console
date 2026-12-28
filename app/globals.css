@@ -573,6 +573,18 @@ a.account-item {
         white-space: nowrap;
     }
 }
+/* In Comfortable the signed-in owner's whole row needs about 421px, so the brand shows its mark
+   alone, still read (#385) */
+@media (max-width: 440px) {
+    :where(:root:not([data-size='compact'])) .page-top:has(.account-menu) .brand-name {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
 
 /* Admin (#79): one row per part, its status and what it last did */
 .health-table {
@@ -3390,6 +3402,53 @@ a.pager-link:hover {
 /* Narrower than any panel: nothing rather than a second line */
 @container agent (max-width: 200px) {
     .agent-keys {
+        display: none;
+    }
+}
+/* Comfortable's hints are --scale (1.15) times as wide, and a container query can't read a
+   variable: the widths above times 1.15, rounded up (#385) */
+@container agent (max-width: 644px) {
+    :where(:root:not([data-size='compact'])) .agent-keys .key-files {
+        display: none;
+    }
+}
+@container agent (max-width: 736px) {
+    :where(:root:not([data-size='compact'])) .agent-keys.running .key-files {
+        display: none;
+    }
+}
+@container agent (max-width: 552px) {
+    :where(:root:not([data-size='compact'])) .agent-keys .key-tickets {
+        display: none;
+    }
+}
+@container agent (max-width: 650px) {
+    :where(:root:not([data-size='compact'])) .agent-keys.running .key-tickets {
+        display: none;
+    }
+}
+@container agent (max-width: 449px) {
+    :where(:root:not([data-size='compact'])) .agent-keys .key-commands {
+        display: none;
+    }
+}
+@container agent (max-width: 334px) {
+    :where(:root:not([data-size='compact'])) .agent-keys .key-newline {
+        display: none;
+    }
+}
+@container agent (max-width: 547px) {
+    :where(:root:not([data-size='compact'])) .agent-keys.running .key-commands {
+        display: none;
+    }
+}
+@container agent (max-width: 432px) {
+    :where(:root:not([data-size='compact'])) .agent-keys.running .key-newline {
+        display: none;
+    }
+}
+@container agent (max-width: 230px) {
+    :where(:root:not([data-size='compact'])) .agent-keys {
         display: none;
     }
 }
