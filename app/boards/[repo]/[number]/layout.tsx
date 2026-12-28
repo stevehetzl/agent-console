@@ -11,7 +11,7 @@ import { TicketNav } from '@/components/ticket-nav';
 import { Labels, StageBadge, stages, type Badge, type Stage } from '@/components/work-stage';
 import { label_badges, pr_of } from '@/lib/boards.mjs';
 import { chat_about_href } from '@/lib/chat-tabs.mjs';
-import { type BoardItem } from '@/lib/data';
+import { type BoardItem, type LivePipeline } from '@/lib/data';
 import { repo_url } from '@/lib/format';
 import { AGENT_LABEL, can_toggle, has_agent_label } from '@/lib/label-toggle.mjs';
 import { header_detail } from '@/lib/pipeline-stage.mjs';
@@ -23,8 +23,9 @@ import {
     type RequestState
 } from '@/lib/request-changes.mjs';
 import { type Session } from '@/lib/session';
+import { with_labels } from '@/lib/stuck.mjs';
 import { closed_issues, closing_time } from '@/lib/ticket.mjs';
-import { read_sections, read_ticket, viewer } from './read';
+import { read_sections, read_stuck_ticket, read_ticket, viewer } from './read';
 
 type Props = LayoutProps<'/boards/[repo]/[number]'>;
 
@@ -82,18 +83,30 @@ async function Ticket({ params, children }: { params: Props['params']; children:
             </div>
         );
     }
-    const { copy, item } = read;
+    const { copy } = read;
+    let { item } = read;
     if (!item || !item.repo || !item.number) notFound();
     const repo = item.repo;
     const now = copy.now;
-    const stage = stages(copy.rows, copy.live)(item);
+    let { rows, live } = copy;
+    const { who, bridge } = await viewer();
+    // #414: the owner acts on a stuck ticket here, so its labels and stage are GitHub's, not the
+    // copy's that hasn't caught up
+    const stuck = who ? await read_stuck_ticket(item, copy) : null;
+    if (stuck?.read?.public) {
+        ({ item, rows, live } = with_labels(item, rows, live, { pr: stuck.pr, labels: stuck.read.labels }) as {
+            item: BoardItem;
+            rows: BoardItem[];
+            live: LivePipeline;
+        });
+    }
+    const stage = stages(rows, live)(item);
     const badges = label_badges(item) as Badge[];
     const pr = pr_of(item);
     const closing = closing_time(item, now);
     const github = item.url || `${repo_url(repo)}/${item.kind === 'pr' ? 'pull' : 'issues'}/${item.number}`;
-    const { who, bridge } = await viewer();
     // "Request changes" (#227): for the signed-in owner, on a ticket with an open PR
-    const requested = who ? request_pr(item, copy.live) : null;
+    const requested = who ? request_pr(item, live) : null;
     // The `agent` toggle, by Work's rule (#39, #410): it takes the `agent` badge's place
     const toggle =
         who && can_toggle(item) ? (
@@ -129,7 +142,7 @@ async function Ticket({ params, children }: { params: Props['params']; children:
                             <span className="muted">{pr.state}</span>
                         </span>
                     )}
-                    {closed_issues(item, copy.rows).map(issue => (
+                    {closed_issues(item, rows).map(issue => (
                         <Link key={issue.number} href={issue.path} className="ticket-link num">
                             Closes #{issue.number}
                         </Link>

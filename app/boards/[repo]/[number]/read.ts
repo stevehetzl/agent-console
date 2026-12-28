@@ -2,9 +2,13 @@
 // both read, once a request.
 import 'server-only';
 import { cache } from 'react';
-import { board_copy, projects, type BoardItem, type Project } from '@/lib/data';
+import { board_copy, projects, type BoardItem, type LivePipeline, type Project } from '@/lib/data';
+import { stuck_read } from '@/lib/github-live';
+import { agent_of } from '@/lib/pipeline-stage.mjs';
 import { bridge_url } from '@/lib/plan-stream.mjs';
+import { request_pr } from '@/lib/request-changes.mjs';
 import { session } from '@/lib/session';
+import { read_stuck, stuck_target, type StuckRead } from '@/lib/stuck.mjs';
 import { find_ticket, project_of_repo, ticket_sections } from '@/lib/ticket.mjs';
 
 const copy_read = cache(board_copy);
@@ -38,6 +42,34 @@ export async function read_ticket(repo: string, number: string) {
         return null;
     }
     return { copy, item: find_ticket(copy.rows, repo, number) as BoardItem | null };
+}
+
+/**
+ * GitHub's side of a stuck ticket (#414), once a request: for the signed-in owner read fresh
+ * with their token, with what they can do, so the page shows an action's result at once; for
+ * anyone else cached a minute. Null when GitHub can't be read.
+ */
+const stuck_github = cache(async (repo: string, issue: number | null, pr: number | null) => {
+    const who = await session();
+    try {
+        if (!who) return await stuck_read(repo, issue, pr);
+        const { project } = await read_sections(repo, false);
+        const ci_workflows = [agent_of(project?.ci_workflow || 'ci')];
+        return (await read_stuck({ token: who.token, repo, issue, pr, actions: true, ci_workflows })) as StuckRead;
+    } catch {
+        return null;
+    }
+});
+
+/**
+ * A ticket that looks stuck in the stored copy (`stuck_target`), with what GitHub says now; null,
+ * with no GitHub call, for any other.
+ */
+export async function read_stuck_ticket(item: BoardItem, copy: { rows: BoardItem[]; live: LivePipeline }) {
+    if (!stuck_target(item, copy.rows, copy.live)) return null;
+    const issue = item.kind === 'issue' ? Number(item.number) : null;
+    const pr = request_pr(item, copy.live) as number | null;
+    return { issue, pr, read: await stuck_github(item.repo as string, issue, pr) };
 }
 
 /**

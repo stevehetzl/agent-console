@@ -301,6 +301,8 @@ export interface LivePipeline {
     prs: Record<string, Record<number, LivePr>>;
     /** Repos GitHub wouldn't read (no access, or an error), so their stages come from labels. */
     failed: string[];
+    /** By `owner/name#n`, the first line of why a stuck ticket is (#414); public repos only. */
+    reasons?: Record<string, string>;
 }
 
 export type BoardsRead =

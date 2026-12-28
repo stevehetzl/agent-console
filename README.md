@@ -78,6 +78,15 @@ says how many of the two revise rounds are used, and isn't offered while an agen
 the PR, on an `agent-stuck` PR or with no rounds left. If a step fails it says which were done;
 sending again finishes it without posting the comment twice.
 
+A ticket that's **stuck** (`agent-stuck`) or waits on the owner (`needs-owner`, `you`) says why at
+the top of its page: the agent's latest explanation, who wrote it and when, with links to the
+comment and the run (only for a public repo). On Work, a stuck row in Needs you shows its first
+line. The signed-in owner can act there: **Reply and retry** posts the text as their comment, takes
+`agent-stuck` off and, for a PR, starts the agent that would act on it (Revise, Resolve or
+Repair); an empty box only retries. **I'll do it myself** swaps `agent-stuck` for `you` on an
+issue. **Chat about this** opens a chat with the explanation attached as a file. Where a retry
+would do nothing, it isn't offered, and the panel says why.
+
 ### Runs: what the agents are doing and just did
 
 **Runs** (`/runs`, public and read-only) is every project's agent runs in one list, newest first:

@@ -3,19 +3,25 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
+import { ChatAboutLink } from '@/components/chat-about-link';
 import { Judgments, type Judgment } from '@/components/judgments';
+import { StuckActions } from '@/components/stuck-actions';
+import { StuckWhy, type RunLink } from '@/components/stuck-why';
 import { Markdown } from '@/components/markdown';
 import { Outcome } from '@/components/outcome';
 import { PrChanges } from '@/components/pr-changes';
 import { Term } from '@/components/term';
 import { TicketChats } from '@/components/ticket-chats';
 import { changes_prs } from '@/lib/changes.mjs';
+import { chat_about_href } from '@/lib/chat-tabs.mjs';
 import {
     all_runs,
     eval_results,
+    run_ids,
     work_items,
     type BoardItem,
     type EvalResult,
+    type LivePipeline,
     type LiveRun,
     type Project,
     type Run,
@@ -25,8 +31,11 @@ import { parse_details } from '@/lib/eval-stats.mjs';
 import { agent_color, duration, money, project_path, repo_url, when } from '@/lib/format';
 import { pr_changes_read, ticket_body_read, type ChangesRead, type TicketBody } from '@/lib/github-live';
 import { elapsed, runs_for } from '@/lib/pipeline-stage.mjs';
+import { job_of } from '@/lib/runs-feed.mjs';
+import { TEXT_MAX } from '@/lib/request-changes.mjs';
+import { explanation_file, stuck_state } from '@/lib/stuck.mjs';
 import { run_totals, ticket_judgments, ticket_prs, ticket_runs, ticket_section } from '@/lib/ticket.mjs';
-import { read_sections, read_ticket, viewer } from './read';
+import { read_sections, read_stuck_ticket, read_ticket, viewer } from './read';
 
 export const metadata: Metadata = { title: 'Ticket · Work · agent-console' };
 
@@ -110,13 +119,86 @@ async function Section({ params, tab }: { params: Props['params']; tab: string |
     }
     const github = item.url || `${repo_url(repo)}/${item.kind === 'pr' ? 'pull' : 'issues'}/${item.number}`;
     return (
-        <section className="card ticket-section" aria-label="Ticket">
-            <h2>Ticket</h2>
-            <Suspense fallback={<p className="muted">Loading from GitHub…</p>}>
-                <Body repo={repo} number={Number(item.number)} github={github} />
+        <>
+            {/* #414: at the top, why it's stuck and what to do about it */}
+            <Suspense fallback={null}>
+                <Stuck project={project} item={item} copy={copy} github={github} bridge={!!bridge} />
             </Suspense>
-        </section>
+            <section className="card ticket-section" aria-label="Ticket">
+                <h2>Ticket</h2>
+                <Suspense fallback={<p className="muted">Loading from GitHub…</p>}>
+                    <Body repo={repo} number={Number(item.number)} github={github} />
+                </Suspense>
+            </section>
+        </>
     );
+}
+
+/**
+ * The panel on a ticket that's stuck or waits on the owner (#414): why, for anyone, and for the
+ * signed-in owner what to do. Nothing for any other ticket. The owner's panel is always there, so
+ * an action's answer stays up after the ticket is no longer stuck.
+ */
+async function Stuck({
+    project,
+    item,
+    copy,
+    github,
+    bridge
+}: {
+    project: Project | null;
+    item: BoardItem;
+    copy: { rows: BoardItem[]; live: LivePipeline; now: number };
+    github: string;
+    bridge: boolean;
+}) {
+    const { who } = await viewer();
+    const stuck = await read_stuck_ticket(item, copy);
+    const repo = item.repo as string;
+    const ticket = Number(item.number);
+    const read = stuck?.read ?? null;
+    const open = read?.public ? read : null;
+    // Nothing to say: not stuck in the copy, or GitHub says it no longer is
+    const shown = !!stuck && !(open && !open.target);
+    const run = open?.run ? await run_link(project, open.run) : null;
+    const why = shown ? (
+        <StuckWhy read={read} repo={repo} ticket={ticket} github={github} run={run} now={copy.now} />
+    ) : null;
+    if (!who) {
+        return why && <section className="card ticket-section stuck" aria-label="Why it’s waiting">{why}</section>;
+    }
+    const target = open?.target ?? null;
+    const file = target && open?.explanation ? explanation_file(repo, target.number, open.explanation) : undefined;
+    return (
+        <StuckActions
+            // Another ticket starts clean
+            key={`${repo}#${ticket}`}
+            repo={repo}
+            ticket={ticket}
+            number={target?.number ?? null}
+            state={stuck_state(target, open?.explanation ?? null)}
+            plan={open?.plan ?? null}
+            chat={bridge && <ChatAboutLink href={chat_about_href(repo, ticket)} file={file} />}
+            max={TEXT_MAX}
+        >
+            {why}
+        </StuckActions>
+    );
+}
+
+/** A run of a stuck try: its trace once the project's collect has stored it, else GitHub. */
+async function run_link(project: Project | null, run: { id: string; url: string }): Promise<RunLink> {
+    if (project) {
+        try {
+            const stored = job_of(await run_ids([project.project]), run.id);
+            if (stored) {
+                return { href: project_path(project.project, `/runs/${encodeURIComponent(stored)}`), trace: true };
+            }
+        } catch {
+            // InvokeDB unreadable: GitHub's run
+        }
+    }
+    return { href: run.url, trace: false };
 }
 
 /** The ticket's body from GitHub, only from a public repo; a note and the link otherwise. */
