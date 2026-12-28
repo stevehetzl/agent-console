@@ -109,7 +109,7 @@ import type { ChatTicket } from '@/lib/chat-actions';
 import { ChatProjects } from '@/components/chat-projects';
 import { load_repos, load_tickets } from '@/components/chat-tickets';
 import { DraftBatch, link_remembered, type Draft } from '@/components/draft-batch';
-import { sse_parser, visible_text } from '@/lib/plan-stream.mjs';
+import { drafts_unread, sse_parser, visible_text } from '@/lib/plan-stream.mjs';
 import { Markdown } from './markdown';
 
 interface Part {
@@ -1289,6 +1289,11 @@ export function AgentChat({
                                 </div>
                             )}
                             {t.error && <p className="plan-error">{t.error}</p>}
+                            {drafts_unread(t) && (
+                                <p className="plan-error" role="status">
+                                    The draft issues in this reply couldn’t be read. Ask Claude to send them again.
+                                </p>
+                            )}
                             {t.drafts.length > 0 && (
                                 // Keyed by the conversation, so another one's drafts start afresh
                                 <DraftBatch

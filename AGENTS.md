@@ -652,7 +652,12 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   first draft for that name (else its start) came before it, never by when the ticket was
   recorded (the console sends them again). No conversation is changed. Claude works out the
   repo from the request, and returns draft issues
-  naming their repo; the console files them (#45). **Conversations** (#80) are kept by the
+  naming their repo; the console files them (#45). They're a JSON array in an `issue-drafts`
+  fence, which ends only at a closing fence on a line of its own (#399, a draft's body may hold
+  code blocks): that rule is `bridge/drafts-block.mjs`, read by the bridge (`extract_drafts`,
+  the last block) and the console (`visible_text` in `lib/plan-stream.mjs` hides it, to the
+  end while it's open), so it has no imports. A finished reply whose block gave no drafts, `[]`
+  aside, says it couldn't be read (`drafts_unread`). **Conversations** (#80) are kept by the
   bridge, one JSON file each in `~/.console-bridge/conversations` (`BRIDGE_CONVERSATIONS`),
   beside the Claude session they resume (owner's ask: there or InvokeDB; there, since a
   conversation only works where its session is, its text stays on the tailnet, and no write
@@ -704,8 +709,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   typed). Each is a chip (name, size, ×), and queued or returned messages keep theirs
   (`add_attachments`). The bridge writes none to disk and keeps only their names (`files` on
   the owner's turn), which a reloaded conversation shows. The console sends none to a bridge
-  whose `/health` lacks `attachments: true`. It's not part of the Next.js app or Vercel; pm2
-  runs it as `console-bridge`. **`bridge/` is a held path**: it decides what runs on the Mac.
+  whose `/health` lacks `attachments: true`. It's not part of the Next.js app or Vercel (but
+  for `drafts-block.mjs`, above, which the app bundles too); pm2 runs it as `console-bridge`. **`bridge/` is a held path**: it decides what runs on the Mac.
   Never loosen its tool lists or checks without the owner.
 - **Chat titles** (#270; the bridge's rules in `bridge/lib.mjs`, its run `bridge/title.mjs`,
   tested with a stub `claude` in `test/chat-titles.test.mjs`): when a **new** conversation
