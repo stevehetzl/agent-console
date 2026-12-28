@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { DISCOVER_MS } from '../bridge/lib.mjs';
 import {
+    BRIDGE_CLONE_MINUTES,
+    checkout_folder,
     has_vercel,
     is_protected,
     match_row,
@@ -78,6 +81,15 @@ test('the protected repos, whoever owns them and however they’re written', () 
     assert.equal(is_protected(REPO), false);
     // the repo decides, not the slug
     assert.equal(is_protected('stevehetzl/invokedb-demo'), false);
+});
+
+test('the local checkout’s folder is named after the repo, as written', () => {
+    assert.equal(checkout_folder(REPO), '~/dev/my-app');
+    assert.equal(checkout_folder('someone/My.App_2'), '~/dev/My.App_2');
+});
+
+test('the wait said for the bridge’s clone is the bridge’s lookup interval', () => {
+    assert.equal(BRIDGE_CLONE_MINUTES * 60_000, DISCOVER_MS);
 });
 
 test('the name check takes only the project’s name', () => {

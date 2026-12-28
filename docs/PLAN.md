@@ -292,7 +292,8 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   `lib/admin-health.mjs`), all read-only. Below them, the projects, each with a **guided
   teardown** (#373, `/admin/projects/<slug>/teardown`, rules in `lib/teardown.mjs`): the owner
   deletes the repo, the Vercel project and the board on their sites (the console holds no token
-  that can delete a repo), and the console removes the `projects` row once GitHub answers 404
+  that can delete a repo) and their local checkouts (#381; the page also says the bridge's own
+  clone goes by itself, and names what's kept), and the console removes the `projects` row once GitHub answers 404
   for the repo and the name is typed (`INVOKEDB_PROJECTS_KEY`, read-write on `projects` only).
   The console's own repos and a few others are protected; collected rows are kept. **A name used
   again** (#375, `lib/retire.mjs`): `scripts/projects.mjs add`, which the New project workflow
