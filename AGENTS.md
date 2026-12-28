@@ -22,8 +22,8 @@ pipeline. Every row of `runs`, `work_items`, `eval_cases` and `eval_results` car
 projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#5) are built.
 
 - **Add a project:** `node scripts/projects.mjs add <slug> --repo owner/name --workflows a,b`
-  (plus `--agent-pr-label`, `--ci`, `--deploy`, `--e2e` if the repo has them), then
-  `npm run collect`. Change or turn one off (`active` 0) in its InvokeDB row.
+  (plus `--agent-pr-label`, `--ci`, `--deploy`, `--e2e` if the repo has them; rows left under
+  the slug by a removed project are moved aside first, below), then `npm run collect`. Change or turn one off (`active` 0) in its InvokeDB row.
 - **The New project workflow** (#333; `.github/workflows/new-project.yml`, `workflow_dispatch`
   only) runs agent-pipeline's `bin/new-project.mjs` from `v1` on Actions: the repo, board,
   callers, ruleset, secrets, Vercel project and `projects` row of a new project. Inputs `name`
@@ -599,6 +599,16 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   slug and repo (one already gone is a success), with **`INVOKEDB_PROJECTS_KEY`** (read-write on
   `projects` only), then expires `projects()`'s cache (`PROJECTS_TAG`). The project's runs,
   judgements and other rows are left, and the page says so.
+- **A torn-down project's name used again** (#375, `lib/retire.mjs`, tested in
+  `test/retire.test.mjs`): the new repo counts PRs from the start, so old `work_items` and
+  result ids would stand for new ones. `add_project` (`scripts/projects.mjs add`, which the New
+  project workflow registers with), finding no row for the slug, first moves every row under it
+  in `PROJECT_TABLES` (`runs`, `work_items`, `eval_cases`, `eval_results`; `spans` go with their
+  run) to `retired_slug` (`<slug>~<UTC time>`, never a `SLUG`), rewriting the slug in
+  `result_id`; only then is the row added. Nothing is deleted. A retired slug's cases are left
+  out of a project's Replays tab and comparison. A protected repo's rows never move. A
+  `projects` row made by hand in InvokeDB skips this. **A new table with a `project` column
+  goes in `PROJECT_TABLES`.**
 - **The bridge** (#43, `bridge/`, read `bridge/README.md`): a small Node service on the owner's
   Mac mini that runs `claude -p` (the owner's Claude subscription) for the **Chat** panel
   (#44, #63; in the header on every page since #71; called Agent until #240), reachable only over the owner's Tailscale (`tailscale serve`, port 8443) and

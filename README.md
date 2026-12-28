@@ -294,7 +294,10 @@ To take a project down again, **Admin** lists the projects, each with **Tear dow
 what would be lost, links to where you delete the repo, the Vercel project and the board, and,
 once GitHub answers 404 for the repo and you've typed the name, removes the project's row (with
 `INVOKEDB_PROJECTS_KEY`). The console can't delete repos. The console's own repos and a few
-others are protected (`lib/teardown.mjs`). Runs and judgements already collected are kept.
+others are protected (`lib/teardown.mjs`). Runs and judgements already collected are kept: when
+the name is used again, `projects.mjs add` (which New project registers with) first moves them to
+a slug no project can have (`my-app~<time>`), so the new project starts empty. A `projects` row
+made by hand in InvokeDB skips that.
 
 The name is lower-case letters, digits and hyphens, 40 at most. A failed run can be started
 again with the same name: what's done is skipped. It needs, and stops naming what's missing:

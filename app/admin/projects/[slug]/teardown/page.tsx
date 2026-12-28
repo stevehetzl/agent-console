@@ -169,7 +169,7 @@ function Lost({ repo, view }: { repo: string; view: Teardown }) {
             </dl>
             <p className="muted">
                 The runs, judgements and other rows already collected for this project are kept. A new project
-                of the same name would count them as its own.
+                of the same name starts empty: registering it moves them aside first.
             </p>
         </section>
     );

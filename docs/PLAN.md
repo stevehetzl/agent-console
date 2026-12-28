@@ -294,7 +294,11 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   deletes the repo, the Vercel project and the board on their sites (the console holds no token
   that can delete a repo), and the console removes the `projects` row once GitHub answers 404
   for the repo and the name is typed (`INVOKEDB_PROJECTS_KEY`, read-write on `projects` only).
-  The console's own repos and a few others are protected; collected rows are kept.
+  The console's own repos and a few others are protected; collected rows are kept. **A name used
+  again** (#375, `lib/retire.mjs`): `scripts/projects.mjs add`, which the New project workflow
+  registers with, first moves the rows still under the slug in `runs`, `work_items`,
+  `eval_cases` and `eval_results` (the slug in `result_id` too) to `<slug>~<UTC time>`, which no
+  project can have, so the new project's PR numbers meet no old work item or judgment.
 - A collector (a script, then a scheduled GitHub Action in this repo) pulls new runs since the
   last one, idempotent on `run_id`.
 - Later: a tracing SDK (`POST /api/traces`) for other agents; an InvokeDB webhook on
