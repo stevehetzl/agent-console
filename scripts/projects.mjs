@@ -7,12 +7,13 @@
 //        [--ci ci] [--deploy cd] [--e2e e2e] [--dry-run]
 //
 // A new project is collected on the next `npm run collect`. Change or turn off a project
-// (active = 0) in its row in InvokeDB.
+// (active = 0) in its row in InvokeDB. Adding a name a removed project had first moves that
+// project's rows aside (#375, lib/retire.mjs).
 
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { InvokeDB } from '../lib/invokedb.mjs';
-import { project_settings } from '../lib/projects.mjs';
+import { add_project } from '../lib/retire.mjs';
 import { TABLE } from '../lib/schema.mjs';
 
 const env_file = fileURLToPath(new URL('../.env.local', import.meta.url));
@@ -46,22 +47,23 @@ if (command === 'list' || !command) {
         e2e_workflow: opt('--e2e') || '',
         active: 1
     };
-    let settings;
+    const dry_run = rest.includes('--dry-run');
+    let added;
     try {
-        settings = project_settings(row);
+        added = await add_project({ db, row, dry_run });
     } catch (e) {
         console.error(e.message);
         process.exit(1);
     }
-    if (rows.some(r => r.project === settings.project)) {
-        console.error(`${settings.project} exists already; change its row in InvokeDB`);
-        process.exit(1);
+    const { settings, retired } = added;
+    if (retired) {
+        const counts = Object.entries(retired.counts).map(([table, n]) => `${n} ${table}`);
+        const moved = dry_run ? 'Would move' : 'Moved';
+        console.log(`${moved} an earlier ${settings.project}'s rows to ${retired.to}: ${counts.join(', ')}`);
     }
-    const clean = { ...row, agent_workflows: settings.agent_workflows.join(',') };
-    if (rest.includes('--dry-run')) {
-        console.log('Would add', clean);
+    if (dry_run) {
+        console.log('Would add', added.row);
     } else {
-        await db.insert(TABLE.projects, [clean]);
         console.log(`Added ${settings.project} (${settings.repo}); run npm run collect`);
     }
 } else {
