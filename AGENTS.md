@@ -652,7 +652,12 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   first draft for that name (else its start) came before it, never by when the ticket was
   recorded (the console sends them again). No conversation is changed. Claude works out the
   repo from the request, and returns draft issues
-  naming their repo; the console files them (#45). **Conversations** (#80) are kept by the
+  naming their repo; the console files them (#45). They're a JSON array in an `issue-drafts`
+  fence, which ends only at a closing fence on a line of its own (#399, a draft's body may hold
+  code blocks): that rule is `bridge/drafts-block.mjs`, read by the bridge (`extract_drafts`,
+  the last block) and the console (`visible_text` in `lib/plan-stream.mjs` hides it, to the
+  end while it's open), so it has no imports. A finished reply whose block gave no drafts, `[]`
+  aside, says it couldn't be read (`drafts_unread`). **Conversations** (#80) are kept by the
   bridge, one JSON file each in `~/.console-bridge/conversations` (`BRIDGE_CONVERSATIONS`),
   beside the Claude session they resume (owner's ask: there or InvokeDB; there, since a
   conversation only works where its session is, its text stays on the tailnet, and no write
@@ -665,9 +670,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   at most `MAX_CREATED_TICKETS` (100, then 409). It works while a turn runs (into that turn's
   copy, as titles do), leaves `updated_at` and the messages alone and tells Claude nothing.
   `GET /conversations` returns both kinds as `tickets`, each once (`conversation_tickets`).
-  Which is open lives only in the page (#177): a reload starts the panel closed (only its
-  place and size, `agent-panel-box`, are remembered) and its first open with one new chat;
-  closing the panel or moving between pages keeps its tabs (below). A message sent while Claude works is queued (pending, removable) and goes as the next
+  A reload starts the panel closed (#177), with the saved tabs (below); closing the panel or
+  moving between pages keeps them as they are. A message sent while Claude works is queued (pending, removable) and goes as the next
   turn, all queued at once (`take_queued`), after Esc or Stop too; a chat that goes away (its
   tab closed, its section or page left) sends nothing more (#293), and what it had queued goes
   back in its box (`returned_text`, as when the bridge is lost), which a page only hidden shows
@@ -704,8 +708,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   typed). Each is a chip (name, size, ×), and queued or returned messages keep theirs
   (`add_attachments`). The bridge writes none to disk and keeps only their names (`files` on
   the owner's turn), which a reloaded conversation shows. The console sends none to a bridge
-  whose `/health` lacks `attachments: true`. It's not part of the Next.js app or Vercel; pm2
-  runs it as `console-bridge`. **`bridge/` is a held path**: it decides what runs on the Mac.
+  whose `/health` lacks `attachments: true`. It's not part of the Next.js app or Vercel (but
+  for `drafts-block.mjs`, above, which the app bundles too); pm2 runs it as `console-bridge`. **`bridge/` is a held path**: it decides what runs on the Mac.
   Never loosen its tool lists or checks without the owner.
 - **Several chats at once** (#400; tested in `test/chat-concurrency.test.mjs`, the real bridge
   with a stub `claude` and `git`, and `test/chat-turns.test.mjs`). **The bridge** runs up to
@@ -744,7 +748,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   (`title_event`, `with_titles`: a list read earlier can't put the old one back) and works
   without it. Later messages never rename a conversation.
 - **Chat** (#225, `app/chat/page.tsx`, `components/chat-page.tsx`, the tabs' rules
-  `lib/chat-tabs.mjs`, pure and tested): the Chat panel's chat full size at `/chat`, for the
+  `lib/chat-tabs.mjs`, pure and tested): the Chat panel's chats full size at `/chat`, for the
   owner (the page checks `session()`; anyone else gets Admin's kind of card, and the bridge's
   address isn't rendered; with no `NEXT_PUBLIC_BRIDGE_URL` a card says so; an unreachable
   bridge shows the panel's own notes). One chat, `AgentChat`: a tab passes `initial` (the
@@ -754,14 +758,24 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `new_tab`, `close_tab`, `set_tab_id`; × closes one, never deleting the conversation), each
   its own `AgentChat` kept mounted (hidden when not shown), so switching never stops a reply.
   The tabs, their row and behaviour are `components/chat-tabs.tsx` (`useChatTabs`, `ChatTabs`),
-  which a ticket's Chats section (#309) and the Chat panel (#320) use too, so a change there
-  changes all three. **The panel's tabs** (`PanelChats` in `components/agent-panel.tsx`) start
-  with one new chat (`fresh_tabs`), mounted on the panel's first open (the list is only read from
-  then on), and last until a reload: never in `chat-tabs` or the URL. The history button and its
-  list are the Chat page's (`components/conversation-history.tsx`: `useConversationList`,
-  `ConversationHistory`). Its ticket links open in place (`ticketsInNewTab` false; on Chat and a
-  ticket's Chats it stays on), its title bar's status follows the shown tab, and its tab row and
-  menu fit its 320px (`.agent-panel .chat-main`, a size container for the menu's height). **+** (#287) always adds a new empty tab at the end and shows it, its
+  which a ticket's Chats section (#309) uses too, so a change there changes both.
+  **The panel and the page are one set of tabs** (#401, `SharedChats` in
+  `components/agent-panel.tsx`; `lib/chat-place.mjs`, pure and tested in
+  `test/chat-place.test.mjs`): one `useChatTabs` and one `ChatTabs`, rendered once through a
+  portal into an element of their own (`.chat-host`), which sits in the panel's body, or in the
+  Chat page's slot while that page shows (`shared_chats.visit`, moved back in the slot's layout
+  effect cleanup, since Next keeps a left page hidden). Only the element moves, so no chat is
+  ever remounted: tabs, unsent text, attachments, waiting messages, ticked projects and a
+  streaming reply go both ways. **Never change the portal's container or render the chats
+  elsewhere**: that remounts them. Moving loses scroll positions, so the shown chat goes to its
+  newest message once it's in sight (`moved`), and its box is fitted to the new width. The chats
+  mount on the panel's first open, or on `/chat` (the list is only read from then on). The
+  history button and its list are `components/conversation-history.tsx`
+  (`useConversationList`, `ConversationHistory`). Ticket links go by where the chats show: in
+  place in the panel, a new browser tab on `/chat` (and on a ticket's Chats). The status in the
+  panel's title bar and the page's head follows the shown tab, and in the panel the tab row and
+  menu fit its 320px (`.agent-panel .chat-main`, a size container for the menu's height).
+  **+** (#287) always adds a new empty tab at the end and shows it, its
   message box focused (the `focus` prop), even with an empty one already open; `/new` and
   "Chat about this" (`new_tab`) show an idle empty chat instead when there is one. Past ones
   are under a history (clock) button at the right end of the tab row (#243,
@@ -777,15 +791,21 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   history (#298), like one a link names, also never takes a new chat that holds text,
   screenshots or messages (`onFilled`); an untouched one gives way.
   The open tabs are in localStorage `chat-tabs` (`CHAT_TABS_KEY`, `parse_tabs`, `save_tabs`: ids
-  only, at most `MAX_TABS`); the shown one is in the URL, `/chat?c=<id>` (`chat_href`,
-  `linked_tabs`: what the URL names opens on top of the tabs), kept by `history.replaceState`;
-  an id the bridge lacks says so and leaves a new chat.
-  **Coming back** (#295): Next keeps a left page hidden, so the page shown again keeps the tabs
-  it has (never reading the saved ones), each chat's unsent text and screenshots with them; a
-  reload, or Next dropping the page (it keeps 3 routes), still clears them. A link never takes a
+  only, at most `MAX_TABS`), read once as the chats mount and saved on every change, wherever it
+  was made, so after a reload the panel and the page have the same ones. On `/chat` only, the
+  shown one is in the URL, `/chat?c=<id>` (`chat_href`, `mirror_href`), kept by
+  `history.replaceState`; no other page's URL is changed. What the URL names (`?c=`, `?ticket=`,
+  `?doc=`) opens on top of the tabs (`linked_tabs`), on a first load and on navigating there,
+  and is used once: the entries the page writes are marked, and coming Back to one names
+  nothing (`named_of_visit`), so a tab closed or switched in the panel since stays so. An id the
+  bridge lacks says so and leaves a new chat. A link never takes a
   new chat that holds anything (`onFilled`), and an empty one it takes starts again under a new
-  key, since a chat reads its `draft` only as it starts. Each kept chat reads its conversation
-  again (the panel may have gone on with it) and, if the bridge's changed since the chat last saw
+  key, since a chat reads its `draft` only as it starts.
+  **Coming back** (#295): Next keeps a left page hidden, so a ticket's Chats shown again keeps
+  its tabs, each chat's unsent text and screenshots with them; a reload, or Next dropping the
+  page (it keeps 3 routes), still clears them. Such a chat, and the panel's and page's each time
+  the Chat page shows them, reads its conversation
+  again (it may have gone on elsewhere) and, if the bridge's changed since the chat last saw
   it (`turns_mark`: what every turn says, since a reply fills in without `updated_at` moving),
   merges it into the view; one that couldn't be opened is tried again. Every chat also reads
   again when another chat's turn ends (`on_end`), and after the last of its own
@@ -801,10 +821,10 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   read from the bridge takes the newer read; a message the bridge never kept stays; ones
   sent elsewhere are added where they happened. A hidden box isn't sized until it shows
   (`shown`).
-  On `/chat` the floating Chat button and panel are
-  hidden (still mounted: `section_of` is `chat`); elsewhere the panel's title bar has "Open in
-  Chat" to `chat_href` of its shown tab's conversation, replaced while any panel tab is answering
-  by a note (leaving would cut the reply off). In the sidebar for the owner (`SECTIONS`' `owner` entries: Chat, Library,
+  On `/chat` the floating Chat button and the panel's frame are
+  hidden (`section_of` is `chat`), and on leaving it the panel is open or closed as before, in
+  the same mode, on the tab last shown; elsewhere its title bar has "Open in
+  Chat" to `chat_href` of its shown tab's conversation, also while Claude answers. In the sidebar for the owner (`SECTIONS`' `owner` entries: Chat, Library,
   Admin; their slots are `owner_slots` in `components/nav-admin.tsx`). Conversation text goes only between the
   browser and the bridge.
 - **Tickets in the chat** (#226; its rules in `lib/agent-chat.mjs`, tested in
@@ -842,8 +862,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   links to `ticket_page` (`/boards/<repo>/<n>`); any other reference goes to GitHub, so none
   lands on a 404. A bare `#123`, code, Markdown
   links and other addresses stay as they are. In the panel a ticket link navigates in place
-  (the panel stays mounted, so its reply goes on); on Chat it opens a new browser tab
-  (`ticketsInNewTab`), since leaving `/chat` would cut a reply off. **Chat about this** on a
+  (the panel stays mounted); on Chat it opens a new browser tab
+  (`ticketsInNewTab`), since leaving `/chat` would take the chat out of sight (a ticket's Chats,
+  stopping its reply). **Chat about this** on a
   ticket's page (owner signed in and `NEXT_PUBLIC_BRIDGE_URL` set; `components/chat-about-link.tsx`,
   the Library's too): a plain click opens the Chat panel over the page, floating or docked as
   last used (#348; one already open stays as it is), on a new chat with the reference in its box
@@ -972,7 +993,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `attachments.mjs` (#359), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` (#225) and `chat-turns.mjs` (#400), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `teardown.mjs` (#373; but its `read_repo_state`, `read_teardown` and `remove_project`, given a `fetch`), `new-project.mjs` (#333; #334: but its `start_project` and `read_progress`, given a `fetch`), `appearance.mjs` (#384),
+  `agent-chat.mjs` (#226: the chat's tickets too), `chat-place.mjs` (#401), `attachments.mjs` (#359), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` (#225) and `chat-turns.mjs` (#400), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `teardown.mjs` (#373; but its `read_repo_state`, `read_teardown` and `remove_project`, given a `fetch`), `new-project.mjs` (#333; #334: but its `start_project` and `read_progress`, given a `fetch`), `appearance.mjs` (#384),
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
@@ -1074,7 +1095,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   Mode and width are in localStorage `agent-panel-mode` and `agent-panel-width`, apart from the
   floating box:
   `components/agent-panel.tsx`, its geometry `lib/agent-panel.mjs`, its chats in tabs (#320,
-  Chat, below) of `components/agent-chat.tsx` (its rules `lib/agent-chat.mjs`, #80); the browser streams from the bridge at `NEXT_PUBLIC_BRIDGE_URL`,
+  the Chat page's too, #401; Chat, above) of `components/agent-chat.tsx` (its rules `lib/agent-chat.mjs`, #80); the browser streams from the bridge at `NEXT_PUBLIC_BRIDGE_URL`,
   never the server; see `bridge/README.md`. `/evals` is Evals' All, the console's front page across every
   project (#185, its combining in `lib/cross-project.mjs` `cross_project`, pure and tested,
   over `overview`, `activity_window`, `time_to_signal` and `escape_rate`): one range for the

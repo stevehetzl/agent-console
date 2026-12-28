@@ -449,6 +449,9 @@ const server = http.createServer(async (req, res) => {
     // after the repo it's on, since this turn is running, unless the copies are overdue)
     if (syncing) await syncing;
     if (res.destroyed) {
+        // Left before Claude started: a reply with no error reads as still being written (#404)
+        conv = record_event(conv, { type: 'error', message: 'Stopped.' });
+        save_conversation(conv);
         turn.done = true;
         free(turn);
         return;

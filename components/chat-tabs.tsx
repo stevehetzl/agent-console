@@ -1,10 +1,10 @@
 'use client';
 
-// The chat's tabs (#225, #309): the Chat page's (components/chat-page.tsx), a ticket's Chats
-// section's (components/ticket-chats.tsx) and the Chat panel's (components/agent-panel.tsx, #320).
+// The chat's tabs (#225, #309): the Chat panel's and the Chat page's, which are one set (#401,
+// components/agent-panel.tsx), and a ticket's Chats section's (components/ticket-chats.tsx).
 // Each tab is its own AgentChat (components/agent-chat.tsx), all kept mounted so switching tabs
 // never cuts a reply off; + adds a new chat. Several tabs can answer at once (#400), each marked;
-// the turns of every tab are recorded in one place (lib/chat-turns.mjs). What's each one's own:
+// the turns of every tab are recorded in one place (lib/chat-turns.mjs). What's each set's own:
 // where its tabs come from and whether they're remembered, their keys, where ticket links open,
 // and the menu of past chats at the right end of the row. The rules are lib/chat-tabs.mjs's.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -42,14 +42,10 @@ export const make_key = () => Math.random().toString(36).slice(2, 10);
 /**
  * A set of tabs and what's done with them. `onChanged`: the conversations changed (a new one, a
  * turn that ended) or their menu opened, so the list is read again. `initial` gives the tabs to
- * start with; without it there are none until the page sets them. `keys` names each new tab, in
- * the shared record of turns too (the panel's say they're the panel's).
+ * start with. `keys` names each new tab, in the shared record of turns too (the panel's say
+ * they're the panel's).
  */
-export function useChatTabs(
-    onChanged: () => void,
-    initial: () => Tabs | null = () => null,
-    keys: () => string = make_key
-) {
+export function useChatTabs(onChanged: () => void, initial: () => Tabs, keys: () => string = make_key) {
     const [state, setState] = useState<Tabs | null>(initial);
     // The titles Claude wrote for new conversations, as their events arrived (#270)
     const [named, setNamed] = useState<Record<string, string>>({});
@@ -67,8 +63,8 @@ export function useChatTabs(
     // message waiting to send, or holding something
     const kept = useCallback(() => [...shared_turns.busy(), ...filled.current], []);
 
-    // The turns of these tabs and of the Chat panel's (still mounted on /chat, hidden, so a
-    // reply it started goes on)
+    // The turns of the panel's tabs and a ticket's, in the browser tab's one record
+    // (lib/chat-turns.mjs)
     useEffect(() => {
         const frame = requestAnimationFrame(() => setAnswering(shared_turns.answering()));
         const stop = shared_turns.subscribe(setAnswering);
@@ -169,7 +165,9 @@ export function ChatTabs({
     about,
     newWorking,
     onStatus,
-    ticketsInNewTab = true
+    ticketsInNewTab = true,
+    moved = 0,
+    visits = 0
 }: {
     tabs: ReturnType<typeof useChatTabs>;
     bridge: string;
@@ -186,14 +184,20 @@ export function ChatTabs({
     onStatus?: (s: BridgeStatus) => void;
     /**
      * Ticket links open in a new browser tab: on a page, leaving it would cut a streaming reply
-     * off (#225). The panel stays mounted across pages, so there they open in place
+     * off (#225) or take the chat out of sight. The panel stays across pages, so there they open
+     * in place
      */
     ticketsInNewTab?: boolean;
+    /** Counts up when the chats show again after being moved (#401), which lost their scroll */
+    moved?: number;
+    /** Counts the showings of the Chat page (#401): each chat reads its conversation again */
+    visits?: number;
 }) {
     const { state, setState, named, answering, show_menu } = tabs;
     const panels = useRef<HTMLDivElement | null>(null);
 
-    // A tab shown again opens on its newest message (it may have streamed while hidden)
+    // A tab shown again, or the chats after a move (#401), opens on its newest message (it may
+    // have streamed while hidden)
     const activeKey = state?.active;
     useEffect(() => {
         const turns = panels.current?.querySelector<HTMLElement>(`[data-tab="${activeKey}"] .plan-turns`);
@@ -203,7 +207,7 @@ export function ChatTabs({
         const tab = document.getElementById(`chat-tab-${activeKey}`)?.parentElement;
         const row = tab?.parentElement;
         if (row && row.scrollWidth > row.clientWidth) tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }, [activeKey]);
+    }, [activeKey, moved]);
 
     // /resume in a chat
     const resume = useCallback(() => {
@@ -272,6 +276,7 @@ export function ChatTabs({
                                 about={about}
                                 newWorking={newWorking}
                                 ticketsInNewTab={ticketsInNewTab}
+                                visits={visits}
                             />
                         ))}
                     </div>
@@ -295,7 +300,8 @@ function ChatTab({
     onResume,
     about,
     newWorking,
-    ticketsInNewTab
+    ticketsInNewTab,
+    visits
 }: {
     tab: Tab;
     shown: boolean;
@@ -310,6 +316,7 @@ function ChatTab({
     about?: string;
     newWorking?: string[];
     ticketsInNewTab: boolean;
+    visits: number;
 }) {
     const { key } = tab;
     const turn = useMemo<ChatTurn>(
@@ -358,6 +365,7 @@ function ChatTab({
                 focusAgain={tab.refocus}
                 shown={shown}
                 ticketsInNewTab={ticketsInNewTab}
+                visits={visits}
             />
         </div>
     );

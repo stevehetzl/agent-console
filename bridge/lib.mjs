@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { drafts_blocks } from './drafts-block.mjs';
 
 export const MAX_PROMPT = 8000; // characters
 /** Screenshots a message may carry (#99): these types, at most MAX_IMAGES, each MAX_IMAGE_BYTES decoded. */
@@ -900,19 +901,20 @@ function tool_detail(block) {
 }
 
 /**
- * The draft issues in Claude's final text: the JSON array in the last ```issue-drafts fence
- * (the system prompt asks for it). Each draft keeps only title, body, labels and repo, all
- * strings; malformed drafts are dropped, and a repo outside `known` (the bridge's repos, when
- * given) becomes null. [] when there are none.
+ * The draft issues in Claude's final text: the JSON array in the last ```issue-drafts block
+ * (the system prompt asks for it; `drafts_blocks` says where it ends). Each draft keeps only
+ * title, body, labels and repo, all strings; malformed drafts are dropped, and a repo outside
+ * `known` (the bridge's repos, when given) becomes null. [] when there are none, or the block
+ * can't be read (the console says so).
  * @param {Iterable<string>} [known]
  */
 export function extract_drafts(text, known) {
     const repos = known ? new Set(known) : null;
-    const fences = [...String(text || '').matchAll(/```issue-drafts\s*\n([\s\S]*?)```/g)];
-    if (!fences.length) return [];
+    const block = drafts_blocks(text).at(-1);
+    if (!block?.closed) return [];
     let list;
     try {
-        list = JSON.parse(fences[fences.length - 1][1]);
+        list = JSON.parse(block.json);
     } catch {
         return [];
     }

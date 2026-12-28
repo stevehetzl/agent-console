@@ -123,7 +123,8 @@ new conversation in the same tab, with the same projects; the old one stays unde
 
 The panel holds its chats in tabs: + starts another, × closes one (the conversation stays), and
 the history button at the right end of the row lists the past ones. The tabs stay while you move
-between pages or close the panel; after a reload it starts with one new chat.
+between pages or close the panel, and are remembered in this browser; after a reload the panel
+is closed and has the same ones.
 
 The panel floats, and a button in its title bar docks it to the side: a full-height drawer on
 the right whose left edge you drag (or move with ← / →) to change its width. On a window wider
@@ -131,11 +132,11 @@ than 900px the page makes room for it; narrower, it covers the page. **Float** p
 back where it was, and the mode and width are remembered in this browser.
 
 For longer planning, **Chat** (`/chat`, in the sidebar for the owner) is the same chat full
-size: the open conversations as tabs (remembered in this browser, a reply going on while
-another tab shows), + for a new one, and a history button at the right end of the tabs that
-lists the past ones, newest first; `/chat?c=<id>` opens one, so it survives a reload or a
-bookmark. The panel links its shown tab's conversation there ("Open in Chat") and is hidden on
-that page.
+size: the panel's own tabs, not a copy. What you open, close or switch in one place is so in
+the other, and moving between them keeps unsent text, attachments, waiting messages and a reply
+that's streaming. `/chat?c=<id>` opens a conversation, so it survives a reload or a bookmark.
+The panel links its shown tab's conversation there ("Open in Chat", also while Claude answers)
+and is hidden on that page.
 
 Several chats can be answered at the same time, up to 3, each tab marked while Claude answers in
 it; Stop, Esc and closing a tab act on that tab alone. A conversation answers one message at a

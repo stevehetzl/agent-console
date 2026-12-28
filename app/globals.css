@@ -3480,12 +3480,6 @@ a.pager-link:hover {
     font-size: var(--px11);
     white-space: nowrap;
 }
-/* Short of room, the note about a running reply is cut off, not the buttons */
-span.agent-open-chat {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
 .agent-open-chat + .agent-dock,
 .agent-dock + .agent-close {
     margin-left: 0;
@@ -3600,6 +3594,11 @@ span.agent-open-chat {
     margin-bottom: var(--px12);
 }
 
+/* The element the panel's chats are rendered into (#401), moved between the panel's body and the
+   Chat page's slot: no box of its own, so the chat lays out in whichever holds it */
+.chat-host {
+    display: contents;
+}
 /* The Chat page (#225): the open conversations as tabs, the chat under them filling the width,
    the message box at the bottom. The history button at the row's right end lists the past ones
    (#243) */
@@ -3619,6 +3618,12 @@ span.agent-open-chat {
 }
 .chat-head h1 {
     margin: 0;
+}
+.chat-slot {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
 }
 .chat-main {
     flex: 1;
