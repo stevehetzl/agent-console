@@ -275,13 +275,14 @@ test('merge_turns: a cleared view stays cleared, with what comes after', () => {
 
 test('take_queued sends what was typed meanwhile as one turn, as much as fits', () => {
     const q = (...texts) => texts.map(text => ({ text, images: [] }));
-    assert.deepEqual(take_queued([]), { prompt: '', images: [], rest: [] });
-    assert.deepEqual(take_queued(q('one')), { prompt: 'one', images: [], rest: [] });
-    assert.deepEqual(take_queued(q('one', 'two', 'three')), { prompt: 'one\n\ntwo\n\nthree', images: [], rest: [] });
+    const sent = (prompt, rest = []) => ({ prompt, images: [], files: [], rest });
+    assert.deepEqual(take_queued([]), sent(''));
+    assert.deepEqual(take_queued(q('one')), sent('one'));
+    assert.deepEqual(take_queued(q('one', 'two', 'three')), sent('one\n\ntwo\n\nthree'));
     // Over the limit, the rest waits for the turn after
-    assert.deepEqual(take_queued(q('aaaa', 'bbbb', 'cc'), 10), { prompt: 'aaaa\n\nbbbb', images: [], rest: q('cc') });
+    assert.deepEqual(take_queued(q('aaaa', 'bbbb', 'cc'), 10), sent('aaaa\n\nbbbb', q('cc')));
     // The first always goes, even alone over the limit
-    assert.deepEqual(take_queued(q('a'.repeat(12), 'b'), 10), { prompt: 'a'.repeat(12), images: [], rest: q('b') });
+    assert.deepEqual(take_queued(q('a'.repeat(12), 'b'), 10), sent('a'.repeat(12), q('b')));
 });
 
 test('take_queued combines the queued screenshots, at most 4 a turn (#99)', () => {
@@ -300,6 +301,7 @@ test('take_queued combines the queued screenshots, at most 4 a turn (#99)', () =
     assert.deepEqual(take_queued([{ text: '', images: [img(1)] }, { text: '', images: [img(2)] }]), {
         prompt: '',
         images: [img(1), img(2)],
+        files: [],
         rest: []
     });
 });

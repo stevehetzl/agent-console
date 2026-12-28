@@ -75,7 +75,7 @@ test('cors_headers only for allowed origins', () => {
 });
 
 test('plan_request checks the prompt and the session id; no repo (#63)', () => {
-    const none = { images: [], session_id: null, conversation_id: null };
+    const none = { images: [], files: [], session_id: null, conversation_id: null };
     assert.deepEqual(plan_request({ prompt: '  Add a thing  ' }), { prompt: 'Add a thing', ...none });
     // A repo sent anyway is ignored: Claude works it out, and can only read the bridge's repos
     assert.deepEqual(plan_request({ repo: '../etc', prompt: 'x' }), { prompt: 'x', ...none });

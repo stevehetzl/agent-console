@@ -128,6 +128,30 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   `--input-format stream-json` and writes one user message on stdin (the images, then the
   prompt as text); a text-only turn writes the prompt as plain text, as before. Only how many
   images a message had is kept in its conversation, never the images.
+- **Files (#359):** a message may also carry PDFs and text files from the owner's computer
+  (code, Markdown, CSV, JSON, logs). Text is decided by content (valid UTF-8, no NUL byte), a
+  PDF by how it starts (`%PDF-`); anything else is refused. The limits, by decoded bytes,
+  checked in the console (`lib/attachments.mjs`) and again here (`plan_files`):
+
+  | What | Limit |
+  | --- | --- |
+  | Files a message (images apart) | 8 |
+  | A PDF | 10 MB |
+  | A text file | 200 KB (about 50,000 tokens) |
+  | All of a message's text files | 400 KB |
+  | Images and files together | 20 MB (within `MAX_BODY` and the API's 32 MB a request) |
+
+  A name that may hold secrets (`.env*`, `*.pem`, `*.key`) is refused. They go to Claude in the
+  same stream-json user message as images: after them, a PDF as a `document` block and a text
+  file as a `text` block, each with its name and marked as an attached file, not the owner's
+  words; then the prompt. A file's text is never the last block, which Claude Code reads as
+  what was typed (`@` paths, `/` commands): without a prompt a line saying so follows. Links in
+  a file don't make its sites fetchable. **The bridge writes no file to disk** and Claude gets
+  no tool more; the conversation keeps the files' names only. Claude Code's own session on the
+  Mac, which `--resume` needs, does hold what was sent, as with images. A PDF's pages aren't
+  counted here: Claude refuses one over its page or context limit, and the reply says so.
+  `/health` answers `attachments: true`; the console sends no file to a bridge without it,
+  which would drop them.
 - **It keeps the conversations (#80)**, one JSON file each (`<id>.json`, mode 600) in
   `BRIDGE_CONVERSATIONS` (default `~/.console-bridge/conversations`, beside the empty work
   folder, never in it, and outside every repo, so Claude can't read them): the owner's
@@ -142,7 +166,7 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
 
 ## API
 
-- `GET /health` → `{ ok, busy, repos }`
+- `GET /health` → `{ ok, busy, repos, mirrors, attachments }`
 - `GET /conversations` → `{ conversations: [{ id, title, created_at, updated_at, messages,
   tickets }] }`, the newest activity first (200 at most). `tickets` are the `owner/name#123`
   references in the owner's messages (never Claude's) to the bridge's repos (#229), kept on the
@@ -158,14 +182,16 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   the bridge doesn't hold is a 400. With an empty `q`, the handoffs and plans in `workspace`
   come first.
 - `GET /conversations/<id>` → the whole conversation: `{ id, title, created_at, updated_at,
-  session_id, tickets?, created_tickets?, turns: [{ role: 'you', text, images?, at } | { role: 'claude', text, tools, drafts,
-  error, cost_usd, at }] }` (`images`: how many screenshots the message had); 404 when there's
-  none.
+  session_id, tickets?, created_tickets?, turns: [{ role: 'you', text, images?, files?, at } | { role: 'claude', text, tools, drafts,
+  error, cost_usd, at }] }` (`images`: how many screenshots the message had; `files`: the names
+  of its attached files); 404 when there's none.
 - `POST /plan` with `{ "prompt": "...", "images"?: [{ "media_type": "image/png", "data":
-  "<base64, no data: prefix>" }], "repos"?: ["owner/name"], "conversation_id"?: "<uuid>",
+  "<base64, no data: prefix>" }], "files"?: [{ "name": "a.js", "media_type": "text/plain" |
+  "application/pdf", "data": "<base64>" }], "repos"?: ["owner/name"], "conversation_id"?: "<uuid>",
   "session_id"?: "<uuid>" }` (`repos`: the ticked projects, #229; one the bridge doesn't hold is
-  a 400; a `repo` is ignored; `prompt` may be empty when there are images; a bad image, more than
-  4, or one over 5 MB is a 400): a `conversation_id` continues that conversation, resuming its session
+  a 400; a `repo` is ignored; `prompt` may be empty when there are images or files; a bad image,
+  more than 4, or one over 5 MB is a 400, as is a file outside the limits above): a
+  `conversation_id` continues that conversation, resuming its session
   (404 when there's none); without one a new conversation starts (resuming `session_id` when
   given) → server-sent events: `conversation` (`id`, `title`: first, the conversation to send
   next turn), `title` (`id`, `title`: a new conversation's written title, #270; at any point of
@@ -207,6 +233,7 @@ Logs: `pm2 logs console-bridge`. Updating: `git pull`, then `pm2 restart console
 
 `bridge/` is a held path: an agent PR touching it waits for the owner, since it decides what
 runs on the Mac. Tests: `test/bridge.test.mjs`, `test/chat-files.test.mjs`,
-`test/bridge-discovery.test.mjs` (the server with a stub `gh`, `git` and `claude`), and
+`test/bridge-discovery.test.mjs` (the server with a stub `gh`, `git` and `claude`),
+`test/chat-attachments.test.mjs` (attached files), and
 `test/chat-titles.test.mjs`, `test/chat-created-tickets.test.mjs` and `test/chat-web.test.mjs`,
 which run the server with a stub `claude` (`npm test`).
