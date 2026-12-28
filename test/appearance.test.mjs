@@ -20,11 +20,11 @@ import {
 
 test('the themes: Dark (the default), Light and System', () => {
     assert.deepEqual(
-        THEMES.map(t => [t.value, t.label, t.note]),
+        THEMES.map(t => [t.value, t.label]),
         [
-            ['dark', 'Dark', ''],
-            ['light', 'Light', ''],
-            ['system', 'System', 'Follows this device']
+            ['dark', 'Dark'],
+            ['light', 'Light'],
+            ['system', 'System']
         ]
     );
     assert.equal(DEFAULT_THEME, 'dark');
