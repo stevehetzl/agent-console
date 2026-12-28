@@ -37,7 +37,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   running any of it, and writes the run's summary (`lib/new-project.mjs`
   `summary_markdown`, `scripts/new-project-summary.mjs`), after a failure too. A failed run is
   started again with the same name. In the `factory` environment (limited to `main`, #328):
-  secrets `FACTORY_GITHUB_TOKEN` (classic: `repo`, `workflow`, `project`),
+  secrets `FACTORY_GITHUB_TOKEN` (classic: `repo`, `workflow`, `project`, `read:org`),
   `FACTORY_VERCEL_TOKEN` (only needed with `vercel`) and `FACTORY_PROJECTS_TOKEN` (optional,
   the new repo's `PROJECTS_TOKEN`); variables `CLAUDE_INSTALLATION_ID` and
   `VERCEL_INSTALLATION_ID`. Repo secrets: `CLAUDE_CODE_OAUTH_TOKEN`, `INVOKEDB_API_KEY`,

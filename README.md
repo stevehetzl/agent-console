@@ -304,7 +304,7 @@ again with the same name: what's done is skipped. It needs, and stops naming wha
 
 | Where | Name | What |
 | --- | --- | --- |
-| `factory` environment, secret | `FACTORY_GITHUB_TOKEN` | A classic token with `repo`, `workflow` and `project` |
+| `factory` environment, secret | `FACTORY_GITHUB_TOKEN` | A classic token with `repo`, `workflow`, `project` and `read:org` |
 | `factory` environment, secret | `FACTORY_VERCEL_TOKEN` | A token for the team `steve-cfd0` (only with `vercel`) |
 | `factory` environment, secret | `FACTORY_PROJECTS_TOKEN` | Optional: a classic token with `project`, set on the new repo as `PROJECTS_TOKEN` |
 | `factory` environment, variable | `CLAUDE_INSTALLATION_ID`, `VERCEL_INSTALLATION_ID` | The GitHub apps' installation ids |
