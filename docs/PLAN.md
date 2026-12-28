@@ -236,14 +236,20 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   are under a history button at the right end of the tab row (#243), a menu of the bridge's
   conversations, newest activity first. The Chat panel has the same tabs and history button
   (#320, `components/chat-tabs.tsx`, `components/conversation-history.tsx`), its tabs starting
-  with one new chat and kept only until a reload; one reply at a time across every tab, the
-  page's and the panel's (a shared turn, `lib/turn-lock.mjs`: a message sent while another chat
-  answers waits, the answering tab is marked, the panel's turn noted above the page's tabs).
+  with one new chat and kept only until a reload.
   `/chat?c=<id>` opens and shows a conversation (an id the bridge lacks says so and starts a new
   chat). The page checks `session()`; anyone else gets a card and never the bridge's address.
   On `/chat` the panel (floating, or docked as a side drawer, #319) is hidden; elsewhere it links its shown tab's conversation ("Open in
   Chat", waiting while one of its tabs answers). Conversation text goes only between the browser and the
   bridge.
+- **Several chats at once** (#400, `bridge/`, `lib/chat-turns.mjs`): each tab sends as soon as
+  its own conversation is free, and every answering tab is marked. The bridge runs up to 3 turns
+  (`BRIDGE_MAX_TURNS`; about 200 MB of memory each on the Mac mini), one a conversation, so no two
+  resume and save the same session, from any tab or device. A message it refuses (full, or that
+  conversation answering) waits in the chat, says so, and is sent when `GET /health` shows a
+  place. Its repo copies change only with no turn running; if overlapping turns have kept them
+  from a whole sync for 10 minutes (`BRIDGE_MAX_STALE_SECONDS`), new turns wait until the running
+  ones end and the sync has run.
 - **Titles for new chats** (#270, `bridge/`): when a conversation starts, the bridge runs a
   second, short `claude` beside the reply (`claude-haiku-5-5`, one turn, no tools, no session,
   30 s) that names it from the first message, given on stdin as text to name. Until then, and if

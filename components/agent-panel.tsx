@@ -61,12 +61,12 @@ import {
     shown_box
 } from '@/lib/agent-panel.mjs';
 import { about_tab, chat_href, fresh_tabs, type about_of_href } from '@/lib/chat-tabs.mjs';
+import { is_panel_key, panel_key } from '@/lib/chat-turns.mjs';
 import { shared_panel } from '@/lib/panel-requests.mjs';
 import { section_of } from '@/lib/sidebar.mjs';
-import { is_panel_key, panel_key } from '@/lib/turn-lock.mjs';
 
-// The panel's tabs share the pages' turn (lib/turn-lock.mjs): the panel stays mounted on /chat,
-// so a reply it's giving there holds the turn and a message sent in a Chat tab waits for it
+// The panel's tabs record their turns beside the pages' (lib/chat-turns.mjs), under keys that say
+// they're the panel's
 const panel_tab_key = () => panel_key(make_key());
 const first_tabs = () => fresh_tabs(panel_tab_key) as Tabs;
 
@@ -158,7 +158,7 @@ function PanelChats({
     const { list, load_list } = conversations;
     const tabs = useChatTabs(load_list, first_tabs, panel_tab_key);
     const { shownId, setState, kept } = tabs;
-    const answering = is_panel_key(tabs.answering);
+    const answering = tabs.answering.some(is_panel_key);
 
     // After the chats have said what they hold (their effects run first), on the panel's first
     // open too

@@ -43,7 +43,8 @@ import {
     sse,
     stream_events,
     sync_commands,
-    ticket_request
+    ticket_request,
+    turn_refusal
 } from './lib.mjs';
 import { clone_cleaner } from './clones.mjs';
 import { file_lister } from './files.mjs';
@@ -66,8 +67,15 @@ mkdirSync(s.workdir, { recursive: true });
 // Conversations (#80), one JSON file each, beside the work folder (never in it)
 mkdirSync(s.conversations, { recursive: true, mode: 0o700 });
 
+// The turns in progress (#400), one a conversation and at most s.max_turns, by conversation id:
+// `{ id, done, rename, add_ticket }`. Each keeps its own copy of its conversation and holds its
+// place until its claude has exited
+const turns = new Map();
+
 // The bridge's own clones of the repos (#103), reset to GitHub's default branch every
-// s.sync_ms, never while a turn is reading them
+// s.sync_ms, never while a turn is reading them. Turns that overlap for longer than s.stale_ms
+// would keep them from ever being reset, so then no new turn starts until the running ones end
+// and a whole round has run (`holding`)
 mkdirSync(s.mirrors, { recursive: true, mode: 0o700 });
 /** Each repo's last sync: { synced_at, error }. */
 const mirrors = {};
@@ -75,6 +83,11 @@ const mirrors = {};
 const files = file_lister();
 /** The sync in progress, if any: a turn waits for it, so it never reads a folder mid-reset. */
 let syncing = null;
+/** When every clone was last synced in one round (at first, the start). */
+let synced = Date.now();
+const overdue = () => Date.now() - synced > s.stale_ms;
+/** New turns wait: the copies are overdue, and are reset once the running turns end. */
+let holding = false;
 
 const git = args =>
     new Promise((resolve, reject) =>
@@ -84,11 +97,24 @@ const git = args =>
     );
 
 function sync_mirrors() {
-    if (syncing || busy) return;
-    syncing = sync_all().finally(() => {
-        syncing = null;
-        remove_gone();
-    });
+    if (turns.size && overdue()) holding = true;
+    if (syncing || turns.size) return;
+    syncing = sync_all()
+        .then(whole => {
+            if (!whole) return;
+            synced = Date.now();
+            holding = false;
+        })
+        .catch(e => {
+            holding = false;
+            console.error(`${new Date().toISOString()} sync: ${e.message}`);
+        })
+        .finally(() => {
+            syncing = null;
+            remove_gone();
+            // The last turn ended while this round was being cut short
+            if (holding && !turns.size) sync_mirrors();
+        });
 }
 
 /** Clones a repo, or brings its clone up to date. False when git failed. */
@@ -108,12 +134,15 @@ async function sync_repo(repo, dir) {
     return ok;
 }
 
+/** A round over every clone; false when a turn cut it short. */
 async function sync_all() {
     for (const [repo, dir] of s.repos) {
-        // A turn that started meanwhile is waiting: stop between repos, the rest sync next time
-        if (busy) return;
+        // A turn that started meanwhile is waiting: stop between repos, the rest sync next time.
+        // Not once the copies are overdue: then it waits for the whole round
+        if (turns.size && !overdue()) return false;
         await sync_repo(repo, dir);
     }
+    return true;
 }
 
 // The repos with the pipeline's topic (#329): those of the last successful lookup (beside the
@@ -134,7 +163,7 @@ const cleaner = clone_cleaner(s, gh);
 
 /** Swaps in the list as it should be now; only between turns, so a turn's tools and prompt agree. */
 function update_repos() {
-    if (busy) return;
+    if (turns.size) return;
     // A repo made again stays out until its old clone is deleted
     const next = listed_repos(s, new Map([...found].filter(([, dir]) => !cleaner.holds(dir))), cloned);
     const added = [...next.keys()].filter(r => !s.repos.has(r));
@@ -147,7 +176,7 @@ function update_repos() {
 
 /** Deletes the clones of repos that are gone (#374): never during a turn or a sync. */
 function remove_gone() {
-    if (busy || syncing) return;
+    if (turns.size || syncing) return;
     for (const repo of cleaner.remove()) {
         cloned.delete(repo);
         delete mirrors[repo];
@@ -225,22 +254,32 @@ function all_conversations() {
     return names.map(n => load_conversation(n.slice(0, -'.json'.length)));
 }
 
-let busy = false;
-/** The turn is over: free for the next, after any change to the repos that waited for this. */
-function free() {
-    busy = false;
+/**
+ * The turn is over: its place is free, and when it was the last one, the changes to the repos that
+ * waited for the turns are made.
+ */
+function free(turn) {
+    // Once only: a claude that couldn't start says so twice (`error`, then `close`)
+    if (turns.get(turn.id) !== turn) return;
+    turns.delete(turn.id);
     update_repos();
     remove_gone();
+    if (holding) sync_mirrors();
 }
-/** The turn in progress, which keeps its own copy of its conversation: `{ id, rename, add_ticket }`. */
-let current = null;
+
+/** The turn still saving its own copy of this conversation, if there is one. */
+function live_turn(id) {
+    const turn = turns.get(id);
+    return turn && !turn.done ? turn : null;
+}
 
 /**
- * Gives a conversation the title written for it (#270): into the running turn's copy, which saves
+ * Gives a conversation the title written for it (#270): into its running turn's copy, which saves
  * over the file, else into the stored file, so neither overwrites the other.
  */
 function rename_conversation(id, title) {
-    if (current?.id === id) return current.rename(title);
+    const turn = live_turn(id);
+    if (turn) return turn.rename(title);
     const stored = load_conversation(id);
     if (stored) save_conversation({ ...stored, title });
 }
@@ -250,7 +289,8 @@ function rename_conversation(id, title) {
  * file, as `rename_conversation` does. Returns the status to answer with.
  */
 function record_ticket(id, ticket) {
-    if (current?.id === id) return current.add_ticket(ticket) ? 200 : 409;
+    const turn = live_turn(id);
+    if (turn) return turn.add_ticket(ticket) ? 200 : 409;
     const stored = load_conversation(id);
     if (!stored) return 404;
     const next = add_created_ticket(stored, ticket);
@@ -292,8 +332,19 @@ const server = http.createServer(async (req, res) => {
     if (why) return send_json(res, 403, { error: why }, cors);
 
     if (req.method === 'GET' && url.pathname === '/health') {
-        // `attachments`: POST /plan takes files (#359); the console sends none to a bridge without it
-        const health = { ok: true, busy, repos: [...s.repos.keys()], mirrors, attachments: true };
+        // `attachments`: POST /plan takes files (#359); the console sends none to a bridge without it.
+        // `turns`, `max_turns`, `answering` and `updating` (#400): what a waiting message waits for
+        const health = {
+            ok: true,
+            busy: turns.size > 0,
+            turns: turns.size,
+            max_turns: s.max_turns,
+            answering: [...turns.keys()],
+            updating: holding,
+            repos: [...s.repos.keys()],
+            mirrors,
+            attachments: true
+        };
         return send_json(res, 200, health, cors);
     }
     if (req.method === 'GET' && url.pathname === '/conversations') {
@@ -342,7 +393,13 @@ const server = http.createServer(async (req, res) => {
     } catch (e) {
         return send_json(res, 400, { error: e.message }, cors);
     }
-    if (busy) return send_json(res, 429, { error: 'busy with another plan; try again shortly' }, cors);
+    // Nothing waits from here to `turns.set`, so two requests can't take the same place
+    if (turns.size && overdue()) holding = true;
+    const refusal = turn_refusal(plan.conversation_id, turns, holding, s);
+    if (refusal) {
+        const { status, ...why } = refusal;
+        return send_json(res, status, why, cors);
+    }
     // Continue a stored conversation (resuming its own session), or start one
     let conv;
     if (plan.conversation_id) {
@@ -358,13 +415,14 @@ const server = http.createServer(async (req, res) => {
     // The sites this turn may fetch from (#331): those linked in the owner's messages
     plan = { ...plan, hosts: linked_hosts(conv.turns) };
     save_conversation(conv);
-    busy = true;
     // The title written for a new conversation (#270), and, once the stream is open, how to
     // tell the console
     let written = null;
     let send = null;
-    current = {
+    const turn = {
         id: conv.id,
+        // Whether this copy has been saved for the last time
+        done: false,
         rename(title) {
             written = title;
             conv = { ...conv, title };
@@ -379,6 +437,7 @@ const server = http.createServer(async (req, res) => {
             return true;
         }
     };
+    turns.set(turn.id, turn);
     // Only a new conversation's first message is named, and only its text. Nothing waits for it
     if (!plan.conversation_id && plan.prompt) {
         const { id } = conv;
@@ -387,11 +446,11 @@ const server = http.createServer(async (req, res) => {
             .catch(e => console.error(`${new Date().toISOString()} title ${id}: ${e.message}`));
     }
     // Never read the copies while they're being reset: wait out a sync in progress (it stops
-    // after the repo it's on, since busy is set)
+    // after the repo it's on, since this turn is running, unless the copies are overdue)
     if (syncing) await syncing;
     if (res.destroyed) {
-        current = null;
-        free();
+        turn.done = true;
+        free(turn);
         return;
     }
 
@@ -412,7 +471,7 @@ const server = http.createServer(async (req, res) => {
     child.stdin.on('error', () => {});
     child.stdin.end(claude_stdin(plan));
 
-    // The response ends once (finish); the bridge is free again only when claude has exited.
+    // The response ends once (finish); the turn's place is free again only when claude has exited.
     // Every event the console gets is recorded in the conversation too, and saved (text only
     // with the other events and at the end, not on every delta)
     let finished = false;
@@ -437,7 +496,7 @@ const server = http.createServer(async (req, res) => {
         save_conversation(conv);
         finished = true;
         // This copy is saved for the last time: a later title goes into the file
-        current = null;
+        turn.done = true;
         clearTimeout(timer);
         if (child.exitCode === null && child.signalCode === null) {
             child.kill('SIGTERM');
@@ -478,7 +537,7 @@ const server = http.createServer(async (req, res) => {
         // claude couldn't start, so there's no close to wait for
         write({ type: 'error', message: `couldn't start claude: ${e.message}` });
         finish();
-        free();
+        free(turn);
     });
     child.on('close', (code, signal) => {
         if (code !== 0) {
@@ -489,12 +548,12 @@ const server = http.createServer(async (req, res) => {
         );
         clearTimeout(kill_timer);
         finish();
-        free();
+        free(turn);
     });
 });
 
 server.listen(s.port, '127.0.0.1', () => {
-    console.log(`bridge on http://127.0.0.1:${s.port} for ${s.owner} in ${s.workdir}; repos: ${[...s.repos.keys()].join(', ')}`);
+    console.log(`bridge on http://127.0.0.1:${s.port} for ${s.owner} in ${s.workdir}; repos: ${[...s.repos.keys()].join(', ')}; turns at once: ${s.max_turns}`);
 });
 sync_mirrors();
 setInterval(sync_mirrors, s.sync_ms);
