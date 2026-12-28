@@ -486,6 +486,20 @@ test('explanation_file and "Chat about this": a text file on a new chat, its box
     const next = about_tab(plain, named, make_key, [plain.active]);
     assert.equal(next.tabs.length, 2);
     assert.deepEqual(active_tab(next).files, [file]);
+    // Asked again with the same explanation, the unsent chat shows again
+    const again = about_tab(first, named, make_key, [first.active]);
+    assert.equal(again.tabs.length, 1);
+    assert.equal(again.active, first.active);
+    // Stuck again with a new one: a new chat gets it, and the old one stays as it was
+    const newer = { ...file, data: Buffer.from('another reason').toString('base64') };
+    const fresh = about_tab(first, { ...named, files: [newer] }, make_key, [first.active]);
+    assert.equal(fresh.tabs.length, 2);
+    assert.deepEqual(fresh.tabs[0], first.tabs[0]);
+    assert.deepEqual(active_tab(fresh).files, [newer]);
+    // Asked once more, the newer one is the one shown again
+    const back = about_tab(fresh, { ...named, files: [newer] }, make_key, [first.active, fresh.active]);
+    assert.equal(back.tabs.length, 2);
+    assert.equal(back.active, fresh.active);
     // An emptied one taken for another ticket loses the file
     const other = about_tab(first, { ticket: `${REPO}#40` }, make_key);
     assert.equal(active_tab(other).files, undefined);

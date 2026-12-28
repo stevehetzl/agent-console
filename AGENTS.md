@@ -912,7 +912,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   for the panel's tabs on its first open and is used once; `about_tab` (`lib/chat-tabs.mjs`)
   says which tab it gets: `linked_tabs`' rules with the panel's keys and `kept()` (only an
   untouched empty tab gives way), but a tab already started for the same ticket or document,
-  with no conversation yet and still holding something, is shown again as it was left. The link's
+  with no conversation yet and still holding something, is shown again as it was left (one asked
+  for with a file, #414, only if it started with the same contents). The link's
   `href` stays `chat_about_href`, `/chat?ticket=owner%2Fname%23123`, so Cmd/Ctrl-click, middle
   click (`is_plain_click`), a click before hydration or with no panel listening opens the Chat
   page, which opens a new tab (`ticket_tab`) the same way, and the URL drops the parameter. The
