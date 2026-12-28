@@ -1016,8 +1016,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   page. A refused storage keeps the choice until a reload. **Size** (#385), below it, works the
   same way: Comfortable (the default: no `data-size`, or `comfortable`) or Compact, saved as
   `appearance-size` (`SIZE_KEY`) and set by `size_script()` before the first paint (the sizes,
-  Look below). The Chat's message box is fitted again when its text's size changes, one in a
-  hidden panel once it shows (`fit_box`, `components/agent-chat.tsx`).
+  Look below). The Chat's message box is fitted again when its text's size or its own width
+  changes (#391: the panel's corners, the drawer's edge, the window), one in a hidden panel once
+  it shows (`fit_box`, `components/agent-chat.tsx`).
 - Routes (#49; nav: the sidebar, #223: Chat · Evals · Work · Runs · Library · Docs · Settings · Admin, Chat, Library and Admin for the owner only, #112, #225, #228, #240; `/chat` is Chat, `/runs` Runs, `/library` the Library and `/settings` Settings, all above): `/` is home, above
   (with `?board=` or `?done=`, Work's old links, to `/boards`). `/boards` is Work
   (#30: every board of the owner, below); `/boards/<repo>/<number>` is a ticket's
