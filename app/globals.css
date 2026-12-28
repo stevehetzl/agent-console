@@ -1,6 +1,7 @@
 /* The terminal look (#224), the app's one look: a monospace system font, flat panels with 1px
-   borders and one small radius, outlined badges and buttons. Colours are tokens, light by
-   default and dark from the device (or data-theme; keep both dark blocks in step). The chart
+   borders and one small radius, outlined badges and buttons. Colours are tokens, dark or light
+   by <html data-theme> (#384, lib/appearance.mjs): 'dark' (the default), 'light', or 'system'
+   for the device's (keep both dark blocks in step). The chart
    colours (--series-*, --good/--warning/--critical) are the dataviz reference palette:
    categorical slots per agent, status for outcomes; text in a status colour uses its *-text
    token, which reaches 4.5:1 on the page and panels. */
@@ -43,7 +44,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-    :root:not([data-theme='light']) {
+    :root[data-theme='system'] {
         color-scheme: dark;
         --page: #0c0c0f;
         --surface: #141418;
@@ -687,6 +688,32 @@ input[type='radio'] {
     width: auto;
     padding: 0;
     accent-color: var(--accent);
+}
+/* A setting on Settings (#384): its name over its choices, one a line */
+.setting {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.setting legend {
+    margin-bottom: 6px;
+    padding: 0;
+    font-weight: 700;
+}
+.setting label {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 4px 0;
+    cursor: pointer;
+}
+.setting-note {
+    margin-left: 8px;
+    font-size: 12px;
 }
 /* Our own caret, with room around it (the native one sits on the right edge) */
 select {
@@ -1632,7 +1659,8 @@ a.ticket-link {
     padding-top: 12px;
     border-top: 1px solid var(--border);
 }
-/* (#283) The section list beside the open section; at phone width a row above it */
+/* (#283) The section list beside the open section; at phone width a row above it. Settings'
+   panes (#384) are laid out by the same */
 .ticket-body {
     display: grid;
     grid-template-columns: 140px minmax(0, 1fr);

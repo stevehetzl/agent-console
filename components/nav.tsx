@@ -9,7 +9,8 @@ import { SECTIONS, owner_cookie, section_of } from '@/lib/sidebar.mjs';
 /**
  * The sidebar's sections (#49, #223), in `SECTIONS`' order: Chat (#225), Evals (every project
  * and each one's pages, under /evals), Work (/boards, every board, #30, and a
- * ticket's page below it), Runs (/runs, every project's agent runs, #233), Library (#228), Docs (/about) and Admin (#112). Chat, Library and
+ * ticket's page below it), Runs (/runs, every project's agent runs, #233), Library (#228), Settings
+ * (#384), Docs (/about) and Admin (#112). Chat, Library and
  * Admin are the signed-in owner's: each one's place is filled by its `owner` slot (from
  * `components/nav-admin.tsx`, server slots, so this never learns who is signed in). The current
  * section (`section_of`) gets `aria-current="page"`. A project's own pages have their tabs in its
@@ -111,6 +112,14 @@ function SectionIcon({ section }: { section: string }) {
             return (
                 <svg {...common}>
                     <path d="M2 9h3l2.5-5.5 3.5 11L13.5 9H16" />
+                </svg>
+            );
+        case 'settings':
+            // A gear
+            return (
+                <svg {...common}>
+                    <path d="M7.7 4 7.9 2.1h2.2l.2 1.9 1.3.5 1.5-1.2 1.6 1.6-1.2 1.5.5 1.3 1.9.2v2.2l-1.9.2-.5 1.3 1.2 1.5-1.6 1.6-1.5-1.2-1.3.5-.2 1.9H7.9L7.7 14l-1.3-.5-1.5 1.2-1.6-1.6 1.2-1.5-.5-1.3-1.9-.2V7.9L4 7.7l.5-1.3-1.2-1.5 1.6-1.6 1.5 1.2z" />
+                    <circle cx="9" cy="9" r="2.2" />
                 </svg>
             );
         case 'about':

@@ -86,9 +86,9 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 
 - Server side only talks to InvokeDB (API key in env, never in the browser).
 - Nav (#49, ordered since #240, Chat first since #267): Chat · Evals (`/evals`) ·
-  Work (`/boards`) · Runs (`/runs`, #233) · Library · Docs (`/about`) · Admin, with Chat,
-  Library and Admin for the owner only, so anyone else sees Evals · Work · Runs · Docs (a new
-  section goes between Work and Docs). Home (`/`, `app/route.ts`, and the brand) goes by
+  Work (`/boards`) · Runs (`/runs`, #233) · Library · Settings (`/settings`, #384) · Docs
+  (`/about`) · Admin, with Chat, Library and Admin for the owner only, so anyone else sees
+  Evals · Work · Runs · Settings · Docs (a new section goes between Work and Docs). Home (`/`, `app/route.ts`, and the brand) goes by
   `session()`: the owner to `/chat`, everyone else to `/evals`, a temporary redirect that is
   never stored. So nothing moves as the page loads, each owner link streams into its own place, held
   meanwhile by a blank row only where the browser has the `sidebar-owner` hint cookie (set at
@@ -102,6 +102,11 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   the account. Up to 700px wide: no sidebar, a top bar with a menu button opening the same
   sections (closes on Esc, a tap outside or a choice). There the brand stays on one line from
   360px (#306), and up to 400px the Chat button shows its icon alone.
+- **Settings** (`/settings`, #384, public): what this browser chooses, so no sign-in, read or
+  write. A list of panes beside the open one, with one for now, Appearance: the theme, Dark
+  (the default), Light or System (follows the device). Kept in localStorage, set on
+  `<html data-theme>` before the first paint by an inline script (the server renders dark), and
+  taken by the console's other open tabs (`lib/appearance.mjs`, `components/theme.tsx`).
 - Evals pages, under `/evals`: All, the front page across every project (#185: over All, 7,
   30 or 90 days, tiles for runs, cost, success, agent PRs merged, median time to signal and
   escape rate; runs and cost per day or week stacked by project, the runs succeeded and failed

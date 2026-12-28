@@ -21,10 +21,14 @@ a working showcase of the product it measures. (Called agent-evals until 2026-11
 
 ## Screenshots
 
-The sections (Evals, Work, Runs and Docs; for the owner Chat, Evals, Work, Runs, Library, Docs and Admin) are
-in a **left sidebar** that stays put while the page scrolls; its button at the foot collapses it
-to icons, and this browser remembers that. On a phone a menu button at the top opens the same
-sections. Sign in, the account menu and the Chat button sit at the top right of the page.
+The sections (Evals, Work, Runs, Settings and Docs; for the owner Chat, Evals, Work, Runs, Library,
+Settings, Docs and Admin) are in a **left sidebar** that stays put while the page scrolls; its
+button at the foot collapses it to icons, and this browser remembers that. On a phone a menu
+button at the top opens the same sections. Sign in, the account menu and the Chat button sit at
+the top right of the page.
+
+The console is dark by default; **Settings** (`/settings`, for anyone) makes it light or has it
+follow the device, and this browser remembers that.
 
 The console's home (`/`, and the name at the top of the sidebar) opens **Chat** for the signed-in
 owner and **Evals** for everyone else.
@@ -240,6 +244,7 @@ Chat panel (browser)  ──► bridge on the Mac mini (Tailscale only) ──�
 | **Chat** | The Chat panel's chat full size, for the owner: the open conversations as tabs, each with its own link, past ones under a history button; `#` picks a ticket and `@` a file from the chosen projects, mentioned tickets link to their pages, and a ticket page starts a chat about it and shows the chats that mention or filed it |
 | **Library** | For the owner: the private workspace repo's plans and handoffs, and every repo's instructions for agents, as folder trees and rendered documents |
 | **Admin** | Whether the pinger, bridge, boards copy, collect and judges are alive, and a guided teardown of a project |
+| **Settings** | The theme, for anyone: dark (the default), light or the device's |
 | **In the terminal** | `npm run status`: the Work view for a CLI session |
 | **Deploy checks** | A Playwright test after every Vercel deploy; a failed deploy or test reported with its build log |
 

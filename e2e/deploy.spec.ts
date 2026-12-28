@@ -47,8 +47,9 @@ test.describe('after a deploy', () => {
         const first = page.locator('nav.nav a').first();
         await expect(first).toHaveText('Evals');
         await expect(first).toHaveAttribute('aria-current', 'page');
-        // #240, #267: signed out, the sidebar is Evals, Work, Runs (#233), Docs, with no Chat
-        await expect(page.locator('nav.nav a')).toHaveText(['Evals', 'Work', 'Runs', 'Docs']);
+        // #240, #267: signed out, the sidebar is Evals, Work, Runs (#233), Settings (#384), Docs,
+        // with no Chat
+        await expect(page.locator('nav.nav a')).toHaveText(['Evals', 'Work', 'Runs', 'Settings', 'Docs']);
     });
 
     test("the project's overview shows its runs", async ({ page }) => {
