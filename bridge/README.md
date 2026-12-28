@@ -38,6 +38,18 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
   shown in `/health`'s `mirrors` and tried again at the next lookup. An added clone is read like
   any other, with the same denied files. A page already open searches and ticks an added repo
   from its next reload. The console files a draft only in a repo that's on one of the boards.
+- **A deleted repo's clone is deleted (#374)**, so one made again with the same name is cloned
+  afresh. After each successful lookup (the first is at start, so a clone left from before a
+  restart is found too), the bridge asks GitHub about each clone that no default or found repo
+  uses: `gh api repos/<owner>/<name> --silent`. Only `gh: Not Found (HTTP 404)` deletes it. A
+  repo that answers (it lost the topic, was archived or renamed) keeps its clone, as does any
+  other failure, and a failed lookup asks about nothing. It deletes only a real folder directly
+  in `BRIDGE_MIRRORS` (never a link), with its own `.git` folder whose `origin` is
+  `https://github.com/stevehetzl/<the folder's name>.git`; never a default's, and nothing with
+  `BRIDGE_REPOS` set. Never during a turn or a sync: it waits for them to end. Each deletion is
+  logged. GitHub also answers 404 for a private repo the `gh` sign-in can't see: such a clone
+  goes too, and is made again once the lookup finds the repo. A repo deleted and made again
+  between two lookups is never seen as gone, so its old clone stays and is synced as before.
 - **Claude can only read.** Each turn runs `claude -p` in an empty folder (`BRIDGE_WORKDIR`,
   default `~/.console-bridge/workspace`, the same every turn so `--resume` finds the session)
   with the tools Read, Grep, Glob and Bash (and WebFetch for linked sites, below),
@@ -234,7 +246,7 @@ browser (on the tailnet) ──HTTPS──▶ tailscale serve :8443 ──▶ 12
    calling a tailnet address). The bridge answers Chrome's private-network preflight.
 
 `claude` must be signed in on the Mac (it is when Claude Code works in a terminal there), and
-`gh` too (the issue lists, and finding new repos).
+`gh` too (the issue lists, finding new repos, and asking about deleted ones).
 Logs: `pm2 logs console-bridge`. Updating: `git pull`, then `pm2 restart console-bridge`.
 
 ## Changing it

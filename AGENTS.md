@@ -631,7 +631,12 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   (#329; looked up with `gh` every 5 minutes; `found_repos`, `found_mirrors`, `listed_repos` in
   `bridge/lib.mjs`, tested in `test/bridge-discovery.test.mjs`): only `stevehetzl`'s, each after
   its first clone, the list changed only between turns; one that loses the topic leaves, a
-  default never does. Claude works out the
+  default never does. **A deleted repo's clone is deleted**
+  (#374, `bridge/clones.mjs`; `removable_repo` and `is_gone` in `bridge/lib.mjs`, tested there):
+  after each successful lookup, so also after a restart, GitHub is asked about each clone no
+  default or found repo uses, and only a 404 deletes it, between turns and syncs; only a real
+  direct child of the mirrors folder whose `origin` is that repo, never a default's, and nothing
+  with `BRIDGE_REPOS` set. Claude works out the
   repo from the request, and returns draft issues
   naming their repo; the console files them (#45). **Conversations** (#80) are kept by the
   bridge, one JSON file each in `~/.console-bridge/conversations` (`BRIDGE_CONVERSATIONS`),
