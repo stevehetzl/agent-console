@@ -1301,6 +1301,34 @@ button.hint:focus-visible {
 .work-search input {
     width: 100%;
 }
+/* (#370) New project ends the row: outlined in the accent, as tall as the filters */
+.work-filters .work-new {
+    display: inline-flex;
+    flex: none;
+    align-self: stretch;
+    align-items: center;
+    padding: 6px 10px;
+    border-color: var(--accent);
+    color: var(--accent);
+    font-size: 13px;
+    line-height: 1.5;
+}
+.work-filters .work-new:hover {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+/* At phone width it goes under the search box; the dropdown and the box stay side by side */
+@media (max-width: 700px) {
+    .work-filters {
+        display: grid;
+        grid-template-columns: minmax(0, 240px) minmax(0, 320px);
+    }
+    .work-filters .work-new {
+        justify-self: start;
+    }
+    .work-search ~ .work-new {
+        grid-column: 2;
+    }
+}
 .search-note {
     margin: -8px 0 12px;
     font-size: 12px;
@@ -1386,14 +1414,7 @@ button.hint:focus-visible {
     font-size: 12px;
     white-space: nowrap;
 }
-/* (#334) A title with its action at the right, and a link that looks like a button */
-.page-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 4px 12px;
-}
+/* (#334) A link that looks like a button */
 .button-link {
     padding: 2px 10px;
     border: 1px solid var(--border);
