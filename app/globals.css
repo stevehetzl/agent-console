@@ -1478,6 +1478,55 @@ button.hint:focus-visible {
     width: 84px;
 }
 
+/* Tearing a project down (#373): what would be lost, then the checklist */
+.teardown {
+    max-width: 720px;
+    overflow-wrap: anywhere;
+}
+.teardown p {
+    margin: 0 0 8px;
+}
+.teardown-lost {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px 16px;
+    margin: 0 0 12px;
+}
+.teardown-lost dt {
+    color: var(--ink-2);
+}
+.teardown-lost dd {
+    margin: 0;
+}
+.teardown-steps {
+    margin: 0;
+    padding-left: 24px;
+}
+.teardown-steps li + li {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+}
+.teardown-steps h3 {
+    font-size: 13px;
+    margin: 0 0 6px;
+}
+.teardown-tick {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.teardown-name {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+.teardown-name input {
+    width: 100%;
+    max-width: 320px;
+}
+
 /* A ticket's page (#222), under its breadcrumb (#282) */
 .breadcrumb ol {
     display: flex;

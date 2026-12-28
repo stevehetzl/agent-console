@@ -526,8 +526,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUTH_SECRET` (32+ characters), `OWNER_LOGIN`;
   without the first three there's no Sign in link and the app is read-only as before. The
   token never reaches a client component or a log. A write must call `session()` itself,
-  never trust the header; there are four: the `agent` toggle (#39), Request changes (#227) and
-  the New project page's workflow dispatch (#334), above, and Create (below).
+  never trust the header; there are five: the `agent` toggle (#39), Request changes (#227) and
+  the New project page's workflow dispatch (#334), above, and Create and project teardown
+  (#373), below.
 - **Create** (#45, `lib/issue-create.mjs` pure and tested, the Server Action
   `lib/issue-actions.ts`, the cards `components/draft-batch.tsx`): each draft card in the Chat
   panel has two buttons, Create and Create and Assign Agent (adds `agent`, #125) and, with
@@ -575,7 +576,29 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   Down, one whose `Collect` step was skipped (no InvokeDB key) or over 2¼ h old Behind) and the
   **judges** (`judge_costs()`: every project's `eval_results`, only `judged_at` and `cost_usd`;
   the last judgment and this UTC month's spend against `JUDGE_CAP_USD`, Behind from 80%).
-  Read-only.
+  The health rows are read-only; below them, the projects list (teardown, next), Admin's one
+  write.
+- **Project teardown** (#373, `lib/teardown.mjs`, the one place for its rules, tested in
+  `test/teardown.test.mjs`; `app/admin/projects/[slug]/teardown/page.tsx`,
+  `components/teardown-checklist.tsx`, the Server Action `app/teardown-actions.ts`): Admin lists
+  the active projects, each with **Tear down**. **Protected** projects (`PROTECTED_REPOS`:
+  `invoke-db`, `agent-console`, `agent-pipeline`, `dash`, `docket`, `pipeline-sandbox`, matched
+  on the row's repo name whoever owns it, never the slug) get no link, and the page and action
+  refuse them. **The console holds no token that can delete repos, and the sign-in's scope stays
+  `public_repo`** (owner's call): the page shows what would be lost (commits, issues, PRs, board,
+  live site; GraphQL with `GITHUB_READ_TOKEN`), then a checklist: delete the repo (a link to its
+  settings), the Vercel project (under `steve-cfd0`, named like the repo, when a Vercel
+  deployment or a `vercel.app` homepage shows there is one) and the board (`pick_board`), the
+  last two ticked by hand, then remove the project. The repo is **gone** only when the owner's
+  token and `GITHUB_READ_TOKEN` both get a 404 (`public_repo` gets one for a private repo too);
+  any other failure is "couldn't check" (`repo_answer`). The URL keeps the links
+  (`?repo=&board=&site=&vercel=`, `teardown_href`, set with `history.replaceState`), so a reload
+  after the repo or the row is gone still has them. The action (`remove_project`) calls
+  `session()`, refuses a protected repo (the one sent, or any the slug's rows name), checks the
+  typed name (the slug) and the 404 again, and deletes exactly one `projects` row matched on
+  slug and repo (one already gone is a success), with **`INVOKEDB_PROJECTS_KEY`** (read-write on
+  `projects` only), then expires `projects()`'s cache (`PROJECTS_TAG`). The project's runs,
+  judgements and other rows are left, and the page says so.
 - **The bridge** (#43, `bridge/`, read `bridge/README.md`): a small Node service on the owner's
   Mac mini that runs `claude -p` (the owner's Claude subscription) for the **Chat** panel
   (#44, #63; in the header on every page since #71; called Agent until #240), reachable only over the owner's Tailscale (`tailscale serve`, port 8443) and
@@ -899,7 +922,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 - Node 22. `lib/` is plain ESM (`.mjs`, JSDoc), shared by the scripts and the app:
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
-  `agent-chat.mjs` (#226: the chat's tickets too), `attachments.mjs` (#359), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `new-project.mjs` (#333; #334: but its `start_project` and `read_progress`, given a `fetch`),
+  `agent-chat.mjs` (#226: the chat's tickets too), `attachments.mjs` (#359), `ticket-search.mjs` (#234), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` and `turn-lock.mjs` (#225), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `teardown.mjs` (#373; but its `read_repo_state`, `read_teardown` and `remove_project`, given a `fetch`), `new-project.mjs` (#333; #334: but its `start_project` and `read_progress`, given a `fetch`),
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
@@ -1014,7 +1037,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   (#107, two replay labels compared, above), `/auth/login`,
   `/auth/callback` and `/auth/logout` (#38, sign in, below; sign in and out end at `/`, a
   refused or failed sign in at `/boards?signin=…`, which says so;
-  `/plan`, the Chat panel's first home, redirects to `/boards`), `/admin` (#79, owner only, below)
+  `/plan`, the Chat panel's first home, redirects to `/boards`), `/admin` (#79, owner only, below; `/admin/projects/<slug>/teardown`, #373)
   and `/about`
   (Docs, called About until #240: the data's source, the glossary, adding a project). Every Evals page opens with
   the Project menu (`components/project-picker.tsx`, from `app/evals/layout.tsx`; its links and
@@ -1089,7 +1112,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   (`agent-evals-vercel`; the read-write key stays in `.env.local` for the collector),
   `INVOKEDB_BASE`, `GITHUB_READ_TOKEN` (#50, #52: read-only GitHub for the Work page's
   boards and live stages, and the Library's private repo, #228; never `NEXT_PUBLIC_*`), and for the boards' copy (#77)
-  `INVOKEDB_BOARDS_KEY` (read-write on `board_items`, `board_sync` and `live_pipeline` only) and
+  `INVOKEDB_BOARDS_KEY` (read-write on `board_items`, `board_sync` and `live_pipeline` only),
+  `INVOKEDB_PROJECTS_KEY` (read-write on `projects` only, for Admin's teardown, #373) and
   `BOARDS_REFRESH_SECRET` (the pinger's; the same value in the Mac mini's `.env.local`). Nothing in the repo configures Vercel; a new env var is added in the
   project's settings, then redeployed.
 - **Dates read back from InvokeDB** are ISO 8601 UTC with milliseconds since
@@ -1174,7 +1198,8 @@ The workflows in `.github/workflows/` other than `ci.yml` and `collect.yml` are 
   reads GitHub with the workflow token or `COLLECT_GITHUB_TOKEN` (optional, for another repo's
   job logs if the workflow token can't read them). The Replay and New project workflows (above)
   are the only others with an InvokeDB key; the agent workflows have none. Without the secrets
-  it leaves a notice and stops.
+  it leaves a notice and stops. In Vercel the app's keys that write are
+  `INVOKEDB_BOARDS_KEY` and `INVOKEDB_PROJECTS_KEY` (Hosting, above).
 - Rows: `POST /api/v1/query`, `/count`, `/create`, `PUT /api/v1/update`, `POST /api/v1/delete`
   (bearer key). See `~/dev/invoke-db/AGENTS.md` ("Richer queries", "MCP server") and the per-table
   API docs in the app.
