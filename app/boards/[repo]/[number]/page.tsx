@@ -33,7 +33,7 @@ import { pr_changes_read, ticket_body_read, type ChangesRead, type TicketBody } 
 import { elapsed, runs_for } from '@/lib/pipeline-stage.mjs';
 import { job_of } from '@/lib/runs-feed.mjs';
 import { TEXT_MAX } from '@/lib/request-changes.mjs';
-import { explanation_file } from '@/lib/stuck.mjs';
+import { explanation_file, stuck_state } from '@/lib/stuck.mjs';
 import { run_totals, ticket_judgments, ticket_prs, ticket_runs, ticket_section } from '@/lib/ticket.mjs';
 import { read_sections, read_stuck_ticket, read_ticket, viewer } from './read';
 
@@ -176,6 +176,7 @@ async function Stuck({
             repo={repo}
             ticket={ticket}
             number={target?.number ?? null}
+            state={stuck_state(target, open?.explanation ?? null)}
             plan={open?.plan ?? null}
             chat={bridge && <ChatAboutLink href={chat_about_href(repo, ticket)} file={file} />}
             max={TEXT_MAX}

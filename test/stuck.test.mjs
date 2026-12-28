@@ -9,10 +9,12 @@ import {
     choose_target,
     explanation_file,
     first_line,
+    kept_answer,
     REASON_MAX,
     read_stuck,
     retry_plan,
     send_stuck,
+    stuck_state,
     stuck_target,
     with_labels
 } from '../lib/stuck.mjs';
@@ -234,6 +236,26 @@ test('retry_plan: a stuck PR goes to the agent that would act on it', () => {
     assert.match(plan({ pr: stuck([], { head: { ref: 'x', repo: { full_name: 'fork/repo' } } }) }).reason, /fork/);
     const busy = [{ id: 1, path: '.github/workflows/revise.yml', status: 'queued', head_branch: 'main', display_title: 'Revise PR #40' }];
     assert.match(plan({ pr: stuck(['review-changes']), runs: busy }).reason, /in progress/);
+});
+
+test('stuck_state and kept_answer: an action’s answer goes once the ticket is stuck again', () => {
+    const target = { number: 39, labels: ['agent', 'agent-stuck'] };
+    const first = stuck_state(target, { url: 'comment-1' });
+    const again = stuck_state(target, { url: 'comment-2' });
+    assert.notEqual(first, again);
+    assert.notEqual(first, stuck_state({ ...target, number: 40 }, { url: 'comment-1' }));
+    for (const none of [null, { number: 39, labels: ['you'] }]) assert.equal(stuck_state(none, { url: 'comment-1' }), null);
+
+    const answer = { ok: true, state: first };
+    // Before the page is read again
+    assert.equal(kept_answer(answer, first), answer);
+    assert.equal(kept_answer(answer, again), null);
+    assert.equal(kept_answer(null, first), null);
+    // Seen not stuck, then stuck again with nothing new said
+    const settled = kept_answer(answer, null);
+    assert.equal(settled.ok, true);
+    assert.equal(kept_answer(settled, null), settled);
+    assert.equal(kept_answer(settled, first), null);
 });
 
 test('check_reply and already_replied', () => {

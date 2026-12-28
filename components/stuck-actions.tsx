@@ -7,7 +7,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import { unstick } from '@/app/ticket-actions';
-import type { Plan, SendResult } from '@/lib/stuck.mjs';
+import { kept_answer, type Plan, type SendResult } from '@/lib/stuck.mjs';
 
 /** After an action the page is read again this often, for this long, so the stage catches up. */
 const REFRESH_MS = 15_000;
@@ -17,6 +17,7 @@ export function StuckActions({
     repo,
     ticket,
     number,
+    state,
     plan,
     chat,
     max,
@@ -26,6 +27,8 @@ export function StuckActions({
     ticket: number;
     /** The stuck issue or PR; null when nothing is stuck any more */
     number: number | null;
+    /** Which stuck state this is (`stuck_state`) */
+    state: string | null;
     plan: Plan | null;
     /** "Chat about this", with the explanation */
     chat: ReactNode;
@@ -36,8 +39,12 @@ export function StuckActions({
 }) {
     const router = useRouter();
     const [text, set_text] = useState('');
-    const [result, set_result] = useState<SendResult | null>(null);
+    const [stored, set_answer] = useState<{ result: SendResult; state: string | null } | null>(null);
     const [pending, start] = useTransition();
+    // An answer about an earlier stuck state goes: this component stays mounted on a page left
+    const answer = kept_answer(stored, state);
+    if (answer !== stored) set_answer(answer);
+    const result = answer?.result ?? null;
     const sent = result?.ok === true;
 
     useEffect(() => {
@@ -56,16 +63,21 @@ export function StuckActions({
             try {
                 // Only what's in a box that's shown
                 const reply = action === 'retry' && plan?.retry?.reads ? text : '';
-                const answer = await unstick(repo, ticket, number, action, reply);
-                set_result(answer);
+                const result = await unstick(repo, ticket, number, action, reply);
+                set_answer({ result, state });
+                // Sent: a later stuck state starts with an empty box
+                if (result.ok) set_text('');
                 // What GitHub says now: the panel and the header
                 router.refresh();
             } catch {
-                set_result({
-                    ok: false,
-                    error: 'No answer from the console, so it may or may not have happened. Reload to see; a comment won’t be posted twice.',
-                    done: [],
-                    left: []
+                set_answer({
+                    result: {
+                        ok: false,
+                        error: 'No answer from the console, so it may or may not have happened. Reload to see; a comment won’t be posted twice.',
+                        done: [],
+                        left: []
+                    },
+                    state
                 });
             }
         });

@@ -511,7 +511,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   it and mark it again. A refused dispatch puts `agent-stuck` back. As Request changes, the action
   checks `session()`, takes only tickets on the stored boards and reads GitHub before it writes;
   nothing is written to InvokeDB. After it, the panel and the header read GitHub's labels
-  (`with_labels`), not the copy's. **Chat about this** attaches the explanation as a text file
+  (`with_labels`), not the copy's; the action's answer goes, and the form comes back, once the
+  ticket is stuck again (`stuck_state`, `kept_answer`). **Chat about this** attaches the explanation as a text file
   (`explanation_file`), which the bridge marks as material, not the owner's words; only the
   panel takes it (the link followed goes without). **On Work**, a stuck row in Needs you shows
   the reason's first line: the boards' refresh reads each open `agent-stuck` ticket's comments
