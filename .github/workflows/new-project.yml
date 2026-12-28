@@ -14,7 +14,7 @@
 # pushes it and never runs any of it.
 #
 # The `factory` environment (set up in #328):
-#   secrets    FACTORY_GITHUB_TOKEN (classic: repo, workflow, project), FACTORY_VERCEL_TOKEN (with
+#   secrets    FACTORY_GITHUB_TOKEN (classic: repo, workflow, project, read:org), FACTORY_VERCEL_TOKEN (with
 #              `vercel`), FACTORY_PROJECTS_TOKEN (optional: the new repo's PROJECTS_TOKEN)
 #   variables  CLAUDE_INSTALLATION_ID, VERCEL_INSTALLATION_ID (the GitHub apps' installations)
 # Repo secrets: CLAUDE_CODE_OAUTH_TOKEN, INVOKEDB_API_KEY and INVOKEDB_BASE.
