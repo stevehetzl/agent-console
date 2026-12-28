@@ -5,8 +5,9 @@
 // here in bridge/, so what the Mac runs stays in that held path, and with no imports, since the
 // console's page takes it too.
 
-// The opening fence, the JSON, then the closing line or, in a block still open, the text's end
-const BLOCK = /```issue-drafts\s*\n([\s\S]*?)(?:(?<=\n)([ \t]*```[ \t\r]*)(?![^\n])|(?![\s\S]))/g;
+// The opening fence, the JSON, then the closing line or, in a block still open, the text's end.
+// A fence is three backticks or more: Claude may use four around a body that holds code blocks.
+const BLOCK = /`{3,}issue-drafts\s*\n([\s\S]*?)(?:(?<=\n)([ \t]*`{3,}[ \t\r]*)(?![^\n])|(?![\s\S]))/g;
 
 /**
  * The text's issue-drafts blocks in order: what each holds, and whether its closing fence is

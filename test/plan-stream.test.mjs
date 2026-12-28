@@ -69,6 +69,13 @@ test('a half-streamed block shows no JSON, past an inner code block too (#399)',
     }
 });
 
+test('a block in a longer fence is read and hidden too (#399)', () => {
+    // One more backtick at each end than block() writes
+    const reply = `Plan:\n\`${block(draft('Icon'))}\`\nTell me if not.`;
+    assert.deepEqual(extract_drafts(reply), [draft('Icon')]);
+    assert.equal(visible_text(reply), 'Plan:\n\nTell me if not.');
+});
+
 test('drafts_unread: a finished reply whose block gave no drafts (#399)', () => {
     const reply = (text, more = {}) => ({ role: 'claude', text, drafts: [], done: true, ...more });
     const broken = `${FENCE}issue-drafts\n[{"title": "x",]\n${FENCE}`;
