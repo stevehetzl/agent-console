@@ -235,6 +235,33 @@ export async function eval_results(project: string): Promise<EvalResult[]> {
     })) as EvalResult[];
 }
 
+async function scorecard_tables(project: string) {
+    'use cache';
+    cacheLife('minutes');
+    const client = db();
+    const [cards, misses] = await Promise.all([
+        client.query_all(TABLE.scorecards, { filters: [in_project(project)] }),
+        client.query_all(TABLE.scorecard_misses, { filters: [in_project(project)] })
+    ]);
+    return { cards, misses } as {
+        cards: Record<string, unknown>[];
+        misses: Record<string, unknown>[];
+    };
+}
+
+/**
+ * A project's model scorecards and their misses (#424; cached a few minutes). `failed` when
+ * they can't be read (the tables aren't made yet, say); a failure isn't cached.
+ */
+export async function scorecards(project: string) {
+    try {
+        return { ...(await scorecard_tables(project)), failed: false };
+    } catch (e) {
+        console.error('scorecards:', e instanceof Error ? e.message : e);
+        return { cards: [], misses: [], failed: true };
+    }
+}
+
 export interface BoardItem {
     item_id: string;
     board: number | null;
