@@ -23,7 +23,7 @@ import {
     type RequestState
 } from '@/lib/request-changes.mjs';
 import { type Session } from '@/lib/session';
-import { with_labels } from '@/lib/stuck.mjs';
+import { give_href, with_labels } from '@/lib/stuck.mjs';
 import { closed_issues, closing_time } from '@/lib/ticket.mjs';
 import { read_sections, read_stuck_ticket, read_ticket, viewer } from './read';
 
@@ -110,7 +110,13 @@ async function Ticket({ params, children }: { params: Props['params']; children:
     // The `agent` toggle, by Work's rule (#39, #410): it takes the `agent` badge's place
     const toggle =
         who && can_toggle(item) ? (
-            <AgentToggle repo={repo} number={Number(item.number)} has={has_agent_label(item)} refresh />
+            <AgentToggle
+                repo={repo}
+                number={Number(item.number)}
+                has={has_agent_label(item)}
+                panel={give_href(item)}
+                refresh
+            />
         ) : null;
     const shown = toggle ? badges.filter(b => b.name !== AGENT_LABEL) : badges;
 

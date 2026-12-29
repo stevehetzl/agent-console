@@ -215,6 +215,12 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   Public for a public repo. The signed-in owner can reply and retry, take it over (`you`) or
   chat about it with the explanation attached; only what agent-pipeline acts on is offered. Work
   shows the reason's first line under a stuck row, from the live copy.
+- **Handing a ticket over** (#420, `lib/stuck.mjs`): on an open issue labelled `you` the panel
+  gives the "Needs a local session" line as the reason, and the owner can give the issue to an
+  agent: the line out of the body, an optional comment, `agent` on, `agent-stuck` and, last,
+  `you` off. It says whether the queue starts it in its turn or waits for `Blocked by` issues,
+  and isn't offered where the queue wouldn't take it. "+ agent" on such an issue opens the panel.
+  "I'll do it myself" takes any issue back that has no open PR and no agent on it.
 - **Telegram notices** (#213, `lib/notify.mjs`): after each refresh the pinger compares the
   boards copy with what it saw a minute before and tells the owner through dash (on the Mac
   mini, `POST /api/notify`) when an agent's issue is done or its PR merged, and when an item

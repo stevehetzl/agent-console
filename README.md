@@ -83,9 +83,15 @@ the top of its page: the agent's latest explanation, who wrote it and when, with
 comment and the run (only for a public repo). On Work, a stuck row in Needs you shows its first
 line. The signed-in owner can act there: **Reply and retry** posts the text as their comment, takes
 `agent-stuck` off and, for a PR, starts the agent that would act on it (Revise, Resolve or
-Repair); an empty box only retries. **I'll do it myself** swaps `agent-stuck` for `you` on an
-issue. **Chat about this** opens a chat with the explanation attached as a file. Where a retry
-would do nothing, it isn't offered, and the panel says why.
+Repair); an empty box only retries. **Chat about this** opens a chat with the explanation attached
+as a file. Where a retry would do nothing, it isn't offered, and the panel says why.
+
+An issue marked as the owner's (`you`) shows its "Needs a local session" line as the reason, and
+**Give it to an agent** hands it over: the line comes out of the issue's text, an optional note is
+posted as a comment, `agent` goes on and `you` comes off, so the queue takes it in its turn or
+waits for its open `Blocked by` issues. "+ agent" on such an issue opens this panel. The other way,
+**I'll do it myself** swaps `agent` for `you` on any issue no agent is working on and that has no
+open PR.
 
 ### Runs: what the agents are doing and just did
 

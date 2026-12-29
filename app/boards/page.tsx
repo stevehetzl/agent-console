@@ -35,6 +35,7 @@ import {
 import { parse_db_date } from '@/lib/dates.mjs';
 import { AGENT_LABEL, can_toggle, has_agent_label } from '@/lib/label-toggle.mjs';
 import { session } from '@/lib/session';
+import { give_href } from '@/lib/stuck.mjs';
 import { elapsed, STAGE_BY_AGENT, STAGES } from '@/lib/pipeline-stage.mjs';
 import { ticket_path } from '@/lib/ticket.mjs';
 import { matches_search, search_note, search_text, work_href } from '@/lib/ticket-search.mjs';
@@ -455,7 +456,12 @@ function Row({
     // (#39) With the toggle, the `agent` label is the toggle itself
     const toggle =
         can_write && can_toggle(item) && item.repo ? (
-            <AgentToggle repo={item.repo} number={Number(item.number)} has={has_agent_label(item)} />
+            <AgentToggle
+                repo={item.repo}
+                number={Number(item.number)}
+                has={has_agent_label(item)}
+                panel={give_href(item)}
+            />
         ) : null;
     const all_badges = label_badges(item) as Badge[];
     const badges = toggle ? all_badges.filter(b => b.name !== AGENT_LABEL) : all_badges;

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore, useTransition } from 'react';
 import { toggle_agent_label } from '@/app/work-actions';
@@ -28,19 +29,23 @@ const REFRESH_MS = 15_000;
 /**
  * "+ agent" or "agent ×" on an open issue's row or page, for the signed-in owner only (#39):
  * adds or removes the `agent` label on GitHub through the Server Action, which checks the session
- * and the issue again. A failure says why beside it and changes nothing. `refresh` is for a page
- * that doesn't refresh by itself (a ticket's, #410): after a toggle it's read again every 15 s
- * until the boards' copy agrees, for `PENDING_MS` at most, so the label and the stage catch up.
+ * and the issue again. A failure says why beside it and changes nothing. On an issue labelled
+ * `you` "+ agent" is a link to the panel on its page (#420). `refresh` is for a page that doesn't
+ * refresh by itself (a ticket's, #410): after a toggle it's read again every 15 s until the
+ * boards' copy agrees, for `PENDING_MS` at most, so the label and the stage catch up.
  */
 export function AgentToggle({
     repo,
     number,
     has,
+    panel = null,
     refresh = false
 }: {
     repo: string;
     number: number;
     has: boolean;
+    /** On an issue labelled `you`, where "+ agent" goes instead (`give_href`) */
+    panel?: string | null;
     refresh?: boolean;
 }) {
     const router = useRouter();
@@ -81,6 +86,21 @@ export function AgentToggle({
     }, [waiting_since, router]);
 
     const on = shown_has(has, mine, Math.max(now, mine?.at ?? 0));
+    // Beside `you` the label would do nothing: the panel on its page hands it over
+    if (!on && panel) {
+        return (
+            <span className="agent-toggle">
+                <Link
+                    href={panel}
+                    className="label toggle"
+                    prefetch={false}
+                    title="It’s labelled you: give it to an agent from its page"
+                >
+                    + agent
+                </Link>
+            </span>
+        );
+    }
     const click = () => {
         set_error(null);
         start(async () => {

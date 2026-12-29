@@ -1941,6 +1941,18 @@ a.ticket-link {
     border-radius: var(--radius);
     resize: vertical;
 }
+/* (#420) "Give it to an agent": its heading and the line it takes out of the issue's text */
+.stuck-form h3 {
+    margin: 0;
+    font-size: var(--px14);
+}
+.stuck-line {
+    margin: var(--px8) 0;
+    padding-left: var(--px12);
+    border-left: 2px solid var(--border);
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+}
 /* The line under a stuck row on Work */
 .work-reason {
     font-size: var(--px12);
@@ -2142,6 +2154,14 @@ details[open] > summary.changes-head::before {
     color: var(--ink-2);
     border-style: dashed;
     cursor: pointer;
+}
+/* (#420) On an issue labelled `you` it's a link to the page's panel */
+a.label.toggle {
+    text-decoration: none;
+}
+a.label.toggle:hover {
+    color: var(--accent);
+    border-color: var(--accent);
 }
 .label.toggle.on {
     color: var(--ink);
