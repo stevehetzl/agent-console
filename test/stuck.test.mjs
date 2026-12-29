@@ -199,7 +199,8 @@ test('retry_plan: a stuck issue is retried only when the queue would take it', (
         const out = plan(args);
         assert.equal(out.retry, null);
         assert.match(out.reason, said);
-        assert.equal(out.mine, true);
+        // "I'll do it myself" whatever the queue would say, but never while a PR is open
+        assert.equal(out.mine, !args.pr);
     }
     // needs-owner and you alone ask for the owner: nothing to retry
     assert.deepEqual(plan({ issue: issue_data(['you']) }), { retry: null, reason: null, mine: false });
@@ -405,11 +406,15 @@ test('send_stuck: sending again after a failed removal doesn’t post twice', as
     assert.deepEqual(steps(gh.writes), ['DELETE /issues/39/labels/agent-stuck']);
 });
 
-test('send_stuck: I’ll do it myself adds you before agent-stuck comes off', async () => {
+test('send_stuck: I’ll do it myself adds you before agent and agent-stuck come off', async () => {
     const gh = github();
     const out = await send(gh, { action: 'mine', text: '' });
     assert.equal(out.ok, true);
-    assert.deepEqual(steps(gh.writes), ['POST /issues/39/labels', 'DELETE /issues/39/labels/agent-stuck']);
+    assert.deepEqual(steps(gh.writes), [
+        'POST /issues/39/labels',
+        'DELETE /issues/39/labels/agent',
+        'DELETE /issues/39/labels/agent-stuck'
+    ]);
     assert.deepEqual(gh.writes[0].body, { labels: ['you'] });
     const failing = github({}, { 'POST /issues/39/labels': 403 });
     assert.equal((await send(failing, { action: 'mine', text: '' })).ok, false);

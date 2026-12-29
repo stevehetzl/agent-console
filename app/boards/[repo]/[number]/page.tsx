@@ -33,7 +33,7 @@ import { pr_changes_read, ticket_body_read, type ChangesRead, type TicketBody } 
 import { elapsed, runs_for } from '@/lib/pipeline-stage.mjs';
 import { job_of } from '@/lib/runs-feed.mjs';
 import { TEXT_MAX } from '@/lib/request-changes.mjs';
-import { explanation_file, stuck_state } from '@/lib/stuck.mjs';
+import { explanation_file, offers_take_back, PANEL_ID, stuck_state } from '@/lib/stuck.mjs';
 import { run_totals, ticket_judgments, ticket_prs, ticket_runs, ticket_section } from '@/lib/ticket.mjs';
 import { read_sections, read_stuck_ticket, read_ticket, viewer } from './read';
 
@@ -136,8 +136,10 @@ async function Section({ params, tab }: { params: Props['params']; tab: string |
 
 /**
  * The panel on a ticket that's stuck or waits on the owner (#414): why, for anyone, and for the
- * signed-in owner what to do. Nothing for any other ticket. The owner's panel is always there, so
- * an action's answer stays up after the ticket is no longer stuck.
+ * signed-in owner what to do, giving an issue of theirs to an agent among it (#420). For the
+ * owner also "I'll do it myself" on an issue the agents have (#420). Nothing for any other
+ * ticket. The owner's panel is always there, so an action's answer stays up after the ticket is
+ * no longer stuck.
  */
 async function Stuck({
     project,
@@ -165,21 +167,32 @@ async function Stuck({
         <StuckWhy read={read} repo={repo} ticket={ticket} github={github} run={run} now={copy.now} />
     ) : null;
     if (!who) {
-        return why && <section className="card ticket-section stuck" aria-label="Why it’s waiting">{why}</section>;
+        return (
+            why && (
+                <section id={PANEL_ID} className="card ticket-section stuck" aria-label="Why it’s waiting">
+                    {why}
+                </section>
+            )
+        );
     }
     const target = open?.target ?? null;
     const file = target && open?.explanation ? explanation_file(repo, target.number, open.explanation) : undefined;
+    // #420: "I'll do it myself" with no panel of its own, by GitHub where it was read, else by
+    // the stored copy
+    const take_back = !target && (open ? open.mine : !stuck && offers_take_back(item, copy.live));
     return (
         <StuckActions
             // Another ticket starts clean
             key={`${repo}#${ticket}`}
             repo={repo}
             ticket={ticket}
-            number={target?.number ?? null}
+            number={take_back ? ticket : (target?.number ?? null)}
             state={stuck_state(target, open?.explanation ?? null)}
-            plan={open?.plan ?? null}
-            chat={bridge && <ChatAboutLink href={chat_about_href(repo, ticket)} file={file} />}
+            plan={take_back ? { retry: null, reason: null, mine: true } : (open?.plan ?? null)}
+            give={open?.give ?? null}
+            chat={!take_back && bridge && <ChatAboutLink href={chat_about_href(repo, ticket)} file={file} />}
             max={TEXT_MAX}
+            with_agents={take_back}
         >
             {why}
         </StuckActions>

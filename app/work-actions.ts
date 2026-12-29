@@ -5,9 +5,10 @@
 // client's word), checks the issue against InvokeDB's copy of the boards (read only, never
 // refreshed here), then writes to GitHub with the owner's own token. Nothing is written to
 // InvokeDB; the toggle shows the change at once from this answer, and the copy catches up on its
-// next refresh. The rules are lib/label-toggle.mjs.
+// next refresh. `agent` is only added after GitHub says the issue isn't labelled `you` (#420).
+// The rules are lib/label-toggle.mjs.
 import { board_copy_rows } from '@/lib/data';
-import { check_toggle, label_error, label_request } from '@/lib/label-toggle.mjs';
+import { add_refusal, check_toggle, label_error, label_request } from '@/lib/label-toggle.mjs';
 import { session, sign_in_config } from '@/lib/session';
 
 export type ToggleResult = { ok: true; has: boolean } | { ok: false; error: string };
@@ -26,6 +27,11 @@ export async function toggle_agent_label(repo: string, number: number, add: bool
     const checked = check_toggle({ session: who, owner, rows, repo, number, add });
     if (!checked.ok) return { ok: false, error: checked.error };
     if (!who) return { ok: false, error: 'Sign in as the owner to change labels.' };
+    // Never `agent` beside `you`, where it would do nothing
+    if (checked.add) {
+        const refusal = await add_refusal({ token: who.token, repo: checked.repo, number: checked.number });
+        if (refusal) return { ok: false, error: refusal };
+    }
 
     const req = label_request(checked);
     let status: number;

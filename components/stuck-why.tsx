@@ -1,11 +1,13 @@
 // Why a ticket is stuck (#414), at the top of its page's Ticket section: what each label asks,
-// the agents' latest explanation with who wrote it and when, and the run. Public: only a public
-// repo's comments are ever read (lib/stuck.mjs `read_stuck`). The comments are untrusted text,
-// rendered by the same Markdown renderer as the body, never as HTML.
+// an issue's "Needs a local session" line (#420), the agents' latest explanation with who wrote
+// it and when, and the run. Public: only a public repo's text and comments are ever read
+// (lib/stuck.mjs `read_stuck`). Both are untrusted text, rendered by the same Markdown renderer
+// as the body, never as HTML.
 import Link from 'next/link';
 import { Markdown } from '@/components/markdown';
 import { relative_time } from '@/lib/boards.mjs';
 import { repo_url, when } from '@/lib/format';
+import { YOU_LABEL } from '@/lib/label-toggle.mjs';
 import { PANEL_LABELS, STUCK_LABEL, without_markers, type StuckRead } from '@/lib/stuck.mjs';
 
 /** The run of a stuck try: its trace on this console once it's stored, else GitHub. */
@@ -58,6 +60,9 @@ export function StuckWhy({
     if (!target) return null;
     const url = `${repo_url(repo)}/${target.kind === 'pr' ? 'pull' : 'issues'}/${target.number}`;
     const run_link = run && (run.trace ? <Link href={run.href}>the run</Link> : <a href={run.href}>the run</a>);
+    // (#420) What the issue's own text says about it
+    const local = target.kind === 'issue' ? read.local : [];
+    const yours = target.labels.includes(YOU_LABEL);
     return (
         <>
             <h2>{target.labels.includes(STUCK_LABEL) ? 'Why it’s stuck' : 'Why it waits on the owner'}</h2>
@@ -77,6 +82,14 @@ export function StuckWhy({
                         <code>{l}</code> {asks(l, target.kind)}
                     </p>
                 ))}
+            {local.length > 0 && (
+                <>
+                    <p className="stuck-meta muted">The issue says:</p>
+                    <div className="stuck-text">
+                        <Markdown text={local.join('\n\n')} />
+                    </div>
+                </>
+            )}
             {explanation ? (
                 <>
                     <p className="stuck-meta muted">
@@ -102,12 +115,12 @@ export function StuckWhy({
                         </details>
                     )}
                 </>
-            ) : (
+            ) : local.length === 0 && !yours ? (
                 <p className="muted">
                     The agents left no explanation. <a href={url}>See it on GitHub</a>
                     {run_link && <> · {run_link}</>}.
                 </p>
-            )}
+            ) : null}
         </>
     );
 }

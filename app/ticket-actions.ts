@@ -10,22 +10,24 @@ import { board_copy, projects } from '@/lib/data';
 import { agent_of } from '@/lib/pipeline-stage.mjs';
 import { check_request, check_text, send_request, type SendResult } from '@/lib/request-changes.mjs';
 import { session, sign_in_config } from '@/lib/session';
-import { check_reply, check_stuck_request, send_stuck } from '@/lib/stuck.mjs';
+import { check_reply, check_stuck_request, send_stuck, type SendResult as StuckResult } from '@/lib/stuck.mjs';
 import { project_of_repo } from '@/lib/ticket.mjs';
 
 const nothing = (error: string): SendResult => ({ ok: false, error, done: [], left: [] });
 
 /**
- * "Reply and retry" (`retry`) or "I'll do it myself" (`mine`) on a ticket's stuck panel.
- * `number` is the issue or PR the panel was about; GitHub must still agree.
+ * "Reply and retry" (`retry`), "I'll do it myself" (`mine`) or "Give it to an agent" (`give`,
+ * #420) on a ticket's panel. `number` is the issue or PR the panel was about, `seen` the
+ * fingerprint of the issue's text it showed; GitHub must still agree.
  */
 export async function unstick(
     repo: string,
     ticket: number,
     number: number,
-    action: 'retry' | 'mine',
-    text: string
-): Promise<SendResult> {
+    action: 'retry' | 'mine' | 'give',
+    text: string,
+    seen = ''
+): Promise<StuckResult> {
     const who = await session();
     const owner = sign_in_config()?.owner ?? '';
     let copy: Awaited<ReturnType<typeof board_copy>> | null = null;
@@ -56,6 +58,7 @@ export async function unstick(
         number,
         action,
         text: reply.text,
+        seen: String(seen),
         ci_workflows: [agent_of(ci)]
     });
 }

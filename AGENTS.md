@@ -377,7 +377,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   answer shows at once (an issue's toggles share it, `shown_has`) until the copy agrees, at most
   `PENDING_MS`. Work refreshes itself; a ticket page doesn't, so there the toggle (its `refresh`
   prop) reads the page again every 15 s until the copy agrees, for `PENDING_MS` at most, and the
-  label and the stage catch up. Signed out or as anyone else, no toggle shows.
+  label and the stage catch up. Signed out or as anyone else, no toggle shows. On an issue
+  labelled `you`, "+ agent" is a link to its page's panel instead (#420, below).
 - **Runs** (#233, `app/runs/page.tsx`, its rules `lib/runs-feed.mjs`, pure and tested in
   `test/runs-feed.test.mjs`): `/runs`, public and read-only, every active project's agent runs
   (`run_projects`: never the sandbox or replay) in one list, the chosen one beside it. **Going
@@ -504,7 +505,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   **Actions** (owner only; `retry_plan`, what agent-pipeline acts on, nothing that would do
   nothing): a stuck issue: **Reply and retry** (posts the reply, then removes `agent-stuck`; the
   queue wakes), only if the queue would take it (`agent`, no `you`, no open PR), and **I'll do it
-  myself** (adds `you`, then removes `agent-stuck`). A stuck PR (removing the label starts
+  myself** (below). A stuck PR (removing the label starts
   nothing by itself, so a retry dispatches): conflicts → Resolve, unless it tried the default
   branch's latest commit; else `review-changes` with a round left → Revise (reads the reply);
   else failed CI → Repair, unless it has used its pushes there (`REPAIR_PUSHES_MAX`, 2,
@@ -519,6 +520,26 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   panel takes it (the link followed goes without). **On Work**, a stuck row in Needs you shows
   the reason's first line: the boards' refresh reads each open `agent-stuck` ticket's comments
   (public repos only) into `live_pipeline` rows `reason:<repo>:<n>`, the line in `error`.
+- **Giving a ticket to an agent, and taking one back** (#420, the same panel and files, tested
+  in `test/give.test.mjs`). The queue gives an issue with a line starting `Needs a local
+  session` back to the owner (`you`), but takes the older `…: it only changes
+  .github/workflows/` one, and waits while an issue's `Blocked by` issues are open. **Change
+  that in agent-pipeline → change `LOCAL_LINE`, `WORKFLOWS_LINE`, `blockers_of` and
+  `give_plan`.** On an open issue labelled `you`: **Why** shows its "Needs a local session"
+  lines (`local_session`; public repos, visitors too); with none and no comment, only what the
+  label means. **Give it to an agent** (owner) shows the line that comes out, an optional note
+  and what happens next (`give_plan`: in its turn, or after its open blockers, named; not
+  offered, with why, on an open PR, an author the queue doesn't accept or no active queue).
+  Steps: take the line out of the body as GitHub has it now (refused if the body changed since
+  the page was read, `text_mark`), post the note as the owner's comment, add `agent`, remove
+  `agent-stuck`, and **last** remove `you`, since that wakes the queue; a failure stops there,
+  with `you` still on. **"+ agent" never adds `agent` beside `you`**: on Work and the ticket's
+  page it's a link to the panel (`give_href`, `#owner-panel`), and the toggle's action reads
+  GitHub first and refuses (`add_refusal`). **I'll do it myself** is offered on any open issue
+  labelled `agent` (or `agent-stuck`) with no open PR and no agent working on it
+  (`can_take_back`), stuck or not: add `you`, then remove `agent` and `agent-stuck`. On a
+  ticket with nothing stuck the button is shown by the stored copy (`offers_take_back`, no
+  GitHub read) and checked on GitHub when pressed.
 - **Pipeline stage and Running now** (#50, `lib/pipeline-stage.mjs`, the one place for the
   rules): every open Work row gets one stage (closed and merged rows none). In order: an agent
   run in progress naming it (the newest: implement → Implementing, review → In review, revise
@@ -567,7 +588,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   without the first three there's no Sign in link and the app is read-only as before. The
   token never reaches a client component or a log. A write must call `session()` itself,
   never trust the header; there are six: the `agent` toggle (#39), Request changes (#227), the
-  stuck panel's actions (#414) and the New project page's workflow dispatch (#334), above, and
+  stuck panel's actions (#414, #420) and the New project page's workflow dispatch (#334), above, and
   Create and project teardown (#373), below.
 - **Create** (#45, `lib/issue-create.mjs` pure and tested, the Server Action
   `lib/issue-actions.ts`, the cards `components/draft-batch.tsx`): each draft card in the Chat
