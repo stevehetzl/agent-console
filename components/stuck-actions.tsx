@@ -117,8 +117,9 @@ export function StuckActions({
     const retry = plan?.retry ?? null;
     const long = !!retry?.reads && text.length > max;
     const long_note = note.length > max;
-    // Beside "Give it to an agent", why there's no retry goes without saying
-    const reason = give ? null : (plan?.reason ?? null);
+    // Where "Give it to an agent" is offered, why there's no retry goes without saying. Where it
+    // isn't (an open PR, say), the plan's reason still says what to do
+    const reason = give && !give.reason ? null : (plan?.reason ?? null);
     const acting = number !== null && done_by !== 'retry' && done_by !== 'mine';
     const over = (length: number) => (
         <span className="request-error">
