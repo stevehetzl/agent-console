@@ -238,6 +238,21 @@ test('retry_plan: a stuck PR goes to the agent that would act on it', () => {
     assert.match(plan({ pr: stuck(['review-changes']), runs: busy }).reason, /in progress/);
 });
 
+test('retry_plan: no Repair once it has used its pushes on the PR', () => {
+    const stuck = (labels = [], extra = {}) => pr_data(['agent-pr', 'agent-stuck', ...labels], extra);
+    const push = pipeline('Fixed CI\n\n<!-- repair-push -->');
+    assert.equal(plan({ pr: stuck(), comments: [push], ci_run: 77 }).retry.agent, 'repair');
+
+    const spent = plan({ pr: stuck(), comments: [push, push], ci_run: 77 });
+    assert.equal(spent.retry, null);
+    assert.match(spent.reason, /used its 2 pushes/);
+    assert.equal(spent.mine, false);
+
+    // Only Repair is limited: Revise and Resolve still take it
+    assert.equal(plan({ pr: stuck(['review-changes']), comments: [push, push], ci_run: 77 }).retry.agent, 'revise');
+    assert.equal(plan({ pr: stuck([], { mergeable: false }), comments: [push, push], base_sha: 'new' }).retry.agent, 'resolve');
+});
+
 test('stuck_state and kept_answer: an action’s answer goes once the ticket is stuck again', () => {
     const target = { number: 39, labels: ['agent', 'agent-stuck'] };
     const first = stuck_state(target, { url: 'comment-1' });

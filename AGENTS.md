@@ -507,8 +507,10 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   myself** (adds `you`, then removes `agent-stuck`). A stuck PR (removing the label starts
   nothing by itself, so a retry dispatches): conflicts → Resolve, unless it tried the default
   branch's latest commit; else `review-changes` with a round left → Revise (reads the reply);
-  else failed CI → Repair; else nothing. No "I'll do it myself" on a PR: the queue would wait on
-  it and mark it again. A refused dispatch puts `agent-stuck` back. As Request changes, the action
+  else failed CI → Repair, unless it has used its pushes there (`REPAIR_PUSHES_MAX`, 2,
+  `repair.yml`'s `max_pushes`, counted by its `<!-- repair-push -->` comments: past them a run
+  only opens a separate fix PR); else nothing. No "I'll do it myself" on a PR: the queue would
+  wait on it and mark it again. A refused dispatch puts `agent-stuck` back. As Request changes, the action
   checks `session()`, takes only tickets on the stored boards and reads GitHub before it writes;
   nothing is written to InvokeDB. After it, the panel and the header read GitHub's labels
   (`with_labels`), not the copy's; the action's answer goes, and the form comes back, once the
