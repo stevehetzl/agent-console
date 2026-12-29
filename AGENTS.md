@@ -1218,7 +1218,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `⏺ Name(detail)` (`step_view` in `lib/agent-chat.mjs`). The theme is `<html data-theme>`,
   dark by default (Settings, above). The dark values are in two places, the
   `prefers-color-scheme` block (only for `data-theme='system'`) and `data-theme='dark'`: change
-  both together. Code in the
+  both together. Both also smooth the text (`-webkit-font-smoothing: antialiased` and
+  `-moz-osx-font-smoothing: grayscale`, #417: macOS otherwise draws light text on dark
+  heavier); the light theme keeps the browser's default. Code in the
   Library (#325) is coloured by the `--syn-*` tokens (keyword, string, number, comment, name,
   deleted; 4.5:1 or more on `--page` and `--surface`, tested), styling highlight.js's `.hljs-*`
   classes under `.library-doc`: no theme from the package, never `--series-*`. Charts keep

@@ -108,9 +108,12 @@
 @media (prefers-color-scheme: dark) {
     :root[data-theme='system'] {
         color-scheme: dark;
+        /* macOS draws light text on dark heavier without these (#417) */
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
         --page: #0c0c0f;
         --surface: #141418;
-        --ink: #d6d6dc;
+        --ink: #c8c8d0;
         --ink-2: #8f8f9b;
         --grid: #24242b;
         --axis: #3b3b45;
@@ -140,9 +143,12 @@
 
 :root[data-theme='dark'] {
     color-scheme: dark;
+    /* macOS draws light text on dark heavier without these (#417) */
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     --page: #0c0c0f;
     --surface: #141418;
-    --ink: #d6d6dc;
+    --ink: #c8c8d0;
     --ink-2: #8f8f9b;
     --grid: #24242b;
     --axis: #3b3b45;

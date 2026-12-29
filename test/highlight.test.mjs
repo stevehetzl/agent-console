@@ -281,3 +281,20 @@ test('the syntax colours read at 4.5:1 or more, light and dark, and both dark bl
         }
     }
 });
+
+test('both dark blocks smooth the text and have the same --ink, at 4.5:1 or more', () => {
+    const selectors = [":root[data-theme='system']", "\n:root[data-theme='dark']"];
+    const [device, chosen] = selectors.map(tokens);
+    assert.equal(device.ink, chosen.ink);
+    for (const theme of [device, chosen]) {
+        for (const background of [theme.page, theme.surface]) {
+            assert.ok(contrast(theme.ink, background) >= 4.5, `ink ${theme.ink} on ${background}`);
+        }
+    }
+    for (const selector of selectors) {
+        const start = styles.indexOf(`${selector} {`);
+        const rule = styles.slice(start, styles.indexOf('}', start));
+        assert.match(rule, /^\s*-webkit-font-smoothing: antialiased;$/m, selector);
+        assert.match(rule, /^\s*-moz-osx-font-smoothing: grayscale;$/m, selector);
+    }
+});
