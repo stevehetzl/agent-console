@@ -96,7 +96,7 @@ function SetVersion({ v, repo }: { v: Version; repo: string }) {
             <h2>Set version {v.version}</h2>
             <p className="card-note">
                 Tickets right out of those that ask it. The median time is a ticket’s; the tokens
-                and <Term id="cost">cost</Term> are the whole run’s.
+                and cost are the whole run’s.
             </p>
             <div className="table-wrap">
                 <table className="scorecards">
