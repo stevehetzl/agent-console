@@ -249,8 +249,9 @@ rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
   tabs** (#401):
   rendered once by the panel into one element, which moves between the panel's body and a slot
   on the page (`lib/chat-place.mjs`), so nothing is remounted and unsent text, attachments,
-  waiting messages and a streaming reply go both ways. They're remembered in localStorage
-  `chat-tabs` and, on `/chat` only, the shown one is in the URL.
+  waiting messages and a streaming reply go both ways. They're remembered in sessionStorage
+  `chat-tabs` (#419: a reload keeps them, a new browser tab starts with one New chat) and, on
+  `/chat` only, the shown one is in the URL.
   `/chat?c=<id>` opens and shows a conversation (an id the bridge lacks says so and starts a new
   chat); what the URL names is used once, so Back doesn't reopen a tab closed since. The page
   checks `session()`; anyone else gets a card and never the bridge's address. On `/chat` the

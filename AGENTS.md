@@ -828,10 +828,17 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `open_tab` / `new_tab`), so a waiting message is never lost. A conversation chosen from the
   history (#298), like one a link names, also never takes a new chat that holds text,
   screenshots or messages (`onFilled`); an untouched one gives way.
-  The open tabs are in localStorage `chat-tabs` (`CHAT_TABS_KEY`, `parse_tabs`, `save_tabs`: ids
-  only, at most `MAX_TABS`), read once as the chats mount and saved on every change, wherever it
-  was made, so after a reload the panel and the page have the same ones. On `/chat` only, the
-  shown one is in the URL, `/chat?c=<id>` (`chat_href`, `mirror_href`), kept by
+  The open tabs are in **sessionStorage** `chat-tabs` (#419; `CHAT_TABS_KEY`, `parse_tabs`,
+  `save_tabs`: ids only, at most `MAX_TABS`), read once as the chats mount and saved on every
+  change, wherever it was made, so after a reload the panel and the page have the same ones, and
+  a new browser tab starts with one New chat. Expected, not bugs: each browser tab has its own
+  set of chats, so a second one starts with a New chat; and a browser that restores its previous
+  tabs at startup, or Reopen Closed Tab, may restore sessionStorage and so the chats (Duplicate
+  Tab copies it). Missing or refused storage only means they aren't remembered. The panel's
+  box, mode and width, `chat-working`, `agent-history` and `agent-created` stay in
+  localStorage, and a `chat-tabs` left there from before is removed, never read (`STALE_KEYS`).
+  On `/chat` only, the shown one is in the URL, `/chat?c=<id>` (`chat_href`, `mirror_href`),
+  kept by
   `history.replaceState`; no other page's URL is changed. What the URL names (`?c=`, `?ticket=`,
   `?doc=`) opens on top of the tabs (`linked_tabs`), on a first load and on navigating there,
   and is used once: the entries the page writes are marked, and coming Back to one names

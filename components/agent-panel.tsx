@@ -12,10 +12,11 @@
 // here once, in an element of their own that shows in the panel's body, or in the Chat page's
 // slot while that page is showing (lib/chat-place.mjs). Moving it remounts no chat, so a reply
 // goes on and unsent text, attachments and waiting messages stay. The chats mount on the panel's
-// first open, or on /chat. The open tabs are remembered in this browser (localStorage
-// `chat-tabs`, lib/chat-tabs.mjs); every page load starts with the panel closed (#177), and
-// closing it only hides it. While the Chat page shows, the shown tab is in its address
-// (`?c=<id>`); no other page's address is ever changed.
+// first open, or on /chat. The open tabs are remembered for this browser tab (sessionStorage
+// `chat-tabs`, lib/chat-tabs.mjs; #419): a reload has them again, and a new one starts with a new
+// chat. Every page load starts with the panel closed (#177), and closing it only hides it. While
+// the Chat page shows, the shown tab is in its address (`?c=<id>`); no other page's address is
+// ever changed.
 //
 // "Dock to side" in the title bar makes it a drawer (#319): full height on the right, its left
 // edge the handle for its width. Above 900px wide it pushes the page over (`--drawer-w`, the
@@ -84,7 +85,7 @@ import { panel_key } from '@/lib/chat-turns.mjs';
 // The panel's tabs record their turns beside a ticket's (lib/chat-turns.mjs), under keys that say
 // they're the panel's
 const panel_tab_key = () => panel_key(make_key());
-const saved_tabs = () => parse_tabs(load(CHAT_TABS_KEY), panel_tab_key) as Tabs;
+const saved_tabs = () => parse_tabs(load_tabs(), panel_tab_key) as Tabs;
 
 /** What "Chat about this" named (#348) */
 type About = ReturnType<typeof about_of_href>;
@@ -93,8 +94,9 @@ type Mode = 'float' | 'drawer';
 /** What the panel has to fit: the window, and for the drawer's width what's taken beside the page */
 type View = { vw: number; vh: number; taken: number };
 const BOX_KEY = 'agent-panel-box';
-// Keys this browser no longer uses (#177): whether the panel was open, and which conversation
-const STALE_KEYS = ['agent-panel-open', 'agent-conversation'];
+// localStorage keys no longer used: whether the panel was open and which conversation (#177),
+// and the open tabs, now in sessionStorage (#419)
+const STALE_KEYS = ['agent-panel-open', 'agent-conversation', CHAT_TABS_KEY];
 
 /** The title bar's line under "Chat": where Claude runs, and whether the bridge answers. */
 const STATUS_WORDS: Record<BridgeStatus, string> = {
@@ -115,6 +117,19 @@ function load(key: string): string | null {
 function save(key: string, value: string) {
     try {
         window.localStorage.setItem(key, value);
+    } catch {}
+}
+// The open tabs alone last only as long as the browser tab (#419)
+function load_tabs(): string | null {
+    try {
+        return window.sessionStorage.getItem(CHAT_TABS_KEY);
+    } catch {
+        return null;
+    }
+}
+function store_tabs(value: string) {
+    try {
+        window.sessionStorage.setItem(CHAT_TABS_KEY, value);
     } catch {}
 }
 
@@ -210,7 +225,7 @@ function SharedChats({
 
     // Remember the tabs, wherever they were changed
     useEffect(() => {
-        if (state) save(CHAT_TABS_KEY, save_tabs(state));
+        if (state) store_tabs(save_tabs(state));
     }, [state]);
     // And on the Chat page only, keep the shown conversation in the URL (once what it named has
     // been taken)
