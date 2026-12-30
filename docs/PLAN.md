@@ -38,6 +38,8 @@ and date columns), so the schema is code. Relations are plain id columns (`run_i
 | `eval_cases`   | case in a dataset                     | `case_id`, `dataset`, `input`, `expected`, `tags`                                                                                                                                                                    |
 | `eval_results` | (case or work item) × judge           | `result_id`, `subject` (case id or PR), `judge`, `score`, `passed`, `reasoning`, `judge_model`, `judged_at`, `cost_usd`                                                                                              |
 | `judges`       | rubric                                | `judge`, `version`, `rubric`, `model`, `scale`                                                                                                                                                                       |
+| `scorecards`   | scored model run (#424)               | `scorecard_id`, `set_version`, `set_tickets`, `tickets`, `commit`, `dirty`, `side`, `model`, `ran_at`, `passed`, `plain_*`, `hard_*`, `parts` (JSON), `median_ms`, `tokens_in`, `tokens_out`, `cost_usd`, `stopped` |
+| `scorecard_misses` | ticket a scored run didn't pass   | `scorecard_id`, `position`, `ticket`, `hard`, `lines`                                                                                                                                                                |
 | `replays`      | replay label (#289)                   | `label`, `dataset`, `ref`, `commits` (the agent-pipeline commits it ran under), `models` (its `--model` values), `baseline` (1 once marked), `marked_at`                                                                                              |
 
 ## Time to signal
@@ -81,6 +83,22 @@ reviewer they measure), on Claude Haiku 5.5 with structured outputs, about $0.00
 Each judge is versioned in `judges`; results keep the judge version and model, so a changed
 rubric doesn't mix with older scores. Rules in `lib/judges.mjs`; the page is
 `/evals/<project>/judges`, the Judges tab (#158; `/evals/<project>/evals` redirects to it).
+
+## Model scorecards (#424)
+
+[Switchboard](https://github.com/stevehetzl/switchboard), a support agent, is also a bench for
+trying models: its `npm run eval` scores one model on a fixed, versioned set of made-up tickets
+(by code, not a judge) and writes JSON. The owner decided the scorecards are shown here. They
+score a model inside an app, not an agent's pull requests, so they have their own tables and
+page, apart from work items and judges.
+
+- `npm run scorecard -- <file.json>`, run by hand, checks the file's shape (and that its
+  summary agrees with its tickets) and stores it; the same run stored again does nothing. Rules
+  in `lib/scorecards.mjs`.
+- `/evals/switchboard/scorecards`, a tab of that project only: a table per version of the set
+  (versions are never compared), a row per scored run with the models next to each other: each
+  part's score, a ticket's median time, the run's tokens and cost, and its commit. A run of
+  only part of the set says so; the misses fold out below.
 
 ## The app (Next.js)
 

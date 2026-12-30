@@ -1287,6 +1287,25 @@ tr.total-row td {
     font-weight: 600;
     color: var(--critical-text);
 }
+
+/* Model scorecards (#424): a run that scored only part of the set, and each run's misses */
+.scorecards td {
+    vertical-align: top;
+}
+.scorecard-partial {
+    color: var(--warning-text);
+}
+.scorecard-misses {
+    margin-top: var(--px10);
+    font-size: var(--px12);
+    overflow-wrap: anywhere;
+}
+.scorecard-misses summary {
+    cursor: pointer;
+}
+.scorecard-misses li {
+    margin-top: var(--px8);
+}
 .flag {
     margin-left: var(--px8);
     font-size: var(--px11);

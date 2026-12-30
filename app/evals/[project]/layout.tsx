@@ -6,6 +6,7 @@ import { project as get_project } from '@/lib/data';
 import { project_path, repo_url } from '@/lib/format';
 import { is_sandbox_project } from '@/lib/projects.mjs';
 import { replay_href } from '@/lib/replay.mjs';
+import { SCORECARD_PROJECT } from '@/lib/scorecards.mjs';
 
 type Props = LayoutProps<'/evals/[project]'>;
 
@@ -49,7 +50,10 @@ async function ProjectHeader({ params }: { params: Props['params'] }) {
             <p className="sub">
                 <a href={repo_url(p.repo)}>{p.repo}</a>
             </p>
-            <ProjectTabs base={project_path(p.project)} />
+            <ProjectTabs
+                base={project_path(p.project)}
+                scorecards={p.project === SCORECARD_PROJECT}
+            />
         </header>
     );
 }

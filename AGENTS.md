@@ -236,6 +236,25 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   is missing (so a half-finished replay isn't read as a pass). The same labels as the page
   (`default_labels`; an unknown `--a`/`--b` is named and the default used); with one label it
   says there's nothing to compare and prints its numbers.
+- **Model scorecards** (#424, `lib/scorecards.mjs`, the one place for the rules; tested in
+  `test/scorecards.test.mjs`): Switchboard's `npm run eval` (`stevehetzl/switchboard`,
+  `scripts/eval.mjs`, `lib/score.ts`) scores one model on a fixed, versioned set of made-up
+  support tickets and writes JSON. These score a model inside an app, not an agent's PRs, so
+  they're apart from work items and judges. **Change that JSON there → change
+  `scorecard_errors`, `scorecard_rows` and `PARTS` here.** `npm run scorecard -- <file.json>
+  [--dry-run]` (`scripts/scorecard.mjs`, run by hand by the owner, read-write key) checks the
+  file's shape and that its summary agrees with its tickets, then stores a **`scorecards`** row
+  (set version, commit, dirty, side, model, start, tickets right per part, a ticket's median
+  time, the run's tokens and cost) and a **`scorecard_misses`** row per ticket not passed (its
+  missed parts, cut to 2,000 characters). `scorecard_id` is
+  `v<version>:<side>:<model>:<start>`, so a file stored again does nothing; the misses go in
+  first, so a second go finishes a failed one. The view is the **Scorecards** tab of the
+  `switchboard` project alone (`SCORECARD_PROJECT`; it must be a `projects` row),
+  `/evals/switchboard/scorecards` (any other project's is a 404, and the Project menu goes to an
+  overview from it): a table per set version, newest first, never two versions in one
+  (`scorecard_versions`), a row per run with the same model's next to each other, each part,
+  median time, tokens, cost and the commit's link, a run of only part of the set saying so, and
+  each run's misses folded below.
 - **Work** (#30, `lib/boards.mjs`, the one place for its rules) shows **a copy of the boards
   kept in InvokeDB** (#77, owner's call 2026-11-29: reading GitHub on each load took ~6 s,
   and Vercel's cache isn't shared between instances). `lib/boards-fetch.mjs`
@@ -670,8 +689,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `test/retire.test.mjs`): the new repo counts PRs from the start, so old `work_items` and
   result ids would stand for new ones. `add_project` (`scripts/projects.mjs add`, which the New
   project workflow registers with), finding no row for the slug, first moves every row under it
-  in `PROJECT_TABLES` (`runs`, `work_items`, `eval_cases`, `eval_results`; `spans` go with their
-  run) to `retired_slug` (`<slug>~<UTC time>`, never a `SLUG`), rewriting the slug in
+  in `PROJECT_TABLES` (`runs`, `work_items`, `eval_cases`, `eval_results`, `scorecards`,
+  `scorecard_misses`; `spans` go with their run) to `retired_slug` (`<slug>~<UTC time>`, never a `SLUG`), rewriting the slug in
   `result_id`; only then is the row added. Nothing is deleted. A retired slug's cases are left
   out of a project's Replays tab and comparison. A protected repo's rows never move. A
   `projects` row made by hand in InvokeDB skips this. **A new table with a `project` column
@@ -1073,7 +1092,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   and the slowest items; a merged PR and what followed it → its escape, and work items → the
   escape rate; a `projects` row → checked settings; milliseconds → '1 h 5 min' or
   '1.5h', re-exported by `format.ts`; a PR → a judge's prompt, its answer → a score; results
-  → the Judges page; a path → the project picker's links, projects → the All
+  → the Judges page; a scorecard file → its rows, and rows → the Scorecards tables,
+  `scorecards.mjs`, #424, but its `store_scorecard`, given a client; a path → the project picker's links, projects → the All
   table's sort; settings and a cookie → the owner's session or none) and have unit tests in
   `test/` (`npm test`, `node:test`); new pure logic gets tests too. `github.mjs`,
   `invokedb.mjs` and `anthropic.mjs` are thin clients, `collect.mjs` and `scripts/judge.mjs`
@@ -1197,7 +1217,8 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   a case whose source is the project's repo, from `eval_cases` (`case_refs`, else the case
   id), newest first, each with its cases and a link to the comparison, or how to seed and run
   one; for the `replay` project itself it redirects to `/evals/replay`), `/evals/replay`
-  (#107, two replay labels compared, above), `/auth/login`,
+  (#107, two replay labels compared, above), `/evals/switchboard/scorecards` (#424, above),
+  `/auth/login`,
   `/auth/callback` and `/auth/logout` (#38, sign in, below; sign in and out end at `/`, a
   refused or failed sign in at `/boards?signin=…`, which says so;
   `/plan`, the Chat panel's first home, redirects to `/boards`), `/admin` (#79, owner only, below; `/admin/projects/<slug>/teardown`, #373)

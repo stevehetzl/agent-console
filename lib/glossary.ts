@@ -206,6 +206,12 @@ export const GLOSSARY = {
         definition:
             'The name of one replay of the suite’s past issues in the sandbox under one setup of the pipeline (its ref and model). A label named v1…, or marked as one, is a baseline: the pipeline as released.'
     },
+    scorecard: {
+        term: 'Scorecard',
+        group: 'Evals',
+        definition:
+            'One model’s run of Switchboard’s fixed set of made-up support tickets, scored by code: what it got right in each part, its time, tokens and cost. Only runs of one version of the set are compared.'
+    },
     replay_checks: {
         term: 'Checks (replay)',
         group: 'Evals',
