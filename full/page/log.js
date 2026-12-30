@@ -57,7 +57,8 @@ export function chat_log(log, { answer, sent_file, on_state }) {
     }
     /** All that a tool would do, a part at a time: none is left out. */
     function whole(name, input) {
-        if (name === 'Bash') return [code_block(input, 'bash')];
+        // Without colours: a wrong guess could grey out, as a comment, something that will run
+        if (name === 'Bash') return [code_block(input)];
         let parts;
         try {
             parts = Object.entries(JSON.parse(input));
@@ -193,8 +194,11 @@ export function chat_log(log, { answer, sent_file, on_state }) {
     return {
         clear,
         add: item => show_item[item.kind]?.(item),
-        /** A stopped reply is never finished: the next one starts its own. */
-        end_reply: () => (draft = null),
+        /** A stopped reply is never finished, nor is a step that was cut off: neither goes on later. */
+        end_reply() {
+            draft = null;
+            for (const { row } of tools.values()) row.classList.remove('running');
+        },
         waiting: () => log.querySelector('.card:not(.done)')
     };
 }

@@ -188,7 +188,10 @@ async function list() {
     // One the mini no longer has. Not one that was made since it was asked
     for (const tab of tabs) if (tab.id && asked.has(tab.id) && !chats.some(c => c.id === tab.id)) close_tab(tab);
     // A first look: what Claude is busy with is open already
-    if (first) tabs.push(...chats.filter(c => (c.working || c.waiting) && !tabs.some(t => t.id === c.id)).map(c => new_tab(c.id)));
+    if (first) {
+        tabs.push(...chats.filter(c => (c.working || c.waiting) && !tabs.some(t => t.id === c.id)).map(c => new_tab(c.id)));
+        save();
+    }
     show_tabs();
     show_found();
     show_empty();
