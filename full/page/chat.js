@@ -72,7 +72,11 @@ async function show() {
 let popup = null;
 $('unlock').addEventListener('click', () => {
     // In a window of its own, whose address the owner can see and no other page can frame
-    popup = window.open('/unlock', 'full-unlock', 'popup,width=440,height=520');
+    const [width, height] = [440, 520];
+    // In the middle of the browser's window, which these measure from inside the frame too
+    const left = Math.round(screenX + (outerWidth - width) / 2);
+    const top = Math.round(screenY + (outerHeight - height) / 2);
+    popup = window.open('/unlock', 'full-unlock', `popup,width=${width},height=${height},left=${left},top=${top}`);
     if (!popup) $('state').textContent = 'Your browser blocked the unlock window. Allow pop-ups for this page.';
 });
 $('lock-other').addEventListener('click', async () => {
@@ -206,9 +210,21 @@ function show_tabs() {
 }
 $('add').addEventListener('click', add_tab);
 
+/** Whether the frame shows: the console keeps it, hidden, while another of its pages is open. */
+let in_view = true;
+const seen_now = () => in_view && !document.hidden;
+const seen_again = () => unlocked && seen_now() && list();
+new IntersectionObserver(entries => {
+    in_view = entries.at(-1).isIntersecting;
+    seen_again();
+}).observe(document.documentElement);
+document.addEventListener('visibilitychange', seen_again);
+
 async function list() {
     const asked = new Set(tabs.map(t => t.id));
-    const got = await call('/api/chats').catch(() => null);
+    // What the owner has seen isn't told on Telegram
+    const looking = seen_now() && now.id;
+    const got = await call(looking ? `/api/chats?looking=${encodeURIComponent(looking)}` : '/api/chats').catch(() => null);
     if (!got || !unlocked) return;
     const first = !chats && !kept;
     for (const c of got.chats) {

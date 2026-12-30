@@ -7,13 +7,16 @@ import { read_message, whole } from './messages.mjs';
 
 /** Claude processes kept at once: each takes some hundreds of MB. */
 export const MAX_LIVE = 4;
+/** How long the owner has to look at a chat by themselves before they're told of it. */
+const UNSEEN_MS = 60_000;
 const MAX_ITEMS = 2000;
 const MAX_CHATS = 200;
 
 /**
  * `find_file(id)`: where an attached file is. `folders()`: where a chat may run, a Map of names to paths, the usual one first. `query`: the Agent SDK's. `history(id)`: a session's past messages. `load`/`save`: the list of chats.
+ * `tell_owner(what, folder)`: Claude `finished`, `asks` or `failed` in a chat nobody has looked at since.
  */
-export function create_runner({ query, history, load, save, find_file, folders, options = {} }) {
+export function create_runner({ query, history, load, save, find_file, folders, tell_owner = () => {}, unseen_ms = UNSEEN_MS, options = {} }) {
     /** Goes up each time everything is stopped. */
     let stops = 0;
     const folder_path = name => {
@@ -25,7 +28,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     const chats = new Map(load().map(c => [c.id, fresh(c)]));
 
     function fresh({ id, title, at, started = false, context = null, folder = usual }) {
-        return { id, title, at, started, context, folder, items: null, live: null, working: false, tasks: new Set(), waiting: new Map(), watchers: new Set() };
+        return { id, title, at, started, context, folder, items: null, live: null, working: false, tasks: new Set(), waiting: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false };
     }
     const keep = () => {
         const newest = [...chats.values()].sort((a, b) => b.at - a.at);
@@ -44,6 +47,20 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             if (chat.items.length > MAX_ITEMS) chat.items.splice(0, chat.items.length - MAX_ITEMS);
         }
         for (const watcher of chat.watchers) watcher(item);
+    };
+    const look = chat => {
+        chat.looked = Date.now();
+        chat.told.clear();
+    };
+    /** Tells the owner of it a little later, if it still holds and they haven't looked: once, until they do. */
+    const tell_later = (chat, what) => {
+        const at = Date.now();
+        const holds = () => (what === 'asks' ? chat.waiting.size > 0 : !chat.working && !chat.tasks.size);
+        setTimeout(() => {
+            if (chat.looked >= at || chat.told.has(what) || !holds()) return;
+            chat.told.add(what);
+            tell_owner(what, chat.folder);
+        }, unseen_ms).unref();
     };
     const set_working = (chat, working) => {
         if (chat.working === working) return;
@@ -90,6 +107,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
                     ? { kind: 'question', id, questions: input.questions }
                     : { kind: 'ask', id, name, title: title ?? null, why: decisionReason ?? null, input: whole(name, input) }
             );
+            tell_later(chat, 'asks');
             if (signal?.aborted) gone();
             else signal?.addEventListener('abort', gone, { once: true });
         });
@@ -151,7 +169,12 @@ export function create_runner({ query, history, load, save, find_file, folders, 
                 if (m.type === 'system' && m.subtype === 'task_notification') chat.tasks.delete(m.task_id);
                 if (m.type === 'assistant' || m.type === 'stream_event' || (m.type === 'system' && m.subtype === 'init')) set_working(chat, true);
                 for (const item of read_message(m)) tell(chat, item);
-                if (m.type === 'result') set_working(chat, false);
+                if (m.type === 'result') {
+                    set_working(chat, false);
+                    // One the owner stopped is no news
+                    if (!chat.stopping) tell_later(chat, m.subtype !== 'success' || m.is_error ? 'failed' : 'finished');
+                    chat.stopping = false;
+                }
                 if (m.type === 'result' || (m.type === 'assistant' && !m.parent_tool_use_id)) measure(chat, me);
             }
         } catch (e) {
@@ -160,11 +183,13 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         if (chat.live !== me) return;
         if (failed) tell(chat, { kind: 'note', failed: true, text: `Claude stopped: ${failed.message}` });
         gone(chat);
+        if (failed) tell_later(chat, 'failed');
     }
 
     function gone(chat) {
         chat.live = null;
         chat.tasks.clear();
+        chat.stopping = false;
         for (const id of [...chat.waiting.keys()]) settle(chat, id, { behavior: 'deny', message: 'Stopped' }, 'stopped');
         set_working(chat, false);
     }
@@ -175,10 +200,13 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     }
 
     return {
-        list: () =>
-            [...chats.values()]
+        /** `looking`: the chat the owner has before them now, if any. */
+        list(looking) {
+            if (chats.has(looking)) look(chats.get(looking));
+            return [...chats.values()]
                 .sort((a, b) => b.at - a.at)
-                .map(c => ({ id: c.id, title: c.title, at: c.at, folder: c.folder, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0 })),
+                .map(c => ({ id: c.id, title: c.title, at: c.at, folder: c.folder, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0 }));
+        },
         folders: () => [...folders().keys()],
         /**
          * Says something in a chat, or in a new one when `id` is null, which then runs in `folder` for good.
@@ -197,6 +225,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             if (!chat.live) start(chat);
             chats.set(chat.id, chat);
             chat.at = Date.now();
+            look(chat);
             keep();
             tell(chat, { kind: 'you', text, ...(attached.length ? { files: attached } : {}) });
             set_working(chat, true);
@@ -217,7 +246,9 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         },
         /** As Esc in the terminal: this turn ends, the session stays. */
         async stop(id) {
-            await find(id).live?.session.interrupt();
+            const chat = find(id);
+            chat.stopping = chat.working;
+            await chat.live?.session.interrupt();
         },
         /** Ends every session and its background work, and whatever is about to start one. `why` is told in each chat. */
         stop_all(why) {
@@ -226,6 +257,8 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             for (const chat of live) {
                 tell(chat, { kind: 'note', text: why });
                 close(chat);
+                // Nor what was about to be told
+                look(chat);
             }
             return live.length;
         },

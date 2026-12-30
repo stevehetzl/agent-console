@@ -74,7 +74,7 @@ export function create_gate(s, { notify = () => {} } = {}) {
     const passing = new Set();
     /** What needs the unlock: passed on to the runner. */
     const chat_routes = {
-        'GET /api/chats': () => runner('GET', '/chats'),
+        'GET /api/chats': ({ query }) => runner('GET', `/chats?looking=${encodeURIComponent(query.get('looking') ?? '')}`),
         'POST /api/send': async ({ body, device }) => {
             const { chat } = await runner('POST', '/send', { chat: body.chat, text: body.text, files: body.files, folder: body.folder });
             log({ event: 'sent', device, chat });

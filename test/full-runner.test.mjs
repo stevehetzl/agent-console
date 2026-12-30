@@ -155,6 +155,62 @@ test('the projects: the usual folder first, then the repos next to it, whatever 
     assert.equal(found.get('app'), path.join(dev, 'app'));
 });
 
+test('the owner is told once, and only of what they have not looked at', async () => {
+    const told = [];
+    const { runner, sessions } = runner_with({ unseen_ms: 20, tell_owner: (...what) => told.push(what.join(' in ')) });
+    const wait = () => new Promise(done => setTimeout(done, 40));
+    const id = await runner.send(null, 'go', [], 'other');
+    await tick();
+    // Background work goes on: not finished
+    await sessions[0].emit(INIT, { type: 'system', subtype: 'task_started', task_id: 'b' }, DONE);
+    await wait();
+    assert.deepEqual(told, []);
+    await sessions[0].emit({ type: 'system', subtype: 'task_notification', task_id: 'b' }, says('b is done'), DONE);
+    await wait();
+    await sessions[0].emit(says('more'), DONE);
+    await wait();
+    assert.deepEqual(told, ['finished in other']);
+
+    // Looked at in time, then not
+    const can = sessions[0].options.canUseTool;
+    can('Bash', { command: 'x' }, {});
+    await tick();
+    runner.list(id);
+    await wait();
+    assert.equal(told.length, 1);
+    can('Bash', { command: 'y' }, {});
+    // A look at the list alone, or at another chat, is none
+    await tick();
+    runner.list('another');
+    await wait();
+    assert.deepEqual(told.slice(1), ['asks in other']);
+    runner.list(id);
+    await tick();
+    await sessions[0].fail(new Error('exit 1'));
+    await wait();
+    assert.deepEqual(told.slice(2), ['failed in other']);
+
+    // An error that ends a turn, and not the session
+    await runner.send(id, 'again');
+    await tick();
+    await sessions[1].emit(INIT, { type: 'result', subtype: 'success', is_error: true, result: 'limit reached' });
+    await wait();
+    assert.deepEqual(told.slice(3), ['failed in other']);
+
+    // Stopped by the owner, and work ended by the lock: nothing to tell
+    await runner.send(id, 'again');
+    await tick();
+    await runner.stop(id);
+    await sessions[1].emit({ type: 'result', subtype: 'error_during_execution' });
+    await wait();
+    await runner.send(id, 'again');
+    await tick();
+    await sessions[1].emit({ type: 'system', subtype: 'task_started', task_id: 'c' }, says('ok'), DONE);
+    runner.stop_all('Locked');
+    await wait();
+    assert.equal(told.length, 4);
+});
+
 test('approvals and questions wait for the owner', async () => {
     const { runner, sessions } = runner_with();
     const id = await runner.send(null, 'go');
