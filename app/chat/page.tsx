@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { ChatPage } from '@/components/chat-page';
+import { FullChat } from '@/components/full-chat';
+import { full_url, names_old_chat } from '@/lib/full-chat.mjs';
 import { bridge_url } from '@/lib/plan-stream.mjs';
 import { session } from '@/lib/session';
 
@@ -12,16 +14,21 @@ export const metadata: Metadata = { title: 'Chat · agent-console' };
  * itself; anyone else gets a card and never the bridge's address. The chats are the panel's own
  * (#401, components/chat-page.tsx gives them their place), and the conversations go between
  * the browser and the bridge on the Mac mini; this server only renders the frame.
+ *
+ * With `FULL_CHAT_URL` set, the page is Full chat (full/README.md) instead, unless the address names
+ * one of the old chat's things. The old chat stays in the panel until Full chat does all it does.
  */
-export default function Chat() {
+type Props = PageProps<'/chat'>;
+
+export default function Chat({ searchParams }: Props) {
     return (
         <Suspense fallback={<p className="empty">Loading…</p>}>
-            <Owner />
+            <Owner searchParams={searchParams} />
         </Suspense>
     );
 }
 
-async function Owner() {
+async function Owner({ searchParams }: Pick<Props, 'searchParams'>) {
     await connection();
     const who = await session();
     if (!who) {
@@ -32,6 +39,8 @@ async function Owner() {
             </>
         );
     }
+    const full = full_url(process.env.FULL_CHAT_URL);
+    if (full && !names_old_chat(await searchParams)) return <FullChat url={full} />;
     const bridge = bridge_url(process.env.NEXT_PUBLIC_BRIDGE_URL);
     if (!bridge) {
         return (

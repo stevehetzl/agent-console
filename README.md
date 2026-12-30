@@ -252,7 +252,7 @@ Chat panel (browser)  ──► bridge on the Mac mini (Tailscale only) ──�
 - **The bridge** (`bridge/`) runs Claude Code on the Mac mini for the Chat panel, reachable
   only over the owner's Tailscale and with read-only tools.
 - **Full chat** (`full/`) is a page on the Mac mini, locked with a passkey, for a chat that can do what
-  Claude Code does in a terminal. The console doesn't show it yet.
+  Claude Code does in a terminal. The Chat page shows it in a frame that the console can't read or type in.
 
 ## What's built
 
@@ -485,6 +485,7 @@ log), and `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (the report).
 | `BOARDS_REFRESH_SECRET` | 32+ random characters, the pinger's bearer secret |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUTH_SECRET`, `OWNER_LOGIN` | Sign in with GitHub, owner only (below) |
 | `NEXT_PUBLIC_BRIDGE_URL` | The bridge's Tailscale address, for the Chat panel and page |
+| `FULL_CHAT_URL` | Full chat's Tailscale address (`FULL_ORIGIN` in `full/.env`), for the Chat page; without it the page is the panel's chat |
 
 Keys and tokens stay on the server; nothing secret is `NEXT_PUBLIC_*`.
 
