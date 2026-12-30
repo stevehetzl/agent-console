@@ -59,7 +59,8 @@ const puts = async list => (await list).map(i => i.put);
 test('tickets: every project’s, the chat’s own first, and asked for once a minute', async () => {
     const { s, find } = projects();
     assert.deepEqual(await puts(find.find('#', '', 'app')), ['Me/app#12', 'Me/app#1', 'Me/app#120', 'Me/workspace#1']);
-    // The exact number comes first
+    // The exact number comes first, the chat's own project's before another's
+    assert.deepEqual((await puts(find.find('#', '1', 'app'))).slice(0, 2), ['Me/app#1', 'Me/workspace#1']);
     assert.deepEqual(await puts(find.find('#', '1', 'workspace')), ['Me/workspace#1', 'Me/app#1', 'Me/app#12', 'Me/app#120']);
     assert.deepEqual(await find.find('#', 'LOGIN', 'workspace'), [
         { put: 'Me/app#12', label: '#12 A login page', about: 'app' },

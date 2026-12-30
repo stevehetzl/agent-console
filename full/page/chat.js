@@ -581,7 +581,8 @@ const suggest = suggestions({
     list: $('suggest'),
     ask: (sign, words) => call(`/api/find?${new URLSearchParams({ sign, words, folder: folder_of(now) ?? '' })}`).then(r => r.found),
     changed: typed,
-    send: () => $('say').requestSubmit()
+    // On a phone, Return is a new line
+    send: () => !touch.matches && $('say').requestSubmit()
 });
 text.addEventListener('keydown', event => {
     if (suggest.key(event)) return;

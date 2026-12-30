@@ -101,10 +101,10 @@ export function finder({ folders, run = run_it, now = Date.now }) {
     async function find_tickets(words, folder) {
         const mine = repo_of(folder_path(folder))?.toLowerCase();
         const wanted = words.toLowerCase();
-        const rank = t => (String(t.number) === words ? 0 : t.repo.toLowerCase() === mine ? 1 : 2);
+        const rank = t => (String(t.number) === words ? 0 : 2) + (t.repo.toLowerCase() === mine ? 0 : 1);
         const fits = t => (/^\d+$/.test(words) ? String(t.number).startsWith(words) : `${t.repo} ${t.title}`.toLowerCase().includes(wanted));
         const recent = (await tickets()).filter(fits);
-        const has_it = recent.some(t => rank(t) === 0 && t.repo.toLowerCase() === mine);
+        const has_it = recent.some(t => rank(t) === 0);
         const ask = NUMBER.test(words) ? !has_it : words.length > 2 && recent.length < SHOWN;
         const all = ask ? [...recent, ...(await older(words))] : recent;
         return [...new Map(all.map(t => [`${t.repo}#${t.number}`, t])).values()]
