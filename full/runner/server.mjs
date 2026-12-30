@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getSessionMessages, query } from '@anthropic-ai/claude-agent-sdk';
+import { file_store } from '../files.mjs';
 import { data_folder } from '../lib.mjs';
 import { runner_server } from './http.mjs';
 import { create_runner } from './runner.mjs';
@@ -20,6 +21,7 @@ chmodSync(data, 0o700);
 // Claude starts as it would in a new terminal: nothing from a session that started pm2, no API key, none of the gate's settings
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC|FULL_)/.test(k)));
 const chats = path.join(data, 'chats.json');
+const files = file_store(data);
 const runner = create_runner({
     query,
     history: id => getSessionMessages(id, { dir: cwd }),
@@ -28,8 +30,10 @@ const runner = create_runner({
         writeFileSync(`${chats}.new`, JSON.stringify(list, null, 4), { mode: 0o600 });
         renameSync(`${chats}.new`, chats);
     },
+    find_file: files.find,
     options: {
         cwd,
+        additionalDirectories: [files.root],
         env,
         permissionMode: 'auto',
         settingSources: ['user', 'project', 'local'],

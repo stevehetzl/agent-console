@@ -91,7 +91,7 @@ export function page_headers(s, framed) {
     const ancestors = framed ? s.consoles.join(' ') : "'none'";
     return {
         'content-security-policy':
-            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; " +
+            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src blob:; " +
             `base-uri 'none'; form-action 'none'; frame-ancestors ${ancestors}`,
         'x-content-type-options': 'nosniff',
         'referrer-policy': 'no-referrer',

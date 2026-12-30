@@ -1,5 +1,7 @@
 // What the page is told of Claude's messages (full/README.md). Pure, tested in test/full-runner.test.mjs.
 
+import { read_files } from '../files.mjs';
+
 const MAX_OUT = 1500;
 const cut = (text, max) => (text.length > max ? text.slice(0, max) + '…' : text);
 const text_of = content =>
@@ -40,7 +42,8 @@ export function read_message(m, { past = false } = {}) {
             .filter(c => c.type === 'tool_result')
             .map(c => ({ kind: 'tool_done', id: c.tool_use_id, failed: !!c.is_error, out: cut(text_of(c.content), MAX_OUT) }));
         if (results.length || !past) return results;
-        const text = text_of(content).trim();
+        const { text, files } = read_files(text_of(content).trim());
+        if (files.length) return [{ kind: 'you', text, files }];
         // Claude Code's own notes to the model are user messages too, in tags
         return text && !text.startsWith('<') ? [{ kind: 'you', text }] : [];
     }

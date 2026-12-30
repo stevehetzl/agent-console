@@ -17,6 +17,9 @@
         </header>
         <div id="log" aria-live="polite" hidden></div>
         <form id="say" hidden>
+            <div id="attached" hidden></div>
+            <button id="attach" type="button">Attach</button>
+            <input id="pick" type="file" multiple hidden />
             <textarea id="text" rows="1" aria-label="Message" placeholder="Message Claude"></textarea>
             <button id="stop" type="button" hidden>Stop</button>
             <button id="send" type="submit">Send</button>

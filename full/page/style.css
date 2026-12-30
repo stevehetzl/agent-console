@@ -132,8 +132,74 @@ body.chat {
     color: var(--ink-2);
 }
 #say {
+    flex-wrap: wrap;
     width: min(50rem, 100%);
     margin: 0 auto;
+}
+#attached {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    width: 100%;
+}
+.file {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 100%;
+    font-size: 0.875rem;
+}
+#attached .file {
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0.25rem 0.25rem 0.25rem 0.5rem;
+}
+#attached .file.sending {
+    opacity: 0.6;
+}
+.file span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.file img {
+    height: 2.5rem;
+    max-width: 6rem;
+    object-fit: cover;
+    border-radius: 3px;
+}
+.file button {
+    border-color: transparent;
+    padding: 0.25rem 0.5rem;
+}
+.files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.25rem 0;
+}
+/* A set height: the chat doesn't jump as pictures come in */
+.picture {
+    padding: 0;
+    height: 10rem;
+    min-width: 4rem;
+    max-width: 100%;
+    overflow: hidden;
+}
+.picture img {
+    display: block;
+    height: 100%;
+    max-width: 100%;
+    object-fit: contain;
+}
+.picture.whole {
+    height: auto;
+}
+.picture.whole img {
+    height: auto;
+}
+body.dropping #text {
+    border-color: var(--accent);
 }
 #text {
     flex: 1;

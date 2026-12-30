@@ -208,7 +208,7 @@ test('through the gate: nothing without the unlock, and Lock now stops all of it
         return { status: res.statusCode, body: JSON.parse(text) };
     };
 
-    for (const [method, url] of [['GET', '/api/chats'], ['GET', '/api/watch?chat=x'], ['POST', '/api/send'], ['POST', '/api/answer'], ['POST', '/api/stop']]) {
+    for (const [method, url] of [['GET', '/api/chats'], ['GET', '/api/watch?chat=x'], ['POST', '/api/send'], ['POST', '/api/answer'], ['POST', '/api/stop'], ['POST', '/api/file?name=x'], ['GET', '/api/file?id=x']]) {
         assert.equal((await call(method, url, { body: { text: 'hi' }, token: 'made-up' })).status, 401, url);
     }
     assert.equal(sessions.length, 0);
@@ -225,6 +225,16 @@ test('through the gate: nothing without the unlock, and Lock now stops all of it
     const { token } = unlocked;
     // The token is for the device it was made on
     assert.equal((await call('POST', '/api/send', { body: { text: 'hi' }, token, device: '100.1.1.2' })).status, 401);
+
+    const { body: file } = await call('POST', '/api/file?name=secret%20shot.png', { body: { any: 'bytes' }, token });
+    assert.equal(file.name, 'secret-shot.png');
+    const back_again = await ask('GET', `/api/file?id=${file.id}`, { token });
+    assert.equal(back_again.headers['content-type'], 'application/octet-stream');
+    assert.equal(back_again.headers['x-content-type-options'], 'nosniff');
+    let bytes = '';
+    for await (const part of back_again) bytes += part;
+    assert.equal(bytes, '{"any":"bytes"}');
+    assert.equal((await call('GET', '/api/file?id=..', { token })).status, 400);
 
     const { body: sent } = await call('POST', '/api/send', { body: { text: 'a secret plan '.repeat(3000) }, token });
     assert.equal((await call('GET', '/api/chats', { token })).body.chats[0].id, sent.chat);
@@ -253,7 +263,7 @@ test('through the gate: nothing without the unlock, and Lock now stops all of it
     assert.equal((await slow_reply).statusCode, 401);
     assert.equal(sessions.length, 1);
     const log = readFileSync(path.join(data, 'log.jsonl'), 'utf8');
-    assert.deepEqual(log.trim().split('\n').map(l => JSON.parse(l).event), ['started', 'unlocked', 'sent', 'locked', 'stopped_all']);
+    assert.deepEqual(log.trim().split('\n').map(l => JSON.parse(l).event), ['started', 'unlocked', 'attached', 'sent', 'locked', 'stopped_all']);
     // The log says that something was sent, not what
     assert.ok(!log.includes('secret'));
 });
