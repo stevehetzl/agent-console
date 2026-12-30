@@ -26,6 +26,12 @@ Paste, drop or pick them: any kind, up to 50 MB each and 20 a message. The gate 
 `~/.console-full/files/<id>/` under a plain name, and Claude is told the path and opens it itself, as when one is
 dropped on a terminal. They're removed after 30 days, as Claude Code removes its chats.
 
+## Telegram
+
+When Claude finishes, asks something or stops with an error, and nobody has looked at that chat for a minute since, the runner
+says so through `FULL_NOTIFY`: the project's name, never the words of the chat. Once for each, until the chat is looked at
+again. The page counts as looking only while it's the tab in front.
+
 ## What it holds to
 
 - **The console's page isn't trusted.** The gate serves its own page from its own address, and the console

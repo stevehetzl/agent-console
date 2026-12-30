@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Starts the runner (full/runner/runner.mjs) on its socket. Like the gate's, always starts when loaded (pm2).
 
+import { execFile } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,6 +24,12 @@ chmodSync(data, 0o700);
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC|FULL_)/.test(k)));
 const chats = path.join(data, 'chats.json');
 const files = file_store(data);
+const WORDS = { finished: 'Claude finished', asks: 'Claude needs an answer', failed: 'Claude stopped with an error' };
+/** Never the words of the chat: they'd go through Telegram. */
+function tell_owner(what, folder) {
+    const program = process.env.FULL_NOTIFY?.trim();
+    if (program) execFile(program, [`Full chat: ${WORDS[what]} in ${folder}.`], { timeout: 15_000 }, e => e && console.error(`notify: ${e.message}`));
+}
 const runner = create_runner({
     query,
     // Looked for in every folder's sessions
@@ -34,6 +41,7 @@ const runner = create_runner({
     },
     find_file: files.find,
     folders: () => project_folders(cwd),
+    tell_owner,
     options: {
         additionalDirectories: [files.root],
         env,

@@ -5,7 +5,7 @@ import http from 'node:http';
 
 export function runner_server(runner) {
     const routes = {
-        'GET /chats': () => ({ chats: runner.list(), folders: runner.folders() }),
+        'GET /chats': (_, query) => ({ chats: runner.list(query.get('looking')), folders: runner.folders() }),
         'POST /send': async ({ chat, text, files, folder }) => ({ chat: await runner.send(chat ?? null, text, files, folder) }),
         'POST /answer': ({ chat, id, allow, answers }) => ({ ok: runner.answer(chat, id, { allow, answers }) }),
         'POST /stop': async ({ chat }) => {
@@ -26,7 +26,7 @@ export function runner_server(runner) {
             if (!Object.hasOwn(routes, name)) return send(404, { error: 'not found' });
             const parts = [];
             for await (const part of req) parts.push(part);
-            return send(200, await routes[name](parts.length ? JSON.parse(Buffer.concat(parts).toString('utf8')) : {}));
+            return send(200, await routes[name](parts.length ? JSON.parse(Buffer.concat(parts).toString('utf8')) : {}, url.searchParams));
         } catch (e) {
             if (res.headersSent) return res.end();
             return send(400, { error: e.message });
