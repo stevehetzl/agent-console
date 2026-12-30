@@ -499,7 +499,7 @@ pre {
         opacity: 1;
     }
     .claude .code pre {
-        padding-right: 4.5rem;
+        padding-right: 5rem;
     }
 }
 .is-keyword {
@@ -611,6 +611,10 @@ pre {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+/* Copy never covers what's being approved */
+.card .code pre {
+    padding-right: 5rem;
+}
 .card .key {
     margin: 0.6rem 0 0.2rem;
     font-size: 0.875rem;
@@ -669,7 +673,9 @@ pre {
     content: '✕';
     color: var(--bad);
 }
+/* The answer itself, in the owner's own words, may be long */
 .card.done details[open] summary {
+    white-space: pre-wrap;
     margin-bottom: 0.6rem;
 }
 .card.done .title {
@@ -680,7 +686,7 @@ pre {
 #latest {
     position: absolute;
     left: 50%;
-    bottom: 5.5rem;
+    bottom: 100%;
     transform: translateX(-50%);
     display: flex;
     align-items: center;
@@ -698,6 +704,7 @@ pre {
     color: var(--warn);
 }
 #say {
+    position: relative;
     flex: none;
     width: min(52rem, 100%);
     margin: 0 auto;

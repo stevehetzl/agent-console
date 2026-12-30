@@ -10,7 +10,7 @@ const text_of = content =>
 /** One line on what a tool is about to do. */
 export function about(input = {}) {
     if (Array.isArray(input.questions)) return cut(input.questions.map(q => q.question).join(' '), 200);
-    const first = ['description', 'command', 'file_path', 'path', 'pattern', 'url', 'query', 'skill', 'prompt'].find(
+    const first = ['description', 'command', 'file_path', 'notebook_path', 'pattern', 'path', 'url', 'query', 'skill', 'prompt'].find(
         k => typeof input[k] === 'string' && input[k]
     );
     return cut(first ? input[first].split('\n')[0] : JSON.stringify(input), 200);
