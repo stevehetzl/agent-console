@@ -56,7 +56,7 @@ async function show() {
         for (const tab of tabs) Object.assign(tab, { text: '', files: [] });
         save();
         text.value = '';
-        for (const e of ['tabs', 'found', 'empty', 'attached']) $(e).replaceChildren();
+        for (const e of ['tabs', 'found', 'attached']) $(e).replaceChildren();
         looks.clear();
         $('find').value = '';
         problem();
@@ -128,7 +128,6 @@ function show_tab(tab) {
     show_box();
     grow();
     show_tabs();
-    show_empty();
     watch();
     if (!touch.matches) text.focus();
 }
@@ -209,7 +208,6 @@ async function list() {
     }
     show_tabs();
     show_found();
-    show_empty();
 }
 
 // All chats
@@ -222,15 +220,12 @@ const chat_row = c => {
     row.addEventListener('click', () => open_chat(c.id));
     return row;
 };
-/** Drawn again only when it would look different: it may be under the pointer. */
-function fill(e, rows) {
-    return is_new_look(e, JSON.stringify(rows.map(c => [c.id, c.title, state_of(c), ago(c.at)])));
-}
 function show_found() {
     if ($('chats').hidden || !chats) return;
     const wanted = $('find').value.trim().toLowerCase();
     const rows = chats.filter(c => c.title.toLowerCase().includes(wanted));
-    if (!fill($('found'), rows)) return;
+    // Drawn again only when it would look different: it may be under the pointer
+    if (!is_new_look($('found'), JSON.stringify(rows.map(c => [c.id, c.title, state_of(c), ago(c.at)])))) return;
     $('found').replaceChildren(...(rows.length ? rows.map(chat_row) : [make('p', { className: 'note', textContent: 'No chats.' })]));
 }
 function menu(open) {
@@ -254,18 +249,6 @@ $('chats').addEventListener('keydown', event => {
 document.addEventListener('pointerdown', event => {
     if (!$('chats').hidden && !$('chats').contains(event.target) && !$('past').contains(event.target)) menu(false);
 });
-function show_empty() {
-    const empty = $('empty');
-    empty.hidden = !!now.id;
-    if (now.id) return;
-    const recent = (chats ?? []).slice(0, 5);
-    if (!fill(empty, recent)) return;
-    empty.replaceChildren(
-        make('p', { className: 'prompt', textContent: '❯' }),
-        make('h1', { textContent: 'What’s next?' }),
-        ...(recent.length ? [make('p', { className: 'note', textContent: 'Or go on with' }), ...recent.map(chat_row)] : [])
-    );
-}
 
 // One chat, as it happens
 

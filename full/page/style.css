@@ -334,26 +334,9 @@ header :focus-visible {
     overflow-wrap: anywhere;
 }
 #log > *,
-#working,
-#empty {
+#working {
     max-width: 50rem;
     margin: 1rem auto;
-}
-#empty {
-    padding-top: 14dvh;
-}
-#empty .prompt {
-    margin: 0;
-    font-size: 2rem;
-    line-height: 1;
-    color: var(--accent);
-}
-#empty h1 {
-    margin: 0.75rem 0 2rem;
-}
-#empty .chat-row {
-    border-top: 1px solid var(--border);
-    padding: 0.6rem 0.25rem;
 }
 #working {
     display: flex;
@@ -834,8 +817,5 @@ body.dropping #box {
     }
     #say {
         padding: 0.5rem 0.5rem 0.5rem;
-    }
-    #empty {
-        padding-top: 6dvh;
     }
 }
