@@ -14,7 +14,8 @@ console page ── frame ──▶ tailscale serve :8444 ──▶ 127.0.0.1:87
 
 ## What Claude can do
 
-**All that the owner can on this Mac.** It runs as the owner, in `~/dev/workspace`, in auto mode, with their
+**All that the owner can on this Mac.** It runs as the owner, in `~/dev/workspace` or the repo next to it that was picked for the chat (whose own settings and MCP
+servers then count too), in auto mode, with their
 settings, skills, connectors and Chrome, as in the terminal (the owner's call, 2026-12-30). What auto mode
 asks about shows as a card to allow or not. So the protection is at the door: past it, or with a page that
 tricks Claude, everything the owner can reach is within reach, the gate's own files and log too.
@@ -62,7 +63,7 @@ dropped on a terminal. They're removed after 30 days, as Claude Code removes its
     ```
 
     The addresses are in `tailscale status`. Also: `FULL_CONSOLES` (who may frame the page), `FULL_PORT`,
-    `FULL_DATA` (default `~/.console-full`), `FULL_CWD` (default `~/dev/workspace`), `FULL_CLAUDE` (default
+    `FULL_DATA` (default `~/.console-full`), `FULL_CWD` (where a chat runs unless another repo in the same folder is picked, default `~/dev/workspace`), `FULL_CLAUDE` (default
     `~/.local/bin/claude`).
 
 2. `npm ci --omit=optional --prefix full/runner` (the SDK without its own copy of Claude Code: it uses the Mac's), then

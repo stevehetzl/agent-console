@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import { create_gate } from '../full/gate.mjs';
 import { settings } from '../full/lib.mjs';
 import { inline, parse } from '../full/page/markdown.js';
+import { project_folders } from '../full/runner/folders.mjs';
 import { runner_server } from '../full/runner/http.mjs';
 import { about, read_message, whole } from '../full/runner/messages.mjs';
 import { MAX_LIVE, create_runner } from '../full/runner/runner.mjs';
@@ -49,7 +50,7 @@ const says = text => ({ type: 'assistant', message: { content: [{ type: 'text', 
 function runner_with(more = {}) {
     const sdk = fake_sdk();
     const saved = [];
-    const runner = create_runner({ query: sdk.query, history: async () => [], load: () => [], save: l => saved.push(l), ...more });
+    const runner = create_runner({ query: sdk.query, history: async () => [], load: () => [], save: l => saved.push(l), folders: () => new Map([['usual', '/dev/usual'], ['other', '/dev/other']]), ...more });
     return { ...sdk, runner, saved };
 }
 async function look(runner, id) {
@@ -120,6 +121,38 @@ test('how full the context is: told as it changes, and kept', async () => {
     assert.equal(runner.list()[0].working, false);
     const later = runner_with({ load: () => saved.at(-1) });
     assert.deepEqual((await look(later.runner, id)).seen, [{ kind: 'context', percent: 7 }, { kind: 'state', working: false }]);
+});
+
+test('a chat runs in the project picked for it, for good', async () => {
+    const { runner, sessions, saved } = runner_with();
+    const usual = await runner.send(null, 'a');
+    const id = await runner.send(null, 'b', [], 'other');
+    await sessions[1].emit(INIT);
+    assert.deepEqual(sessions.map(s => s.options.cwd), ['/dev/usual', '/dev/other']);
+    assert.deepEqual(runner.folders(), ['usual', 'other']);
+    // Only a name from the list, never a path
+    for (const bad of ['../secrets', '/etc', 'constructor']) await assert.rejects(runner.send(null, 'c', [], bad), /no such project/);
+    assert.equal(runner.list().length, 2);
+
+    const kept = saved.at(-1).map(c => (c.id === usual ? { ...c, folder: undefined } : c));
+    const later = runner_with({ load: () => kept });
+    await later.runner.send(id, 'again', [], 'usual');
+    // One from before there was a choice
+    await later.runner.send(usual, 'again');
+    assert.deepEqual(later.sessions.map(s => s.options.cwd), ['/dev/other', '/dev/usual']);
+});
+
+test('the projects: the usual folder first, then the repos next to it, whatever else is there', () => {
+    const dev = mkdtempSync(path.join(tmpdir(), 'full-dev-'));
+    for (const name of ['workspace', '2048', 'app']) mkdirSync(path.join(dev, name, '.git'), { recursive: true });
+    mkdirSync(path.join(dev, 'worktree'));
+    writeFileSync(path.join(dev, 'worktree/.git'), 'gitdir: elsewhere');
+    mkdirSync(path.join(dev, 'plain'));
+    writeFileSync(path.join(dev, '.DS_Store'), '');
+    symlinkSync('loop', path.join(dev, 'loop'));
+    const found = project_folders(path.join(dev, 'workspace'));
+    assert.deepEqual([...found.keys()], ['workspace', '2048', 'app']);
+    assert.equal(found.get('app'), path.join(dev, 'app'));
 });
 
 test('approvals and questions wait for the owner', async () => {

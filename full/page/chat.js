@@ -53,15 +53,16 @@ async function show() {
         // Locked: what was said must not stay on the screen, nor what was about to be
         leave();
         clear();
-        for (const tab of tabs) Object.assign(tab, { text: '', files: [] });
+        for (const tab of tabs) Object.assign(tab, { text: '', files: [], folder: null });
         save();
         text.value = '';
-        for (const e of ['tabs', 'found', 'attached']) $(e).replaceChildren();
+        for (const e of ['tabs', 'found', 'attached', 'folder']) $(e).replaceChildren();
         looks.clear();
         $('find').value = '';
         problem();
         menu(false);
         chats = null;
+        folders = [];
         shown_tabs = '';
         for (const url of pictures.values()) url.then(URL.revokeObjectURL, () => {});
         pictures.clear();
@@ -89,14 +90,16 @@ window.addEventListener('message', event => {
 // Another tab locked or unlocked (null: all of it was cleared)
 window.addEventListener('storage', event => (event.key === KEY || event.key === null) && show());
 
-// The tabs: each a chat, or a new one (no id yet), with what's in its box
+// The tabs: each a chat, or a new one (no id yet), with what's in its box and the project picked for it
 
-const new_tab = (id = null) => ({ id, text: '', files: [] });
+const new_tab = (id = null) => ({ id, text: '', files: [], folder: null });
 const kept = JSON.parse(sessionStorage.getItem(TABS) ?? 'null');
 let tabs = kept?.tabs ?? [new_tab()];
 let now = tabs[kept?.at] ?? tabs[0];
 /** The mini's chats, newest first, once it has said. */
 let chats = null;
+/** The projects a chat can run in, the usual one first. */
+let folders = [];
 let shown_tabs = '';
 /** What parts of the page last showed. Kept here, not on them: Lock must leave no names behind. */
 const looks = new Map();
@@ -110,9 +113,25 @@ const unseen = new Set();
 
 /** A reload keeps the tabs and what wasn't sent yet. */
 function save() {
-    const keep = tabs.map(({ id, text, files }) => ({ id, text, files: files.filter(f => !f.sending).map(({ id, name }) => ({ id, name })) }));
+    const keep = tabs.map(({ id, text, files, folder }) => ({ id, text, folder, files: files.filter(f => !f.sending).map(({ id, name }) => ({ id, name })) }));
     sessionStorage.setItem(TABS, JSON.stringify({ tabs: keep, at: tabs.indexOf(now) }));
 }
+const folder_of = tab => chats?.find(c => c.id === tab.id)?.folder ?? tab.folder ?? folders[0];
+function show_folder() {
+    const mine = folder_of(now);
+    $('folder').hidden = !mine;
+    // A chat stays where it began, also once its folder is gone
+    $('folder').disabled = !!now.id || !!now.sending;
+    if (!mine) return;
+    const names = folders.includes(mine) ? folders : [...folders, mine];
+    if (is_new_look($('folder'), JSON.stringify(names))) $('folder').replaceChildren(...names.map(name => make('option', { textContent: name })));
+    $('folder').value = mine;
+}
+$('folder').addEventListener('change', () => {
+    now.folder = $('folder').value;
+    save();
+    text.focus();
+});
 function show_tab(tab) {
     now = tab;
     unseen.delete(tab.id);
@@ -197,6 +216,7 @@ async function list() {
         if (was?.working && !c.working && c.id !== now.id) unseen.add(c.id);
     }
     chats = got.chats;
+    folders = got.folders;
     // One the mini no longer has. Not one that was made since it was asked
     for (const tab of tabs) if (tab.id && asked.has(tab.id) && !chats.some(c => c.id === tab.id)) close_tab(tab);
     // A first look: what Claude is busy with is open already
@@ -205,6 +225,7 @@ async function list() {
         save();
     }
     show_tabs();
+    show_folder();
     show_found();
 }
 
@@ -214,6 +235,7 @@ const chat_row = c => {
     const state = state_of(c);
     const row = make('button', { type: 'button', className: 'chat-row', title: c.title }, make('span', { className: 'title', textContent: c.title }));
     if (state) row.prepend(mark(state));
+    if (c.folder !== folders[0]) row.append(make('span', { className: 'where', textContent: c.folder }));
     row.append(make('span', { className: 'ago', textContent: ago(c.at) }));
     row.addEventListener('click', () => open_chat(c.id));
     return row;
@@ -223,7 +245,7 @@ function show_found() {
     const wanted = $('find').value.trim().toLowerCase();
     const rows = chats.filter(c => c.title.toLowerCase().includes(wanted));
     // Drawn again only when it would look different: it may be under the pointer
-    if (!is_new_look($('found'), JSON.stringify(rows.map(c => [c.id, c.title, state_of(c), ago(c.at)])))) return;
+    if (!is_new_look($('found'), JSON.stringify(rows.map(c => [c.id, c.title, c.folder, state_of(c), ago(c.at)])))) return;
     $('found').replaceChildren(...(rows.length ? rows.map(chat_row) : [make('p', { className: 'note', textContent: 'No chats.' })]));
 }
 function menu(open) {
@@ -403,6 +425,7 @@ function show_box() {
     }
     const something = !!text.value.trim() || files.length > 0;
     text.readOnly = !!sending;
+    show_folder();
     $('send').disabled = !!sending || !something;
     $('stop').hidden = !working;
     // One button while Claude works, until there's something to add
@@ -504,9 +527,9 @@ $('say').addEventListener('submit', async event => {
     const words = tab.text;
     if (tab.sending || (!words.trim() && !tab.files.length)) return;
     problem();
-    // As in the terminal: a new chat
+    // As in the terminal: a new chat, in the same project
     if (/^\/(clear|new)\s*$/.test(words)) {
-        Object.assign(tab, { id: null, text: '' });
+        Object.assign(tab, { folder: folder_of(tab), id: null, text: '' });
         return show_tab(tab);
     }
     tab.sending = true;
@@ -517,7 +540,7 @@ $('say').addEventListener('submit', async event => {
         if ((await Promise.all(with_it.map(f => f.sending ?? true))).includes(false)) return;
         const files = with_it.filter(f => tab.files.includes(f));
         if (!words.trim() && !files.length) return;
-        const sent = await call('/api/send', { chat: tab.id, text: words, files: files.map(f => f.id) });
+        const sent = await call('/api/send', { chat: tab.id, text: words, files: files.map(f => f.id), folder: tab.id ? undefined : folder_of(tab) });
         const is_new = tab.id !== sent.chat;
         Object.assign(tab, { id: sent.chat, text: '', files: tab.files.filter(f => !files.includes(f)), sending: false });
         save();

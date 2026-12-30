@@ -76,7 +76,7 @@ export function create_gate(s, { notify = () => {} } = {}) {
     const chat_routes = {
         'GET /api/chats': () => runner('GET', '/chats'),
         'POST /api/send': async ({ body, device }) => {
-            const { chat } = await runner('POST', '/send', { chat: body.chat, text: body.text, files: body.files });
+            const { chat } = await runner('POST', '/send', { chat: body.chat, text: body.text, files: body.files, folder: body.folder });
             log({ event: 'sent', device, chat });
             return { chat };
         },

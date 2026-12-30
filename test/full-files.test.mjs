@@ -58,7 +58,7 @@ test('sending files: Claude gets their paths, the page their names', async () =>
         if (id !== 'id-1') throw new Error('no longer');
         return '/d/files/id-1/a.png';
     };
-    const runner = create_runner({ query, history: async () => [], load: () => [], save: () => {}, find_file });
+    const runner = create_runner({ folders: () => new Map([['usual', '/dev/usual']]), query, history: async () => [], load: () => [], save: () => {}, find_file });
     const id = await runner.send(null, '', ['id-1']);
     await new Promise(done => setTimeout(done, 5));
     assert.equal(runner.list()[0].title, 'a.png');

@@ -11,20 +11,26 @@ const MAX_ITEMS = 2000;
 const MAX_CHATS = 200;
 
 /**
- * `find_file(id)`: where an attached file is. `query`: the Agent SDK's. `history(id)`: a session's past messages. `load`/`save`: the list of chats.
+ * `find_file(id)`: where an attached file is. `folders()`: where a chat may run, a Map of names to paths, the usual one first. `query`: the Agent SDK's. `history(id)`: a session's past messages. `load`/`save`: the list of chats.
  */
-export function create_runner({ query, history, load, save, find_file, options = {} }) {
+export function create_runner({ query, history, load, save, find_file, folders, options = {} }) {
     /** Goes up each time everything is stopped. */
     let stops = 0;
+    const folder_path = name => {
+        const found = folders().get(name);
+        if (!found) throw new Error('no such project');
+        return found;
+    };
+    const [usual] = folders().keys();
     const chats = new Map(load().map(c => [c.id, fresh(c)]));
 
-    function fresh({ id, title, at, started = false, context = null }) {
-        return { id, title, at, started, context, items: null, live: null, working: false, tasks: new Set(), waiting: new Map(), watchers: new Set() };
+    function fresh({ id, title, at, started = false, context = null, folder = usual }) {
+        return { id, title, at, started, context, folder, items: null, live: null, working: false, tasks: new Set(), waiting: new Map(), watchers: new Set() };
     }
     const keep = () => {
         const newest = [...chats.values()].sort((a, b) => b.at - a.at);
         for (const c of newest.slice(MAX_CHATS)) if (!c.live && !c.watchers.size) chats.delete(c.id);
-        save(newest.slice(0, MAX_CHATS).map(({ id, title, at, started, context }) => ({ id, title, at, started, context })));
+        save(newest.slice(0, MAX_CHATS).map(({ id, title, at, started, context, folder }) => ({ id, title, at, started, context, folder })));
     };
     const find = id => {
         const chat = chats.get(id);
@@ -89,6 +95,7 @@ export function create_runner({ query, history, load, save, find_file, options =
         });
 
     function start(chat) {
+        const cwd = folder_path(chat.folder);
         const live = [...chats.values()].filter(c => c.live);
         if (live.length >= MAX_LIVE) {
             const spare = live.filter(c => !c.working && !c.tasks.size && !c.waiting.size).sort((a, b) => a.at - b.at)[0];
@@ -109,6 +116,7 @@ export function create_runner({ query, history, load, save, find_file, options =
             prompt: input(),
             options: {
                 ...options,
+                cwd,
                 ...(chat.started ? { resume: chat.id } : { sessionId: chat.id }),
                 includePartialMessages: true,
                 canUseTool: ask(chat)
@@ -170,15 +178,19 @@ export function create_runner({ query, history, load, save, find_file, options =
         list: () =>
             [...chats.values()]
                 .sort((a, b) => b.at - a.at)
-                .map(c => ({ id: c.id, title: c.title, at: c.at, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0 })),
-        /** Says something in a chat, or in a new one when `id` is null. `files`: ids of attached ones. Returns the chat's id. */
-        async send(id, text, files = []) {
+                .map(c => ({ id: c.id, title: c.title, at: c.at, folder: c.folder, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0 })),
+        folders: () => [...folders().keys()],
+        /**
+         * Says something in a chat, or in a new one when `id` is null, which then runs in `folder` for good.
+         * `files`: ids of attached ones. Returns the chat's id.
+         */
+        async send(id, text, files = [], folder = undefined) {
             if (!Array.isArray(files) || files.length > MAX_FILES) throw new Error(`at most ${MAX_FILES} files a message`);
             if (typeof text !== 'string' || (!text.trim() && !files.length)) throw new Error('nothing to send');
             const paths = files.map(f => find_file(f));
             const attached = paths.map(as_file);
             const title = (text.trim() || attached.map(f => f.name).join(', ')).split('\n')[0].slice(0, 80);
-            const chat = id ? find(id) : fresh({ id: randomUUID(), title, at: Date.now() });
+            const chat = id ? find(id) : fresh({ id: randomUUID(), title, at: Date.now(), folder });
             const before = stops;
             await fill(chat);
             if (stops !== before) throw new Error('Stopped before it was sent.');

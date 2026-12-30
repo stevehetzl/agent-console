@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { getSessionMessages, query } from '@anthropic-ai/claude-agent-sdk';
 import { file_store } from '../files.mjs';
 import { data_folder } from '../lib.mjs';
+import { project_folders } from './folders.mjs';
 import { runner_server } from './http.mjs';
 import { create_runner } from './runner.mjs';
 
@@ -24,15 +25,16 @@ const chats = path.join(data, 'chats.json');
 const files = file_store(data);
 const runner = create_runner({
     query,
-    history: id => getSessionMessages(id, { dir: cwd }),
+    // Looked for in every folder's sessions
+    history: id => getSessionMessages(id),
     load: () => (existsSync(chats) ? JSON.parse(readFileSync(chats, 'utf8')) : []),
     save: list => {
         writeFileSync(`${chats}.new`, JSON.stringify(list, null, 4), { mode: 0o600 });
         renameSync(`${chats}.new`, chats);
     },
     find_file: files.find,
+    folders: () => project_folders(cwd),
     options: {
-        cwd,
         additionalDirectories: [files.root],
         env,
         permissionMode: 'auto',
@@ -47,7 +49,7 @@ const socket = path.join(data, 'runner.sock');
 rmSync(socket, { force: true });
 runner_server(runner).listen(socket, () => {
     chmodSync(socket, 0o600);
-    console.log(`runner on ${socket}, in ${cwd}`);
+    console.log(`runner on ${socket}, in ${cwd} and the repos next to it`);
 });
 for (const signal of ['SIGINT', 'SIGTERM']) {
     process.on(signal, () => {
