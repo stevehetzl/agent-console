@@ -63,6 +63,8 @@ export function create_gate(s, { notify = () => {} } = {}) {
 
     const runner = (method, route, body) => call_runner(path.join(s.data, 'runner.sock'), method, route, body);
     const watching = new Set();
+    /** Requests on their way to the runner. */
+    const passing = new Set();
     /** What needs the unlock: passed on to the runner. Any but looking counts as use. */
     const chat_routes = {
         'GET /api/chats': () => runner('GET', '/chats'),
@@ -157,7 +159,15 @@ export function create_gate(s, { notify = () => {} } = {}) {
         'POST /api/lock': async ({ device }) => {
             if (unlock.lock()) log({ event: 'locked', device });
             for (const end of [...watching]) end();
-            const { stopped } = await runner('POST', '/stop-all').catch(() => ({ stopped: null }));
+            const on_the_way = [...passing];
+            const stop_all = () => runner('POST', '/stop-all').then(r => r.stopped, () => null);
+            let stopped = await stop_all();
+            // One that was passed on just before may only reach Claude after that
+            if (on_the_way.length) {
+                await Promise.allSettled(on_the_way);
+                const more = await stop_all();
+                stopped = stopped === null || more === null ? null : stopped + more;
+            }
             if (stopped !== 0) log({ event: 'stopped_all', device, stopped });
             return { ok: true, stopped };
         }
@@ -186,7 +196,11 @@ export function create_gate(s, { notify = () => {} } = {}) {
                 if (!unlock.check(token, device, { use: req.method === 'POST' })) return send(401, { error: 'locked' });
                 if (!chat_route) return watch(req, res, { token, device, chat: searchParams.get('chat') ?? '' });
                 const body = req.method === 'POST' ? await read_body(req, MAX_CHAT_BODY) : {};
-                return send(200, await chat_route({ body, device }));
+                // Again: it may have been locked while the body came in
+                if (!unlock.check(token, device)) return send(401, { error: 'locked' });
+                const work = chat_route({ body, device });
+                passing.add(work);
+                return send(200, await work.finally(() => passing.delete(work)));
             }
             if (!Object.hasOwn(routes, name)) return send(404, { error: 'not found' });
             const token = token_of(req);

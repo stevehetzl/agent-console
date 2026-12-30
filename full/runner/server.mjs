@@ -47,7 +47,7 @@ runner_server(runner).listen(socket, () => {
 });
 for (const signal of ['SIGINT', 'SIGTERM']) {
     process.on(signal, () => {
-        runner.stop_all();
+        runner.stop_all('Claude’s runner restarted.');
         setTimeout(() => process.exit(0), 500);
     });
 }

@@ -13,6 +13,8 @@ const MAX_CHATS = 200;
  * `query`: the Agent SDK's. `history(id)`: a session's past messages. `load`/`save`: the list of chats.
  */
 export function create_runner({ query, history, load, save, options = {} }) {
+    /** Goes up each time everything is stopped. */
+    let stops = 0;
     const chats = new Map(load().map(c => [c.id, fresh(c)]));
 
     function fresh({ id, title, at, started = false }) {
@@ -163,7 +165,9 @@ export function create_runner({ query, history, load, save, options = {} }) {
         async send(id, text) {
             if (typeof text !== 'string' || !text.trim()) throw new Error('nothing to send');
             const chat = id ? find(id) : fresh({ id: randomUUID(), title: text.trim().split('\n')[0].slice(0, 80), at: Date.now() });
+            const before = stops;
             await fill(chat);
+            if (stops !== before) throw new Error('Stopped before it was sent.');
             if (!chat.live) start(chat);
             chats.set(chat.id, chat);
             chat.at = Date.now();
@@ -189,11 +193,12 @@ export function create_runner({ query, history, load, save, options = {} }) {
         async stop(id) {
             await find(id).live?.session.interrupt();
         },
-        /** Ends every session and its background work. */
-        stop_all() {
+        /** Ends every session and its background work, and whatever is about to start one. `why` is told in each chat. */
+        stop_all(why) {
+            stops++;
             const live = [...chats.values()].filter(c => c.live);
             for (const chat of live) {
-                tell(chat, { kind: 'note', text: 'Stopped by Lock now.' });
+                tell(chat, { kind: 'note', text: why });
                 close(chat);
             }
             return live.length;

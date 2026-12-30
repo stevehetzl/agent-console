@@ -142,11 +142,11 @@ test('stop ends a turn, stop_all ends every session, and a crash is told', async
     assert.equal(sessions[0].interrupted, 1);
     const asked = sessions[0].options.canUseTool('Bash', { command: 'x' }, {});
     const { seen } = await look(runner, id);
-    assert.equal(runner.stop_all(), 1);
+    assert.equal(runner.stop_all('Locked'), 1);
     assert.equal((await asked).behavior, 'deny');
     assert.ok(sessions[0].closed);
     assert.equal(runner.list()[0].working, false);
-    assert.equal(runner.stop_all(), 0);
+    assert.equal(runner.stop_all('Locked'), 0);
 
     await runner.send(id, 'again');
     await sessions[1].fail(new Error('exit 1'));
@@ -155,6 +155,19 @@ test('stop ends a turn, stop_all ends every session, and a crash is told', async
     // And goes on from there
     await runner.send(id, 'once more');
     assert.equal(sessions[2].options.resume, id);
+});
+
+test('a message still waiting for the chat to be read back is dropped by stop_all', async () => {
+    let read;
+    const { runner, sessions } = runner_with({
+        load: () => [{ id: 'c', title: 'c', at: 1, started: true }],
+        history: () => new Promise(done => (read = done))
+    });
+    const sending = runner.send('c', 'go');
+    runner.stop_all('Locked');
+    read([]);
+    await assert.rejects(sending, /Stopped/);
+    assert.equal(sessions.length, 0);
 });
 
 test('a few sessions run at once: an idle one gives way, one with background work does not', async () => {
@@ -224,11 +237,21 @@ test('through the gate: nothing without the unlock, and Lock now stops all of it
     await sessions[0].emit(INIT, says('hello'));
     while (!got.includes('hello')) await tick();
 
+    // One whose body is still coming in when it's locked
+    const headers = { host: S.host, 'tailscale-user-login': S.owner, 'x-forwarded-for': '100.1.1.1', origin: S.origin, authorization: `Bearer ${token}` };
+    const slow = http.request({ port: gate.address().port, method: 'POST', path: '/api/send', headers });
+    const slow_reply = new Promise(done => slow.on('response', done));
+    slow.write('{"text":');
+    await tick();
+
     const { body: locked } = await call('POST', '/api/lock', { body: {}, device: '100.1.1.2' });
     assert.equal(locked.stopped, 1);
     await cut;
     assert.ok(sessions[0].closed);
     assert.equal((await call('GET', '/api/chats', { token })).status, 401);
+    slow.end('"too late"}');
+    assert.equal((await slow_reply).statusCode, 401);
+    assert.equal(sessions.length, 1);
     const log = readFileSync(path.join(data, 'log.jsonl'), 'utf8');
     assert.deepEqual(log.trim().split('\n').map(l => JSON.parse(l).event), ['started', 'unlocked', 'sent', 'locked', 'stopped_all']);
     // The log says that something was sent, not what

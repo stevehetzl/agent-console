@@ -211,7 +211,10 @@ const show_item = {
             const other = make('input', { type: 'text', placeholder: 'Something else' });
             other.setAttribute('aria-label', `Something else: ${q.question}`);
             // Words of their own replace a single choice, and add to several
-            if (!q.multiSelect) other.addEventListener('input', () => picks.forEach(p => (p.checked = false)));
+            if (!q.multiSelect) {
+                other.addEventListener('input', () => picks.forEach(p => (p.checked = false)));
+                picks.forEach(p => p.addEventListener('change', () => (other.value = '')));
+            }
             group.append(other);
             read.push(() => [q.question, [...picks.filter(p => p.checked).map(p => p.value), other.value.trim()].filter(Boolean).join(', ')]);
             return group;
