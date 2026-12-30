@@ -312,9 +312,13 @@ header :focus-visible {
     text-align: left;
     font-size: 0.875rem;
 }
+.chat-row .title {
+    margin-right: auto;
+}
+.chat-row .where,
 .chat-row .ago {
-    margin-left: auto;
-    padding-left: 1rem;
+    flex: none;
+    padding-left: 0.4rem;
     color: var(--ink-2);
 }
 .chat main {
@@ -755,6 +759,26 @@ body.dropping #box {
     line-height: 1.4;
     color: var(--ink-2);
 }
+#folder {
+    max-width: 12rem;
+    margin: -0.2rem 0;
+    border: 0;
+    padding: 0.2rem 0;
+    background: transparent;
+    font: inherit;
+    color: var(--ink);
+    cursor: pointer;
+}
+#folder option {
+    background: var(--page);
+}
+/* Set already: only its name */
+#folder:disabled {
+    appearance: none;
+    opacity: 1;
+    color: inherit;
+    cursor: default;
+}
 #keys {
     margin-left: auto;
     text-align: right;
@@ -763,6 +787,10 @@ body.dropping #box {
 @media (pointer: coarse) {
     #keys {
         display: none;
+    }
+    /* Smaller, and an iPhone zooms in on it */
+    #folder:enabled {
+        font-size: 16px;
     }
 }
 #attached,

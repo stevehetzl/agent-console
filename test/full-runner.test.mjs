@@ -49,7 +49,7 @@ const says = text => ({ type: 'assistant', message: { content: [{ type: 'text', 
 function runner_with(more = {}) {
     const sdk = fake_sdk();
     const saved = [];
-    const runner = create_runner({ query: sdk.query, history: async () => [], load: () => [], save: l => saved.push(l), ...more });
+    const runner = create_runner({ query: sdk.query, history: async () => [], load: () => [], save: l => saved.push(l), folders: () => ({ usual: '/dev/usual', other: '/dev/other' }), ...more });
     return { ...sdk, runner, saved };
 }
 async function look(runner, id) {
@@ -120,6 +120,25 @@ test('how full the context is: told as it changes, and kept', async () => {
     assert.equal(runner.list()[0].working, false);
     const later = runner_with({ load: () => saved.at(-1) });
     assert.deepEqual((await look(later.runner, id)).seen, [{ kind: 'context', percent: 7 }, { kind: 'state', working: false }]);
+});
+
+test('a chat runs in the project picked for it, for good', async () => {
+    const { runner, sessions, saved } = runner_with();
+    const usual = await runner.send(null, 'a');
+    const id = await runner.send(null, 'b', [], 'other');
+    await sessions[1].emit(INIT);
+    assert.deepEqual(sessions.map(s => s.options.cwd), ['/dev/usual', '/dev/other']);
+    assert.deepEqual(runner.folders(), ['usual', 'other']);
+    // Only a name from the list, never a path
+    for (const bad of ['../secrets', '/etc', 'constructor']) await assert.rejects(runner.send(null, 'c', [], bad), /no such project/);
+    assert.equal(runner.list().length, 2);
+
+    const kept = saved.at(-1).map(c => (c.id === usual ? { ...c, folder: undefined } : c));
+    const later = runner_with({ load: () => kept });
+    await later.runner.send(id, 'again', [], 'usual');
+    // One from before there was a choice
+    await later.runner.send(usual, 'again');
+    assert.deepEqual(later.sessions.map(s => s.options.cwd), ['/dev/other', '/dev/usual']);
 });
 
 test('approvals and questions wait for the owner', async () => {
