@@ -6,7 +6,7 @@ import http from 'node:http';
 export function runner_server(runner) {
     const routes = {
         'GET /chats': () => ({ chats: runner.list() }),
-        'POST /send': async ({ chat, text }) => ({ chat: await runner.send(chat ?? null, text) }),
+        'POST /send': async ({ chat, text, files }) => ({ chat: await runner.send(chat ?? null, text, files) }),
         'POST /answer': ({ chat, id, allow, answers }) => ({ ok: runner.answer(chat, id, { allow, answers }) }),
         'POST /stop': async ({ chat }) => {
             await runner.stop(chat);

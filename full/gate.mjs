@@ -6,6 +6,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MAX_FILE, file_store } from './files.mjs';
 import {
     broken_line,
     challenges,
@@ -58,8 +59,11 @@ export function create_gate(s, { notify = () => {} } = {}) {
 
     const open = challenges();
     const unlock = unlock_state(device => log({ event: 'timed_out', device }));
+    const files = file_store(s.data);
+    files.sweep();
     // An unlock that runs out is logged then, not when someone next looks
     const clock = setInterval(() => unlock.open_on(), 60_000).unref();
+    const sweep = setInterval(() => files.sweep(), 24 * 60 * 60_000).unref();
     const turned_away = refusal_log();
 
     const runner = (method, route, body) => call_runner(path.join(s.data, 'runner.sock'), method, route, body);
@@ -70,10 +74,17 @@ export function create_gate(s, { notify = () => {} } = {}) {
     const chat_routes = {
         'GET /api/chats': () => runner('GET', '/chats'),
         'POST /api/send': async ({ body, device }) => {
-            const { chat } = await runner('POST', '/send', { chat: body.chat, text: body.text });
+            const { chat } = await runner('POST', '/send', { chat: body.chat, text: body.text, files: body.files });
             log({ event: 'sent', device, chat });
             return { chat };
         },
+        // A file's own bytes, not JSON
+        'POST /api/file': async ({ body, query, device }) => {
+            const file = files.save(query.get('name'), body);
+            log({ event: 'attached', device, file: file.id });
+            return file;
+        },
+        'GET /api/file': async ({ query }) => readFileSync(files.find(query.get('id'))),
         'POST /api/answer': async ({ body, device }) => {
             const { chat, id, allow, answers } = body;
             const done = await runner('POST', '/answer', { chat, id, allow: allow === true, answers });
@@ -196,12 +207,13 @@ export function create_gate(s, { notify = () => {} } = {}) {
                 const device = device_of(req.headers, s);
                 if (!unlock.check(token, device, { use: req.method === 'POST' })) return send(401, { error: 'locked' });
                 if (!chat_route) return watch(req, res, { token, device, chat: searchParams.get('chat') ?? '' });
-                const body = req.method === 'POST' ? await read_body(req, MAX_CHAT_BODY) : {};
+                const body = req.method === 'POST' ? await (name === 'POST /api/file' ? read_bytes(req, MAX_FILE) : read_body(req, MAX_CHAT_BODY)) : {};
                 // Again: it may have been locked while the body came in
                 if (!unlock.check(token, device)) return send(401, { error: 'locked' });
-                const work = chat_route({ body, device });
+                const work = chat_route({ body, device, query: searchParams });
                 passing.add(work);
-                return send(200, await work.finally(() => passing.delete(work)));
+                const value = await work.finally(() => passing.delete(work));
+                return send(200, value, Buffer.isBuffer(value) ? { 'content-type': 'application/octet-stream' } : {});
             }
             if (!Object.hasOwn(routes, name)) return send(404, { error: 'not found' });
             const token = token_of(req);
@@ -211,7 +223,7 @@ export function create_gate(s, { notify = () => {} } = {}) {
             return send(400, { error: e.message });
         }
     });
-    server.on('close', () => clearInterval(clock));
+    server.on('close', () => (clearInterval(clock), clearInterval(sweep)));
     return server;
 }
 
@@ -237,7 +249,7 @@ function call_runner(socketPath, method, route, body) {
     });
 }
 
-async function read_body(req, max = MAX_BODY) {
+async function read_bytes(req, max) {
     const parts = [];
     let size = 0;
     for await (const part of req) {
@@ -245,7 +257,11 @@ async function read_body(req, max = MAX_BODY) {
         if (size > max) throw new Error('too much sent');
         parts.push(part);
     }
-    const body = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}');
+    return Buffer.concat(parts);
+}
+
+async function read_body(req, max = MAX_BODY) {
+    const body = JSON.parse((await read_bytes(req, max)).toString('utf8') || '{}');
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('not an object');
     return body;
 }

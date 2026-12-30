@@ -19,6 +19,12 @@ settings, skills, connectors and Chrome, as in the terminal (the owner's call, 2
 asks about shows as a card to allow or not. So the protection is at the door: past it, or with a page that
 tricks Claude, everything the owner can reach is within reach, the gate's own files and log too.
 
+## Files
+
+Paste, drop or pick them: any kind, up to 50 MB each and 20 a message. The gate keeps each in
+`~/.console-full/files/<id>/` under a plain name, and Claude is told the path and opens it itself, as when one is
+dropped on a terminal. They're removed after 30 days, as Claude Code removes its chats.
+
 ## What it holds to
 
 - **The console's page isn't trusted.** The gate serves its own page from its own address, and the console
@@ -28,7 +34,7 @@ tricks Claude, everything the owner can reach is within reach, the gate's own fi
 - **Unlocking takes a passkey** with the person verified (Touch ID, Face ID), in a window of its own that
   nothing can frame. The passkey's reply must name this exact address, port included, as other services on
   the same Mac share its domain.
-- **Every chat request needs the unlock:** reading, sending, answering and stopping. An open chat is cut off within five
+- **Every chat request needs the unlock:** reading, sending, answering, stopping, and files either way. An open chat is cut off within five
   seconds of the unlock's end, and the page clears what it shows.
 - **An unlock** is for one device, one at a time. It ends after 30 minutes without use, after 8 hours, on
   **Lock now** from any listed device, and when the gate restarts. Lock now also stops every session and its
@@ -37,7 +43,7 @@ tricks Claude, everything the owner can reach is within reach, the gate's own fi
 - **Only the owner's Tailscale login on a listed device** reaches it at all. A program on the mini itself can
   fake both, by connecting to the port directly; the passkey is what stops it.
 - **The log** (`log.jsonl`) has every start, unlock, refusal, new passkey, lock, by hand or by time, and that a message,
-  answer or stop was sent, never its words: what Claude did is in Claude Code's own transcripts (the same
+  file, answer or stop was sent, never its words or name: what Claude did is in Claude Code's own transcripts (the same
   request turned away again within ten minutes is logged once). Each line holds the hash
   of the one before, so a changed line shows, and the gate says so when it starts. Someone who can write the
   whole file can still make a new one: a copy off the mini is to come.

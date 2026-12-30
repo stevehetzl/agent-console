@@ -5,6 +5,9 @@ const $ = id => document.getElementById(id);
 const KEY = 'full-token';
 const CHAT = 'full-chat';
 const DRAFT = 'full-draft';
+const FILES = 'full-files';
+const MAX_FILE = 50 * 1024 * 1024;
+const MAX_FILES = 20;
 const make = (tag, props = {}, ...children) => {
     const e = Object.assign(document.createElement(tag), props);
     e.append(...children);
@@ -14,11 +17,12 @@ const token = () => sessionStorage.getItem(KEY);
 let chat = sessionStorage.getItem(CHAT);
 let unlocked = false;
 
+/** `body`: what to send as JSON, or a file as it is. */
 async function call(url, body) {
     const res = await fetch(url, {
         method: body ? 'POST' : 'GET',
         headers: token() ? { authorization: `Bearer ${token()}` } : {},
-        body: body && JSON.stringify(body)
+        body: body instanceof Blob ? body : body && JSON.stringify(body)
     }).catch(() => null);
     if (!res) throw new Error('The Mac mini isn’t answering.');
     const value = await res.json();
@@ -42,6 +46,10 @@ async function show() {
             text.value = sessionStorage.getItem(DRAFT) ?? '';
             grow();
         }
+        if (!attached.length) {
+            attached = JSON.parse(sessionStorage.getItem(FILES) ?? '[]');
+            show_attached();
+        }
         if (!watching) watch();
         list();
     } else if (now) {
@@ -51,6 +59,10 @@ async function show() {
         $('chats').replaceChildren();
         text.value = '';
         sessionStorage.removeItem(DRAFT);
+        attached = [];
+        show_attached();
+        for (const url of pictures.values()) url.then(URL.revokeObjectURL, () => {});
+        pictures.clear();
     }
 }
 
@@ -174,7 +186,11 @@ const show_item = {
         e.replaceChildren(...render(text));
         log.append(e);
     },
-    you: ({ text }) => log.append(make('div', { className: 'you', textContent: text })),
+    you({ text, files = [] }) {
+        const e = make('div', { className: 'you' }, text);
+        if (files.length) e.append(make('div', { className: 'files' }, ...files.map(sent_file)));
+        log.append(e);
+    },
     note: ({ text, failed }) => log.append(make('p', { className: failed ? 'note failed' : 'note', textContent: text })),
     tool({ id, name, about }) {
         const short = name.replace(/^mcp__(.+?)__/, (_, server) => `${server.replace(/^claude-in-chrome$/, 'Chrome')}: `);
@@ -270,6 +286,117 @@ async function reply(id, answer) {
     await call('/api/answer', { chat, id, ...answer }).catch(problem => e.append(make('p', { className: 'problem', textContent: problem.message })));
 }
 
+// Files
+
+/** What's in the box to go with the next message: `{ id, name }`, and `sending` until the mini has it. */
+let attached = [];
+/** Pictures by their file's id: each is fetched once, as the page alone holds the unlock. */
+const pictures = new Map();
+const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
+const type_of = name => TYPES[name.split('.').pop().toLowerCase()];
+
+async function fetch_picture({ id, name }) {
+    const res = await fetch(`/api/file?id=${encodeURIComponent(id)}`, { headers: { authorization: `Bearer ${token()}` } });
+    if (!res.ok) throw new Error('gone');
+    return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type: type_of(name) }));
+}
+/** A picture, or the file's name in its place when it can't be shown. */
+function picture(file) {
+    const img = make('img', { alt: file.name });
+    if (!pictures.has(file.id)) pictures.set(file.id, fetch_picture(file));
+    const failed = () => img.replaceWith(make('span', { textContent: file.name }));
+    img.addEventListener('error', failed);
+    pictures.get(file.id).then(url => (img.src = url), () => {
+        pictures.delete(file.id);
+        failed();
+    });
+    return img;
+}
+function sent_file(file) {
+    if (!type_of(file.name)) return make('span', { className: 'file', textContent: `📎 ${file.name}` });
+    const e = make('button', { type: 'button', className: 'picture', title: file.name }, picture(file));
+    e.addEventListener('click', () => e.classList.toggle('whole'));
+    return e;
+}
+function show_attached() {
+    $('attached').hidden = !attached.length;
+    $('attached').replaceChildren(
+        ...attached.map(file => {
+            const remove = make('button', { type: 'button', textContent: '✕' });
+            remove.setAttribute('aria-label', `Remove ${file.name}`);
+            remove.addEventListener('click', () => drop_file(file));
+            const seen = !file.sending && type_of(file.name) ? [picture(file)] : [];
+            const className = file.sending ? 'file sending' : 'file';
+            return make('span', { className }, ...seen, make('span', { textContent: file.name }), remove);
+        })
+    );
+    // A reload keeps those the mini has
+    sessionStorage.setItem(FILES, JSON.stringify(attached.filter(f => !f.sending)));
+}
+function drop_file(file) {
+    attached = attached.filter(f => f !== file);
+    show_attached();
+}
+function attach(chosen) {
+    if (!unlocked) return;
+    for (const f of chosen) {
+        const why = attached.length >= MAX_FILES ? `At most ${MAX_FILES} files a message.` : f.size > MAX_FILE ? `${f.name} is over 50 MB.` : null;
+        if (why) {
+            problem(why);
+            if (attached.length >= MAX_FILES) break;
+            continue;
+        }
+        const file = { name: f.name };
+        file.sending = call(`/api/file?name=${encodeURIComponent(f.name)}`, f)
+            .then(({ id, name }) => {
+                Object.assign(file, { id, name, sending: null });
+                show_attached();
+                return true;
+            })
+            .catch(e => {
+                // Taken out by hand, or by the lock: nobody waits for it
+                if (attached.includes(file)) problem(`${f.name} wasn’t attached: ${e.message}`);
+                drop_file(file);
+                return false;
+            });
+        attached.push(file);
+    }
+    show_attached();
+}
+function problem(words) {
+    add({ kind: 'note', failed: true, text: words });
+    to_end();
+}
+
+$('attach').addEventListener('click', () => $('pick').click());
+$('pick').addEventListener('change', () => {
+    attach([...$('pick').files]);
+    // So that the same file can be picked again
+    $('pick').value = '';
+    text.focus();
+});
+document.addEventListener('paste', event => {
+    const { files, types } = event.clipboardData;
+    // Cells and formatted text come with a picture of themselves: the words are what's meant
+    if (!files.length || (types.includes('text/plain') && types.includes('text/html'))) return;
+    event.preventDefault();
+    attach([...files]);
+});
+const has_files = event => event.dataTransfer?.types.includes('Files');
+document.addEventListener('dragover', event => {
+    if (!has_files(event)) return;
+    event.preventDefault();
+    document.body.classList.add('dropping');
+});
+document.addEventListener('dragleave', event => event.relatedTarget || document.body.classList.remove('dropping'));
+document.addEventListener('drop', event => {
+    // Always: the browser would open the file in place of the page
+    if (!has_files(event)) return;
+    event.preventDefault();
+    document.body.classList.remove('dropping');
+    attach([...event.dataTransfer.files]);
+});
+
 // Saying something
 
 const text = $('text');
@@ -291,7 +418,7 @@ text.addEventListener('keydown', event => {
 $('say').addEventListener('submit', async event => {
     event.preventDefault();
     const words = text.value;
-    if (!words.trim() || $('send').disabled) return;
+    if ((!words.trim() && !attached.length) || $('send').disabled) return;
     // As in the terminal: a new chat
     if (/^\/(clear|new)\s*$/.test(words)) {
         text.value = '';
@@ -300,8 +427,17 @@ $('say').addEventListener('submit', async event => {
         return open_chat(null);
     }
     $('send').disabled = true;
+    // While files are still on their way: what's typed now would be lost
+    text.readOnly = true;
     try {
-        const sent = await call('/api/send', { chat, text: words });
+        const with_it = [...attached];
+        // One that failed has said so: the message waits for the owner to look
+        if ((await Promise.all(with_it.map(f => f.sending ?? true))).includes(false)) return;
+        const files = with_it.filter(f => attached.includes(f));
+        if (!words.trim() && !files.length) return;
+        const sent = await call('/api/send', { chat, text: words, files: files.map(f => f.id) });
+        attached = attached.filter(f => !files.includes(f));
+        show_attached();
         text.value = '';
         sessionStorage.removeItem(DRAFT);
         grow();
@@ -309,10 +445,11 @@ $('say').addEventListener('submit', async event => {
         to_end();
         list();
     } catch (e) {
-        add({ kind: 'note', failed: true, text: e.message });
-        to_end();
+        problem(e.message);
+    } finally {
+        $('send').disabled = false;
+        text.readOnly = false;
     }
-    $('send').disabled = false;
 });
 $('stop').addEventListener('click', () => call('/api/stop', { chat }).catch(e => add({ kind: 'note', failed: true, text: e.message })));
 

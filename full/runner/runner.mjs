@@ -2,6 +2,7 @@
 // stays running between messages, so its background work can report back.
 
 import { randomUUID } from 'node:crypto';
+import { MAX_FILES, as_file, with_files } from '../files.mjs';
 import { read_message, whole } from './messages.mjs';
 
 /** Claude processes kept at once: each takes some hundreds of MB. */
@@ -10,9 +11,9 @@ const MAX_ITEMS = 2000;
 const MAX_CHATS = 200;
 
 /**
- * `query`: the Agent SDK's. `history(id)`: a session's past messages. `load`/`save`: the list of chats.
+ * `find_file(id)`: where an attached file is. `query`: the Agent SDK's. `history(id)`: a session's past messages. `load`/`save`: the list of chats.
  */
-export function create_runner({ query, history, load, save, options = {} }) {
+export function create_runner({ query, history, load, save, find_file, options = {} }) {
     /** Goes up each time everything is stopped. */
     let stops = 0;
     const chats = new Map(load().map(c => [c.id, fresh(c)]));
@@ -161,10 +162,14 @@ export function create_runner({ query, history, load, save, options = {} }) {
             [...chats.values()]
                 .sort((a, b) => b.at - a.at)
                 .map(c => ({ id: c.id, title: c.title, at: c.at, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0 })),
-        /** Says something in a chat, or in a new one when `id` is null. Returns the chat's id. */
-        async send(id, text) {
-            if (typeof text !== 'string' || !text.trim()) throw new Error('nothing to send');
-            const chat = id ? find(id) : fresh({ id: randomUUID(), title: text.trim().split('\n')[0].slice(0, 80), at: Date.now() });
+        /** Says something in a chat, or in a new one when `id` is null. `files`: ids of attached ones. Returns the chat's id. */
+        async send(id, text, files = []) {
+            if (!Array.isArray(files) || files.length > MAX_FILES) throw new Error(`at most ${MAX_FILES} files a message`);
+            if (typeof text !== 'string' || (!text.trim() && !files.length)) throw new Error('nothing to send');
+            const paths = files.map(f => find_file(f));
+            const attached = paths.map(as_file);
+            const title = (text.trim() || attached.map(f => f.name).join(', ')).split('\n')[0].slice(0, 80);
+            const chat = id ? find(id) : fresh({ id: randomUUID(), title, at: Date.now() });
             const before = stops;
             await fill(chat);
             if (stops !== before) throw new Error('Stopped before it was sent.');
@@ -172,9 +177,9 @@ export function create_runner({ query, history, load, save, options = {} }) {
             chats.set(chat.id, chat);
             chat.at = Date.now();
             keep();
-            tell(chat, { kind: 'you', text });
+            tell(chat, { kind: 'you', text, ...(attached.length ? { files: attached } : {}) });
             set_working(chat, true);
-            chat.live.say(text);
+            chat.live.say(with_files(text, paths));
             return chat.id;
         },
         /** The owner's answer to an approval (`allow`) or a question (`answers`, one per question's text). */
