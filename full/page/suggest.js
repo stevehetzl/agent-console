@@ -60,6 +60,8 @@ export function suggestions({ box, list, ask, changed }) {
         if (more) update();
     }
     async function update() {
+        // While a message is being sent
+        if (box.readOnly) return hide();
         const at = box.selectionStart === box.selectionEnd ? word_at(box.value, box.selectionStart) : null;
         if (!at) closed = null;
         if (!at || at.start === closed) return hide();

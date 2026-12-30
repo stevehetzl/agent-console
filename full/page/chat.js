@@ -599,6 +599,8 @@ $('say').addEventListener('submit', async event => {
     const words = tab.text;
     if (tab.sending || (!words.trim() && !tab.files.length)) return;
     problem();
+    // Nor may a late answer open it over the emptied box
+    suggest.hide();
     // As in the terminal: a new chat, in the same project
     if (/^\/(clear|new)\s*$/.test(words)) {
         Object.assign(tab, { folder: folder_of(tab), id: null, text: '' });
