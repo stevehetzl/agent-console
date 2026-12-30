@@ -25,6 +25,8 @@ function fake_sdk() {
         s.fail = error => ((s.error = error), wake(), tick());
         s.close = () => ((s.closed = true), wake());
         s.interrupt = async () => s.interrupted++;
+        s.percentage = 0;
+        s.getContextUsage = async () => ({ percentage: s.percentage });
         s[Symbol.asyncIterator] = async function* () {
             while (true) {
                 while (out.length) yield out.shift();
@@ -87,19 +89,37 @@ test('a chat: one session through many messages, then resumed after a restart', 
     assert.equal(sessions.length, 1);
     assert.equal(sessions[0].options.sessionId, id);
     assert.deepEqual(sessions[0].heard, ['first\nmore', 'second']);
-    assert.deepEqual(seen.map(i => i.text ?? i.working ?? i.kind), ['first\nmore', true, 'h', 'hi', false, 'second', true]);
+    assert.deepEqual(seen.filter(i => i.kind !== 'context').map(i => i.text ?? i.working ?? i.kind), ['first\nmore', true, 'h', 'hi', false, 'second', true]);
     stop();
     // Pieces aren't kept
     assert.ok(!(await look(runner, id)).kinds().includes('delta'));
 
     assert.equal(saved.at(-1)[0].title, 'first');
     const later = runner_with({ load: () => saved.at(-1), history: async () => [{ type: 'user', message: { content: 'first' } }, says('hi')] });
-    assert.deepEqual((await look(later.runner, id)).kinds(), ['you', 'text', 'state']);
+    assert.deepEqual((await look(later.runner, id)).kinds(), ['you', 'text', 'context', 'state']);
     await later.runner.send(id, 'third');
     assert.equal(later.sessions[0].options.resume, id);
     assert.equal(later.sessions[0].options.sessionId, undefined);
     await assert.rejects(later.runner.send('nope', 'x'), /no such chat/);
     await assert.rejects(later.runner.send(id, '  '), /nothing/);
+});
+
+test('how full the context is: told as it changes, and kept', async () => {
+    const { runner, sessions, saved } = runner_with();
+    const id = await runner.send(null, 'go');
+    const { seen } = await look(runner, id);
+    const told = () => seen.filter(i => i.kind === 'context').map(i => i.percent);
+    sessions[0].percentage = 6;
+    await sessions[0].emit(INIT, says('a'), says('b'));
+    sessions[0].percentage = 7;
+    await sessions[0].emit(DONE);
+    assert.deepEqual(told(), [6, 7]);
+    // Not knowing it is no trouble
+    sessions[0].getContextUsage = async () => Promise.reject(new Error('closed'));
+    await sessions[0].emit(says('c'), DONE);
+    assert.equal(runner.list()[0].working, false);
+    const later = runner_with({ load: () => saved.at(-1) });
+    assert.deepEqual((await look(later.runner, id)).seen, [{ kind: 'context', percent: 7 }, { kind: 'state', working: false }]);
 });
 
 test('approvals and questions wait for the owner', async () => {
@@ -185,7 +205,7 @@ test('a few sessions run at once: an idle one gives way, one with background wor
     assert.deepEqual(sessions.map(s => s.closed), [false, true, false, false, false]);
 });
 
-test('through the gate: nothing without the unlock, and Lock now stops all of it', async t => {
+test('through the gate: nothing without the unlock, and a lock stops all of it', async t => {
     const S = settings({ FULL_OWNER: 'o@example.com', FULL_ORIGIN: 'https://mini.test:8444', FULL_DEVICES: 'laptop=100.1.1.1,phone=100.1.1.2' });
     const data = mkdtempSync(path.join(tmpdir(), 'full-run-'));
     const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });

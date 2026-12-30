@@ -18,13 +18,13 @@ export function create_runner({ query, history, load, save, find_file, options =
     let stops = 0;
     const chats = new Map(load().map(c => [c.id, fresh(c)]));
 
-    function fresh({ id, title, at, started = false }) {
-        return { id, title, at, started, items: null, live: null, working: false, tasks: new Set(), waiting: new Map(), watchers: new Set() };
+    function fresh({ id, title, at, started = false, context = null }) {
+        return { id, title, at, started, context, items: null, live: null, working: false, tasks: new Set(), waiting: new Map(), watchers: new Set() };
     }
     const keep = () => {
         const newest = [...chats.values()].sort((a, b) => b.at - a.at);
         for (const c of newest.slice(MAX_CHATS)) if (!c.live && !c.watchers.size) chats.delete(c.id);
-        save(newest.slice(0, MAX_CHATS).map(({ id, title, at, started }) => ({ id, title, at, started })));
+        save(newest.slice(0, MAX_CHATS).map(({ id, title, at, started, context }) => ({ id, title, at, started, context })));
     };
     const find = id => {
         const chat = chats.get(id);
@@ -44,6 +44,14 @@ export function create_runner({ query, history, load, save, find_file, options =
         chat.working = working;
         for (const watcher of chat.watchers) watcher({ kind: 'state', working });
     };
+    /** How full Claude's context is, in percent. The session knows it by itself: asking costs no tokens. */
+    async function measure(chat, me) {
+        const usage = await me.session.getContextUsage({ detail: 'summary' }).catch(() => null);
+        if (!usage || chat.live !== me || chat.context === usage.percentage) return;
+        chat.context = usage.percentage;
+        keep();
+        for (const watcher of chat.watchers) watcher({ kind: 'context', percent: chat.context });
+    }
     async function fill(chat) {
         if (chat.items) return;
         chat.filling ??= (chat.started ? history(chat.id) : Promise.resolve([]))
@@ -136,6 +144,7 @@ export function create_runner({ query, history, load, save, find_file, options =
                 if (m.type === 'assistant' || m.type === 'stream_event' || (m.type === 'system' && m.subtype === 'init')) set_working(chat, true);
                 for (const item of read_message(m)) tell(chat, item);
                 if (m.type === 'result') set_working(chat, false);
+                if (m.type === 'result' || (m.type === 'assistant' && !m.parent_tool_use_id)) measure(chat, me);
             }
         } catch (e) {
             failed = e;
@@ -213,6 +222,7 @@ export function create_runner({ query, history, load, save, find_file, options =
             const chat = find(id);
             await fill(chat);
             for (const item of chat.items) watcher(item);
+            if (chat.context !== null) watcher({ kind: 'context', percent: chat.context });
             watcher({ kind: 'state', working: chat.working });
             chat.watchers.add(watcher);
             return () => chat.watchers.delete(watcher);

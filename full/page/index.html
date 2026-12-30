@@ -39,9 +39,6 @@
             <button id="past" type="button" title="All chats" aria-label="All chats" aria-expanded="false" aria-controls="chats">
                 <svg class="icon" aria-hidden="true"><use href="#i-clock" /></svg>
             </button>
-            <button id="lock" type="button" title="Locks, and stops everything Claude is doing" aria-label="Lock now">
-                <svg class="icon" aria-hidden="true"><use href="#i-lock" /></svg><span>Lock now</span>
-            </button>
             <div id="chats" hidden>
                 <input id="find" type="search" placeholder="Find a chat" aria-label="Find a chat" autocomplete="off" />
                 <div id="found"></div>
@@ -57,17 +54,21 @@
                 <p id="problem" class="problem" role="alert" hidden></p>
                 <div id="box">
                     <div id="attached" hidden></div>
+                    <textarea id="text" rows="2" aria-label="Message" placeholder="Message Claude"></textarea>
                     <button id="attach" type="button" title="Attach files" aria-label="Attach files">
                         <svg class="icon" aria-hidden="true"><use href="#i-clip" /></svg>
                     </button>
                     <input id="pick" type="file" multiple hidden />
-                    <textarea id="text" rows="1" aria-label="Message" placeholder="Message Claude"></textarea>
                     <button id="stop" type="button" title="Stop (Esc)" aria-label="Stop" hidden>
                         <svg class="icon" aria-hidden="true"><use href="#i-stop" /></svg>
                     </button>
                     <button id="send" type="submit" title="Send (Enter)" aria-label="Send">
                         <svg class="icon" aria-hidden="true"><use href="#i-send" /></svg>
                     </button>
+                </div>
+                <div id="under">
+                    <span id="context" title="How full Claude’s context is"></span>
+                    <span id="keys">Enter send · Shift+Enter new line · / commands</span>
                 </div>
             </form>
         </main>

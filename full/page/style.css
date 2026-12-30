@@ -200,9 +200,6 @@ header :focus-visible {
 }
 #past {
     margin-left: auto;
-}
-#past,
-#lock {
     border-left: 1px solid var(--border);
 }
 #tabs {
@@ -335,8 +332,7 @@ header :focus-visible {
 }
 #log > *,
 #working {
-    max-width: 50rem;
-    margin: 1rem auto;
+    margin: 1rem 0;
 }
 #working {
     display: flex;
@@ -689,9 +685,7 @@ pre {
 #say {
     position: relative;
     flex: none;
-    width: min(52rem, 100%);
-    margin: 0 auto;
-    padding: 0.5rem 1rem 1rem;
+    padding: 0.5rem 1rem 0.6rem;
 }
 #problem {
     margin: 0 0 0.5rem;
@@ -711,6 +705,15 @@ pre {
 #box:focus-within,
 body.dropping #box {
     border-color: var(--accent);
+}
+#box::before {
+    content: '❯';
+    align-self: start;
+    padding: 0.35rem 0 0 0.5rem;
+    color: var(--accent);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.45;
 }
 #text {
     flex: 1;
@@ -742,6 +745,26 @@ body.dropping #box {
     width: 1.1rem;
     height: 1.1rem;
 }
+#under {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 1.5rem;
+    padding: 0.35rem 0.1rem 0;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    color: var(--ink-2);
+}
+#keys {
+    margin-left: auto;
+    text-align: right;
+}
+/* No such keys on a phone */
+@media (pointer: coarse) {
+    #keys {
+        display: none;
+    }
+}
 #attached,
 .files {
     display: flex;
@@ -749,6 +772,7 @@ body.dropping #box {
     gap: 0.5rem;
 }
 #attached {
+    order: -1;
     width: 100%;
     padding: 0.15rem;
 }
@@ -806,9 +830,6 @@ body.dropping #box {
     height: auto;
 }
 @media (max-width: 40rem) {
-    #lock span {
-        display: none;
-    }
     .tab {
         max-width: 10rem;
     }
