@@ -84,7 +84,7 @@ comment and the run (only for a public repo). On Work, a stuck row in Needs you 
 line. The signed-in owner can act there: **Reply and retry** posts the text as their comment, takes
 `agent-stuck` off and, for a PR, starts the agent that would act on it (Revise, Resolve or
 Repair); an empty box only retries. **Chat about this** opens a chat with the explanation attached
-as a file. Where a retry would do nothing, it isn't offered, and the panel says why.
+as a file (with Full chat, only the ticket's number: its Claude reads the ticket itself). Where a retry would do nothing, it isn't offered, and the panel says why.
 
 An issue marked as the owner's (`you`) shows its "Needs a local session" line as the reason, and
 **Give it to an agent** hands it over: the line comes out of the issue's text, an optional note is
@@ -173,7 +173,8 @@ from **+** or `/new` starts with the projects of the chat that was showing. A ti
 page has **Chat about this**, which opens the Chat panel over the ticket, floating or docked as
 you last had it, on a new chat with that reference in the box and its project chosen, not sent.
 The panel's other chats stay as they are (a reply there goes on), and pressing it again shows
-the chat it started. Cmd/Ctrl-click or a middle click opens it on the Chat page instead. Any
+the chat it started. Cmd/Ctrl-click or a middle click opens it on the Chat page instead. With Full chat on, it always
+opens there: a new chat with the reference in the box and the ticket's project picked. Any
 `owner/name#123` or GitHub
 link to an issue or PR in the conversation links to its ticket page when it has one (it's on a
 board, or it's the linked PR of an issue there; on the Chat page, in a new browser tab so a
@@ -211,7 +212,7 @@ from a button). On the right, the chosen document, rendered, with its path, when
 and a link to it on GitHub. Code blocks that name a language are syntax-coloured, and so is the
 Markdown in the **Raw** view. The tab and the document are in the URL, so either can be
 bookmarked; relative links between a repo's documents open there too. **Chat about this** opens
-the Chat panel on a new chat with `<repo>/<path>` in the box, not sent, as on a ticket's page.
+the Chat panel on a new chat with `<repo>/<path>` in the box, not sent, as on a ticket's page (with Full chat, on the Chat page).
 When GitHub refuses a
 read, the page says what it answered (a wrong or expired token, a rate limit, a token that can't
 see the repo), and one repo failing doesn't hide the others. Anyone else gets a card: nothing is

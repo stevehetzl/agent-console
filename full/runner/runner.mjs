@@ -3,6 +3,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { MAX_FILES, as_file, with_files } from '../files.mjs';
+import { tickets_in } from '../page/words.js';
 import { read_message, whole } from './messages.mjs';
 
 /** Claude processes kept at once: each takes some hundreds of MB. */
@@ -11,6 +12,8 @@ export const MAX_LIVE = 4;
 const UNSEEN_MS = 60_000;
 const MAX_ITEMS = 2000;
 const MAX_CHATS = 200;
+/** Tickets remembered of a chat. */
+const MAX_TICKETS = 50;
 
 /**
  * `find_file(id)`: where an attached file is. `folders()`: where a chat may run, a Map of names to paths, the usual one first. `query`: the Agent SDK's. `history(id)`: a session's past messages. `load`/`save`: the list of chats.
@@ -27,13 +30,13 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     const [usual] = folders().keys();
     const chats = new Map(load().map(c => [c.id, fresh(c)]));
 
-    function fresh({ id, title, at, started = false, context = null, folder = usual }) {
-        return { id, title, at, started, context, folder, items: null, live: null, working: false, tasks: new Set(), waiting: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false };
+    function fresh({ id, title, at, started = false, context = null, folder = usual, tickets = [] }) {
+        return { id, title, at, started, context, folder, tickets, items: null, live: null, working: false, tasks: new Set(), waiting: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false };
     }
     const keep = () => {
         const newest = [...chats.values()].sort((a, b) => b.at - a.at);
         for (const c of newest.slice(MAX_CHATS)) if (!c.live && !c.watchers.size) chats.delete(c.id);
-        save(newest.slice(0, MAX_CHATS).map(({ id, title, at, started, context, folder }) => ({ id, title, at, started, context, folder })));
+        save(newest.slice(0, MAX_CHATS).map(({ id, title, at, started, context, folder, tickets }) => ({ id, title, at, started, context, folder, tickets })));
     };
     const find = id => {
         const chat = chats.get(id);
@@ -205,7 +208,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             if (chats.has(looking)) look(chats.get(looking));
             return [...chats.values()]
                 .sort((a, b) => b.at - a.at)
-                .map(c => ({ id: c.id, title: c.title, at: c.at, folder: c.folder, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0 }));
+                .map(c => ({ id: c.id, title: c.title, at: c.at, folder: c.folder, tickets: c.tickets, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0 }));
         },
         folders: () => [...folders().keys()],
         /**
@@ -225,6 +228,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             if (!chat.live) start(chat);
             chats.set(chat.id, chat);
             chat.at = Date.now();
+            chat.tickets = [...new Set([...chat.tickets, ...tickets_in(text)])].slice(-MAX_TICKETS);
             look(chat);
             keep();
             tell(chat, { kind: 'you', text, ...(attached.length ? { files: attached } : {}) });

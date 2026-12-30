@@ -301,7 +301,8 @@ test('through the gate: nothing without the unlock, and a lock stops all of it',
     const passkey = { id: 'a2V5', public_key: publicKey.export({ format: 'der', type: 'spki' }).toString('base64url'), count: 0 };
     writeFileSync(path.join(data, 'passkeys.json'), JSON.stringify([passkey]));
     const { runner, sessions } = runner_with();
-    const back = runner_server(runner);
+    const finder = { find: async (...asked) => [asked], about: async named => named };
+    const back = runner_server(runner, finder);
     await new Promise(done => back.listen(path.join(data, 'runner.sock'), done));
     const gate = create_gate({ ...S, data });
     await new Promise(done => gate.listen(0, '127.0.0.1', done));
@@ -320,7 +321,7 @@ test('through the gate: nothing without the unlock, and a lock stops all of it',
         return { status: res.statusCode, body: JSON.parse(text) };
     };
 
-    for (const [method, url] of [['GET', '/api/chats'], ['GET', '/api/watch?chat=x'], ['POST', '/api/send'], ['POST', '/api/answer'], ['POST', '/api/stop'], ['POST', '/api/file?name=x'], ['GET', '/api/file?id=x']]) {
+    for (const [method, url] of [['GET', '/api/chats'], ['GET', '/api/find?sign=%23'], ['GET', '/api/about?ticket=a/b%231'], ['GET', '/api/watch?chat=x'], ['POST', '/api/send'], ['POST', '/api/answer'], ['POST', '/api/stop'], ['POST', '/api/file?name=x'], ['GET', '/api/file?id=x']]) {
         assert.equal((await call(method, url, { body: method === 'POST' ? { text: 'hi' } : undefined, token: 'made-up' })).status, 401, url);
     }
     assert.equal(sessions.length, 0);
@@ -347,6 +348,9 @@ test('through the gate: nothing without the unlock, and a lock stops all of it',
     for await (const part of back_again) bytes += part;
     assert.equal(bytes, '{"any":"bytes"}');
     assert.equal((await call('GET', '/api/file?id=..', { token })).status, 400);
+
+    assert.deepEqual((await call('GET', '/api/find?sign=%23&words=a%26b&folder=x', { token })).body, { found: [['#', 'a&b', 'x']] });
+    assert.deepEqual((await call('GET', '/api/about?ticket=a%2Fb%231', { token })).body, { ticket: 'a/b#1', doc: null, repo: null });
 
     const { body: sent } = await call('POST', '/api/send', { body: { text: 'a secret plan '.repeat(3000) }, token });
     assert.equal((await call('GET', '/api/chats', { token })).body.chats[0].id, sent.chat);
@@ -391,4 +395,15 @@ test('markdown: the usual parts, and only http links', () => {
     assert.deepEqual(inline('<img src=x onerror=1>'), ['<img src=x onerror=1>']);
     // Every line is taken, whatever it is: a loop here would hang the page
     for (const odd of ['|', '- ', '-', '  - x\n- y', '|a|\n', '>', '#', '1.', '- a\n\nb', '- a\n\n  b\n   - c']) parse(odd);
+});
+
+test('a chat remembers the tickets its messages name', async () => {
+    const { runner, saved } = runner_with();
+    const id = await runner.send(null, 'Look at O/r#12');
+    await runner.send(id, 'and https://github.com/o/r/pull/13, then o/r#12 again');
+    assert.deepEqual(runner.list()[0].tickets, ['o/r#12', 'o/r#13']);
+    assert.deepEqual(saved.at(-1)[0].tickets, ['o/r#12', 'o/r#13']);
+    // A list saved before there were any
+    const old = runner_with({ load: () => [{ id: 'a', title: 'x', at: 1 }] });
+    assert.deepEqual(old.runner.list()[0].tickets, []);
 });

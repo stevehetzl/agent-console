@@ -2,6 +2,8 @@
 import { $, button, icon, make } from '/dom.js';
 import { chat_log } from '/log.js';
 import { ago } from '/steps.js';
+import { suggestions } from '/suggest.js';
+import { tickets_in } from '/words.js';
 
 const KEY = 'full-token';
 const TABS = 'full-tabs';
@@ -49,6 +51,7 @@ async function show() {
         if (!before) show_tab(now);
         else if (!watching) watch();
         list();
+        open_named();
     } else if (status) {
         // Locked: what was said must not stay on the screen, nor what was about to be
         leave();
@@ -56,7 +59,8 @@ async function show() {
         for (const tab of tabs) Object.assign(tab, { text: '', files: [], folder: null });
         save();
         text.value = '';
-        for (const e of ['tabs', 'found', 'attached', 'folder']) $(e).replaceChildren();
+        for (const e of ['tabs', 'found', 'attached', 'folder', 'earlier']) $(e).replaceChildren();
+        suggest.hide();
         looks.clear();
         $('find').value = '';
         problem();
@@ -137,6 +141,7 @@ $('folder').addEventListener('change', () => {
     text.focus();
 });
 function show_tab(tab) {
+    suggest.hide();
     now = tab;
     unseen.delete(tab.id);
     save();
@@ -163,6 +168,36 @@ function open_chat(id) {
     menu(false);
     show_tab(tab);
 }
+/** What the console's "Chat about this" named, after the address's `#`, until the page is unlocked. */
+let named = null;
+function read_address() {
+    if (location.hash.length < 2) return;
+    named = location.hash.slice(1);
+    // Taken once, not again by a reload
+    history.replaceState(null, '', location.pathname + location.search);
+}
+/** A new chat with it in the box, never sent by itself. The mini says what it is: the console isn't trusted. */
+async function open_named() {
+    if (!named) return;
+    const asked = `/api/about?${new URLSearchParams(named)}`;
+    named = null;
+    try {
+        const { text: about, folder } = await call(asked);
+        if (!unlocked) return;
+        const words = `${about} `;
+        let tab = tabs.find(t => !t.id && !t.sending && t.text === words) ?? tabs.find(t => !t.id && !t.sending && !t.text && !t.files.length);
+        if (!tab) tabs.push((tab = new_tab()));
+        Object.assign(tab, { text: words, folder });
+        menu(false);
+        show_tab(tab);
+    } catch (e) {
+        problem(e.message);
+    }
+}
+window.addEventListener('hashchange', () => {
+    read_address();
+    if (unlocked) open_named();
+});
 function add_tab() {
     const tab = new_tab();
     tabs.push(tab);
@@ -242,6 +277,7 @@ async function list() {
     }
     show_tabs();
     show_folder();
+    show_earlier();
     show_found();
 }
 
@@ -259,7 +295,7 @@ const chat_row = c => {
 function show_found() {
     if ($('chats').hidden || !chats) return;
     const wanted = $('find').value.trim().toLowerCase();
-    const rows = chats.filter(c => c.title.toLowerCase().includes(wanted));
+    const rows = chats.filter(c => c.title.toLowerCase().includes(wanted) || c.tickets.some(t => t.includes(wanted)));
     // Drawn again only when it would look different: it may be under the pointer
     if (!is_new_look($('found'), JSON.stringify(rows.map(c => [c.id, c.title, c.folder, state_of(c), ago(c.at)])))) return;
     $('found').replaceChildren(...(rows.length ? rows.map(chat_row) : [make('p', { className: 'note', textContent: 'No chats.' })]));
@@ -421,6 +457,17 @@ function sent_file(file) {
     e.addEventListener('click', () => e.classList.toggle('whole'));
     return e;
 }
+/** Chats there were already about a ticket that a new one's box names. */
+function show_earlier() {
+    const about = now.id ? [] : tickets_in(text.value);
+    const rows = about.length ? (chats ?? []).filter(c => c.tickets.some(t => about.includes(t))).slice(0, 3) : [];
+    if (!is_new_look($('earlier'), JSON.stringify(rows.map(c => [c.id, c.title])))) return;
+    $('earlier').hidden = !rows.length;
+    $('earlier').replaceChildren(
+        'Earlier chats about this:',
+        ...rows.map(c => make('button', { type: 'button', title: c.title, textContent: c.title, onclick: () => open_chat(c.id) }))
+    );
+}
 /** The shown tab's files and buttons. */
 function show_box() {
     const { files, sending } = now;
@@ -442,6 +489,7 @@ function show_box() {
     const something = !!text.value.trim() || files.length > 0;
     text.readOnly = !!sending;
     show_folder();
+    show_earlier();
     $('send').disabled = !!sending || !something;
     $('stop').hidden = !working;
     // One button while Claude works, until there's something to add
@@ -521,13 +569,23 @@ function grow() {
     text.style.height = 'auto';
     text.style.height = `${text.scrollHeight}px`;
 }
-text.addEventListener('input', () => {
+function typed() {
     now.text = text.value;
     save();
     grow();
     show_box();
+}
+text.addEventListener('input', typed);
+const suggest = suggestions({
+    box: text,
+    list: $('suggest'),
+    ask: (sign, words) => call(`/api/find?${new URLSearchParams({ sign, words, folder: folder_of(now) ?? '' })}`).then(r => r.found),
+    changed: typed,
+    // On a phone, Return is a new line
+    send: () => !touch.matches && $('say').requestSubmit()
 });
 text.addEventListener('keydown', event => {
+    if (suggest.key(event)) return;
     // On a phone, Return is a new line
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing || touch.matches) return;
     event.preventDefault();
@@ -543,6 +601,8 @@ $('say').addEventListener('submit', async event => {
     const words = tab.text;
     if (tab.sending || (!words.trim() && !tab.files.length)) return;
     problem();
+    // Nor may a late answer open it over the emptied box
+    suggest.hide();
     // As in the terminal: a new chat, in the same project
     if (/^\/(clear|new)\s*$/.test(words)) {
         Object.assign(tab, { folder: folder_of(tab), id: null, text: '' });
@@ -584,6 +644,7 @@ document.addEventListener('keydown', event => {
     } else if (working) stop();
 });
 
+read_address();
 show();
 setInterval(show, 30_000);
 // The other tabs' marks

@@ -3,9 +3,12 @@
 
 import http from 'node:http';
 
-export function runner_server(runner) {
+/** `finder`: find.mjs's. */
+export function runner_server(runner, finder) {
     const routes = {
         'GET /chats': (_, query) => ({ chats: runner.list(query.get('looking')), folders: runner.folders() }),
+        'GET /find': async (_, query) => ({ found: await finder.find(query.get('sign'), query.get('words') ?? '', query.get('folder')) }),
+        'GET /about': (_, query) => finder.about({ ticket: query.get('ticket'), doc: query.get('doc'), repo: query.get('repo') }),
         'POST /send': async ({ chat, text, files, folder }) => ({ chat: await runner.send(chat ?? null, text, files, folder) }),
         'POST /answer': ({ chat, id, allow, answers }) => ({ ok: runner.answer(chat, id, { allow, answers }) }),
         'POST /stop': async ({ chat }) => {

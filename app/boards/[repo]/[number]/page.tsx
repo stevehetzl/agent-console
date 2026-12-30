@@ -122,7 +122,7 @@ async function Section({ params, tab }: { params: Props['params']; tab: string |
         <>
             {/* #414: at the top, why it's stuck and what to do about it */}
             <Suspense fallback={null}>
-                <Stuck project={project} item={item} copy={copy} github={github} bridge={!!bridge} />
+                <Stuck project={project} item={item} copy={copy} github={github} />
             </Suspense>
             <section className="card ticket-section" aria-label="Ticket">
                 <h2>Ticket</h2>
@@ -145,16 +145,14 @@ async function Stuck({
     project,
     item,
     copy,
-    github,
-    bridge
+    github
 }: {
     project: Project | null;
     item: BoardItem;
     copy: { rows: BoardItem[]; live: LivePipeline; now: number };
     github: string;
-    bridge: boolean;
 }) {
-    const { who } = await viewer();
+    const { who, bridge, full } = await viewer();
     const stuck = await read_stuck_ticket(item, copy);
     const repo = item.repo as string;
     const ticket = Number(item.number);
@@ -190,7 +188,7 @@ async function Stuck({
             state={stuck_state(target, open?.explanation ?? null)}
             plan={take_back ? { retry: null, reason: null, mine: true } : (open?.plan ?? null)}
             give={open?.give ?? null}
-            chat={!take_back && bridge && <ChatAboutLink href={chat_about_href(repo, ticket)} file={file} />}
+            chat={!take_back && (full || bridge) && <ChatAboutLink href={chat_about_href(repo, ticket)} full={full} file={file} />}
             max={TEXT_MAX}
             with_agents={take_back}
         >

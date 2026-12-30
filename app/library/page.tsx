@@ -10,6 +10,7 @@ import { Markdown } from '@/components/markdown';
 import { chat_doc_href } from '@/lib/chat-tabs.mjs';
 import { projects } from '@/lib/data';
 import { when } from '@/lib/format';
+import { full_url } from '@/lib/full-chat.mjs';
 import { highlight_code } from '@/lib/highlight.mjs';
 import {
     CHAT_NAME,
@@ -103,7 +104,8 @@ async function Document({ searchParams }: Pick<Props, 'searchParams'>) {
     };
     const raw = shown_as === 'raw';
     const address = doc_href(found.path, source.key);
-    const chat = Boolean(bridge_url(process.env.NEXT_PUBLIC_BRIDGE_URL));
+    const full_chat = !!full_url(process.env.FULL_CHAT_URL);
+    const chat = full_chat || !!bridge_url(process.env.NEXT_PUBLIC_BRIDGE_URL);
     const full = `${source.key}/${found.path}`;
 
     return (
@@ -118,7 +120,7 @@ async function Document({ searchParams }: Pick<Props, 'searchParams'>) {
                         </span>
                     )}
                     <GitHubLink href={doc_github_url(found.path, source.repo)} what="this document" />
-                    {chat && <ChatAboutLink href={chat_doc_href(found.path, source.repo)} />}
+                    {chat && <ChatAboutLink href={chat_doc_href(found.path, source.repo)} full={full_chat} />}
                 </div>
                 <nav className="seg library-view" aria-label="View">
                     <Link href={address} aria-current={raw ? undefined : 'true'}>

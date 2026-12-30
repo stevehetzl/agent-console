@@ -52,9 +52,11 @@
             <form id="say">
                 <button id="latest" type="button" hidden></button>
                 <p id="problem" class="problem" role="alert" hidden></p>
+                <p id="earlier" hidden></p>
                 <div id="box">
+                    <div id="suggest" role="listbox" aria-label="Suggestions" hidden></div>
                     <div id="attached" hidden></div>
-                    <textarea id="text" rows="2" aria-label="Message" placeholder="Message Claude"></textarea>
+                    <textarea id="text" rows="2" aria-label="Message" placeholder="Message Claude" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest"></textarea>
                     <button id="attach" type="button" title="Attach files" aria-label="Attach files">
                         <svg class="icon" aria-hidden="true"><use href="#i-clip" /></svg>
                     </button>
@@ -69,7 +71,7 @@
                 <div id="under">
                     <select id="folder" aria-label="Project" title="The project Claude works in. Set by a chat’s first message."></select>
                     <span id="context" title="How full Claude’s context is"></span>
-                    <span id="keys">Enter send · Shift+Enter new line · / commands</span>
+                    <span id="keys">Enter send · Shift+Enter new line · / commands · # tickets · @ files</span>
                 </div>
             </form>
         </main>
