@@ -51,7 +51,6 @@ export function chat_log(log, { answer, sent_file, on_state }) {
     }
     function card(id, title, ...body) {
         const e = make('div', { className: 'card' }, make('p', { className: 'title', textContent: title }), ...body);
-        e.dataset.title = title;
         cards.set(id, e);
         put(e);
     }

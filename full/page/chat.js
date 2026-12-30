@@ -54,6 +54,7 @@ async function show() {
         save();
         text.value = '';
         for (const e of ['tabs', 'found', 'empty', 'attached']) $(e).replaceChildren();
+        looks.clear();
         $('find').value = '';
         problem();
         menu(false);
@@ -94,6 +95,13 @@ let now = tabs[kept?.at] ?? tabs[0];
 /** The mini's chats, newest first, once it has said. */
 let chats = null;
 let shown_tabs = '';
+/** What parts of the page last showed. Kept here, not on them: Lock must leave no names behind. */
+const looks = new Map();
+function is_new_look(e, look) {
+    if (looks.get(e) === look) return false;
+    looks.set(e, look);
+    return true;
+}
 /** Chats that finished while another was looked at. */
 const unseen = new Set();
 
@@ -110,6 +118,8 @@ function show_tab(tab) {
     clear();
     problem();
     text.value = tab.text;
+    // Another tab's files may have the same names
+    looks.delete($('attached'));
     show_box();
     grow();
     show_tabs();
@@ -209,10 +219,7 @@ const chat_row = c => {
 };
 /** Drawn again only when it would look different: it may be under the pointer. */
 function fill(e, rows) {
-    const look = JSON.stringify(rows.map(c => [c.id, c.title, state_of(c), ago(c.at)]));
-    if (e.dataset.look === look && e.childElementCount) return false;
-    e.dataset.look = look;
-    return true;
+    return is_new_look(e, JSON.stringify(rows.map(c => [c.id, c.title, state_of(c), ago(c.at)])));
 }
 function show_found() {
     if ($('chats').hidden || !chats) return;
@@ -388,8 +395,7 @@ function sent_file(file) {
 function show_box() {
     const { files, sending } = now;
     const look = JSON.stringify(files.map(f => [f.id, f.name, !!f.sending]));
-    if ($('attached').dataset.look !== look || $('attached').childElementCount !== files.length) {
-        $('attached').dataset.look = look;
+    if (is_new_look($('attached'), look)) {
         $('attached').hidden = !files.length;
         $('attached').replaceChildren(
             ...files.map(file => {
