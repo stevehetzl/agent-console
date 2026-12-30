@@ -4,6 +4,7 @@ import { render } from '/markdown.js';
 const $ = id => document.getElementById(id);
 const KEY = 'full-token';
 const CHAT = 'full-chat';
+const DRAFT = 'full-draft';
 const make = (tag, props = {}, ...children) => {
     const e = Object.assign(document.createElement(tag), props);
     e.append(...children);
@@ -37,6 +38,10 @@ async function show() {
     for (const id of ['chats', 'log', 'say']) $(id).hidden = !unlocked;
     $('state').textContent = !now ? 'The Mac mini isn’t answering.' : unlocked ? '' : now.open_on ? `Unlocked on ${now.open_on}, not here.` : 'Locked';
     if (unlocked) {
+        if (!text.value) {
+            text.value = sessionStorage.getItem(DRAFT) ?? '';
+            grow();
+        }
         if (!watching) watch();
         list();
     } else if (now) {
@@ -44,6 +49,8 @@ async function show() {
         leave();
         clear();
         $('chats').replaceChildren();
+        text.value = '';
+        sessionStorage.removeItem(DRAFT);
     }
 }
 
@@ -270,7 +277,11 @@ const grow = () => {
     text.style.height = 'auto';
     text.style.height = `${text.scrollHeight + 2}px`;
 };
-text.addEventListener('input', grow);
+text.addEventListener('input', () => {
+    grow();
+    // A reload keeps what wasn't sent yet
+    sessionStorage.setItem(DRAFT, text.value);
+});
 text.addEventListener('keydown', event => {
     // On a phone, Return is a new line
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing || matchMedia('(pointer: coarse)').matches) return;
@@ -284,6 +295,7 @@ $('say').addEventListener('submit', async event => {
     // As in the terminal: a new chat
     if (/^\/(clear|new)\s*$/.test(words)) {
         text.value = '';
+        sessionStorage.removeItem(DRAFT);
         $('chats').value = '';
         return open_chat(null);
     }
@@ -291,6 +303,7 @@ $('say').addEventListener('submit', async event => {
     try {
         const sent = await call('/api/send', { chat, text: words });
         text.value = '';
+        sessionStorage.removeItem(DRAFT);
         grow();
         if (sent.chat !== chat) open_chat(sent.chat);
         to_end();

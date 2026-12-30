@@ -305,9 +305,9 @@ test('tab_title: the list’s title, New chat, or Conversation until listed', ()
 
 test('chat_href: the conversation in the query, escaped; none is /chat', () => {
     assert.equal(chat_href(A), `/chat?c=${A}`);
-    assert.equal(chat_href(null), '/chat');
-    assert.equal(chat_href(undefined), '/chat');
-    assert.equal(chat_href('a b'), '/chat');
+    assert.equal(chat_href(null), '/chat?new=1');
+    assert.equal(chat_href(undefined), '/chat?new=1');
+    assert.equal(chat_href('a b'), '/chat?new=1');
 });
 
 test('newest_first: by updated_at, unreadable last, the input untouched', () => {
@@ -542,7 +542,7 @@ test('mirror_href: the shown conversation’s address, written on /chat alone', 
     const written = { [MIRRORED]: true };
     assert.equal(mirror_href(at('/chat'), A, written), `/chat?c=${A}`);
     assert.equal(mirror_href(at('/chat', `?c=${A}`), B, written), `/chat?c=${B}`);
-    assert.equal(mirror_href(at('/chat', '?ticket=x'), null, null), '/chat');
+    assert.equal(mirror_href(at('/chat', '?ticket=x'), null, null), '/chat?new=1');
     assert.equal(mirror_href(at('/chat', `?c=${A}`), A, written), null);
     // The same address not yet marked is written again, so it's marked
     assert.equal(mirror_href(at('/chat', `?c=${A}`), A, { __NA: true }), `/chat?c=${A}`);
@@ -558,4 +558,5 @@ test('saved tabs: the panel and the page start from the same ones, keyed as the 
     assert.ok(state.tabs.every(t => is_panel_key(t.key)));
     assert.equal(active_tab(state).id, B);
     assert.equal(linked_tabs(state, named_of_search(''), panel), state);
+    assert.equal(linked_tabs(state, named_of_search('?new=1'), panel), state);
 });
