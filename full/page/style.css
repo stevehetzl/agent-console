@@ -1,4 +1,4 @@
-/* The console's look (its app/globals.css): the same colours, one font, small corners */
+/* The console's look (its app/globals.css): the same colours, one font, small corners, no shadows */
 :root {
     color-scheme: light;
     --page: #ffffff;
@@ -6,31 +6,59 @@
     --ink: #1c1c21;
     --ink-2: #5f5f6b;
     --border: #dcdce3;
+    --axis: #c0c0c8;
     --accent: #5a43c6;
+    --hover: rgba(28, 28, 60, 0.05);
+    --good: #0b6e19;
+    --warn: #8a5800;
     --bad: #b42324;
-    font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --syn-keyword: #8a2da5;
+    --syn-string: #17661f;
+    --syn-number: #8a5000;
+    --syn-comment: #66666f;
+    font: 15px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 :root[data-theme='dark'] {
     color-scheme: dark;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     --page: #141418;
     --raised: #1e1e24;
     --ink: #c8c8d0;
     --ink-2: #8f8f9b;
     --border: #2a2a32;
+    --axis: #3b3b45;
     --accent: #b4a5f8;
+    --hover: rgba(200, 200, 255, 0.05);
+    --good: #5cc962;
+    --warn: #e3ac36;
     --bad: #f07c7d;
+    --syn-keyword: #d6a1f0;
+    --syn-string: #7fd188;
+    --syn-number: #e3b36a;
+    --syn-comment: #8f8f9b;
 }
 @media (prefers-color-scheme: dark) {
-    /* Opened by itself, with no theme from the console */
+    /* Opened by itself, with no theme from the console: the same values as above */
     :root:not([data-theme]) {
         color-scheme: dark;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
         --page: #141418;
         --raised: #1e1e24;
         --ink: #c8c8d0;
         --ink-2: #8f8f9b;
         --border: #2a2a32;
+        --axis: #3b3b45;
         --accent: #b4a5f8;
+        --hover: rgba(200, 200, 255, 0.05);
+        --good: #5cc962;
+        --warn: #e3ac36;
         --bad: #f07c7d;
+        --syn-keyword: #d6a1f0;
+        --syn-string: #7fd188;
+        --syn-number: #e3b36a;
+        --syn-comment: #8f8f9b;
     }
 }
 *,
@@ -38,28 +66,26 @@
 ::after {
     box-sizing: border-box;
 }
-code,
-pre {
-    font-family: inherit;
+[hidden] {
+    display: none !important;
 }
 body {
     background: var(--page);
     color: var(--ink);
 }
+code,
+pre {
+    font-family: inherit;
+}
 a {
     color: var(--accent);
-}
-main {
-    max-width: 24rem;
-    margin: 3rem auto;
-    padding: 0 1rem;
+    text-underline-offset: 0.2em;
 }
 h1 {
     font-size: 1.25rem;
 }
 button,
 input,
-select,
 textarea {
     font: inherit;
     color: inherit;
@@ -68,12 +94,25 @@ textarea {
     border-radius: 3px;
     padding: 0.4rem 0.75rem;
 }
+input::placeholder,
+textarea::placeholder {
+    color: var(--ink-2);
+    opacity: 1;
+}
 button {
     cursor: pointer;
     white-space: nowrap;
 }
 button:hover:not(:disabled) {
+    background: var(--hover);
+}
+button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+button.main {
     border-color: var(--accent);
+    color: var(--accent);
 }
 :focus-visible {
     outline: 2px solid var(--accent);
@@ -83,64 +122,652 @@ label {
     display: block;
     margin: 0.75rem 0 0.25rem;
 }
-main details {
+.icon {
+    display: block;
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.note {
+    font-size: 0.875rem;
+    color: var(--ink-2);
+}
+.failed,
+.problem {
+    color: var(--bad);
+}
+
+/* The unlock window */
+body.unlock main {
+    max-width: 24rem;
+    margin: 3rem auto;
+    padding: 0 1rem;
+}
+body.unlock details {
     margin-top: 2rem;
 }
-[hidden] {
-    display: none !important;
-}
+
+/* The chat: tabs, the chat, the box */
 body.chat {
     display: flex;
     flex-direction: column;
     height: 100dvh;
     margin: 0;
 }
-.chat header,
-.chat #say {
-    display: flex;
-    align-items: end;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem;
-}
-.chat header {
-    align-items: center;
-    border-bottom: 1px solid var(--border);
-}
-.chat #state {
-    flex: 1;
-}
-.chat #chats {
-    background: var(--page);
-    min-width: 0;
-    max-width: 24rem;
-}
-#log {
-    flex: 1;
-    overflow-y: auto;
-    padding: 0 1rem;
-    overflow-wrap: anywhere;
-}
-#log > * {
-    max-width: 48rem;
-    margin: 0.75rem auto;
-}
-#log.working::after {
-    content: 'Working…';
-    display: block;
-    max-width: 48rem;
-    margin: 0.75rem auto;
+#locked {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+    margin: auto;
+    padding: 1rem;
+    text-align: center;
     color: var(--ink-2);
 }
-#say {
-    flex-wrap: wrap;
-    width: min(50rem, 100%);
-    margin: 0 auto;
+#locked p {
+    margin: 0;
 }
-#attached {
+.icon.big {
+    width: 2rem;
+    height: 2rem;
+    stroke-width: 1;
+}
+header {
+    position: relative;
+    display: flex;
+    flex: none;
+    border-bottom: 1px solid var(--border);
+}
+header > button {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border: 0;
+    border-radius: 0;
+    font-size: 0.875rem;
+    color: var(--ink-2);
+}
+header button:hover:not(:disabled),
+header button[aria-expanded='true'] {
+    color: var(--ink);
+}
+header :focus-visible {
+    outline-offset: -2px;
+}
+#past {
+    margin-left: auto;
+}
+#past,
+#lock {
+    border-left: 1px solid var(--border);
+}
+#tabs {
+    display: flex;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.tab {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    max-width: 15rem;
+    border-right: 1px solid var(--border);
+    border-bottom: 2px solid transparent;
+}
+.tab.current {
+    background: var(--hover);
+    border-bottom-color: var(--accent);
+}
+.tab button {
+    border: 0;
+    border-radius: 0;
+    color: var(--ink-2);
+}
+.tab button:hover:not(:disabled) {
+    background: none;
+}
+.tab .name {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0.55rem 0.25rem 0.45rem 0.9rem;
+    font-size: 0.875rem;
+}
+.tab .name:last-child {
+    padding-right: 0.9rem;
+}
+.tab .name span:last-child,
+.chat-row .title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.tab.current .name {
+    color: var(--ink);
+}
+.tab .close {
+    padding: 0.4rem 0.6rem 0.4rem 0.3rem;
+}
+.tab .close .icon {
+    width: 0.8rem;
+    height: 0.8rem;
+}
+.mark {
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--good);
+}
+.mark.working {
+    background: var(--accent);
+    animation: beat 1.2s ease-in-out infinite;
+}
+.mark.waiting {
+    background: var(--warn);
+}
+@keyframes beat {
+    50% {
+        opacity: 0.3;
+    }
+}
+#chats {
+    position: absolute;
+    z-index: 2;
+    top: 100%;
+    right: 0.5rem;
+    display: flex;
+    flex-direction: column;
+    width: min(26rem, calc(100% - 1rem));
+    max-height: min(28rem, 60dvh);
+    margin-top: 0.25rem;
+    border: 1px solid var(--axis);
+    border-radius: 3px;
+    background: var(--page);
+}
+#find {
+    flex: none;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    padding: 0.6rem 0.9rem;
+}
+#found {
+    overflow-y: auto;
+    padding: 0.25rem 0;
+}
+#found .note {
+    margin: 0.5rem 0.9rem;
+}
+.chat-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+    padding: 0.4rem 0.9rem;
+    text-align: left;
+    font-size: 0.875rem;
+}
+.chat-row .ago {
+    margin-left: auto;
+    padding-left: 1rem;
+    color: var(--ink-2);
+}
+.chat main {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+#scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0.5rem 1rem;
+    overflow-wrap: anywhere;
+}
+#log > *,
+#working,
+#empty {
+    max-width: 50rem;
+    margin: 1rem auto;
+}
+#empty {
+    padding-top: 14dvh;
+}
+#empty .prompt {
+    margin: 0;
+    font-size: 2rem;
+    line-height: 1;
+    color: var(--accent);
+}
+#empty h1 {
+    margin: 0.75rem 0 2rem;
+}
+#empty .chat-row {
+    border-top: 1px solid var(--border);
+    padding: 0.6rem 0.25rem;
+}
+#working {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.875rem;
+    color: var(--ink-2);
+}
+#working::before {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: beat 1.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+    .mark.working,
+    #working::before {
+        animation: none;
+    }
+}
+
+/* What was said */
+.you {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.6rem 0.9rem;
+    border-radius: 3px;
+    background: var(--raised);
+}
+#log > .you:not(:first-child) {
+    margin-top: 2rem;
+}
+.you::before {
+    content: '❯';
+    color: var(--accent);
+    font-weight: 700;
+}
+.said {
+    min-width: 0;
+    white-space: pre-wrap;
+}
+.claude > :first-child {
+    margin-top: 0;
+}
+.claude > :last-child {
+    margin-bottom: 0;
+}
+.claude p,
+.claude li {
+    white-space: pre-wrap;
+}
+.claude p,
+.claude ul,
+.claude ol,
+.claude .code,
+.claude .wide {
+    margin: 0.75rem 0;
+}
+.claude li {
+    margin: 0.3rem 0;
+}
+.claude ul,
+.claude ol {
+    padding-left: 1.75rem;
+}
+.claude li::marker {
+    color: var(--ink-2);
+}
+.claude h3 {
+    margin: 1.5rem 0 0.5rem;
+    font-size: 1rem;
+}
+.claude blockquote {
+    margin: 0.75rem 0;
+    padding-left: 1rem;
+    border-left: 2px solid var(--axis);
+    color: var(--ink-2);
+}
+.claude hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 1.5rem 0;
+}
+.claude :not(pre) > code {
+    padding: 0.1em 0.3em;
+    border-radius: 3px;
+    background: var(--raised);
+    font-size: 0.92em;
+}
+.wide {
+    overflow-x: auto;
+}
+table {
+    border-collapse: collapse;
+    font-size: 0.925em;
+    overflow-wrap: normal;
+}
+th,
+td {
+    text-align: left;
+    vertical-align: top;
+    padding: 0.35rem 1.25rem 0.35rem 0;
+    border-bottom: 1px solid var(--border);
+}
+th {
+    color: var(--ink-2);
+}
+pre {
+    overflow: auto;
+    max-height: 24rem;
+    margin: 0;
+    padding: 0.6rem 0.9rem;
+    border-radius: 3px;
+    background: var(--raised);
+    font-size: 0.875rem;
+    overflow-wrap: normal;
+}
+.code {
+    position: relative;
+}
+.copy {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    padding: 0.1rem 0.5rem;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+    background: var(--raised);
+    opacity: 0;
+}
+.copy:hover:not(:disabled) {
+    color: var(--ink);
+    background: var(--page);
+}
+.code:hover .copy,
+.copy:focus-visible {
+    opacity: 1;
+}
+@media (hover: none) {
+    .copy {
+        opacity: 1;
+    }
+    .claude .code pre {
+        padding-right: 5rem;
+    }
+}
+.is-keyword {
+    color: var(--syn-keyword);
+}
+.is-string,
+.is-added {
+    color: var(--syn-string);
+}
+.is-number {
+    color: var(--syn-number);
+}
+.is-comment {
+    color: var(--syn-comment);
+}
+.is-removed {
+    color: var(--bad);
+}
+
+/* What Claude did: a run of steps is one line, until it's opened */
+.steps {
+    font-size: 0.875rem;
+    color: var(--ink-2);
+}
+.steps .head {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    max-width: 100%;
+    border: 0;
+    padding: 0.1rem 0;
+    white-space: normal;
+    text-align: left;
+}
+.steps .head:hover:not(:disabled) {
+    background: none;
+    color: var(--ink);
+}
+.steps .head .icon {
+    transform: rotate(90deg);
+}
+.steps.folded .head .icon {
+    transform: none;
+}
+.steps.one .head,
+.steps.folded:not(.one) .tool:not(.running) {
+    display: none;
+}
+.steps:not(.one) .tool {
+    margin-left: 1.4rem;
+}
+.tool summary {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    list-style: none;
+    cursor: pointer;
+    padding: 0.1rem 0;
+    white-space: pre;
+    overflow: hidden;
+}
+.tool summary::-webkit-details-marker,
+.card summary::-webkit-details-marker {
+    display: none;
+}
+.tool summary::before {
+    content: '';
+    flex: none;
+    width: 0.45rem;
+    height: 0.45rem;
+    margin: 0 0.275rem;
+    border-radius: 50%;
+    background: var(--axis);
+}
+.tool.failed summary::before {
+    background: var(--bad);
+}
+.tool.running summary::before {
+    background: var(--accent);
+    animation: beat 1.2s ease-in-out infinite;
+}
+.tool summary:hover {
+    color: var(--ink);
+}
+.tool.failed {
+    color: inherit;
+}
+.tool b {
+    font-weight: 600;
+}
+.tool pre {
+    margin: 0.35rem 0 0.75rem 1.4rem;
+    white-space: pre-wrap;
+    color: var(--ink);
+}
+
+/* What waits for the owner */
+.card {
+    border: 1px solid var(--warn);
+    border-radius: 3px;
+    padding: 0.75rem 1rem 1rem;
+}
+.card .title {
+    margin: 0 0 0.6rem;
+    font-weight: 600;
+    color: var(--warn);
+}
+.card pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+/* Copy never covers what's being approved */
+.card .code pre {
+    padding-right: 5rem;
+}
+.card .key {
+    margin: 0.6rem 0 0.2rem;
+    font-size: 0.875rem;
+    color: var(--ink-2);
+}
+.card fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0 0 1rem;
+}
+.card legend {
+    padding: 0;
+    font-weight: 600;
+}
+.card label {
+    display: flex;
+    gap: 0.6rem;
+    align-items: baseline;
+    margin: 0.5rem 0;
+}
+.card input[type='radio'],
+.card input[type='checkbox'] {
+    accent-color: var(--accent);
+}
+.card input[type='text'] {
+    margin-top: 0.25rem;
+    width: 100%;
+}
+.row {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
+    margin-top: 0.9rem;
+}
+.card.done {
+    border-color: transparent;
+    padding: 0;
+    font-size: 0.875rem;
+    color: var(--ink-2);
+}
+.card.done summary {
+    display: flex;
+    gap: 0.4rem;
+    list-style: none;
+    cursor: pointer;
+    white-space: pre;
+    overflow: hidden;
+}
+.card.done summary::before {
+    content: '✓';
+    width: 1rem;
+    text-align: center;
+    color: var(--good);
+}
+.card.done.no summary::before {
+    content: '✕';
+    color: var(--bad);
+}
+/* The answer itself, in the owner's own words, may be long */
+.card.done details[open] summary {
+    white-space: pre-wrap;
+    margin-bottom: 0.6rem;
+}
+.card.done .title {
+    color: inherit;
+}
+
+/* The box */
+#latest {
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.75rem;
+    border-color: var(--axis);
+    background: var(--page);
+    font-size: 0.875rem;
+}
+#latest:hover {
+    background: var(--raised);
+}
+#latest.waiting {
+    border-color: var(--warn);
+    color: var(--warn);
+}
+#say {
+    position: relative;
+    flex: none;
+    width: min(52rem, 100%);
+    margin: 0 auto;
+    padding: 0.5rem 1rem 1rem;
+}
+#problem {
+    margin: 0 0 0.5rem;
+    font-size: 0.875rem;
+}
+#box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.35rem;
+    padding: 0.35rem;
+    border: 1px solid var(--axis);
+    border-radius: 3px;
+    background: var(--page);
+    cursor: text;
+}
+#box:focus-within,
+body.dropping #box {
+    border-color: var(--accent);
+}
+#text {
+    flex: 1;
+    min-width: 0;
+    max-height: 40dvh;
+    padding: 0.35rem 0.25rem;
+    border: 0;
+    outline: none;
+    font-size: 16px;
+    line-height: 1.45;
+    resize: none;
+}
+#box > button {
+    display: grid;
+    place-items: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    padding: 0;
+}
+#attach {
+    border: 0;
+    color: var(--ink-2);
+}
+#send {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+#stop .icon {
+    width: 1.1rem;
+    height: 1.1rem;
+}
+#attached,
+.files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+#attached {
     width: 100%;
+    padding: 0.15rem;
 }
 .file {
     display: inline-flex;
@@ -158,25 +785,24 @@ body.chat {
     opacity: 0.6;
 }
 .file span {
+    max-width: 16rem;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 .file img {
-    height: 2.5rem;
-    max-width: 6rem;
+    height: 2.25rem;
+    max-width: 5rem;
     object-fit: cover;
     border-radius: 3px;
 }
 .file button {
-    border-color: transparent;
-    padding: 0.25rem 0.5rem;
+    border: 0;
+    padding: 0.35rem;
+    color: var(--ink-2);
 }
 .files {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin: 0.25rem 0;
+    margin: 0.4rem 0 0.2rem;
 }
 /* A set height: the chat doesn't jump as pictures come in */
 .picture {
@@ -192,102 +818,24 @@ body.chat {
     max-width: 100%;
     object-fit: contain;
 }
-.picture.whole {
-    height: auto;
-}
+.picture.whole,
 .picture.whole img {
     height: auto;
 }
-body.dropping #text {
-    border-color: var(--accent);
-}
-#text {
-    flex: 1;
-    font-size: 16px;
-    padding: 0.4rem 0.75rem;
-    background: var(--raised);
-    max-height: 40dvh;
-    resize: none;
-    min-width: 0;
-}
-.you {
-    white-space: pre-wrap;
-    padding: 0.5rem 0.75rem;
-    border-radius: 3px;
-    background: var(--raised);
-}
-.claude p {
-    white-space: pre-wrap;
-}
-pre {
-    overflow: auto;
-    max-height: 20rem;
-    padding: 0.5rem 0.75rem;
-    border-radius: 3px;
-    background: var(--raised);
-    font-size: 0.85em;
-    overflow-wrap: normal;
-}
-.card pre {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-table {
-    border-collapse: collapse;
-}
-th,
-td {
-    text-align: left;
-    padding: 0.25rem 0.5rem;
-    border-bottom: 1px solid var(--border);
-}
-.tool {
-    font-size: 0.875rem;
-    color: var(--ink-2);
-}
-.tool summary {
-    cursor: pointer;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-.tool.running summary::after {
-    content: ' …';
-}
-.note {
-    font-size: 0.875rem;
-    color: var(--ink-2);
-}
-.failed,
-.problem {
-    color: var(--bad);
-}
-.card {
-    border: 1px solid var(--border);
-    border-radius: 3px;
-    padding: 0.25rem 1rem 0.75rem;
-}
-.card.done {
-    opacity: 0.7;
-}
-.card fieldset {
-    border: 0;
-    padding: 0;
-    margin: 0.75rem 0;
-}
-.card legend {
-    font-weight: 600;
-}
-.card label {
-    display: flex;
-    gap: 0.5rem;
-    align-items: baseline;
-}
-.card input[type='text'] {
-    margin-top: 0.5rem;
-    width: 100%;
-}
-.row {
-    display: flex;
-    gap: 0.5rem;
+@media (max-width: 40rem) {
+    #lock span {
+        display: none;
+    }
+    .tab {
+        max-width: 10rem;
+    }
+    #scroll {
+        padding: 0.25rem 0.75rem;
+    }
+    #say {
+        padding: 0.5rem 0.5rem 0.5rem;
+    }
+    #empty {
+        padding-top: 6dvh;
+    }
 }

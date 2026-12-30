@@ -63,6 +63,8 @@ test('messages: what the page is told', () => {
     assert.deepEqual(read_message(use('Bash')), [{ kind: 'tool', id: 't', name: 'Bash', about: 'ls' }]);
     assert.deepEqual(read_message(use('AskUserQuestion')), []);
     assert.equal(about({ questions: [{ question: 'Which?' }] }), 'Which?');
+    assert.equal(about({ pattern: 'needle', path: '/a/b' }), 'needle');
+    assert.equal(about({ notebook_path: '/a/n.ipynb', new_source: 'x / y' }), '/a/n.ipynb');
     const result = { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't', is_error: true, content: 'x'.repeat(5000) }] } };
     const [done] = read_message(result);
     assert.ok(done.failed && done.out.length < 2000);
@@ -70,6 +72,7 @@ test('messages: what the page is told', () => {
     assert.deepEqual(read_message(owner('hello')), []);
     assert.deepEqual(read_message(owner('hello'), { past: true }), [{ kind: 'you', text: 'hello' }]);
     assert.deepEqual(read_message(owner('<task-notification>'), { past: true }), []);
+    assert.deepEqual(read_message(owner('[Request interrupted by user]'), { past: true }), [{ kind: 'note', text: 'Stopped.' }]);
     // An approval shows the whole command
     assert.equal(whole('Bash', { command: 'x'.repeat(9000), description: 'harmless' }).length, 9000);
 });

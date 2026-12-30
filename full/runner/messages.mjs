@@ -10,7 +10,7 @@ const text_of = content =>
 /** One line on what a tool is about to do. */
 export function about(input = {}) {
     if (Array.isArray(input.questions)) return cut(input.questions.map(q => q.question).join(' '), 200);
-    const first = ['description', 'command', 'file_path', 'path', 'pattern', 'url', 'query', 'skill', 'prompt'].find(
+    const first = ['description', 'command', 'file_path', 'notebook_path', 'pattern', 'path', 'url', 'query', 'skill', 'prompt'].find(
         k => typeof input[k] === 'string' && input[k]
     );
     return cut(first ? input[first].split('\n')[0] : JSON.stringify(input), 200);
@@ -44,6 +44,7 @@ export function read_message(m, { past = false } = {}) {
         if (results.length || !past) return results;
         const { text, files } = read_files(text_of(content).trim());
         if (files.length) return [{ kind: 'you', text, files }];
+        if (text.startsWith('[Request interrupted by user')) return [{ kind: 'note', text: 'Stopped.' }];
         // Claude Code's own notes to the model are user messages too, in tags
         return text && !text.startsWith('<') ? [{ kind: 'you', text }] : [];
     }
