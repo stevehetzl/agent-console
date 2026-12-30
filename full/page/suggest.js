@@ -2,8 +2,8 @@
 import { make } from '/dom.js';
 import { put_in, word_at } from '/words.js';
 
-/** `ask(sign, words)`: what the mini finds, `[{ put, label, about, more }]`. `changed()`: the box has new text. */
-export function suggestions({ box, list, ask, changed }) {
+/** `ask(sign, words)`: what the mini finds, `[{ put, label, about, more }]`. `changed()`: the box has new text. `send()`: Enter was meant to send it. */
+export function suggestions({ box, list, ask, changed, send }) {
     let word = null;
     let items = [];
     let picked = 0;
@@ -11,7 +11,8 @@ export function suggestions({ box, list, ask, changed }) {
     let asked = 0;
     /** What's listed answers what's typed. */
     let fresh = false;
-    let pick_when_here = false;
+    /** The key pressed before the answer came. */
+    let pick_when_here = null;
     /** Where the word starts whose menu was closed with Esc. */
     let closed = null;
 
@@ -68,14 +69,19 @@ export function suggestions({ box, list, ask, changed }) {
         if (word && word.sign === at.sign && word.words === at.words && word.start === at.start && word.end === at.end) return;
         const mine = ++asked;
         word = at;
-        fresh = pick_when_here = false;
+        fresh = false;
+        pick_when_here = null;
         const slow = setTimeout(() => mine === asked && !items.length && note('Looking…'), 300);
         try {
             const found = await ask(at.sign, at.words);
             if (mine !== asked) return;
             items = found;
             fresh = true;
-            if (!items.length) return hide();
+            if (!items.length) {
+                const sends = pick_when_here === 'Enter';
+                hide();
+                return sends && send();
+            }
             draw();
             if (pick_when_here) pick(0);
         } catch (e) {
@@ -107,7 +113,7 @@ export function suggestions({ box, list, ask, changed }) {
                 picked = (picked + by + items.length) % items.length;
                 mark();
             } else if (fresh) pick(picked);
-            else pick_when_here = true;
+            else pick_when_here = event.key;
             event.preventDefault();
             // Esc would also stop Claude
             event.stopPropagation();

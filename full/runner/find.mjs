@@ -11,7 +11,7 @@ const FILES_MS = 15_000;
 
 const run_it = (program, args, cwd) =>
     new Promise((resolve, reject) =>
-        execFile(program, args, { cwd, timeout: 20_000, maxBuffer: 64 * 1024 * 1024 }, (e, out) => (e ? reject(e) : resolve(out)))
+        execFile(program, args, { cwd, timeout: 20_000, maxBuffer: 64 * 1024 * 1024 }, (e, out) => (e ? reject(Object.assign(e, { out })) : resolve(out)))
     );
 
 /** `owner/name` of a repo's GitHub, or null. */
@@ -25,11 +25,15 @@ function repo_of(folder) {
     }
 }
 
-const PARTS = '... on Issue { number title repository { nameWithOwner } } ... on PullRequest { number title repository { nameWithOwner } }';
+const PARTS = '... on Issue { number title closed repository { nameWithOwner } } ... on PullRequest { number title closed repository { nameWithOwner } }';
+const SEARCH = `query($words: String!) { found: search(type: ISSUE, first: 20, query: $words) { nodes { ${PARTS} } } }`;
 const QUERY = `query($open: String!, $done: String!) {
     open: search(type: ISSUE, first: 100, query: $open) { nodes { ${PARTS} } }
     done: search(type: ISSUE, first: 100, query: $done) { nodes { ${PARTS} } }
 }`;
+
+const NUMBER = /^[1-9]\d{0,8}$/;
+const as_ticket = t => ({ repo: t.repository.nameWithOwner, number: t.number, title: t.title, is_open: !t.closed });
 
 /** `folders()`: as the runner's. `run(program, args, cwd)`: what the program prints. */
 export function finder({ folders, run = run_it, now = Date.now }) {
@@ -62,9 +66,31 @@ export function finder({ folders, run = run_it, now = Date.now }) {
                 throw new Error('GitHub didn’t give the tickets.');
             });
             const { open, done } = JSON.parse(out).data;
-            const read = (list, is_open) => list.nodes.map(t => ({ repo: t.repository.nameWithOwner, number: t.number, title: t.title, is_open }));
-            return [...read(open, true), ...read(done, false)];
+            return [...open.nodes, ...done.nodes].map(as_ticket);
         });
+    }
+    /** Those with this number, or these words, that changed too long ago to be among `tickets`. */
+    function older(words) {
+        const names = repos().map(([repo]) => repo);
+        if (!names.length) return Promise.resolve([]);
+        return keep('older', TICKETS_MS, async () => new Map()).then(asked => {
+            if (!asked.has(words)) asked.set(words, ask_older(words, names).catch(() => (asked.delete(words), [])));
+            return asked.get(words);
+        });
+    }
+    async function ask_older(words, names) {
+        if (!NUMBER.test(words)) {
+            const query = `"${words.replace(/["\\]/g, ' ')}" in:title ${names.map(r => `repo:${r}`).join(' ')}`;
+            const out = await run('gh', ['api', 'graphql', '-f', `query=${SEARCH}`, '-f', `words=${query}`]);
+            return JSON.parse(out).data.found.nodes.map(as_ticket);
+        }
+        const each = names.map((repo, i) => {
+            const [owner, name] = repo.split('/');
+            return `r${i}: repository(owner: "${owner}", name: "${name}") { it: issueOrPullRequest(number: ${words}) { ${PARTS} } }`;
+        });
+        // A project without that number makes `gh` fail, with the others' in what it printed
+        const out = await run('gh', ['api', 'graphql', '-f', `query={ ${each.join(' ')} }`]).catch(e => e.out);
+        return Object.values(JSON.parse(out).data).flatMap(r => (r?.it ? [as_ticket(r.it)] : []));
     }
     const files = name =>
         keep(`files ${name}`, FILES_MS, async () => {
@@ -77,8 +103,11 @@ export function finder({ folders, run = run_it, now = Date.now }) {
         const wanted = words.toLowerCase();
         const rank = t => (String(t.number) === words ? 0 : t.repo.toLowerCase() === mine ? 1 : 2);
         const fits = t => (/^\d+$/.test(words) ? String(t.number).startsWith(words) : `${t.repo} ${t.title}`.toLowerCase().includes(wanted));
-        return (await tickets())
-            .filter(fits)
+        const recent = (await tickets()).filter(fits);
+        const has_it = recent.some(t => rank(t) === 0 && t.repo.toLowerCase() === mine);
+        const ask = NUMBER.test(words) ? !has_it : words.length > 2 && recent.length < SHOWN;
+        const all = ask ? [...recent, ...(await older(words))] : recent;
+        return [...new Map(all.map(t => [`${t.repo}#${t.number}`, t])).values()]
             .sort((a, b) => rank(a) - rank(b))
             .slice(0, SHOWN)
             .map(t => ({ put: `${t.repo}#${t.number}`, label: `#${t.number} ${t.title}`, about: t.repo.split('/')[1] + (t.is_open ? '' : ' · closed') }));

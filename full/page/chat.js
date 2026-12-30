@@ -580,7 +580,8 @@ const suggest = suggestions({
     box: text,
     list: $('suggest'),
     ask: (sign, words) => call(`/api/find?${new URLSearchParams({ sign, words, folder: folder_of(now) ?? '' })}`).then(r => r.found),
-    changed: typed
+    changed: typed,
+    send: () => $('say').requestSubmit()
 });
 text.addEventListener('keydown', event => {
     if (suggest.key(event)) return;

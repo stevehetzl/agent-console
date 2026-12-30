@@ -34,17 +34,22 @@ function projects() {
         return [name, path.join(root, name)];
     };
     const map = new Map([add('workspace', 'https://github.com/Me/workspace.git'), add('app', 'git@github.com:Me/app.git'), add('local', '')]);
-    const t = (repo, number, title) => ({ number, title, repository: { nameWithOwner: `Me/${repo}` } });
+    const t = (repo, number, title, closed = false) => ({ number, title, closed, repository: { nameWithOwner: `Me/${repo}` } });
     const s = {
         ran: [],
         clock: 0,
+        old: t('app', 7, 'Ancient login', true),
         fails: false,
-        tickets: { open: { nodes: [t('workspace', 1, 'Tidy the notes'), t('app', 12, 'A login page')] }, done: { nodes: [t('app', 1, 'First login'), t('app', 120, 'Old')] } },
+        tickets: { open: { nodes: [t('workspace', 1, 'Tidy the notes'), t('app', 12, 'A login page')] }, done: { nodes: [t('app', 1, 'First login', true), t('app', 120, 'Old', true)] } },
         files: { workspace: 'README.md\0plans/login.md\0plans/a b.md\0', app: 'README.md\0lib/login.mjs\0lib/x/login-form.tsx\0' }
     };
     const run = async (program, args, cwd) => {
         s.ran.push([program, ...args].join(' '));
         if (s.fails) throw new Error('no');
+        const asked = args.join(' ');
+        // As `gh` does when one of the projects has no such number
+        if (asked.includes('issueOrPullRequest')) throw Object.assign(new Error('no'), { out: JSON.stringify({ data: { r0: { it: null }, r1: { it: asked.includes('number: 7)') ? s.old : null } } }) });
+        if (asked.includes('in:title')) return JSON.stringify({ data: { found: { nodes: asked.includes('ncient') ? [s.old] : [] } } });
         return program === 'gh' ? JSON.stringify({ data: s.tickets }) : s.files[path.basename(cwd)];
     };
     return { s, find: finder({ folders: () => map, run, now: () => s.clock }) };
@@ -60,7 +65,7 @@ test('tickets: every project’s, the chat’s own first, and asked for once a m
         { put: 'Me/app#12', label: '#12 A login page', about: 'app' },
         { put: 'Me/app#1', label: '#1 First login', about: 'app · closed' }
     ]);
-    assert.equal(s.ran.length, 1);
+    assert.equal(s.ran.filter(r => r.includes('is:open')).length, 1);
     // Only the projects here, not all that the owner has
     assert.match(s.ran[0], /is:open repo:Me\/workspace repo:Me\/app sort/);
     s.clock = 61_000;
@@ -71,6 +76,19 @@ test('tickets: every project’s, the chat’s own first, and asked for once a m
     assert.equal((await find.find('#', '', 'app')).length, 4);
     await assert.rejects(find.find('#', '', 'elsewhere'), /no such project/);
     await assert.rejects(find.find('$', '', 'app'), /nothing to find/);
+});
+
+test('tickets that changed long ago: by their number or words, asked for once', async () => {
+    const { s, find } = projects();
+    assert.deepEqual(await find.find('#', '7', 'workspace'), [{ put: 'Me/app#7', label: '#7 Ancient login', about: 'app · closed' }]);
+    assert.deepEqual(await puts(find.find('#', 'Ancient', 'app')), ['Me/app#7']);
+    const before = s.ran.length;
+    await find.find('#', '7', 'app');
+    await find.find('#', '12', 'app');
+    assert.equal(s.ran.length, before);
+    // Words can't name another repo to search
+    await find.find('#', '"repo:evil/x', 'app');
+    assert.match(s.ran.at(-1), /words=" repo:evil\/x" in:title repo:Me/);
 });
 
 test('files: the chat’s project, or another one by name', async () => {
