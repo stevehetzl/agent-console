@@ -12,7 +12,7 @@ export function runner_server(runner) {
             await runner.stop(chat);
             return { ok: true };
         },
-        'POST /stop-all': () => ({ stopped: runner.stop_all('Stopped by Lock now.') })
+        'POST /stop-all': () => ({ stopped: runner.stop_all('Stopped by the lock.') })
     };
     return http.createServer(async (req, res) => {
         const send = (status, value) => {

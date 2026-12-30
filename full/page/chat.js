@@ -74,14 +74,12 @@ $('unlock').addEventListener('click', () => {
     popup = window.open('/unlock', 'full-unlock', 'popup,width=440,height=520');
     if (!popup) $('state').textContent = 'Your browser blocked the unlock window. Allow pop-ups for this page.';
 });
-async function lock() {
+$('lock-other').addEventListener('click', async () => {
     const done = await call('/api/lock', {}).catch(() => null);
     localStorage.removeItem(KEY);
     await show();
     if (done && done.stopped === null) $('state').textContent = 'Locked, but Claude’s runner didn’t answer: check the mini.';
-}
-$('lock').addEventListener('click', lock);
-$('lock-other').addEventListener('click', lock);
+});
 window.addEventListener('message', event => {
     // Only from the unlock window itself: the console's messages are never listened to
     if (event.origin !== location.origin || event.source !== popup || typeof event.data?.token !== 'string') return;
@@ -273,8 +271,13 @@ function show_working() {
     show_box();
     show_latest();
 }
+/** How full Claude's context is, as at the bottom of the terminal. */
+function show_context(percent) {
+    $('context').textContent = percent === null ? '' : `${percent}% context`;
+}
 function clear() {
     log.clear();
+    show_context(null);
     low = true;
     set_working(false);
 }
@@ -299,7 +302,8 @@ function add(item) {
     if (item.kind === 'state') {
         set_working(item.working);
         list();
-    } else log.add(item);
+    } else if (item.kind === 'context') show_context(item.percent);
+    else log.add(item);
 }
 
 let watching = null;
