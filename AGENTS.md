@@ -348,19 +348,15 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   Esc clears it. While searching, a group with matches is open and one without is `hidden`;
   one the owner closes stays closed only until the search changes (`follow_search` in
   `lib/work-groups.mjs`), and nothing about them is saved (`components/work-group.tsx`).
-- **Telegram when the agents finish or get stuck** (#213, `lib/notify.mjs`, pure and tested,
+- **Telegram when something newly needs the owner** (#213, `lib/notify.mjs`, pure and tested,
   the one place for the rules): after each call the Mac mini's pinger (`console-pinger`) reads
   the boards copy (`board_items`, with `live_pipeline` for where a held PR stands) with
   `INVOKEDB_API_KEY` (or `INVOKEDB_BOARDS_KEY`) from its `.env.local`, compares it
   (`notify_diff`) with what it saw last (`NOTIFY_STATE`, default `~/.console-notify.json`) and
   posts one message to dash (`NOTIFY_URL`, default `http://127.0.0.1:3001/api/notify`,
-  `{ text }`; dash sends it to Telegram): ✅ an issue labelled `agent` newly in Done (with its
-  merged PR) or an `agent-pr` PR newly merged (the copy holds a PR only while it's open and
-  held, so the pinger also searches GitHub for the repos' owners' `agent-pr` PRs merged in the
-  last day, `merged_prs_query`, with `GITHUB_READ_TOKEN`, else `GITHUB_TOKEN` or the `gh`
-  login; without a token it skips them, and a failed search keeps what was sent); ⚠️ an item newly in Work's Needs you, with its
+  `{ text }`; dash sends it to Telegram): ⚠️ an item newly in Work's Needs you, with its
   labels and where a PR stands (one message a PR, never a second for the issue whose row on
-  Work stands for it, #315). Each with its link; up to `NOTIFY_SHOWN` (5) a message, then
+  Work stands for it, #315). What the agents finish by themselves isn't sent (owner, 2026-12-30: too many messages). Each with its link; up to `NOTIFY_SHOWN` (5) a message, then
   "and N more". The first tick, or one over an hour after the last, only records (a restart
   doesn't replay); an item is sent again only after it left and came back; an empty read
   changes nothing; the sandbox never notifies. A failed read or send only logs.
@@ -377,7 +373,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   something to show ends the row. It can't see comments, labels or dismissed alerts, and another
   agent's PR or push during a run counts too (a missed message, never a false one). The pinger
   calls `read_idle` at most every `IDLE_CHECK_MS` (10 min), never awaited by the tick, with
-  `INVOKEDB_API_KEY` (the boards key can't read `runs`) and the GitHub token; GitHub is read only
+  `INVOKEDB_API_KEY` (the boards key can't read `runs`) and a GitHub token (`GITHUB_READ_TOKEN`, else `GITHUB_TOKEN` or the `gh` login); GitHub is read only
   when a project has new runs. State: `idle` in `NOTIFY_STATE`, per project (`at`, and each
   agent's row), so a restart doesn't send again; with none, or over an hour old, it records
   without sending. A failed InvokeDB read changes nothing; a project GitHub won't read keeps its

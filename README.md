@@ -431,15 +431,12 @@ each hour, since GitHub's schedule skips runs. The board pinger runs on the Mac 
 pm2 start scripts/boards-pinger.mjs --name console-pinger && pm2 save
 ```
 
-The pinger also sends a Telegram message through dash (#213) when the cloud agents finish or
-get stuck: ✅ when an issue labelled `agent` moves to Done or an agent PR merges, ⚠️ when an
-item newly needs you (a PR labelled `needs-owner` or `hold`, an issue labelled `you`, stuck
+The pinger also sends a Telegram message through dash (#213) when an item newly
+needs you (⚠️: a PR labelled `needs-owner` or `hold`, an issue labelled `you`, stuck
 agent work), each with its link, several in one message (5, then "and N more"). It reads the
 boards copy with `INVOKEDB_API_KEY` (or `INVOKEDB_BOARDS_KEY`) from `.env.local`, remembers
 what it saw in `~/.console-notify.json` (`NOTIFY_STATE`) and posts to dash at
-`http://127.0.0.1:3001/api/notify` (`NOTIFY_URL`). Agent PRs merged off the boards (a held PR
-you merged, security-fix, deps-update) come from a GitHub search with `GITHUB_READ_TOKEN` in
-`.env.local` (or `GITHUB_TOKEN`, or your `gh` login); without a token they're skipped. Its first minute, or one after an hour's
+`http://127.0.0.1:3001/api/notify` (`NOTIFY_URL`). What the agents finish by themselves isn't sent. Its first minute, or one after an hour's
 gap, sends nothing, so a restart doesn't replay old items; the replay sandbox never notifies;
 if dash is down it logs and goes on. To turn it off, put `NOTIFY_ENABLED=0` in `.env.local`
 and `pm2 restart console-pinger`.
@@ -450,7 +447,7 @@ It also says when a scheduled agent keeps running with nothing to show (#235): �
 while any of them ran, with what they cost and the latest run's link. One message a row: a run
 with something to show ends it. At most every 10 minutes it reads the runs from InvokeDB (this
 needs `INVOKEDB_API_KEY`; the boards key can't) and, for new ones, the repo's issues and activity
-from GitHub (with the token above), and keeps what it saw in the same state file. Like the
+from GitHub (with `GITHUB_READ_TOKEN` or `GITHUB_TOKEN` in `.env.local`, or your `gh` login), and keeps what it saw in the same state file. Like the
 others, its first check, or one after an hour's gap, only records. It can't see a comment, a
 label or a dismissed CodeQL alert, and a PR or push by another agent during a run counts as that
 run's. After pulling a change to the pinger, `pm2 restart console-pinger`.
