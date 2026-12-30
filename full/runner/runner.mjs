@@ -11,19 +11,20 @@ const MAX_ITEMS = 2000;
 const MAX_CHATS = 200;
 
 /**
- * `find_file(id)`: where an attached file is. `folders()`: where a chat may run, as `{ name: path }`, the usual one first. `query`: the Agent SDK's. `history(id)`: a session's past messages. `load`/`save`: the list of chats.
+ * `find_file(id)`: where an attached file is. `folders()`: where a chat may run, a Map of names to paths, the usual one first. `query`: the Agent SDK's. `history(id)`: a session's past messages. `load`/`save`: the list of chats.
  */
 export function create_runner({ query, history, load, save, find_file, folders, options = {} }) {
     /** Goes up each time everything is stopped. */
     let stops = 0;
     const folder_path = name => {
-        const all = folders();
-        if (!Object.hasOwn(all, name)) throw new Error('no such project');
-        return all[name];
+        const found = folders().get(name);
+        if (!found) throw new Error('no such project');
+        return found;
     };
+    const [usual] = folders().keys();
     const chats = new Map(load().map(c => [c.id, fresh(c)]));
 
-    function fresh({ id, title, at, started = false, context = null, folder = Object.keys(folders())[0] }) {
+    function fresh({ id, title, at, started = false, context = null, folder = usual }) {
         return { id, title, at, started, context, folder, items: null, live: null, working: false, tasks: new Set(), waiting: new Map(), watchers: new Set() };
     }
     const keep = () => {
@@ -178,7 +179,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             [...chats.values()]
                 .sort((a, b) => b.at - a.at)
                 .map(c => ({ id: c.id, title: c.title, at: c.at, folder: c.folder, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0 })),
-        folders: () => Object.keys(folders()),
+        folders: () => [...folders().keys()],
         /**
          * Says something in a chat, or in a new one when `id` is null, which then runs in `folder` for good.
          * `files`: ids of attached ones. Returns the chat's id.

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Starts the runner (full/runner/runner.mjs) on its socket. Like the gate's, always starts when loaded (pm2).
 
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getSessionMessages, query } from '@anthropic-ai/claude-agent-sdk';
 import { file_store } from '../files.mjs';
 import { data_folder } from '../lib.mjs';
+import { project_folders } from './folders.mjs';
 import { runner_server } from './http.mjs';
 import { create_runner } from './runner.mjs';
 
@@ -15,12 +16,6 @@ const env_file = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(env_file)) process.loadEnvFile(env_file);
 const data = data_folder();
 const cwd = process.env.FULL_CWD || path.join(os.homedir(), 'dev/workspace');
-/** The usual folder first, then every repo next to it. A worktree's `.git` is a file: not a project of its own. */
-function folders() {
-    const beside = path.dirname(cwd);
-    const repos = readdirSync(beside).filter(name => statSync(path.join(beside, name, '.git'), { throwIfNoEntry: false })?.isDirectory());
-    return Object.fromEntries([path.basename(cwd), ...repos.sort()].map(name => [name, path.join(beside, name)]));
-}
 mkdirSync(data, { recursive: true, mode: 0o700 });
 chmodSync(data, 0o700);
 
@@ -38,7 +33,7 @@ const runner = create_runner({
         renameSync(`${chats}.new`, chats);
     },
     find_file: files.find,
-    folders,
+    folders: () => project_folders(cwd),
     options: {
         additionalDirectories: [files.root],
         env,
