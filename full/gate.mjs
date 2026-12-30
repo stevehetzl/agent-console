@@ -207,7 +207,7 @@ export function create_gate(s, { notify = () => {} } = {}) {
             if (chat_route || name === 'GET /api/watch') {
                 const token = token_of(req);
                 const device = device_of(req.headers, s);
-                if (!unlock.check(token, device, { use: req.method === 'POST' })) return send(401, { error: 'locked' });
+                if (!unlock.check(token, device)) return send(401, { error: 'locked' });
                 if (!chat_route) return watch(req, res, { token, device, chat: searchParams.get('chat') ?? '' });
                 const body = req.method === 'POST' ? await (name === 'POST /api/file' ? read_bytes(req, MAX_FILE) : read_body(req, MAX_CHAT_BODY)) : {};
                 // Again: it may have been locked while the body came in

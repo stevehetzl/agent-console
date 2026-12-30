@@ -212,7 +212,7 @@ test('through the gate: nothing without the unlock, and Lock now stops all of it
     };
 
     for (const [method, url] of [['GET', '/api/chats'], ['GET', '/api/watch?chat=x'], ['POST', '/api/send'], ['POST', '/api/answer'], ['POST', '/api/stop'], ['POST', '/api/file?name=x'], ['GET', '/api/file?id=x']]) {
-        assert.equal((await call(method, url, { body: { text: 'hi' }, token: 'made-up' })).status, 401, url);
+        assert.equal((await call(method, url, { body: method === 'POST' ? { text: 'hi' } : undefined, token: 'made-up' })).status, 401, url);
     }
     assert.equal(sessions.length, 0);
 

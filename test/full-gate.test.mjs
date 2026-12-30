@@ -10,10 +10,9 @@ import {
     CHALLENGE_MS,
     CODE_MS,
     CODE_TRIES,
-    IDLE_MS,
     MAX_REFUSALS,
     REPEAT_MS,
-    LONGEST_MS,
+    UNLOCK_MS,
     broken_line,
     challenges,
     check_passkey,
@@ -144,21 +143,17 @@ test('a new passkey is refused unless verified, for this address and of the righ
     assert.throws(() => read_new_passkey({ ...authenticator().create(taken.issue('add')), id: 'b3RoZXI' }, S, taken), /differ/);
 });
 
-test('the unlock: one device, 30 idle minutes, 8 hours at most, and only the newest', () => {
+test('the unlock: one device, 12 hours, used or not, and only the newest', () => {
     const u = unlock_state();
     const { token } = u.open('laptop', 0);
     assert.ok(u.check(token, 'laptop', { now: 1 }));
     assert.equal(u.check(token, 'phone', { now: 1 }), null);
     assert.equal(u.check('wrong', 'laptop', { now: 1 }), null);
     assert.equal(u.check(undefined, 'laptop', { now: 1 }), null);
-    // Looking isn't use
-    u.check(token, 'laptop', { now: IDLE_MS - 1 });
-    assert.equal(u.check(token, 'laptop', { now: IDLE_MS }), null);
-
-    const busy = u.open('laptop', 0).token;
-    let now = 0;
-    while ((now += IDLE_MS - 1) < LONGEST_MS) assert.ok(u.check(busy, 'laptop', { use: true, now }));
-    assert.equal(u.check(busy, 'laptop', { use: true, now: LONGEST_MS }), null);
+    assert.equal(UNLOCK_MS, 12 * 60 * 60_000);
+    // Neither quiet nor use changes when it ends
+    assert.deepEqual(u.check(token, 'laptop', { now: UNLOCK_MS - 1 }), { device: 'laptop', until: UNLOCK_MS });
+    assert.equal(u.check(token, 'laptop', { now: UNLOCK_MS }), null);
 
     const old = u.open('laptop', 0).token;
     const newer = u.open('phone', 0).token;
@@ -171,9 +166,9 @@ test('an unlock that runs out says so once, and names its device until then', ()
     const ended = [];
     const u = unlock_state(device => ended.push(device));
     u.open('laptop', 0);
-    assert.equal(u.open_on(IDLE_MS - 1), 'laptop');
-    assert.equal(u.open_on(IDLE_MS), null);
-    assert.equal(u.open_on(IDLE_MS + 1), null);
+    assert.equal(u.open_on(UNLOCK_MS - 1), 'laptop');
+    assert.equal(u.open_on(UNLOCK_MS), null);
+    assert.equal(u.open_on(UNLOCK_MS + 1), null);
     assert.deepEqual(ended, ['laptop']);
 });
 

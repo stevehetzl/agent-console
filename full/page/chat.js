@@ -1,4 +1,4 @@
-// The page in the console's frame. It holds the unlock's token for this tab only.
+// The page in the console's frame. The browser keeps the unlock's token, for every tab, until it ends.
 import { $, button, icon, make } from '/dom.js';
 import { chat_log } from '/log.js';
 import { ago } from '/steps.js';
@@ -8,7 +8,7 @@ const TABS = 'full-tabs';
 const MAX_FILE = 50 * 1024 * 1024;
 const MAX_FILES = 20;
 const text = $('text');
-const token = () => sessionStorage.getItem(KEY);
+const token = () => localStorage.getItem(KEY);
 const touch = matchMedia('(pointer: coarse)');
 let unlocked = false;
 
@@ -33,8 +33,11 @@ function problem(words) {
 // The lock
 
 async function show() {
+    const asked = token();
     const status = await call('/api/status').catch(() => null);
-    if (status && !status.unlocked) sessionStorage.removeItem(KEY);
+    // Locked or unlocked meanwhile, maybe in another tab: this answer is about the old token
+    if (token() !== asked) return show();
+    if (status && !status.unlocked) localStorage.removeItem(KEY);
     const before = unlocked;
     unlocked = !!status?.unlocked;
     $('locked').hidden = unlocked;
@@ -73,7 +76,7 @@ $('unlock').addEventListener('click', () => {
 });
 async function lock() {
     const done = await call('/api/lock', {}).catch(() => null);
-    sessionStorage.removeItem(KEY);
+    localStorage.removeItem(KEY);
     await show();
     if (done && done.stopped === null) $('state').textContent = 'Locked, but Claude’s runner didn’t answer: check the mini.';
 }
@@ -82,9 +85,11 @@ $('lock-other').addEventListener('click', lock);
 window.addEventListener('message', event => {
     // Only from the unlock window itself: the console's messages are never listened to
     if (event.origin !== location.origin || event.source !== popup || typeof event.data?.token !== 'string') return;
-    sessionStorage.setItem(KEY, event.data.token);
+    localStorage.setItem(KEY, event.data.token);
     show();
 });
+// Another tab locked or unlocked (null: all of it was cleared)
+window.addEventListener('storage', event => (event.key === KEY || event.key === null) && show());
 
 // The tabs: each a chat, or a new one (no id yet), with what's in its box
 

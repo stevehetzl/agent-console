@@ -36,8 +36,9 @@ dropped on a terminal. They're removed after 30 days, as Claude Code removes its
   the same Mac share its domain.
 - **Every chat request needs the unlock:** reading, sending, answering, stopping, and files either way. An open chat is cut off within five
   seconds of the unlock's end, and the page clears what it shows.
-- **An unlock** is for one device, one at a time. It ends after 30 minutes without use, after 8 hours, on
-  **Lock now** from any listed device, and when the gate restarts. Lock now also stops every session and its
+- **An unlock** is for one device, one at a time. It ends after 12 hours, used or not, on **Lock now** from any
+  listed device, and when the gate restarts. The browser keeps it (`localStorage`), so closing the tab doesn't
+  lock: whoever has the unlocked device in that time has the chat. Lock now also stops every session and its
   background work; an unlock that runs out lets work finish.
 - **Adding a passkey** takes a code made on the mini: 10 minutes, five tries, one passkey.
 - **Only the owner's Tailscale login on a listed device** reaches it at all. A program on the mini itself can
