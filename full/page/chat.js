@@ -324,7 +324,10 @@ function show_attached() {
         ...attached.map(file => {
             const remove = make('button', { type: 'button', textContent: '✕' });
             remove.setAttribute('aria-label', `Remove ${file.name}`);
-            remove.addEventListener('click', () => drop_file(file));
+            remove.addEventListener('click', () => {
+                drop_file(file);
+                file.let_go?.();
+            });
             const seen = !file.sending && type_of(file.name) ? [picture(file)] : [];
             const className = file.sending ? 'file sending' : 'file';
             return make('span', { className }, ...seen, make('span', { textContent: file.name }), remove);
@@ -347,7 +350,7 @@ function attach(chosen) {
             continue;
         }
         const file = { name: f.name };
-        file.sending = call(`/api/file?name=${encodeURIComponent(f.name)}`, f)
+        const sent = call(`/api/file?name=${encodeURIComponent(f.name)}`, f)
             .then(({ id, name }) => {
                 Object.assign(file, { id, name, sending: null });
                 show_attached();
@@ -359,6 +362,8 @@ function attach(chosen) {
                 drop_file(file);
                 return false;
             });
+        // Taking it out ends the wait for it, too
+        file.sending = Promise.race([sent, new Promise(done => (file.let_go = () => done(true)))]);
         attached.push(file);
     }
     show_attached();
@@ -418,6 +423,8 @@ text.addEventListener('keydown', event => {
 $('say').addEventListener('submit', async event => {
     event.preventDefault();
     const words = text.value;
+    // Another chat may be picked while files are on their way
+    const to = chat;
     if ((!words.trim() && !attached.length) || $('send').disabled) return;
     // As in the terminal: a new chat
     if (/^\/(clear|new)\s*$/.test(words)) {
@@ -435,14 +442,16 @@ $('say').addEventListener('submit', async event => {
         if ((await Promise.all(with_it.map(f => f.sending ?? true))).includes(false)) return;
         const files = with_it.filter(f => attached.includes(f));
         if (!words.trim() && !files.length) return;
-        const sent = await call('/api/send', { chat, text: words, files: files.map(f => f.id) });
+        const sent = await call('/api/send', { chat: to, text: words, files: files.map(f => f.id) });
         attached = attached.filter(f => !files.includes(f));
         show_attached();
         text.value = '';
         sessionStorage.removeItem(DRAFT);
         grow();
-        if (sent.chat !== chat) open_chat(sent.chat);
-        to_end();
+        if (chat === to) {
+            if (sent.chat !== to) open_chat(sent.chat);
+            to_end();
+        }
         list();
     } catch (e) {
         problem(e.message);
