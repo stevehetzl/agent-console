@@ -72,7 +72,7 @@ export function create_gate(s, { notify = () => {} } = {}) {
     const watching = new Set();
     /** Requests on their way to the runner. */
     const passing = new Set();
-    /** What needs the unlock: passed on to the runner. Any but looking counts as use. */
+    /** What needs the unlock: passed on to the runner. */
     const chat_routes = {
         'GET /api/chats': () => runner('GET', '/chats'),
         'POST /api/send': async ({ body, device }) => {
