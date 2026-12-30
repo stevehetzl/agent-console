@@ -196,6 +196,8 @@ export function chat_log(log, { answer, sent_file, on_state }) {
         add: item => show_item[item.kind]?.(item),
         /** A stopped reply is never finished, nor is a step that was cut off: neither goes on later. */
         end_reply() {
+            // What came since the last picture of the screen: nothing follows to show it
+            if (draft?.due) draft.e.replaceChildren(...render(draft.text));
             draft = null;
             for (const { row } of tools.values()) row.classList.remove('running');
         },
