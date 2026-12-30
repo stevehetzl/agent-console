@@ -1,20 +1,15 @@
 // The page in the console's frame. It holds the unlock's token for this tab only.
-import { render } from '/markdown.js';
+import { $, button, icon, make } from '/dom.js';
+import { chat_log } from '/log.js';
+import { ago } from '/steps.js';
 
-const $ = id => document.getElementById(id);
 const KEY = 'full-token';
-const CHAT = 'full-chat';
-const DRAFT = 'full-draft';
-const FILES = 'full-files';
+const TABS = 'full-tabs';
 const MAX_FILE = 50 * 1024 * 1024;
 const MAX_FILES = 20;
-const make = (tag, props = {}, ...children) => {
-    const e = Object.assign(document.createElement(tag), props);
-    e.append(...children);
-    return e;
-};
+const text = $('text');
 const token = () => sessionStorage.getItem(KEY);
-let chat = sessionStorage.getItem(CHAT);
+const touch = matchMedia('(pointer: coarse)');
 let unlocked = false;
 
 /** `body`: what to send as JSON, or a file as it is. */
@@ -30,37 +25,40 @@ async function call(url, body) {
     if (!res.ok) throw new Error(value.error);
     return value;
 }
+function problem(words) {
+    $('problem').textContent = words ?? '';
+    $('problem').hidden = !words;
+}
 
 // The lock
 
 async function show() {
-    const now = await call('/api/status').catch(() => null);
-    if (now && !now.unlocked) sessionStorage.removeItem(KEY);
-    unlocked = !!now?.unlocked;
-    $('unlock').hidden = !now || unlocked;
-    $('lock').hidden = !now?.open_on;
-    for (const id of ['chats', 'log', 'say']) $(id).hidden = !unlocked;
-    $('state').textContent = !now ? 'The Mac mini isn’t answering.' : unlocked ? '' : now.open_on ? `Unlocked on ${now.open_on}, not here.` : 'Locked';
+    const status = await call('/api/status').catch(() => null);
+    if (status && !status.unlocked) sessionStorage.removeItem(KEY);
+    const before = unlocked;
+    unlocked = !!status?.unlocked;
+    $('locked').hidden = unlocked;
+    document.querySelector('header').hidden = document.querySelector('main').hidden = !unlocked;
+    $('unlock').hidden = !status || unlocked;
+    $('lock-other').hidden = !status?.open_on || unlocked;
+    $('state').textContent = !status ? 'The Mac mini isn’t answering.' : status.open_on ? `Unlocked on ${status.open_on}, not here.` : 'Locked';
     if (unlocked) {
-        if (!text.value) {
-            text.value = sessionStorage.getItem(DRAFT) ?? '';
-            grow();
-        }
-        if (!attached.length) {
-            attached = JSON.parse(sessionStorage.getItem(FILES) ?? '[]');
-            show_attached();
-        }
-        if (!watching) watch();
+        if (!before) show_tab(now);
+        else if (!watching) watch();
         list();
-    } else if (now) {
-        // Locked: what was said must not stay on the screen
+    } else if (status) {
+        // Locked: what was said must not stay on the screen, nor what was about to be
         leave();
         clear();
-        $('chats').replaceChildren();
+        for (const tab of tabs) Object.assign(tab, { text: '', files: [] });
+        save();
         text.value = '';
-        sessionStorage.removeItem(DRAFT);
-        attached = [];
-        show_attached();
+        for (const e of ['tabs', 'found', 'empty', 'attached']) $(e).replaceChildren();
+        $('find').value = '';
+        problem();
+        menu(false);
+        chats = null;
+        shown_tabs = '';
         for (const url of pictures.values()) url.then(URL.revokeObjectURL, () => {});
         pictures.clear();
     }
@@ -72,12 +70,14 @@ $('unlock').addEventListener('click', () => {
     popup = window.open('/unlock', 'full-unlock', 'popup,width=440,height=520');
     if (!popup) $('state').textContent = 'Your browser blocked the unlock window. Allow pop-ups for this page.';
 });
-$('lock').addEventListener('click', async () => {
+async function lock() {
     const done = await call('/api/lock', {}).catch(() => null);
     sessionStorage.removeItem(KEY);
     await show();
     if (done && done.stopped === null) $('state').textContent = 'Locked, but Claude’s runner didn’t answer: check the mini.';
-});
+}
+$('lock').addEventListener('click', lock);
+$('lock-other').addEventListener('click', lock);
 window.addEventListener('message', event => {
     // Only from the unlock window itself: the console's messages are never listened to
     if (event.origin !== location.origin || event.source !== popup || typeof event.data?.token !== 'string') return;
@@ -85,34 +85,224 @@ window.addEventListener('message', event => {
     show();
 });
 
-// The chats
+// The tabs: each a chat, or a new one (no id yet), with what's in its box
 
-async function list() {
-    const { chats } = await call('/api/chats').catch(() => ({}));
-    // Not while it's open: the choices would move under the pointer
-    if (!chats || document.activeElement === $('chats')) return;
-    if (chat && !chats.some(c => c.id === chat)) open_chat(null);
-    $('chats').replaceChildren(
-        make('option', { value: '', textContent: 'New chat' }),
-        ...chats.map(c => make('option', { value: c.id, textContent: `${c.waiting ? '❓ ' : c.working ? '● ' : ''}${c.title}` }))
-    );
-    $('chats').value = chat ?? '';
+const new_tab = (id = null) => ({ id, text: '', files: [] });
+const kept = JSON.parse(sessionStorage.getItem(TABS) ?? 'null');
+let tabs = kept?.tabs ?? [new_tab()];
+let now = tabs[kept?.at] ?? tabs[0];
+/** The mini's chats, newest first, once it has said. */
+let chats = null;
+let shown_tabs = '';
+/** Chats that finished while another was looked at. */
+const unseen = new Set();
+
+/** A reload keeps the tabs and what wasn't sent yet. */
+function save() {
+    const keep = tabs.map(({ id, text, files }) => ({ id, text, files: files.filter(f => !f.sending).map(({ id, name }) => ({ id, name })) }));
+    sessionStorage.setItem(TABS, JSON.stringify({ tabs: keep, at: tabs.indexOf(now) }));
 }
-function open_chat(id) {
-    chat = id;
-    if (id) sessionStorage.setItem(CHAT, id);
-    else sessionStorage.removeItem(CHAT);
+function show_tab(tab) {
+    now = tab;
+    unseen.delete(tab.id);
+    save();
     leave();
     clear();
-    if (id) watch();
+    problem();
+    text.value = tab.text;
+    show_box();
+    grow();
+    show_tabs();
+    show_empty();
+    watch();
+    if (!touch.matches) text.focus();
 }
-$('chats').addEventListener('change', () => {
-    open_chat($('chats').value || null);
-    $('chats').blur();
-    $('text').focus();
+function open_chat(id) {
+    let tab = tabs.find(t => t.id === id);
+    if (!tab) {
+        tab = new_tab(id);
+        // An empty new chat gives its place
+        const spare = !now.id && !now.text && !now.files.length && !now.sending;
+        tabs.splice(tabs.indexOf(now) + (spare ? 0 : 1), spare ? 1 : 0, tab);
+    }
+    menu(false);
+    show_tab(tab);
+}
+function add_tab() {
+    const tab = new_tab();
+    tabs.push(tab);
+    show_tab(tab);
+}
+/** Only the tab goes: the chat stays, and so does what Claude is doing in it. */
+function close_tab(tab) {
+    const at = tabs.indexOf(tab);
+    tabs = tabs.filter(t => t !== tab);
+    if (!tabs.length) tabs = [new_tab()];
+    if (tab === now) show_tab(tabs[Math.min(at, tabs.length - 1)]);
+    else {
+        save();
+        show_tabs();
+    }
+}
+const state_of = chat => (chat?.waiting ? 'waiting' : chat?.working ? 'working' : unseen.has(chat?.id) ? 'done' : '');
+const STATES = { waiting: 'waits for you', working: 'working', done: 'finished' };
+function mark(state) {
+    const e = make('span', { className: `mark ${state}` });
+    e.setAttribute('role', 'img');
+    e.setAttribute('aria-label', STATES[state]);
+    return e;
+}
+function show_tabs() {
+    const rows = tabs.map(tab => {
+        const chat = chats?.find(c => c.id === tab.id);
+        return { title: tab.id ? (chat?.title ?? '…') : 'New chat', state: state_of(chat), current: tab === now };
+    });
+    // Only when something changed: a button must not move from under the pointer
+    if (shown_tabs === (shown_tabs = JSON.stringify(rows))) return;
+    const focused = $('tabs').contains(document.activeElement);
+    $('tabs').replaceChildren(
+        ...rows.map(({ title, state, current }, i) => {
+            const tab = tabs[i];
+            const name = make('button', { type: 'button', className: 'name', title, onclick: () => show_tab(tab) }, ...(state ? [mark(state)] : []), make('span', { textContent: title }));
+            if (current) name.setAttribute('aria-current', 'page');
+            const close = button(`Close ${title}`, { className: 'close', title: 'Close the tab. The chat stays.', onclick: () => close_tab(tab) }, icon('close'));
+            return make('div', { className: current ? 'tab current' : 'tab' }, name, ...(tabs.length > 1 || tab.id ? [close] : []));
+        })
+    );
+    const current = $('tabs').querySelector('.current');
+    current.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (focused) current.querySelector('.name').focus();
+}
+$('add').addEventListener('click', add_tab);
+
+async function list() {
+    const asked = new Set(tabs.map(t => t.id));
+    const got = await call('/api/chats').catch(() => null);
+    if (!got || !unlocked) return;
+    const first = !chats && !kept;
+    for (const c of got.chats) {
+        const was = chats?.find(x => x.id === c.id);
+        if (was?.working && !c.working && c.id !== now.id) unseen.add(c.id);
+    }
+    chats = got.chats;
+    // One the mini no longer has. Not one that was made since it was asked
+    for (const tab of tabs) if (tab.id && asked.has(tab.id) && !chats.some(c => c.id === tab.id)) close_tab(tab);
+    // A first look: what Claude is busy with is open already
+    if (first) tabs.push(...chats.filter(c => (c.working || c.waiting) && !tabs.some(t => t.id === c.id)).map(c => new_tab(c.id)));
+    show_tabs();
+    show_found();
+    show_empty();
+}
+
+// All chats
+
+const chat_row = c => {
+    const state = state_of(c);
+    const row = make('button', { type: 'button', className: 'chat-row', title: c.title }, make('span', { className: 'title', textContent: c.title }));
+    if (state) row.prepend(mark(state));
+    row.append(make('span', { className: 'ago', textContent: ago(c.at) }));
+    row.addEventListener('click', () => open_chat(c.id));
+    return row;
+};
+/** Drawn again only when it would look different: it may be under the pointer. */
+function fill(e, rows) {
+    const look = JSON.stringify(rows.map(c => [c.id, c.title, state_of(c), ago(c.at)]));
+    if (e.dataset.look === look && e.childElementCount) return false;
+    e.dataset.look = look;
+    return true;
+}
+function show_found() {
+    if ($('chats').hidden || !chats) return;
+    const wanted = $('find').value.trim().toLowerCase();
+    const rows = chats.filter(c => c.title.toLowerCase().includes(wanted));
+    if (!fill($('found'), rows)) return;
+    $('found').replaceChildren(...(rows.length ? rows.map(chat_row) : [make('p', { className: 'note', textContent: 'No chats.' })]));
+}
+function menu(open) {
+    $('chats').hidden = !open;
+    $('past').setAttribute('aria-expanded', String(open));
+    if (!open) return;
+    $('find').value = '';
+    show_found();
+    list();
+    if (!touch.matches) $('find').focus();
+}
+$('past').addEventListener('click', () => menu($('chats').hidden));
+$('find').addEventListener('input', show_found);
+$('chats').addEventListener('keydown', event => {
+    const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!by) return;
+    event.preventDefault();
+    const stops = [$('find'), ...$('found').querySelectorAll('button')];
+    stops[Math.max(0, Math.min(stops.length - 1, stops.indexOf(document.activeElement) + by))].focus();
 });
+document.addEventListener('pointerdown', event => {
+    if (!$('chats').hidden && !$('chats').contains(event.target) && !$('past').contains(event.target)) menu(false);
+});
+function show_empty() {
+    const empty = $('empty');
+    empty.hidden = !!now.id;
+    if (now.id) return;
+    const recent = (chats ?? []).slice(0, 5);
+    if (!fill(empty, recent)) return;
+    empty.replaceChildren(
+        make('p', { className: 'prompt', textContent: '❯' }),
+        make('h1', { textContent: 'What’s next?' }),
+        ...(recent.length ? [make('p', { className: 'note', textContent: 'Or go on with' }), ...recent.map(chat_row)] : [])
+    );
+}
 
 // One chat, as it happens
+
+const scroll = $('scroll');
+const at_end = () => scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
+const to_end = () => (scroll.scrollTop = scroll.scrollHeight);
+let low = true;
+const log = chat_log($('log'), {
+    answer: (id, answer) => call('/api/answer', { chat: now.id, id, ...answer }),
+    sent_file,
+    on_state: () => low && to_end()
+});
+let working = false;
+function set_working(is) {
+    if (!is) log.end_reply();
+    working = is;
+    show_working();
+}
+function show_working() {
+    // While a card waits, it's the owner's turn
+    $('working').hidden = !working || !!log.waiting();
+    show_box();
+    show_latest();
+}
+function clear() {
+    log.clear();
+    low = true;
+    set_working(false);
+}
+function show_latest() {
+    const waiting = log.waiting();
+    $('latest').hidden = low;
+    $('latest').classList.toggle('waiting', !!waiting);
+    $('latest').replaceChildren(icon('down'), waiting ? 'Claude needs you' : 'Latest');
+}
+scroll.addEventListener('scroll', () => {
+    low = at_end();
+    show_latest();
+});
+// The box grows, a phone's keyboard opens: the end stays in sight
+new ResizeObserver(() => low && to_end()).observe(scroll);
+$('latest').addEventListener('click', () => {
+    const waiting = log.waiting();
+    if (waiting) waiting.scrollIntoView({ block: 'center' });
+    else to_end();
+});
+function add(item) {
+    if (item.kind === 'state') {
+        set_working(item.working);
+        list();
+    } else log.add(item);
+}
 
 let watching = null;
 function leave() {
@@ -120,14 +310,14 @@ function leave() {
     watching = null;
 }
 async function watch() {
-    if (!chat) return;
+    if (!now.id) return;
     const mine = (watching = new AbortController());
     try {
-        const res = await fetch(`/api/watch?chat=${encodeURIComponent(chat)}`, {
+        const res = await fetch(`/api/watch?chat=${encodeURIComponent(now.id)}`, {
             headers: { authorization: `Bearer ${token()}` },
             signal: mine.signal
         });
-        if (res.ok) {
+        if (res.ok && watching === mine) {
             // The whole chat comes again, so a dropped line can't leave a gap
             clear();
             const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -137,9 +327,14 @@ async function watch() {
                 if (done || watching !== mine) break;
                 const lines = (rest + value).split('\n');
                 rest = lines.pop();
-                const low = at_end();
-                for (const line of lines) if (line) add(JSON.parse(line));
-                if (low) to_end();
+                const follow = low;
+                const items = lines.filter(Boolean).map(line => JSON.parse(line));
+                items.forEach(add);
+                // The tab's mark, right away
+                if (items.some(i => ['ask', 'question', 'answered'].includes(i.kind))) list();
+                if (follow) to_end();
+                low = at_end();
+                show_working();
             }
         }
     } catch {
@@ -153,143 +348,8 @@ async function watch() {
     }, 2000);
 }
 
-const log = $('log');
-const at_end = () => log.scrollHeight - log.scrollTop - log.clientHeight < 80;
-const to_end = () => (log.scrollTop = log.scrollHeight);
-const tools = new Map();
-const cards = new Map();
-let draft = null;
+// Files. A tab's are `{ id, name }`, and `sending` until the mini has one
 
-function clear() {
-    log.replaceChildren();
-    tools.clear();
-    cards.clear();
-    draft = null;
-    set_working(false);
-}
-function set_working(working) {
-    // A stopped reply is never finished: the next one starts its own
-    if (!working) draft = null;
-    $('stop').hidden = !working;
-    log.classList.toggle('working', working);
-}
-
-const show_item = {
-    delta({ text }) {
-        if (!draft) log.append((draft = make('div', { className: 'claude' })));
-        draft.dataset.text = (draft.dataset.text ?? '') + text;
-        draft.replaceChildren(...render(draft.dataset.text));
-    },
-    text({ text }) {
-        const e = draft ?? make('div', { className: 'claude' });
-        draft = null;
-        e.replaceChildren(...render(text));
-        log.append(e);
-    },
-    you({ text, files = [] }) {
-        const e = make('div', { className: 'you' }, text);
-        if (files.length) e.append(make('div', { className: 'files' }, ...files.map(sent_file)));
-        log.append(e);
-    },
-    note: ({ text, failed }) => log.append(make('p', { className: failed ? 'note failed' : 'note', textContent: text })),
-    tool({ id, name, about }) {
-        const short = name.replace(/^mcp__(.+?)__/, (_, server) => `${server.replace(/^claude-in-chrome$/, 'Chrome')}: `);
-        const e = make('details', { className: 'tool running' }, make('summary', {}, make('b', { textContent: short }), ` ${about}`));
-        tools.set(id, e);
-        log.append(e);
-    },
-    tool_done({ id, failed, out }) {
-        const e = tools.get(id);
-        if (!e) return;
-        e.classList.remove('running');
-        e.classList.toggle('failed', failed);
-        if (out) e.append(make('pre', { textContent: out }));
-    },
-    ask({ id, name, title, why, input }) {
-        const answer = allow => () => reply(id, { allow });
-        card(
-            id,
-            make('p', {}, make('b', { textContent: title || `Allow ${name}?` })),
-            make('pre', { textContent: input }),
-            ...(why ? [make('p', { className: 'note', textContent: why })] : []),
-            make(
-                'div',
-                { className: 'row' },
-                make('button', { type: 'button', textContent: 'Allow', onclick: answer(true) }),
-                make('button', { type: 'button', textContent: 'Don’t allow', onclick: answer(false) })
-            )
-        );
-    },
-    question({ id, questions }) {
-        const read = [];
-        const fields = questions.map((q, i) => {
-            const group = make('fieldset', {}, make('legend', { textContent: q.question }));
-            const kind = q.multiSelect ? 'checkbox' : 'radio';
-            const picks = q.options.map(o => {
-                const pick = make('input', { type: kind, name: `${id}-${i}`, value: o.label });
-                const words = make('span', {}, make('b', { textContent: o.label }), o.description ? ` ${o.description}` : '');
-                group.append(make('label', {}, pick, words));
-                return pick;
-            });
-            const other = make('input', { type: 'text', placeholder: 'Something else' });
-            other.setAttribute('aria-label', `Something else: ${q.question}`);
-            // Words of their own replace a single choice, and add to several
-            if (!q.multiSelect) {
-                other.addEventListener('input', () => picks.forEach(p => (p.checked = false)));
-                picks.forEach(p => p.addEventListener('change', () => (other.value = '')));
-            }
-            group.append(other);
-            read.push(() => [q.question, [...picks.filter(p => p.checked).map(p => p.value), other.value.trim()].filter(Boolean).join(', ')]);
-            return group;
-        });
-        const form = make(
-            'form',
-            {},
-            ...fields,
-            make(
-                'div',
-                { className: 'row' },
-                make('button', { textContent: 'Answer' }),
-                make('button', { type: 'button', textContent: 'Skip', onclick: () => reply(id, { allow: false }) })
-            )
-        );
-        form.addEventListener('submit', event => {
-            event.preventDefault();
-            reply(id, { allow: true, answers: Object.fromEntries(read.map(r => r())) });
-        });
-        card(id, form);
-    },
-    answered({ id, how }) {
-        const e = cards.get(id);
-        if (!e) return;
-        const words = { allowed: 'Allowed', denied: 'Not allowed', stopped: 'Stopped' };
-        e.querySelectorAll('.row, .problem').forEach(x => x.remove());
-        e.querySelectorAll('input').forEach(x => (x.disabled = true));
-        e.append(make('p', { className: 'note', textContent: words[how] ?? how }));
-        e.classList.add('done');
-    },
-    state({ working }) {
-        set_working(working);
-        list();
-    }
-};
-const add = item => show_item[item.kind]?.(item);
-
-function card(id, ...children) {
-    const e = make('div', { className: 'card' }, ...children);
-    cards.set(id, e);
-    log.append(e);
-}
-async function reply(id, answer) {
-    const e = cards.get(id);
-    e.querySelectorAll('.problem').forEach(x => x.remove());
-    await call('/api/answer', { chat, id, ...answer }).catch(problem => e.append(make('p', { className: 'problem', textContent: problem.message })));
-}
-
-// Files
-
-/** What's in the box to go with the next message: `{ id, name }`, and `sending` until the mini has it. */
-let attached = [];
 /** Pictures by their file's id: each is fetched once, as the page alone holds the unlock. */
 const pictures = new Map();
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
@@ -306,71 +366,84 @@ function picture(file) {
     if (!pictures.has(file.id)) pictures.set(file.id, fetch_picture(file));
     const failed = () => img.replaceWith(make('span', { textContent: file.name }));
     img.addEventListener('error', failed);
-    pictures.get(file.id).then(url => (img.src = url), () => {
-        pictures.delete(file.id);
-        failed();
-    });
+    pictures.get(file.id).then(
+        url => (img.src = url),
+        () => {
+            pictures.delete(file.id);
+            failed();
+        }
+    );
     return img;
 }
 function sent_file(file) {
-    if (!type_of(file.name)) return make('span', { className: 'file', textContent: `📎 ${file.name}` });
+    if (!type_of(file.name)) return make('span', { className: 'file' }, icon('file'), file.name);
     const e = make('button', { type: 'button', className: 'picture', title: file.name }, picture(file));
     e.addEventListener('click', () => e.classList.toggle('whole'));
     return e;
 }
-function show_attached() {
-    $('attached').hidden = !attached.length;
-    $('attached').replaceChildren(
-        ...attached.map(file => {
-            const remove = make('button', { type: 'button', textContent: '✕' });
-            remove.setAttribute('aria-label', `Remove ${file.name}`);
-            remove.addEventListener('click', () => {
-                drop_file(file);
-                file.let_go?.();
-            });
-            const seen = !file.sending && type_of(file.name) ? [picture(file)] : [];
-            const className = file.sending ? 'file sending' : 'file';
-            return make('span', { className }, ...seen, make('span', { textContent: file.name }), remove);
-        })
-    );
-    // A reload keeps those the mini has
-    sessionStorage.setItem(FILES, JSON.stringify(attached.filter(f => !f.sending)));
+/** The shown tab's files and buttons. */
+function show_box() {
+    const { files, sending } = now;
+    const look = JSON.stringify(files.map(f => [f.id, f.name, !!f.sending]));
+    if ($('attached').dataset.look !== look || $('attached').childElementCount !== files.length) {
+        $('attached').dataset.look = look;
+        $('attached').hidden = !files.length;
+        $('attached').replaceChildren(
+            ...files.map(file => {
+                const seen = !file.sending && type_of(file.name) ? picture(file) : icon('file');
+                const remove = button(`Remove ${file.name}`, { title: 'Remove' }, icon('close'));
+                remove.addEventListener('click', () => {
+                    drop_file(file);
+                    file.let_go?.();
+                });
+                return make('span', { className: file.sending ? 'file sending' : 'file' }, seen, make('span', { textContent: file.name }), remove);
+            })
+        );
+    }
+    const something = !!text.value.trim() || files.length > 0;
+    text.readOnly = !!sending;
+    $('send').disabled = !!sending || !something;
+    $('stop').hidden = !working;
+    // One button while Claude works, until there's something to add
+    $('send').hidden = working && !something;
 }
 function drop_file(file) {
-    attached = attached.filter(f => f !== file);
-    show_attached();
+    for (const tab of tabs) tab.files = tab.files.filter(f => f !== file);
+    save();
+    show_box();
 }
 function attach(chosen) {
     if (!unlocked) return;
+    problem();
+    const tab = now;
     for (const f of chosen) {
-        const why = attached.length >= MAX_FILES ? `At most ${MAX_FILES} files a message.` : f.size > MAX_FILE ? `${f.name} is over 50 MB.` : null;
-        if (why) {
-            problem(why);
-            if (attached.length >= MAX_FILES) break;
+        if (tab.files.length >= MAX_FILES) {
+            problem(`At most ${MAX_FILES} files a message.`);
+            break;
+        }
+        if (f.size > MAX_FILE) {
+            problem(`${f.name} is over 50 MB.`);
             continue;
         }
         const file = { name: f.name };
         const sent = call(`/api/file?name=${encodeURIComponent(f.name)}`, f)
             .then(({ id, name }) => {
                 Object.assign(file, { id, name, sending: null });
-                show_attached();
+                save();
+                show_box();
                 return true;
             })
             .catch(e => {
                 // Taken out by hand, or by the lock: nobody waits for it
-                if (attached.includes(file)) problem(`${f.name} wasn’t attached: ${e.message}`);
+                if (tab.files.includes(file)) problem(`${f.name} wasn’t attached: ${e.message}`);
                 drop_file(file);
                 return false;
             });
         // Taking it out ends the wait for it, too
         file.sending = Promise.race([sent, new Promise(done => (file.let_go = () => done(true)))]);
-        attached.push(file);
+        tab.files.push(file);
     }
-    show_attached();
-}
-function problem(words) {
-    add({ kind: 'note', failed: true, text: words });
-    to_end();
+    show_box();
 }
 
 $('attach').addEventListener('click', () => $('pick').click());
@@ -404,63 +477,74 @@ document.addEventListener('drop', event => {
 
 // Saying something
 
-const text = $('text');
-const grow = () => {
+function grow() {
     text.style.height = 'auto';
-    text.style.height = `${text.scrollHeight + 2}px`;
-};
+    text.style.height = `${text.scrollHeight}px`;
+}
 text.addEventListener('input', () => {
+    now.text = text.value;
+    save();
     grow();
-    // A reload keeps what wasn't sent yet
-    sessionStorage.setItem(DRAFT, text.value);
+    show_box();
 });
 text.addEventListener('keydown', event => {
     // On a phone, Return is a new line
-    if (event.key !== 'Enter' || event.shiftKey || event.isComposing || matchMedia('(pointer: coarse)').matches) return;
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing || touch.matches) return;
     event.preventDefault();
     $('say').requestSubmit();
 });
+// A click anywhere in the box is meant for the text
+$('box').addEventListener('click', event => event.target === $('box') && text.focus());
+
 $('say').addEventListener('submit', async event => {
     event.preventDefault();
-    const words = text.value;
-    // Another chat may be picked while files are on their way
-    const to = chat;
-    if ((!words.trim() && !attached.length) || $('send').disabled) return;
+    // Another tab may be picked while files are on their way
+    const tab = now;
+    const words = tab.text;
+    if (tab.sending || (!words.trim() && !tab.files.length)) return;
+    problem();
     // As in the terminal: a new chat
     if (/^\/(clear|new)\s*$/.test(words)) {
-        text.value = '';
-        sessionStorage.removeItem(DRAFT);
-        $('chats').value = '';
-        return open_chat(null);
+        Object.assign(tab, { id: null, text: '' });
+        return show_tab(tab);
     }
-    $('send').disabled = true;
-    // While files are still on their way: what's typed now would be lost
-    text.readOnly = true;
+    tab.sending = true;
+    show_box();
     try {
-        const with_it = [...attached];
+        const with_it = [...tab.files];
         // One that failed has said so: the message waits for the owner to look
         if ((await Promise.all(with_it.map(f => f.sending ?? true))).includes(false)) return;
-        const files = with_it.filter(f => attached.includes(f));
+        const files = with_it.filter(f => tab.files.includes(f));
         if (!words.trim() && !files.length) return;
-        const sent = await call('/api/send', { chat: to, text: words, files: files.map(f => f.id) });
-        attached = attached.filter(f => !files.includes(f));
-        show_attached();
-        text.value = '';
-        sessionStorage.removeItem(DRAFT);
-        grow();
-        if (chat === to) {
-            if (sent.chat !== to) open_chat(sent.chat);
+        const sent = await call('/api/send', { chat: tab.id, text: words, files: files.map(f => f.id) });
+        const is_new = tab.id !== sent.chat;
+        Object.assign(tab, { id: sent.chat, text: '', files: tab.files.filter(f => !files.includes(f)), sending: false });
+        save();
+        if (tab === now) {
+            text.value = '';
+            grow();
+            if (is_new) show_tab(tab);
             to_end();
         }
         list();
     } catch (e) {
         problem(e.message);
     } finally {
-        $('send').disabled = false;
-        text.readOnly = false;
+        tab.sending = false;
+        show_box();
     }
 });
-$('stop').addEventListener('click', () => call('/api/stop', { chat }).catch(e => add({ kind: 'note', failed: true, text: e.message })));
+const stop = () => call('/api/stop', { chat: now.id }).catch(e => problem(e.message));
+$('stop').addEventListener('click', stop);
+document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.isComposing) return;
+    if (!$('chats').hidden) {
+        menu(false);
+        $('past').focus();
+    } else if (working) stop();
+});
 
 show();
 setInterval(show, 30_000);
+// The other tabs' marks
+setInterval(() => unlocked && !document.hidden && list(), 5000);

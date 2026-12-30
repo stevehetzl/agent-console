@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { test } from 'node:test';
+import { tokens } from '../full/page/highlight.js';
+import { parse } from '../full/page/markdown.js';
+import { ago, step, summary } from '../full/page/steps.js';
+
+test('steps in few words', () => {
+    assert.equal(summary(['Read', 'Bash', 'Read', 'Read']), 'Read 3 files, ran 1 command');
+    assert.equal(summary(['mcp__claude-in-chrome__navigate', 'mcp__claude-in-chrome__find', 'Odd']), 'Used Chrome 2 times, used Odd');
+    assert.equal(summary(['constructor']), 'Used constructor');
+    assert.deepEqual(step('Read', '/a/b/c.txt'), { verb: 'Read', what: 'c.txt' });
+    assert.deepEqual(step('Bash', 'ls a/b'), { verb: 'Ran', what: 'ls a/b' });
+    assert.deepEqual(step('mcp__claude-in-chrome__tabs_context_mcp', '{}'), { verb: 'Chrome', what: 'tabs context mcp' });
+});
+
+test('colours for code never change the code', () => {
+    const code = '// a "note"\nconst x = `a${1}`; let s = "un\nfinished /* open';
+    for (const lang of ['js', 'sh', 'sql', 'diff', 'odd', undefined]) {
+        assert.equal(tokens(code, lang).map(t => t.text ?? t).join(''), code, lang);
+    }
+    assert.deepEqual(tokens('const a = 1', 'js'), [{ kind: 'keyword', text: 'const' }, ' a = ', { kind: 'number', text: '1' }]);
+    assert.deepEqual(tokens('echo $# # hi', 'sh').at(-1), { kind: 'comment', text: '# hi' });
+    assert.deepEqual(tokens('+a\n b\n-c', 'diff').map(t => t.kind), ['added', undefined, 'removed']);
+    assert.equal(tokens('select 1', 'sql')[0].kind, 'keyword');
+    // It's drawn again with each piece of a reply: nothing may take long
+    const start = performance.now();
+    for (const odd of ['"', "'\\", '`', '/*', '/', '#', 'a', '1.']) for (const lang of ['js', 'sh', 'sql']) tokens(odd.repeat(15_000), lang);
+    assert.ok(performance.now() - start < 2000);
+    assert.equal(parse('```js\nx\n```')[0].lang, 'js');
+});
+
+test('how long ago', () => {
+    const m = 60_000;
+    assert.deepEqual([0, 5 * m, 90 * m, 50 * 60 * m].map(t => ago(0, t)), ['now', '5m', '1h', '2d']);
+});
+
+test('the page: every script is served, and every icon and id it names is there', () => {
+    const at = name => new URL(`../full/${name}`, import.meta.url);
+    const gate = readFileSync(at('gate.mjs'), 'utf8');
+    const html = readFileSync(at('page/index.html'), 'utf8');
+    for (const name of readdirSync(at('page')).filter(n => n.endsWith('.js'))) {
+        assert.match(gate, new RegExp(`['/]${name.slice(0, -3)}['.]`), name);
+        const code = readFileSync(at(`page/${name}`), 'utf8');
+        for (const [, i] of code.matchAll(/\bicon\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="i-${i}"`), i);
+        if (name === 'chat.js') for (const [, id] of code.matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+    }
+    // The CSP refuses them
+    assert.ok(!/ style="| on\w+="|<style/.test(html));
+});

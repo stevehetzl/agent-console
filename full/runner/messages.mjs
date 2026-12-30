@@ -44,6 +44,7 @@ export function read_message(m, { past = false } = {}) {
         if (results.length || !past) return results;
         const { text, files } = read_files(text_of(content).trim());
         if (files.length) return [{ kind: 'you', text, files }];
+        if (text.startsWith('[Request interrupted by user')) return [{ kind: 'note', text: 'Stopped.' }];
         // Claude Code's own notes to the model are user messages too, in tags
         return text && !text.startsWith('<') ? [{ kind: 'you', text }] : [];
     }

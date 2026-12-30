@@ -1,5 +1,7 @@
 // Claude's Markdown as elements. Text only ever becomes text nodes, so nothing in a reply can run.
-// `parse` is pure (test/full-runner.test.mjs): a node is a string or { tag, href?, children }.
+// `parse` is pure (test/full-runner.test.mjs): a node is a string or { tag, href?, lang?, children }.
+import { button, make } from './dom.js';
+import { tokens } from './highlight.js';
 
 const el = (tag, children, more) => ({ tag, children, ...more });
 
@@ -38,10 +40,11 @@ export function parse(text) {
         }
         const fence = /^\s*(```|~~~)/.exec(line)?.[1];
         if (fence) {
+            const lang = /^\s*(?:```|~~~)\s*([\w+#-]+)/.exec(line)?.[1];
             const code = [];
             while (++i < lines.length && !lines[i].trim().startsWith(fence)) code.push(lines[i]);
             i++;
-            out.push(el('pre', [el('code', [code.join('\n')])]));
+            out.push(el('pre', [el('code', [code.join('\n')])], lang && { lang }));
         } else if (/^#{1,6}\s/.test(line)) {
             out.push(el('h3', inline(line.replace(/^#+\s+/, ''))));
             i++;
@@ -89,11 +92,24 @@ export function parse(text) {
     return out;
 }
 
+/** Code in colour, with a button to copy it. */
+export function code_block(code, lang) {
+    const copy = button('Copy', { className: 'copy', title: '' });
+    copy.addEventListener('click', async () => {
+        copy.textContent = await navigator.clipboard.writeText(code).then(() => 'Copied', () => 'Couldn’t copy');
+        setTimeout(() => (copy.textContent = 'Copy'), 1500);
+    });
+    const pieces = tokens(code, lang).map(t => (typeof t === 'string' ? t : make('span', { className: `is-${t.kind}`, textContent: t.text })));
+    return make('div', { className: 'code' }, make('pre', {}, make('code', {}, ...pieces)), copy);
+}
+
 function build(node) {
     if (typeof node === 'string') return document.createTextNode(node);
+    if (node.tag === 'pre') return code_block(node.children[0].children[0], node.lang);
     const e = document.createElement(node.tag);
     if (node.href) Object.assign(e, { href: node.href, target: '_blank', rel: 'noopener noreferrer' });
     e.append(...node.children.map(build));
-    return e;
+    // A wide one scrolls in its own box
+    return node.tag === 'table' ? make('div', { className: 'wide' }, e) : e;
 }
 export const render = text => parse(text).map(build);

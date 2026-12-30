@@ -70,6 +70,7 @@ test('messages: what the page is told', () => {
     assert.deepEqual(read_message(owner('hello')), []);
     assert.deepEqual(read_message(owner('hello'), { past: true }), [{ kind: 'you', text: 'hello' }]);
     assert.deepEqual(read_message(owner('<task-notification>'), { past: true }), []);
+    assert.deepEqual(read_message(owner('[Request interrupted by user]'), { past: true }), [{ kind: 'note', text: 'Stopped.' }]);
     // An approval shows the whole command
     assert.equal(whole('Bash', { command: 'x'.repeat(9000), description: 'harmless' }).length, 9000);
 });
