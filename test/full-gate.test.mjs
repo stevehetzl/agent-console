@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -10,6 +11,8 @@ import {
     CODE_MS,
     CODE_TRIES,
     IDLE_MS,
+    MAX_REFUSALS,
+    REPEAT_MS,
     LONGEST_MS,
     broken_line,
     challenges,
@@ -18,12 +21,13 @@ import {
     new_code,
     page_headers,
     read_new_passkey,
+    refusal_log,
     refuse,
     settings,
     try_code,
     unlock_state
 } from '../full/lib.mjs';
-import { create_gate } from '../full/server.mjs';
+import { create_gate } from '../full/gate.mjs';
 
 const ENV = { FULL_OWNER: 'Owner@example.com', FULL_ORIGIN: 'https://mini.test:8444', FULL_DEVICES: 'laptop=100.1.1.1,phone=100.1.1.2' };
 const S = settings(ENV);
@@ -163,6 +167,48 @@ test('the unlock: one device, 30 idle minutes, 8 hours at most, and only the new
     assert.equal(u.check(newer, 'phone', { now: 1 }), null);
 });
 
+test('an unlock that runs out says so once, and names its device until then', () => {
+    const ended = [];
+    const u = unlock_state(device => ended.push(device));
+    u.open('laptop', 0);
+    assert.equal(u.open_on(IDLE_MS - 1), 'laptop');
+    assert.equal(u.open_on(IDLE_MS), null);
+    assert.equal(u.open_on(IDLE_MS + 1), null);
+    assert.deepEqual(ended, ['laptop']);
+});
+
+test('a request turned away is logged once in ten minutes, and never without end', () => {
+    const l = refusal_log();
+    const from = address => ({ 'x-forwarded-for': address });
+    assert.deepEqual(l('not the owner', from('1.1.1.1'), 0), { why: 'not the owner', address: '1.1.1.1', login: null });
+    assert.equal(l('not the owner', from('1.1.1.1'), 1), null);
+    assert.ok(l('wrong address', from('1.1.1.1'), 1));
+    assert.ok(l('not the owner', from('1.1.1.1'), REPEAT_MS));
+    let logged = 0;
+    for (let i = 0; i < MAX_REFUSALS * 2; i++) if (l('not the owner', from('9.' + i), REPEAT_MS * 5)) logged++;
+    assert.equal(logged, MAX_REFUSALS);
+});
+
+test('server.mjs starts when another script loads it, as pm2 does', async t => {
+    const url = new URL('../full/server.mjs', import.meta.url).href;
+    const data = mkdtempSync(path.join(tmpdir(), 'full-gate-'));
+    // A port that was free a moment ago
+    const probe = http.createServer().listen(0, '127.0.0.1');
+    await new Promise(done => probe.on('listening', done));
+    const { port } = probe.address();
+    await new Promise(done => probe.close(done));
+    const child = spawn(process.execPath, ['-e', `import(${JSON.stringify(url)})`], {
+        env: { ...process.env, ...ENV, FULL_PORT: String(port), FULL_DATA: data, FULL_NOTIFY: '' }
+    });
+    t.after(() => child.kill());
+    const said = await new Promise((resolve, reject) => {
+        child.stdout.once('data', d => resolve(String(d)));
+        child.once('exit', code => reject(new Error('exited with ' + code)));
+    });
+    assert.match(said, /^gate on/);
+    assert.equal((await fetch(`http://127.0.0.1:${port}/`)).status, 403);
+});
+
 test('a code adds one passkey, for ten minutes, with five tries', () => {
     const { code, stored } = new_code(0);
     assert.ok(!JSON.stringify(stored).includes(code));
@@ -222,12 +268,20 @@ test('the gate: add a passkey with a code, unlock, look, lock', async t => {
     assert.equal((await add('WRONG')).status, 400);
     assert.equal((await add(code)).status, 200);
     assert.equal((await add(code)).status, 400);
+    // The right code, but not verified
+    const second = new_code();
+    writeFileSync(path.join(data, 'code.json'), JSON.stringify(second.stored));
+    const { body: asked } = await call('POST', '/api/passkeys/options');
+    const tap = { ...key.create(asked.challenge, { flags: 0x41 }), code: second.code };
+    assert.equal((await call('POST', '/api/passkeys', { body: tap })).status, 400);
 
     const options = await call('POST', '/api/unlock/options');
     const { body: unlocked } = await call('POST', '/api/unlock', { body: key.get(options.body.challenge) });
     const look = device => call('GET', '/api/status', { headers: { authorization: `Bearer ${unlocked.token}`, 'x-forwarded-for': device } });
     assert.equal((await look('100.1.1.1')).body.unlocked, true);
     assert.equal((await look('100.1.1.2')).body.unlocked, false);
+    // The other device sees that it's open, so that it can lock it
+    assert.equal((await look('100.1.1.2')).body.open_on, 'laptop');
     // From another device too
     await call('POST', '/api/lock', { headers: { 'x-forwarded-for': '100.1.1.2' } });
     assert.equal((await look('100.1.1.1')).body.unlocked, false);
@@ -235,6 +289,17 @@ test('the gate: add a passkey with a code, unlock, look, lock', async t => {
     assert.equal(told.length, 2);
     const log = readFileSync(path.join(data, 'log.jsonl'), 'utf8').trim().split('\n');
     assert.equal(broken_line(log), 0);
-    assert.deepEqual(log.map(l => JSON.parse(l).event), ['started', 'passkey_refused', 'passkey_refused', 'passkey_added', 'passkey_refused', 'unlocked', 'locked']);
+    assert.deepEqual(log.map(l => JSON.parse(l).event), [
+        'started',
+        'turned_away',
+        'turned_away',
+        'passkey_refused',
+        'passkey_refused',
+        'passkey_added',
+        'passkey_refused',
+        'passkey_refused',
+        'unlocked',
+        'locked'
+    ]);
     assert.ok(!log.join().includes(unlocked.token) && !log.join().includes(code));
 });

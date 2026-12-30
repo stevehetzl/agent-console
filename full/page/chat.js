@@ -8,12 +8,14 @@ async function show() {
     const now = res?.ok ? await res.json() : null;
     if (now && !now.unlocked) sessionStorage.removeItem(KEY);
     $('unlock').hidden = !now || now.unlocked;
-    $('lock').hidden = !now?.unlocked;
+    $('lock').hidden = !now?.open_on;
     $('state').textContent = !now
         ? 'The Mac mini isn’t answering.'
         : now.unlocked
           ? `Unlocked on ${now.device} until ${new Date(now.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`
-          : 'Locked';
+          : now.open_on
+            ? `Unlocked on ${now.open_on}, not here.`
+            : 'Locked';
 }
 
 let popup = null;

@@ -21,7 +21,8 @@ console page ── frame ──▶ tailscale serve :8444 ──▶ 127.0.0.1:87
 - **Adding a passkey** takes a code made on the mini: 10 minutes, five tries, one passkey.
 - **Only the owner's Tailscale login on a listed device** reaches it at all. A program on the mini itself can
   fake both, by connecting to the port directly; the passkey is what stops it.
-- **The log** (`log.jsonl`) has every start, unlock, refusal, new passkey and lock. Each line holds the hash
+- **The log** (`log.jsonl`) has every start, unlock, refusal, new passkey and lock, by hand or by time (the same
+  request turned away again within ten minutes is logged once). Each line holds the hash
   of the one before, so a changed line shows, and the gate says so when it starts. Someone who can write the
   whole file can still make a new one: a copy off the mini is to come.
 - **It has no dependencies**, and the mini never updates it by itself. A PR that touches `full/` waits for the owner.

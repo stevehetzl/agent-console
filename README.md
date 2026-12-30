@@ -251,6 +251,8 @@ Chat panel (browser)  ──► bridge on the Mac mini (Tailscale only) ──�
   Mac mini triggers a refresh every minute, so it's current when nobody is looking.
 - **The bridge** (`bridge/`) runs Claude Code on the Mac mini for the Chat panel, reachable
   only over the owner's Tailscale and with read-only tools.
+- **The gate** (`full/`) is the start of a chat that can do what Claude Code does in a terminal. So
+  far it's a page on the Mac mini that locks and unlocks with a passkey, with no Claude behind it.
 
 ## What's built
 
@@ -499,5 +501,5 @@ sign-in vars in Vercel's Production environment.
 - [`AGENTS.md`](AGENTS.md): how everything works in detail (the rules for stages, escapes,
   judges, the boards copy, the bridge), for people and agents changing this repo.
 - [`docs/PLAN.md`](docs/PLAN.md): the design. [`bridge/README.md`](bridge/README.md): the
-  bridge and its security.
+  bridge and its security. [`full/README.md`](full/README.md): the gate and its security.
 - [Docs](https://console.stevehetzel.com/about): the glossary of every term the app uses.

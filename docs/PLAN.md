@@ -324,6 +324,9 @@ page, apart from work items and judges.
   chat starts there too (#297: + or `/new`): its first message gets the ticket's reference in
   front (`with_ticket_ref`), so the bridge ties it to the ticket with no change of its own, and
   the list and count are read again as it starts and ends a turn.
+- **The gate** (#426, `full/`, `full/README.md`): the first step to a chat as able as Claude Code in a
+  terminal. A page served by the Mac mini, which the console will show in a frame and doesn't control;
+  unlocked with a passkey, for one device at a time. No Claude runs behind it yet.
 - **Library** (`/library`, #228, owner only, read-only; `app/library/`, rules in
   `lib/library.mjs`, reads in `lib/library-read.ts`), in two tabs (#273): **Context**, the
   Markdown of the private `stevehetzl/workspace` repo but its instructions, and

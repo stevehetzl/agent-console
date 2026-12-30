@@ -11,6 +11,9 @@ export const CHALLENGE_MS = 2 * 60_000;
 export const CODE_MS = 10 * 60_000;
 export const CODE_TRIES = 5;
 const MAX_CHALLENGES = 20;
+/** At most this many kinds of refusal are logged in ten minutes. */
+export const MAX_REFUSALS = 50;
+export const REPEAT_MS = 10 * 60_000;
 
 const list = v =>
     String(v || '')
@@ -57,6 +60,23 @@ export function refuse({ method, headers }, s) {
     if (!device_of(headers, s)) return 'not a device on the list';
     if (method !== 'GET' && headers.origin !== s.origin) return 'not from this page';
     return null;
+}
+
+/**
+ * What to log of a request that was turned away, or null when the same one was logged in the last ten
+ * minutes: a client that keeps trying can't fill the log.
+ */
+export function refusal_log() {
+    const seen = new Map();
+    const short = v => String(v ?? '').slice(0, 100) || null;
+    return (why, headers, now = Date.now()) => {
+        const from = { why, address: short(headers['x-forwarded-for']), login: short(headers['tailscale-user-login']) };
+        const key = JSON.stringify(from);
+        for (const [k, at] of seen) if (now - at >= REPEAT_MS) seen.delete(k);
+        if (seen.has(key) || seen.size >= MAX_REFUSALS) return null;
+        seen.set(key, now);
+        return from;
+    };
 }
 
 /** The name of the device a request came from, or null. */
@@ -152,9 +172,15 @@ export function check_passkey(body, purpose, passkeys, s, taken, now = Date.now(
  * The unlock: one at a time, for one device, kept only in memory, so a restart locks. Its token is
  * kept as a hash. Looking (`use` false) doesn't count as activity, or an open page would never lock.
  */
-export function unlock_state() {
+export function unlock_state(on_timeout = () => {}) {
     let now_open = null;
     const until = u => Math.min(u.used + IDLE_MS, u.started + LONGEST_MS);
+    const expire = now => {
+        if (!now_open || until(now_open) > now) return;
+        const { device } = now_open;
+        now_open = null;
+        on_timeout(device);
+    };
     return {
         open(device, now = Date.now()) {
             const token = randomBytes(32).toString('base64url');
@@ -162,11 +188,16 @@ export function unlock_state() {
             return { token, until: until(now_open) };
         },
         check(token, device, { use = false, now = Date.now() } = {}) {
-            if (now_open && until(now_open) <= now) now_open = null;
+            expire(now);
             if (!now_open || !token || now_open.device !== device) return null;
             if (!same(sha256(token), now_open.hash)) return null;
             if (use) now_open.used = now;
             return { device, until: until(now_open) };
+        },
+        /** The device it's unlocked on, or null: any device may see that, and lock it. */
+        open_on(now = Date.now()) {
+            expire(now);
+            return now_open?.device ?? null;
         },
         lock() {
             const was = !!now_open;
