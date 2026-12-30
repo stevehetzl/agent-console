@@ -21,6 +21,7 @@ test('colours for code never change the code', () => {
     }
     assert.deepEqual(tokens('const a = 1', 'js'), [{ kind: 'keyword', text: 'const' }, ' a = ', { kind: 'number', text: '1' }]);
     assert.deepEqual(tokens('echo $# # hi', 'sh').at(-1), { kind: 'comment', text: '# hi' });
+    assert.ok(!tokens('curl http://x/#; rm -rf y', 'sh').some(t => t.kind === 'comment'));
     assert.deepEqual(tokens('+a\n b\n-c', 'diff').map(t => t.kind), ['added', undefined, 'removed']);
     assert.equal(tokens('select 1', 'sql')[0].kind, 'keyword');
     assert.deepEqual(tokens("don\\'t 'a'", 'sh'), ["don\\'t ", { kind: 'string', text: "'a'" }]);

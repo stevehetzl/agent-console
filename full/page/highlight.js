@@ -9,7 +9,7 @@ const C = {
     )
 };
 const HASH = {
-    comment: String.raw`(?<![\w$&{])#[^\n]*`,
+    comment: String.raw`(?<![^\s;|&()<>])#[^\n]*`,
     words: words(
         'and as assert async await break case class continue def del do done echo elif else end esac except export exit false fi finally for from function if import in is lambda local None not or pass raise return set source then true True False try unset until while with yield'
     )
@@ -41,10 +41,10 @@ export function tokens(code, lang = '') {
     }
     const family = LANGS.get(name);
     if (!family) return [code];
-    // Last, an escape outside a string is taken whole, so an escaped quote starts none. Trying each one in an
-    // unfinished string would take time growing with the square of its length.
+    // A string that isn't closed ends with its line: looked for again from each quote, it would take too long.
+    // Last, an escape outside a string is taken whole, so an escaped quote starts none.
     const rule = new RegExp(
-        `(${family.comment})|("(?:\\\\.|[^"\\\\\\n])*"|'(?:\\\\.|[^'\\\\\\n])*'|\`(?:\\\\.|[^\`\\\\])*\`)|(\\b\\d[\\w.]*)|([A-Za-z_$][\\w$]*)|\\\\.`,
+        `(${family.comment})|("(?:\\\\[^]?|[^"\\\\\\n])*(?:"|(?=\\n)|$)|'(?:\\\\[^]?|[^'\\\\\\n])*(?:'|(?=\\n)|$)|\`(?:\\\\[^]?|[^\`\\\\])*(?:\`|$))|(\\b\\d[\\w.]*)|([A-Za-z_$][\\w$]*)|\\\\.`,
         'g'
     );
     const out = [];
