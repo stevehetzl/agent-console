@@ -41,8 +41,10 @@ export function tokens(code, lang = '') {
     }
     const family = LANGS.get(name);
     if (!family) return [code];
+    // Last, an escape outside a string is taken whole, so an escaped quote starts none. Trying each one in an
+    // unfinished string would take time growing with the square of its length.
     const rule = new RegExp(
-        `(${family.comment})|("(?:\\\\.|[^"\\\\\\n])*"|'(?:\\\\.|[^'\\\\\\n])*'|\`(?:\\\\.|[^\`\\\\])*\`)|(\\b\\d[\\w.]*)|([A-Za-z_$][\\w$]*)`,
+        `(${family.comment})|("(?:\\\\.|[^"\\\\\\n])*"|'(?:\\\\.|[^'\\\\\\n])*'|\`(?:\\\\.|[^\`\\\\])*\`)|(\\b\\d[\\w.]*)|([A-Za-z_$][\\w$]*)|\\\\.`,
         'g'
     );
     const out = [];
@@ -55,7 +57,7 @@ export function tokens(code, lang = '') {
     for (const m of code.matchAll(rule)) {
         plain(code.slice(at, m.index));
         at = m.index + m[0].length;
-        const kind = m[1] ? 'comment' : m[2] ? 'string' : m[3] ? 'number' : family.words.has(family.any_case ? m[4].toLowerCase() : m[4]) ? 'keyword' : null;
+        const kind = m[1] ? 'comment' : m[2] ? 'string' : m[3] ? 'number' : m[4] && family.words.has(family.any_case ? m[4].toLowerCase() : m[4]) ? 'keyword' : null;
         if (kind) out.push({ kind, text: m[0] });
         else plain(m[0]);
     }

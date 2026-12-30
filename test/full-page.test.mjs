@@ -23,6 +23,7 @@ test('colours for code never change the code', () => {
     assert.deepEqual(tokens('echo $# # hi', 'sh').at(-1), { kind: 'comment', text: '# hi' });
     assert.deepEqual(tokens('+a\n b\n-c', 'diff').map(t => t.kind), ['added', undefined, 'removed']);
     assert.equal(tokens('select 1', 'sql')[0].kind, 'keyword');
+    assert.deepEqual(tokens("don\\'t 'a'", 'sh'), ["don\\'t ", { kind: 'string', text: "'a'" }]);
     // It's drawn again with each piece of a reply: nothing may take long
     const start = performance.now();
     for (const odd of ['"', "'\\", '`', '/*', '/', '#', 'a', '1.']) for (const lang of ['js', 'sh', 'sql']) tokens(odd.repeat(15_000), lang);
