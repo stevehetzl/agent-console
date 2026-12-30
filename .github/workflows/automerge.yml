@@ -30,3 +30,4 @@ jobs:
       held_paths: |
         .github/
         bridge/
+        full/

@@ -1,0 +1,24 @@
+:root {
+    color-scheme: light dark;
+    font: 15px/1.5 system-ui, sans-serif;
+}
+main {
+    max-width: 24rem;
+    margin: 3rem auto;
+    padding: 0 1rem;
+}
+h1 {
+    font-size: 1.25rem;
+}
+button,
+input {
+    font: inherit;
+    padding: 0.5rem 0.75rem;
+}
+label {
+    display: block;
+    margin: 0.75rem 0 0.25rem;
+}
+details {
+    margin-top: 2rem;
+}
