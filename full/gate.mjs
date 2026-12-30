@@ -1,6 +1,6 @@
 // The gate (full/README.md): the page for Full chat on the owner's Mac mini, behind a passkey.
 // Listens on 127.0.0.1 only; `tailscale serve` gives it an HTTPS address on the owner's tailnet.
-// Claude never runs in this process.
+// Claude never runs in this process: the runner (full/runner/) has it, behind a socket.
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -21,12 +21,17 @@ import {
 } from './lib.mjs';
 
 const MAX_BODY = 16 * 1024;
+/** Once unlocked: room for a long paste. */
+const MAX_CHAT_BODY = 512 * 1024;
+/** How often an open chat is checked against the unlock. */
+const RECHECK_MS = 5000;
 const here = name => fileURLToPath(new URL(name, import.meta.url));
 /** Every file served, by address: [file, type, whether the console may frame it]. */
 const PAGES = {
     '/': ['page/index.html', 'text/html; charset=utf-8', true],
     '/unlock': ['page/unlock.html', 'text/html; charset=utf-8', false],
     '/chat.js': ['page/chat.js', 'text/javascript; charset=utf-8', false],
+    '/markdown.js': ['page/markdown.js', 'text/javascript; charset=utf-8', false],
     '/unlock.js': ['page/unlock.js', 'text/javascript; charset=utf-8', false],
     '/style.css': ['page/style.css', 'text/css; charset=utf-8', false]
 };
@@ -55,6 +60,50 @@ export function create_gate(s, { notify = () => {} } = {}) {
     // An unlock that runs out is logged then, not when someone next looks
     const clock = setInterval(() => unlock.open_on(), 60_000).unref();
     const turned_away = refusal_log();
+
+    const runner = (method, route, body) => call_runner(path.join(s.data, 'runner.sock'), method, route, body);
+    const watching = new Set();
+    /** Requests on their way to the runner. */
+    const passing = new Set();
+    /** What needs the unlock: passed on to the runner. Any but looking counts as use. */
+    const chat_routes = {
+        'GET /api/chats': () => runner('GET', '/chats'),
+        'POST /api/send': async ({ body, device }) => {
+            const { chat } = await runner('POST', '/send', { chat: body.chat, text: body.text });
+            log({ event: 'sent', device, chat });
+            return { chat };
+        },
+        'POST /api/answer': async ({ body, device }) => {
+            const { chat, id, allow, answers } = body;
+            const done = await runner('POST', '/answer', { chat, id, allow: allow === true, answers });
+            log({ event: 'answered', device, chat, allow: allow === true });
+            return done;
+        },
+        'POST /api/stop': async ({ body, device }) => {
+            log({ event: 'stopped', device, chat: body.chat });
+            return runner('POST', '/stop', { chat: body.chat });
+        }
+    };
+
+    /** Passes a chat on as it happens, for as long as this unlock lasts. */
+    function watch(req, res, { token, device, chat }) {
+        const from = http.get({ socketPath: path.join(s.data, 'runner.sock'), path: `/watch?chat=${encodeURIComponent(chat)}` });
+        const end = () => {
+            clearInterval(recheck);
+            watching.delete(end);
+            from.destroy();
+            res.destroy();
+        };
+        const recheck = setInterval(() => unlock.check(token, device) || end(), RECHECK_MS);
+        watching.add(end);
+        res.on('close', end);
+        from.on('error', end);
+        from.on('response', reply => {
+            res.writeHead(reply.statusCode, { ...page_headers(s, false), 'content-type': reply.headers['content-type'] });
+            reply.on('error', end);
+            reply.pipe(res);
+        });
+    }
 
     const routes = {
         'GET /api/status': ({ token, device }) => {
@@ -107,9 +156,20 @@ export function create_gate(s, { notify = () => {} } = {}) {
             return unlock.open(device);
         },
         // Needs no unlock: whoever may reach the gate may always lock it
-        'POST /api/lock': ({ device }) => {
+        'POST /api/lock': async ({ device }) => {
             if (unlock.lock()) log({ event: 'locked', device });
-            return { ok: true };
+            for (const end of [...watching]) end();
+            const on_the_way = [...passing];
+            const stop_all = () => runner('POST', '/stop-all').then(r => r.stopped, () => null);
+            let stopped = await stop_all();
+            // One that was passed on just before may only reach Claude after that
+            if (on_the_way.length) {
+                await Promise.allSettled(on_the_way);
+                const more = await stop_all();
+                stopped = stopped === null || more === null ? null : stopped + more;
+            }
+            if (stopped !== 0) log({ event: 'stopped_all', device, stopped });
+            return { ok: true, stopped };
         }
     };
 
@@ -125,14 +185,27 @@ export function create_gate(s, { notify = () => {} } = {}) {
                 if (from) log({ event: 'turned_away', ...from });
                 return send(403, { error: why });
             }
-            const { pathname } = new URL(req.url, s.origin);
+            const { pathname, searchParams } = new URL(req.url, s.origin);
             const page = req.method === 'GET' && Object.hasOwn(PAGES, pathname) && PAGES[pathname];
             if (page) return send(200, readFileSync(here(page[0])), { 'content-type': page[1], ...page_headers(s, page[2]) });
             const name = `${req.method} ${pathname}`;
+            const chat_route = Object.hasOwn(chat_routes, name) && chat_routes[name];
+            if (chat_route || name === 'GET /api/watch') {
+                const token = token_of(req);
+                const device = device_of(req.headers, s);
+                if (!unlock.check(token, device, { use: req.method === 'POST' })) return send(401, { error: 'locked' });
+                if (!chat_route) return watch(req, res, { token, device, chat: searchParams.get('chat') ?? '' });
+                const body = req.method === 'POST' ? await read_body(req, MAX_CHAT_BODY) : {};
+                // Again: it may have been locked while the body came in
+                if (!unlock.check(token, device)) return send(401, { error: 'locked' });
+                const work = chat_route({ body, device });
+                passing.add(work);
+                return send(200, await work.finally(() => passing.delete(work)));
+            }
             if (!Object.hasOwn(routes, name)) return send(404, { error: 'not found' });
-            const token = /^Bearer ([\w-]+)$/.exec(req.headers.authorization || '')?.[1];
+            const token = token_of(req);
             const body = req.method === 'POST' ? await read_body(req) : {};
-            return send(200, routes[name]({ token, body, device: device_of(req.headers, s) }));
+            return send(200, await routes[name]({ token, body, device: device_of(req.headers, s) }));
         } catch (e) {
             return send(400, { error: e.message });
         }
@@ -141,12 +214,34 @@ export function create_gate(s, { notify = () => {} } = {}) {
     return server;
 }
 
-async function read_body(req) {
+const token_of = req => /^Bearer ([\w-]+)$/.exec(req.headers.authorization || '')?.[1];
+
+function call_runner(socketPath, method, route, body) {
+    return new Promise((resolve, reject) => {
+        const down = () => reject(new Error('Claude’s runner on the mini isn’t answering.'));
+        const req = http.request({ socketPath, method, path: route, timeout: 30_000 }, async res => {
+            try {
+                const parts = [];
+                for await (const part of res) parts.push(part);
+                const value = JSON.parse(Buffer.concat(parts).toString('utf8'));
+                if (res.statusCode === 200) resolve(value);
+                else reject(new Error(value.error));
+            } catch {
+                down();
+            }
+        });
+        req.on('error', down);
+        req.on('timeout', () => req.destroy(new Error('timeout')));
+        req.end(body && JSON.stringify(body));
+    });
+}
+
+async function read_body(req, max = MAX_BODY) {
     const parts = [];
     let size = 0;
     for await (const part of req) {
         size += part.length;
-        if (size > MAX_BODY) throw new Error('too much sent');
+        if (size > max) throw new Error('too much sent');
         parts.push(part);
     }
     const body = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}');

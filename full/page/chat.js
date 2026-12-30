@@ -1,21 +1,50 @@
 // The page in the console's frame. It holds the unlock's token for this tab only.
+import { render } from '/markdown.js';
+
 const $ = id => document.getElementById(id);
 const KEY = 'full-token';
+const CHAT = 'full-chat';
+const make = (tag, props = {}, ...children) => {
+    const e = Object.assign(document.createElement(tag), props);
+    e.append(...children);
+    return e;
+};
+const token = () => sessionStorage.getItem(KEY);
+let chat = sessionStorage.getItem(CHAT);
+let unlocked = false;
+
+async function call(url, body) {
+    const res = await fetch(url, {
+        method: body ? 'POST' : 'GET',
+        headers: token() ? { authorization: `Bearer ${token()}` } : {},
+        body: body && JSON.stringify(body)
+    }).catch(() => null);
+    if (!res) throw new Error('The Mac mini isn’t answering.');
+    const value = await res.json();
+    if (res.status === 401) show();
+    if (!res.ok) throw new Error(value.error);
+    return value;
+}
+
+// The lock
 
 async function show() {
-    const token = sessionStorage.getItem(KEY);
-    const res = await fetch('/api/status', { headers: token ? { authorization: `Bearer ${token}` } : {} }).catch(() => null);
-    const now = res?.ok ? await res.json() : null;
+    const now = await call('/api/status').catch(() => null);
     if (now && !now.unlocked) sessionStorage.removeItem(KEY);
-    $('unlock').hidden = !now || now.unlocked;
+    unlocked = !!now?.unlocked;
+    $('unlock').hidden = !now || unlocked;
     $('lock').hidden = !now?.open_on;
-    $('state').textContent = !now
-        ? 'The Mac mini isn’t answering.'
-        : now.unlocked
-          ? `Unlocked on ${now.device} until ${new Date(now.until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`
-          : now.open_on
-            ? `Unlocked on ${now.open_on}, not here.`
-            : 'Locked';
+    for (const id of ['chats', 'log', 'say']) $(id).hidden = !unlocked;
+    $('state').textContent = !now ? 'The Mac mini isn’t answering.' : unlocked ? '' : now.open_on ? `Unlocked on ${now.open_on}, not here.` : 'Locked';
+    if (unlocked) {
+        if (!watching) watch();
+        list();
+    } else if (now) {
+        // Locked: what was said must not stay on the screen
+        leave();
+        clear();
+        $('chats').replaceChildren();
+    }
 }
 
 let popup = null;
@@ -25,9 +54,10 @@ $('unlock').addEventListener('click', () => {
     if (!popup) $('state').textContent = 'Your browser blocked the unlock window. Allow pop-ups for this page.';
 });
 $('lock').addEventListener('click', async () => {
+    const done = await call('/api/lock', {}).catch(() => null);
     sessionStorage.removeItem(KEY);
-    await fetch('/api/lock', { method: 'POST' }).catch(() => null);
-    show();
+    await show();
+    if (done && done.stopped === null) $('state').textContent = 'Locked, but Claude’s runner didn’t answer: check the mini.';
 });
 window.addEventListener('message', event => {
     // Only from the unlock window itself: the console's messages are never listened to
@@ -35,5 +65,243 @@ window.addEventListener('message', event => {
     sessionStorage.setItem(KEY, event.data.token);
     show();
 });
+
+// The chats
+
+async function list() {
+    const { chats } = await call('/api/chats').catch(() => ({}));
+    // Not while it's open: the choices would move under the pointer
+    if (!chats || document.activeElement === $('chats')) return;
+    if (chat && !chats.some(c => c.id === chat)) open_chat(null);
+    $('chats').replaceChildren(
+        make('option', { value: '', textContent: 'New chat' }),
+        ...chats.map(c => make('option', { value: c.id, textContent: `${c.waiting ? '❓ ' : c.working ? '● ' : ''}${c.title}` }))
+    );
+    $('chats').value = chat ?? '';
+}
+function open_chat(id) {
+    chat = id;
+    if (id) sessionStorage.setItem(CHAT, id);
+    else sessionStorage.removeItem(CHAT);
+    leave();
+    clear();
+    if (id) watch();
+}
+$('chats').addEventListener('change', () => {
+    open_chat($('chats').value || null);
+    $('chats').blur();
+    $('text').focus();
+});
+
+// One chat, as it happens
+
+let watching = null;
+function leave() {
+    watching?.abort();
+    watching = null;
+}
+async function watch() {
+    if (!chat) return;
+    const mine = (watching = new AbortController());
+    try {
+        const res = await fetch(`/api/watch?chat=${encodeURIComponent(chat)}`, {
+            headers: { authorization: `Bearer ${token()}` },
+            signal: mine.signal
+        });
+        if (res.ok) {
+            // The whole chat comes again, so a dropped line can't leave a gap
+            clear();
+            const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+            let rest = '';
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done || watching !== mine) break;
+                const lines = (rest + value).split('\n');
+                rest = lines.pop();
+                const low = at_end();
+                for (const line of lines) if (line) add(JSON.parse(line));
+                if (low) to_end();
+            }
+        }
+    } catch {
+        // Dropped: tried again below
+    }
+    if (watching !== mine) return;
+    setTimeout(() => {
+        if (watching !== mine) return;
+        watching = null;
+        if (unlocked) show();
+    }, 2000);
+}
+
+const log = $('log');
+const at_end = () => log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+const to_end = () => (log.scrollTop = log.scrollHeight);
+const tools = new Map();
+const cards = new Map();
+let draft = null;
+
+function clear() {
+    log.replaceChildren();
+    tools.clear();
+    cards.clear();
+    draft = null;
+    set_working(false);
+}
+function set_working(working) {
+    // A stopped reply is never finished: the next one starts its own
+    if (!working) draft = null;
+    $('stop').hidden = !working;
+    log.classList.toggle('working', working);
+}
+
+const show_item = {
+    delta({ text }) {
+        if (!draft) log.append((draft = make('div', { className: 'claude' })));
+        draft.dataset.text = (draft.dataset.text ?? '') + text;
+        draft.replaceChildren(...render(draft.dataset.text));
+    },
+    text({ text }) {
+        const e = draft ?? make('div', { className: 'claude' });
+        draft = null;
+        e.replaceChildren(...render(text));
+        log.append(e);
+    },
+    you: ({ text }) => log.append(make('div', { className: 'you', textContent: text })),
+    note: ({ text, failed }) => log.append(make('p', { className: failed ? 'note failed' : 'note', textContent: text })),
+    tool({ id, name, about }) {
+        const short = name.replace(/^mcp__(.+?)__/, (_, server) => `${server.replace(/^claude-in-chrome$/, 'Chrome')}: `);
+        const e = make('details', { className: 'tool running' }, make('summary', {}, make('b', { textContent: short }), ` ${about}`));
+        tools.set(id, e);
+        log.append(e);
+    },
+    tool_done({ id, failed, out }) {
+        const e = tools.get(id);
+        if (!e) return;
+        e.classList.remove('running');
+        e.classList.toggle('failed', failed);
+        if (out) e.append(make('pre', { textContent: out }));
+    },
+    ask({ id, name, title, why, input }) {
+        const answer = allow => () => reply(id, { allow });
+        card(
+            id,
+            make('p', {}, make('b', { textContent: title || `Allow ${name}?` })),
+            make('pre', { textContent: input }),
+            ...(why ? [make('p', { className: 'note', textContent: why })] : []),
+            make(
+                'div',
+                { className: 'row' },
+                make('button', { type: 'button', textContent: 'Allow', onclick: answer(true) }),
+                make('button', { type: 'button', textContent: 'Don’t allow', onclick: answer(false) })
+            )
+        );
+    },
+    question({ id, questions }) {
+        const read = [];
+        const fields = questions.map((q, i) => {
+            const group = make('fieldset', {}, make('legend', { textContent: q.question }));
+            const kind = q.multiSelect ? 'checkbox' : 'radio';
+            const picks = q.options.map(o => {
+                const pick = make('input', { type: kind, name: `${id}-${i}`, value: o.label });
+                const words = make('span', {}, make('b', { textContent: o.label }), o.description ? ` ${o.description}` : '');
+                group.append(make('label', {}, pick, words));
+                return pick;
+            });
+            const other = make('input', { type: 'text', placeholder: 'Something else' });
+            other.setAttribute('aria-label', `Something else: ${q.question}`);
+            // Words of their own replace a single choice, and add to several
+            if (!q.multiSelect) {
+                other.addEventListener('input', () => picks.forEach(p => (p.checked = false)));
+                picks.forEach(p => p.addEventListener('change', () => (other.value = '')));
+            }
+            group.append(other);
+            read.push(() => [q.question, [...picks.filter(p => p.checked).map(p => p.value), other.value.trim()].filter(Boolean).join(', ')]);
+            return group;
+        });
+        const form = make(
+            'form',
+            {},
+            ...fields,
+            make(
+                'div',
+                { className: 'row' },
+                make('button', { textContent: 'Answer' }),
+                make('button', { type: 'button', textContent: 'Skip', onclick: () => reply(id, { allow: false }) })
+            )
+        );
+        form.addEventListener('submit', event => {
+            event.preventDefault();
+            reply(id, { allow: true, answers: Object.fromEntries(read.map(r => r())) });
+        });
+        card(id, form);
+    },
+    answered({ id, how }) {
+        const e = cards.get(id);
+        if (!e) return;
+        const words = { allowed: 'Allowed', denied: 'Not allowed', stopped: 'Stopped' };
+        e.querySelectorAll('.row, .problem').forEach(x => x.remove());
+        e.querySelectorAll('input').forEach(x => (x.disabled = true));
+        e.append(make('p', { className: 'note', textContent: words[how] ?? how }));
+        e.classList.add('done');
+    },
+    state({ working }) {
+        set_working(working);
+        list();
+    }
+};
+const add = item => show_item[item.kind]?.(item);
+
+function card(id, ...children) {
+    const e = make('div', { className: 'card' }, ...children);
+    cards.set(id, e);
+    log.append(e);
+}
+async function reply(id, answer) {
+    const e = cards.get(id);
+    e.querySelectorAll('.problem').forEach(x => x.remove());
+    await call('/api/answer', { chat, id, ...answer }).catch(problem => e.append(make('p', { className: 'problem', textContent: problem.message })));
+}
+
+// Saying something
+
+const text = $('text');
+const grow = () => {
+    text.style.height = 'auto';
+    text.style.height = `${text.scrollHeight + 2}px`;
+};
+text.addEventListener('input', grow);
+text.addEventListener('keydown', event => {
+    // On a phone, Return is a new line
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing || matchMedia('(pointer: coarse)').matches) return;
+    event.preventDefault();
+    $('say').requestSubmit();
+});
+$('say').addEventListener('submit', async event => {
+    event.preventDefault();
+    const words = text.value;
+    if (!words.trim() || $('send').disabled) return;
+    // As in the terminal: a new chat
+    if (/^\/(clear|new)\s*$/.test(words)) {
+        text.value = '';
+        $('chats').value = '';
+        return open_chat(null);
+    }
+    $('send').disabled = true;
+    try {
+        const sent = await call('/api/send', { chat, text: words });
+        text.value = '';
+        grow();
+        if (sent.chat !== chat) open_chat(sent.chat);
+        to_end();
+        list();
+    } catch (e) {
+        add({ kind: 'note', failed: true, text: e.message });
+        to_end();
+    }
+    $('send').disabled = false;
+});
+$('stop').addEventListener('click', () => call('/api/stop', { chat }).catch(e => add({ kind: 'note', failed: true, text: e.message })));
+
 show();
 setInterval(show, 30_000);

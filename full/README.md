@@ -1,12 +1,22 @@
-# Full chat's gate
+# Full chat
 
-The console's Chat is to become as able as Claude Code in a terminal on the owner's Mac mini. That needs
-more protection than the read-only chat (`bridge/`), so it gets a service and a page of its own. **So far
-there is only the gate:** a page that locks and unlocks. No Claude runs behind it yet.
+A chat that can do what Claude Code does in a terminal on the owner's Mac mini. That needs more protection
+than the read-only chat (`bridge/`), so it has a service and a page of its own. The console doesn't show it yet.
 
 ```
-console page ── frame ──▶ tailscale serve :8444 ──▶ 127.0.0.1:8790 gate
+console page ── frame ──▶ tailscale serve :8444 ──▶ 127.0.0.1:8790 gate ── runner.sock ──▶ runner ──▶ Claude Code
 ```
+
+- **The gate** (`gate.mjs`) serves the page, holds the lock and passes messages on. It has no dependencies.
+- **The runner** (`runner/`) keeps the Claude sessions, through the Agent SDK. A session stays running between
+  messages, so background work can report back; at most four at once, and an idle one gives way.
+
+## What Claude can do
+
+**All that the owner can on this Mac.** It runs as the owner, in `~/dev/workspace`, in auto mode, with their
+settings, skills, connectors and Chrome, as in the terminal (the owner's call, 2026-12-30). What auto mode
+asks about shows as a card to allow or not. So the protection is at the door: past it, or with a page that
+tricks Claude, everything the owner can reach is within reach, the gate's own files and log too.
 
 ## What it holds to
 
@@ -16,16 +26,20 @@ console page ── frame ──▶ tailscale serve :8444 ──▶ 127.0.0.1:87
 - **Unlocking takes a passkey** with the person verified (Touch ID, Face ID), in a window of its own that
   nothing can frame. The passkey's reply must name this exact address, port included, as other services on
   the same Mac share its domain.
+- **Every chat request needs the unlock:** reading, sending, answering and stopping. An open chat is cut off within five
+  seconds of the unlock's end, and the page clears what it shows.
 - **An unlock** is for one device, one at a time. It ends after 30 minutes without use, after 8 hours, on
-  **Lock now** from any listed device, and when the gate restarts.
+  **Lock now** from any listed device, and when the gate restarts. Lock now also stops every session and its
+  background work; an unlock that runs out lets work finish.
 - **Adding a passkey** takes a code made on the mini: 10 minutes, five tries, one passkey.
 - **Only the owner's Tailscale login on a listed device** reaches it at all. A program on the mini itself can
   fake both, by connecting to the port directly; the passkey is what stops it.
-- **The log** (`log.jsonl`) has every start, unlock, refusal, new passkey and lock, by hand or by time (the same
+- **The log** (`log.jsonl`) has every start, unlock, refusal, new passkey, lock, by hand or by time, and that a message,
+  answer or stop was sent, never its words: what Claude did is in Claude Code's own transcripts (the same
   request turned away again within ten minutes is logged once). Each line holds the hash
   of the one before, so a changed line shows, and the gate says so when it starts. Someone who can write the
   whole file can still make a new one: a copy off the mini is to come.
-- **It has no dependencies**, and the mini never updates it by itself. A PR that touches `full/` waits for the owner.
+- **The gate has no dependencies** (the runner has one, the Agent SDK, at a fixed version), and the mini never updates it by itself. A PR that touches `full/` waits for the owner.
 
 ## Set it up on the mini
 
@@ -39,12 +53,15 @@ console page ── frame ──▶ tailscale serve :8444 ──▶ 127.0.0.1:87
     ```
 
     The addresses are in `tailscale status`. Also: `FULL_CONSOLES` (who may frame the page), `FULL_PORT`,
-    `FULL_DATA` (default `~/.console-full`).
+    `FULL_DATA` (default `~/.console-full`), `FULL_CWD` (default `~/dev/workspace`), `FULL_CLAUDE` (default
+    `~/.local/bin/claude`).
 
-2. `pm2 start full/ecosystem.config.cjs`, then `pm2 save`.
+2. `npm ci --omit=optional --prefix full/runner` (the SDK without its own copy of Claude Code: it uses the Mac's), then
+   `pm2 start full/ecosystem.config.cjs`, then `pm2 save`.
 3. `tailscale serve --bg --https=8444 http://127.0.0.1:8790`
 4. `node full/new-passkey-code.mjs`, and enter the code at `/unlock`.
 
-To take an update: look at what changed in `full/`, `git pull`, then `pm2 restart console-full`.
+To take an update: look at what changed in `full/`, `git pull`, the `npm ci` above, then
+`pm2 restart console-full console-runner`. It ends any running session; the chats go on from where they were.
 
 A lost passkey: remove it from `~/.console-full/passkeys.json`, then restart.

@@ -696,10 +696,12 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `projects` row made by hand in InvokeDB skips this. **A new table with a `project` column
   goes in `PROJECT_TABLES`.** The chats on the Mac mini are kept whole (owner's history): the
   bridge leaves those about the earlier repo off the new one's tickets (#382, below).
-- **The gate** (`full/`, read `full/README.md`): the start of a chat as able as Claude Code in a terminal, on
-  the owner's Mac mini. So far it only locks and unlocks, with a passkey; no Claude runs behind it. It doesn't trust the console's
-  page, has no dependencies (keep it so), and its rules are in `full/lib.mjs`, tested in `test/full-gate.test.mjs`. PRs that touch it
-  wait for the owner.
+- **Full chat** (`full/`, read `full/README.md`): a chat as able as Claude Code in a terminal, on the owner's
+  Mac mini; the console doesn't show it yet. **The gate** locks and unlocks it with a passkey, doesn't trust the console's page and has
+  no dependencies (keep it so); its rules are in `full/lib.mjs`, tested in `test/full-gate.test.mjs`. **The runner** (`full/runner/`,
+  its own `package.json`: never add the Agent SDK to the root's, which Vercel installs) keeps the Claude sessions, running as the
+  owner; tested with a stand-in SDK in `test/full-runner.test.mjs`. Every chat route goes in the gate's `chat_routes`, which
+  needs the unlock. PRs that touch `full/` wait for the owner.
 - **The bridge** (#43, `bridge/`, read `bridge/README.md`): a small Node service on the owner's
   Mac mini that runs `claude -p` (the owner's Claude subscription) for the **Chat** panel
   (#44, #63; in the header on every page since #71; called Agent until #240), reachable only over the owner's Tailscale (`tailscale serve`, port 8443) and

@@ -1,0 +1,53 @@
+#!/usr/bin/env node
+// Starts the runner (full/runner/runner.mjs) on its socket. Like the gate's, always starts when loaded (pm2).
+
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { getSessionMessages, query } from '@anthropic-ai/claude-agent-sdk';
+import { data_folder } from '../lib.mjs';
+import { runner_server } from './http.mjs';
+import { create_runner } from './runner.mjs';
+
+const env_file = fileURLToPath(new URL('../.env', import.meta.url));
+if (existsSync(env_file)) process.loadEnvFile(env_file);
+const data = data_folder();
+const cwd = process.env.FULL_CWD || path.join(os.homedir(), 'dev/workspace');
+mkdirSync(data, { recursive: true, mode: 0o700 });
+chmodSync(data, 0o700);
+
+// Claude starts as it would in a new terminal: nothing from a session that started pm2, no API key, none of the gate's settings
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC|FULL_)/.test(k)));
+const chats = path.join(data, 'chats.json');
+const runner = create_runner({
+    query,
+    history: id => getSessionMessages(id, { dir: cwd }),
+    load: () => (existsSync(chats) ? JSON.parse(readFileSync(chats, 'utf8')) : []),
+    save: list => {
+        writeFileSync(`${chats}.new`, JSON.stringify(list, null, 4), { mode: 0o600 });
+        renameSync(`${chats}.new`, chats);
+    },
+    options: {
+        cwd,
+        env,
+        permissionMode: 'auto',
+        settingSources: ['user', 'project', 'local'],
+        systemPrompt: { type: 'preset', preset: 'claude_code' },
+        pathToClaudeCodeExecutable: process.env.FULL_CLAUDE || path.join(os.homedir(), '.local/bin/claude'),
+        extraArgs: { chrome: null },
+        stderr: text => console.error(text.trimEnd())
+    }
+});
+const socket = path.join(data, 'runner.sock');
+rmSync(socket, { force: true });
+runner_server(runner).listen(socket, () => {
+    chmodSync(socket, 0o600);
+    console.log(`runner on ${socket}, in ${cwd}`);
+});
+for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.on(signal, () => {
+        runner.stop_all('Claude’s runner restarted.');
+        setTimeout(() => process.exit(0), 500);
+    });
+}

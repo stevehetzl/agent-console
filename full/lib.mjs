@@ -21,6 +21,10 @@ const list = v =>
         .map(x => x.trim())
         .filter(Boolean);
 
+/** Where the gate and the runner keep their files, and the socket between them. */
+export const data_folder = (env = process.env) =>
+    path.resolve(String(env.FULL_DATA || '').trim() || path.join(os.homedir(), '.console-full'));
+
 /** The gate's settings, or an error that says what's missing: it never starts half configured. */
 export function settings(env = process.env) {
     const need = name => {
@@ -43,7 +47,7 @@ export function settings(env = process.env) {
         devices: new Map(devices),
         consoles: env.FULL_CONSOLES ? list(env.FULL_CONSOLES) : ['https://console.stevehetzel.com'],
         port: Number(env.FULL_PORT) || 8790,
-        data: path.resolve(String(env.FULL_DATA || '').trim() || path.join(os.homedir(), '.console-full')),
+        data: data_folder(env),
         notify: String(env.FULL_NOTIFY || '').trim() || null
     };
 }
