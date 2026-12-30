@@ -1,0 +1,55 @@
+// What the page is told of Claude's messages (full/README.md). Pure, tested in test/full-runner.test.mjs.
+
+const MAX_OUT = 1500;
+const cut = (text, max) => (text.length > max ? text.slice(0, max) + '…' : text);
+const text_of = content =>
+    typeof content === 'string' ? content : (content ?? []).map(c => (c.type === 'text' ? c.text : `[${c.type}]`)).join('\n');
+
+/** One line on what a tool is about to do. */
+export function about(input = {}) {
+    if (Array.isArray(input.questions)) return cut(input.questions.map(q => q.question).join(' '), 200);
+    const first = ['description', 'command', 'file_path', 'path', 'pattern', 'url', 'query', 'skill', 'prompt'].find(
+        k => typeof input[k] === 'string' && input[k]
+    );
+    return cut(first ? input[first].split('\n')[0] : JSON.stringify(input), 200);
+}
+
+/** Everything a tool would do, for the owner to approve: nothing is cut. */
+export const whole = (name, input = {}) => (name === 'Bash' ? String(input.command ?? '') : JSON.stringify(input, null, 2));
+
+/** The page's items for one message. `past`: read back from a transcript, where the owner's own words show too. */
+export function read_message(m, { past = false } = {}) {
+    if (m.parent_tool_use_id) return [];
+    if (m.type === 'stream_event') {
+        const d = m.event?.type === 'content_block_delta' ? m.event.delta : null;
+        return d?.type === 'text_delta' ? [{ kind: 'delta', text: d.text }] : [];
+    }
+    if (m.type === 'assistant') {
+        return (m.message?.content ?? []).flatMap(c => {
+            if (c.type === 'text' && c.text.trim()) return [{ kind: 'text', text: c.text }];
+            // A question has a card of its own
+            if (c.type === 'tool_use' && (past || c.name !== 'AskUserQuestion')) {
+                return [{ kind: 'tool', id: c.id, name: c.name, about: about(c.input) }];
+            }
+            return [];
+        });
+    }
+    if (m.type === 'user') {
+        const content = m.message?.content;
+        const results = (Array.isArray(content) ? content : [])
+            .filter(c => c.type === 'tool_result')
+            .map(c => ({ kind: 'tool_done', id: c.tool_use_id, failed: !!c.is_error, out: cut(text_of(c.content), MAX_OUT) }));
+        if (results.length || !past) return results;
+        const text = text_of(content).trim();
+        // Claude Code's own notes to the model are user messages too, in tags
+        return text && !text.startsWith('<') ? [{ kind: 'you', text }] : [];
+    }
+    if (m.type === 'system' && m.subtype === 'task_notification') {
+        return [{ kind: 'note', text: cut(m.summary || `Background work ${m.status}`, 300) }];
+    }
+    if (m.type === 'result' && m.subtype !== 'success') {
+        return [{ kind: 'note', failed: true, text: cut((m.errors ?? []).join('\n') || 'Stopped.', MAX_OUT) }];
+    }
+    if (m.type === 'result' && m.is_error) return [{ kind: 'note', failed: true, text: cut(m.result || 'It failed.', MAX_OUT) }];
+    return [];
+}

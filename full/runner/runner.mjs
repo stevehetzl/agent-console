@@ -1,0 +1,211 @@
+// Holds the Claude sessions behind the gate (full/README.md). Each chat is one Claude Code session that
+// stays running between messages, so its background work can report back.
+
+import { randomUUID } from 'node:crypto';
+import { read_message, whole } from './messages.mjs';
+
+/** Claude processes kept at once: each takes some hundreds of MB. */
+export const MAX_LIVE = 4;
+const MAX_ITEMS = 2000;
+const MAX_CHATS = 200;
+
+/**
+ * `query`: the Agent SDK's. `history(id)`: a session's past messages. `load`/`save`: the list of chats.
+ */
+export function create_runner({ query, history, load, save, options = {} }) {
+    const chats = new Map(load().map(c => [c.id, fresh(c)]));
+
+    function fresh({ id, title, at, started = false }) {
+        return { id, title, at, started, items: null, live: null, working: false, tasks: new Set(), waiting: new Map(), watchers: new Set() };
+    }
+    const keep = () => {
+        const newest = [...chats.values()].sort((a, b) => b.at - a.at);
+        for (const c of newest.slice(MAX_CHATS)) if (!c.live && !c.watchers.size) chats.delete(c.id);
+        save(newest.slice(0, MAX_CHATS).map(({ id, title, at, started }) => ({ id, title, at, started })));
+    };
+    const find = id => {
+        const chat = chats.get(id);
+        if (!chat) throw new Error('no such chat');
+        return chat;
+    };
+    const tell = (chat, item) => {
+        // Pieces of a reply are only for whoever is looking: the whole reply follows
+        if (item.kind !== 'delta') {
+            chat.items.push(item);
+            if (chat.items.length > MAX_ITEMS) chat.items.splice(0, chat.items.length - MAX_ITEMS);
+        }
+        for (const watcher of chat.watchers) watcher(item);
+    };
+    const set_working = (chat, working) => {
+        if (chat.working === working) return;
+        chat.working = working;
+        for (const watcher of chat.watchers) watcher({ kind: 'state', working });
+    };
+    async function fill(chat) {
+        if (chat.items) return;
+        chat.filling ??= (chat.started ? history(chat.id) : Promise.resolve([]))
+            .catch(e => [{ failed: e.message }])
+            .then(past => {
+                chat.items = past
+                    .flatMap(m => (m.failed ? [{ kind: 'note', failed: true, text: `Couldn’t read it back: ${m.failed}` }] : read_message(m, { past: true })))
+                    .slice(-MAX_ITEMS);
+                chat.filling = null;
+            });
+        await chat.filling;
+    }
+
+    const settle = (chat, id, result, how) => {
+        const asked = chat.waiting.get(id);
+        if (!asked) return false;
+        chat.waiting.delete(id);
+        asked.resolve(result);
+        tell(chat, { kind: 'answered', id, how });
+        return true;
+    };
+    const ask = chat => (name, input, { signal, title, decisionReason } = {}) =>
+        new Promise(resolve => {
+            const id = randomUUID();
+            chat.waiting.set(id, { input, questions: name === 'AskUserQuestion' ? input.questions : null, resolve });
+            const gone = () => settle(chat, id, { behavior: 'deny', message: 'Stopped' }, 'stopped');
+            tell(
+                chat,
+                name === 'AskUserQuestion'
+                    ? { kind: 'question', id, questions: input.questions }
+                    : { kind: 'ask', id, name, title: title ?? null, why: decisionReason ?? null, input: whole(name, input) }
+            );
+            if (signal?.aborted) gone();
+            else signal?.addEventListener('abort', gone, { once: true });
+        });
+
+    function start(chat) {
+        const live = [...chats.values()].filter(c => c.live);
+        if (live.length >= MAX_LIVE) {
+            const spare = live.filter(c => !c.working && !c.tasks.size && !c.waiting.size).sort((a, b) => a.at - b.at)[0];
+            if (!spare) throw new Error(`${MAX_LIVE} chats are at work already. Stop one first.`);
+            close(spare);
+        }
+        const queue = [];
+        let wake = () => {};
+        let ended = false;
+        async function* input() {
+            while (true) {
+                while (queue.length) yield queue.shift();
+                if (ended) return;
+                await new Promise(resolve => (wake = resolve));
+            }
+        }
+        const session = query({
+            prompt: input(),
+            options: {
+                ...options,
+                ...(chat.started ? { resume: chat.id } : { sessionId: chat.id }),
+                includePartialMessages: true,
+                canUseTool: ask(chat)
+            }
+        });
+        const me = {
+            session,
+            say(text) {
+                queue.push({ type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null });
+                wake();
+            },
+            end() {
+                ended = true;
+                wake();
+                session.close();
+            }
+        };
+        chat.live = me;
+        read(chat, me);
+    }
+
+    async function read(chat, me) {
+        let failed = null;
+        try {
+            for await (const m of me.session) {
+                if (chat.live !== me) return;
+                if (m.type === 'system' && m.subtype === 'init' && !chat.started) {
+                    chat.started = true;
+                    keep();
+                }
+                if (m.type === 'system' && m.subtype === 'task_started') chat.tasks.add(m.task_id);
+                if (m.type === 'system' && m.subtype === 'task_notification') chat.tasks.delete(m.task_id);
+                if (m.type === 'assistant' || m.type === 'stream_event' || (m.type === 'system' && m.subtype === 'init')) set_working(chat, true);
+                for (const item of read_message(m)) tell(chat, item);
+                if (m.type === 'result') set_working(chat, false);
+            }
+        } catch (e) {
+            failed = e;
+        }
+        if (chat.live !== me) return;
+        if (failed) tell(chat, { kind: 'note', failed: true, text: `Claude stopped: ${failed.message}` });
+        gone(chat);
+    }
+
+    function gone(chat) {
+        chat.live = null;
+        chat.tasks.clear();
+        for (const id of [...chat.waiting.keys()]) settle(chat, id, { behavior: 'deny', message: 'Stopped' }, 'stopped');
+        set_working(chat, false);
+    }
+    function close(chat) {
+        const me = chat.live;
+        gone(chat);
+        me.end();
+    }
+
+    return {
+        list: () =>
+            [...chats.values()]
+                .sort((a, b) => b.at - a.at)
+                .map(c => ({ id: c.id, title: c.title, at: c.at, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0 })),
+        /** Says something in a chat, or in a new one when `id` is null. Returns the chat's id. */
+        async send(id, text) {
+            if (typeof text !== 'string' || !text.trim()) throw new Error('nothing to send');
+            const chat = id ? find(id) : fresh({ id: randomUUID(), title: text.trim().split('\n')[0].slice(0, 80), at: Date.now() });
+            await fill(chat);
+            if (!chat.live) start(chat);
+            chats.set(chat.id, chat);
+            chat.at = Date.now();
+            keep();
+            tell(chat, { kind: 'you', text });
+            set_working(chat, true);
+            chat.live.say(text);
+            return chat.id;
+        },
+        /** The owner's answer to an approval (`allow`) or a question (`answers`, one per question's text). */
+        answer(id, ask_id, { allow, answers }) {
+            const chat = find(id);
+            const asked = chat.waiting.get(ask_id);
+            if (!asked) throw new Error('that was answered already');
+            if (allow !== true) return settle(chat, ask_id, { behavior: 'deny', message: 'The owner said no.' }, 'denied');
+            if (!asked.questions) return settle(chat, ask_id, { behavior: 'allow', updatedInput: asked.input }, 'allowed');
+            const given = Object.fromEntries(asked.questions.map(({ question }) => [question, String(answers?.[question] ?? '').trim()]));
+            if (Object.values(given).some(a => !a)) throw new Error('answer every question');
+            const updatedInput = { ...asked.input, answers: given };
+            return settle(chat, ask_id, { behavior: 'allow', updatedInput }, Object.values(given).join(' · '));
+        },
+        /** As Esc in the terminal: this turn ends, the session stays. */
+        async stop(id) {
+            await find(id).live?.session.interrupt();
+        },
+        /** Ends every session and its background work. */
+        stop_all() {
+            const live = [...chats.values()].filter(c => c.live);
+            for (const chat of live) {
+                tell(chat, { kind: 'note', text: 'Stopped by Lock now.' });
+                close(chat);
+            }
+            return live.length;
+        },
+        /** Tells `watcher` all of a chat so far, then what comes. Returns how to stop. */
+        async watch(id, watcher) {
+            const chat = find(id);
+            await fill(chat);
+            for (const item of chat.items) watcher(item);
+            watcher({ kind: 'state', working: chat.working });
+            chat.watchers.add(watcher);
+            return () => chat.watchers.delete(watcher);
+        }
+    };
+}

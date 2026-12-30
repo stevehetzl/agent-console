@@ -299,7 +299,9 @@ test('the gate: add a passkey with a code, unlock, look, lock', async t => {
         'passkey_refused',
         'passkey_refused',
         'unlocked',
-        'locked'
+        'locked',
+        // No runner in this test, and the log says that nothing answered
+        'stopped_all'
     ]);
     assert.ok(!log.join().includes(unlocked.token) && !log.join().includes(code));
 });

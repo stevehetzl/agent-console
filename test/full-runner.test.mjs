@@ -1,0 +1,249 @@
+import assert from 'node:assert/strict';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { create_gate } from '../full/gate.mjs';
+import { settings } from '../full/lib.mjs';
+import { inline, parse } from '../full/page/markdown.js';
+import { runner_server } from '../full/runner/http.mjs';
+import { about, read_message, whole } from '../full/runner/messages.mjs';
+import { MAX_LIVE, create_runner } from '../full/runner/runner.mjs';
+
+const tick = () => new Promise(done => setTimeout(done, 5));
+
+/** Stands in for the Agent SDK: a session whose messages the test sends, and that records what it's told. */
+function fake_sdk() {
+    const sessions = [];
+    const query = ({ prompt, options }) => {
+        const out = [];
+        let wake = () => {};
+        const s = { options, heard: [], closed: false, interrupted: 0 };
+        s.emit = (...messages) => (out.push(...messages), wake(), tick());
+        s.fail = error => ((s.error = error), wake(), tick());
+        s.close = () => ((s.closed = true), wake());
+        s.interrupt = async () => s.interrupted++;
+        s[Symbol.asyncIterator] = async function* () {
+            while (true) {
+                while (out.length) yield out.shift();
+                if (s.error) throw s.error;
+                if (s.closed) return;
+                await new Promise(done => (wake = done));
+            }
+        };
+        (async () => {
+            for await (const m of prompt) s.heard.push(m.message.content);
+        })();
+        sessions.push(s);
+        return s;
+    };
+    return { query, sessions };
+}
+const INIT = { type: 'system', subtype: 'init' };
+const DONE = { type: 'result', subtype: 'success' };
+const says = text => ({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+function runner_with(more = {}) {
+    const sdk = fake_sdk();
+    const saved = [];
+    const runner = create_runner({ query: sdk.query, history: async () => [], load: () => [], save: l => saved.push(l), ...more });
+    return { ...sdk, runner, saved };
+}
+async function look(runner, id) {
+    const seen = [];
+    const stop = await runner.watch(id, i => seen.push(i));
+    return { seen, stop, kinds: () => seen.map(i => i.kind) };
+}
+
+test('messages: what the page is told', () => {
+    assert.deepEqual(read_message(says('hi')), [{ kind: 'text', text: 'hi' }]);
+    assert.deepEqual(read_message({ ...says('a helper'), parent_tool_use_id: 'x' }), []);
+    const use = name => ({ type: 'assistant', message: { content: [{ type: 'tool_use', id: 't', name, input: { command: 'ls\n-a' } }] } });
+    assert.deepEqual(read_message(use('Bash')), [{ kind: 'tool', id: 't', name: 'Bash', about: 'ls' }]);
+    assert.deepEqual(read_message(use('AskUserQuestion')), []);
+    assert.equal(about({ questions: [{ question: 'Which?' }] }), 'Which?');
+    const result = { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't', is_error: true, content: 'x'.repeat(5000) }] } };
+    const [done] = read_message(result);
+    assert.ok(done.failed && done.out.length < 2000);
+    const owner = text => ({ type: 'user', message: { content: text } });
+    assert.deepEqual(read_message(owner('hello')), []);
+    assert.deepEqual(read_message(owner('hello'), { past: true }), [{ kind: 'you', text: 'hello' }]);
+    assert.deepEqual(read_message(owner('<task-notification>'), { past: true }), []);
+    // An approval shows the whole command
+    assert.equal(whole('Bash', { command: 'x'.repeat(9000), description: 'harmless' }).length, 9000);
+});
+
+test('a chat: one session through many messages, then resumed after a restart', async () => {
+    const { runner, sessions, saved } = runner_with();
+    const id = await runner.send(null, 'first\nmore');
+    const { seen, stop } = await look(runner, id);
+    await sessions[0].emit(INIT, { type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'h' } } }, says('hi'), DONE);
+    await runner.send(id, 'second');
+    await tick();
+    assert.equal(sessions.length, 1);
+    assert.equal(sessions[0].options.sessionId, id);
+    assert.deepEqual(sessions[0].heard, ['first\nmore', 'second']);
+    assert.deepEqual(seen.map(i => i.text ?? i.working ?? i.kind), ['first\nmore', true, 'h', 'hi', false, 'second', true]);
+    stop();
+    // Pieces aren't kept
+    assert.ok(!(await look(runner, id)).kinds().includes('delta'));
+
+    assert.equal(saved.at(-1)[0].title, 'first');
+    const later = runner_with({ load: () => saved.at(-1), history: async () => [{ type: 'user', message: { content: 'first' } }, says('hi')] });
+    assert.deepEqual((await look(later.runner, id)).kinds(), ['you', 'text', 'state']);
+    await later.runner.send(id, 'third');
+    assert.equal(later.sessions[0].options.resume, id);
+    assert.equal(later.sessions[0].options.sessionId, undefined);
+    await assert.rejects(later.runner.send('nope', 'x'), /no such chat/);
+    await assert.rejects(later.runner.send(id, '  '), /nothing/);
+});
+
+test('approvals and questions wait for the owner', async () => {
+    const { runner, sessions } = runner_with();
+    const id = await runner.send(null, 'go');
+    const { seen } = await look(runner, id);
+    const can = sessions[0].options.canUseTool;
+    const signal = new AbortController().signal;
+
+    const asked = can('Bash', { command: 'rm x' }, { signal, title: 'Claude wants to run rm x' });
+    assert.equal(runner.list()[0].waiting, true);
+    const card = seen.at(-1);
+    assert.equal(card.input, 'rm x');
+    runner.answer(id, card.id, { allow: true });
+    assert.deepEqual(await asked, { behavior: 'allow', updatedInput: { command: 'rm x' } });
+    assert.throws(() => runner.answer(id, card.id, { allow: true }), /already/);
+
+    const refused = can('Bash', { command: 'rm y' }, { signal });
+    // Anything but a clear yes is a no
+    runner.answer(id, seen.at(-1).id, { allow: 'yes' });
+    assert.equal((await refused).behavior, 'deny');
+
+    const questions = [{ question: 'Which?', options: [{ label: 'Red' }, { label: 'Blue' }] }];
+    const question = can('AskUserQuestion', { questions }, { signal });
+    const q = seen.at(-1);
+    assert.equal(q.kind, 'question');
+    assert.throws(() => runner.answer(id, q.id, { allow: true, answers: {} }), /every question/);
+    runner.answer(id, q.id, { allow: true, answers: { 'Which?': 'Blue' } });
+    assert.deepEqual((await question).updatedInput, { questions, answers: { 'Which?': 'Blue' } });
+
+    const stopping = new AbortController();
+    const dropped = can('Bash', { command: 'z' }, { signal: stopping.signal });
+    stopping.abort();
+    assert.equal((await dropped).behavior, 'deny');
+    assert.equal(runner.list()[0].waiting, false);
+});
+
+test('stop ends a turn, stop_all ends every session, and a crash is told', async () => {
+    const { runner, sessions } = runner_with();
+    const id = await runner.send(null, 'one');
+    await sessions[0].emit(INIT);
+    await runner.stop(id);
+    assert.equal(sessions[0].interrupted, 1);
+    const asked = sessions[0].options.canUseTool('Bash', { command: 'x' }, {});
+    const { seen } = await look(runner, id);
+    assert.equal(runner.stop_all(), 1);
+    assert.equal((await asked).behavior, 'deny');
+    assert.ok(sessions[0].closed);
+    assert.equal(runner.list()[0].working, false);
+    assert.equal(runner.stop_all(), 0);
+
+    await runner.send(id, 'again');
+    await sessions[1].fail(new Error('exit 1'));
+    assert.ok(seen.some(i => i.failed && /exit 1/.test(i.text)));
+    assert.equal(runner.list()[0].working, false);
+    // And goes on from there
+    await runner.send(id, 'once more');
+    assert.equal(sessions[2].options.resume, id);
+});
+
+test('a few sessions run at once: an idle one gives way, one with background work does not', async () => {
+    const { runner, sessions } = runner_with();
+    for (let i = 0; i < MAX_LIVE; i++) await runner.send(null, `chat ${i}`);
+    await assert.rejects(runner.send(null, 'too many'), /at work/);
+    assert.equal(runner.list().length, MAX_LIVE);
+    await sessions[0].emit(INIT, { type: 'system', subtype: 'task_started', task_id: 'b' }, DONE);
+    await assert.rejects(runner.send(null, 'too many'), /at work/);
+    await sessions[1].emit(INIT, DONE);
+    await runner.send(null, 'fits');
+    assert.deepEqual(sessions.map(s => s.closed), [false, true, false, false, false]);
+});
+
+test('through the gate: nothing without the unlock, and Lock now stops all of it', async t => {
+    const S = settings({ FULL_OWNER: 'o@example.com', FULL_ORIGIN: 'https://mini.test:8444', FULL_DEVICES: 'laptop=100.1.1.1,phone=100.1.1.2' });
+    const data = mkdtempSync(path.join(tmpdir(), 'full-run-'));
+    const { privateKey, publicKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    const passkey = { id: 'a2V5', public_key: publicKey.export({ format: 'der', type: 'spki' }).toString('base64url'), count: 0 };
+    writeFileSync(path.join(data, 'passkeys.json'), JSON.stringify([passkey]));
+    const { runner, sessions } = runner_with();
+    const back = runner_server(runner);
+    await new Promise(done => back.listen(path.join(data, 'runner.sock'), done));
+    const gate = create_gate({ ...S, data });
+    await new Promise(done => gate.listen(0, '127.0.0.1', done));
+    t.after(() => (gate.close(), back.close(), back.closeAllConnections()));
+
+    const ask = (method, url, { body, token, device = '100.1.1.1' } = {}) =>
+        new Promise((resolve, reject) => {
+            const headers = { host: S.host, 'tailscale-user-login': S.owner, 'x-forwarded-for': device, origin: S.origin };
+            if (token) headers.authorization = `Bearer ${token}`;
+            http.request({ port: gate.address().port, method, path: url, headers }, resolve).on('error', reject).end(body && JSON.stringify(body));
+        });
+    const call = async (...args) => {
+        const res = await ask(...args);
+        let text = '';
+        for await (const part of res) text += part;
+        return { status: res.statusCode, body: JSON.parse(text) };
+    };
+
+    for (const [method, url] of [['GET', '/api/chats'], ['GET', '/api/watch?chat=x'], ['POST', '/api/send'], ['POST', '/api/answer'], ['POST', '/api/stop']]) {
+        assert.equal((await call(method, url, { body: { text: 'hi' }, token: 'made-up' })).status, 401, url);
+    }
+    assert.equal(sessions.length, 0);
+
+    const { body: options } = await call('POST', '/api/unlock/options', { body: {} });
+    const hash = d => createHash('sha256').update(d).digest();
+    const client = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: options.challenge, origin: S.origin }));
+    const auth = Buffer.concat([hash(S.rp_id), Buffer.from([5, 0, 0, 0, 0])]);
+    const signature = sign('sha256', Buffer.concat([auth, hash(client)]), privateKey);
+    const b64 = d => d.toString('base64url');
+    const { body: unlocked } = await call('POST', '/api/unlock', {
+        body: { id: passkey.id, client_data: b64(client), authenticator_data: b64(auth), signature: b64(signature) }
+    });
+    const { token } = unlocked;
+    // The token is for the device it was made on
+    assert.equal((await call('POST', '/api/send', { body: { text: 'hi' }, token, device: '100.1.1.2' })).status, 401);
+
+    const { body: sent } = await call('POST', '/api/send', { body: { text: 'a secret plan '.repeat(3000) }, token });
+    assert.equal((await call('GET', '/api/chats', { token })).body.chats[0].id, sent.chat);
+    assert.equal((await call('GET', '/api/watch?chat=nope', { token })).status, 400);
+    const stream = await ask('GET', `/api/watch?chat=${sent.chat}`, { token });
+    let got = '';
+    stream.on('data', d => (got += d));
+    const cut = new Promise(done => stream.on('close', done));
+    stream.on('error', () => {});
+    await sessions[0].emit(INIT, says('hello'));
+    while (!got.includes('hello')) await tick();
+
+    const { body: locked } = await call('POST', '/api/lock', { body: {}, device: '100.1.1.2' });
+    assert.equal(locked.stopped, 1);
+    await cut;
+    assert.ok(sessions[0].closed);
+    assert.equal((await call('GET', '/api/chats', { token })).status, 401);
+    const log = readFileSync(path.join(data, 'log.jsonl'), 'utf8');
+    assert.deepEqual(log.trim().split('\n').map(l => JSON.parse(l).event), ['started', 'unlocked', 'sent', 'locked', 'stopped_all']);
+    // The log says that something was sent, not what
+    assert.ok(!log.includes('secret'));
+});
+
+test('markdown: the usual parts, and only http links', () => {
+    const tags = text => parse(text).map(n => n.tag);
+    assert.deepEqual(tags('# A\ntext\n\n- a\n- b\n\n1. c\n\n```js\nx < 1\n```\n> q\n\n---\n|a|b|\n|-|-|\n|1|2|'), ['h3', 'p', 'ul', 'ol', 'pre', 'blockquote', 'hr', 'table']);
+    assert.deepEqual(parse('- a\n  - b\n- c')[0].children.length, 2);
+    assert.deepEqual(parse('```\n# not a title'), [{ tag: 'pre', children: [{ tag: 'code', children: ['# not a title'] }] }]);
+    assert.deepEqual(inline('a **b** `c*d*`'), ['a ', { tag: 'strong', children: ['b'] }, ' ', { tag: 'code', children: ['c*d*'] }]);
+    assert.deepEqual(inline('[x](javascript:alert(1))'), ['[x](javascript:alert(1))']);
+    assert.deepEqual(inline('see https://a.b/c.'), ['see ', { tag: 'a', children: ['https://a.b/c'], href: 'https://a.b/c' }, '.']);
+    assert.deepEqual(inline('<img src=x onerror=1>'), ['<img src=x onerror=1>']);
+    // Every line is taken, whatever it is: a loop here would hang the page
+    for (const odd of ['|', '- ', '-', '  - x\n- y', '|a|\n', '>', '#', '1.', '- a\n\nb', '- a\n\n  b\n   - c']) parse(odd);
+});

@@ -2,16 +2,23 @@
 <html lang="en">
     <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Full chat</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
+        <title>Chat</title>
         <link rel="stylesheet" href="/style.css" />
         <script type="module" src="/chat.js"></script>
     </head>
-    <body>
-        <main>
-            <p id="state" role="status">Checking…</p>
+    <body class="chat">
+        <header>
+            <select id="chats" aria-label="Chat" hidden></select>
+            <span id="state" role="status">Checking…</span>
             <button id="unlock" type="button" hidden>Unlock</button>
-            <button id="lock" type="button" hidden>Lock now</button>
-        </main>
+            <button id="lock" type="button" title="Locks, and stops everything Claude is doing" hidden>Lock now</button>
+        </header>
+        <div id="log" aria-live="polite" hidden></div>
+        <form id="say" hidden>
+            <textarea id="text" rows="1" aria-label="Message" placeholder="Message Claude"></textarea>
+            <button id="stop" type="button" hidden>Stop</button>
+            <button id="send" type="submit">Send</button>
+        </form>
     </body>
 </html>
