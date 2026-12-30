@@ -30,7 +30,7 @@ dropped on a terminal. They're removed after 30 days, as Claude Code removes its
 
 When Claude finishes, asks something or stops with an error, and nobody has looked at that chat for a minute since, the runner
 says so through `FULL_NOTIFY`: the project's name, never the words of the chat. Once for each, until the chat is looked at
-again. The page counts as looking only while it's the tab in front.
+again. The page counts as looking only while it shows, in the tab in front. What the owner or a lock stopped isn’t told.
 
 ## What it holds to
 

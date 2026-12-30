@@ -210,10 +210,20 @@ function show_tabs() {
 }
 $('add').addEventListener('click', add_tab);
 
+/** Whether the frame shows: the console keeps it, hidden, while another of its pages is open. */
+let in_view = true;
+const seen_now = () => in_view && !document.hidden;
+const seen_again = () => unlocked && seen_now() && list();
+new IntersectionObserver(entries => {
+    in_view = entries.at(-1).isIntersecting;
+    seen_again();
+}).observe(document.documentElement);
+document.addEventListener('visibilitychange', seen_again);
+
 async function list() {
     const asked = new Set(tabs.map(t => t.id));
     // What the owner has seen isn't told on Telegram
-    const looking = !document.hidden && now.id;
+    const looking = seen_now() && now.id;
     const got = await call(looking ? `/api/chats?looking=${encodeURIComponent(looking)}` : '/api/chats').catch(() => null);
     if (!got || !unlocked) return;
     const first = !chats && !kept;
@@ -578,4 +588,3 @@ show();
 setInterval(show, 30_000);
 // The other tabs' marks
 setInterval(() => unlocked && !document.hidden && list(), 5000);
-document.addEventListener('visibilitychange', () => unlocked && !document.hidden && list());

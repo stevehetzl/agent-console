@@ -28,7 +28,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     const chats = new Map(load().map(c => [c.id, fresh(c)]));
 
     function fresh({ id, title, at, started = false, context = null, folder = usual }) {
-        return { id, title, at, started, context, folder, items: null, live: null, working: false, tasks: new Set(), waiting: new Map(), watchers: new Set(), looked: 0, told: new Set() };
+        return { id, title, at, started, context, folder, items: null, live: null, working: false, tasks: new Set(), waiting: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false };
     }
     const keep = () => {
         const newest = [...chats.values()].sort((a, b) => b.at - a.at);
@@ -171,7 +171,9 @@ export function create_runner({ query, history, load, save, find_file, folders, 
                 for (const item of read_message(m)) tell(chat, item);
                 if (m.type === 'result') {
                     set_working(chat, false);
-                    tell_later(chat, 'finished');
+                    // One the owner stopped is no news
+                    if (!chat.stopping) tell_later(chat, m.subtype !== 'success' || m.is_error ? 'failed' : 'finished');
+                    chat.stopping = false;
                 }
                 if (m.type === 'result' || (m.type === 'assistant' && !m.parent_tool_use_id)) measure(chat, me);
             }
@@ -187,6 +189,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     function gone(chat) {
         chat.live = null;
         chat.tasks.clear();
+        chat.stopping = false;
         for (const id of [...chat.waiting.keys()]) settle(chat, id, { behavior: 'deny', message: 'Stopped' }, 'stopped');
         set_working(chat, false);
     }
@@ -243,7 +246,9 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         },
         /** As Esc in the terminal: this turn ends, the session stays. */
         async stop(id) {
-            await find(id).live?.session.interrupt();
+            const chat = find(id);
+            chat.stopping = chat.working;
+            await chat.live?.session.interrupt();
         },
         /** Ends every session and its background work, and whatever is about to start one. `why` is told in each chat. */
         stop_all(why) {
@@ -252,6 +257,8 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             for (const chat of live) {
                 tell(chat, { kind: 'note', text: why });
                 close(chat);
+                // Nor what was about to be told
+                look(chat);
             }
             return live.length;
         },

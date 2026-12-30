@@ -190,11 +190,25 @@ test('the owner is told once, and only of what they have not looked at', async (
     await wait();
     assert.deepEqual(told.slice(2), ['failed in other']);
 
-    // Everything stopped by the lock: nothing to tell
+    // An error that ends a turn, and not the session
     await runner.send(id, 'again');
+    await tick();
+    await sessions[1].emit(INIT, { type: 'result', subtype: 'success', is_error: true, result: 'limit reached' });
+    await wait();
+    assert.deepEqual(told.slice(3), ['failed in other']);
+
+    // Stopped by the owner, and work ended by the lock: nothing to tell
+    await runner.send(id, 'again');
+    await tick();
+    await runner.stop(id);
+    await sessions[1].emit({ type: 'result', subtype: 'error_during_execution' });
+    await wait();
+    await runner.send(id, 'again');
+    await tick();
+    await sessions[1].emit({ type: 'system', subtype: 'task_started', task_id: 'c' }, says('ok'), DONE);
     runner.stop_all('Locked');
     await wait();
-    assert.equal(told.length, 3);
+    assert.equal(told.length, 4);
 });
 
 test('approvals and questions wait for the owner', async () => {
