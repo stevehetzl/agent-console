@@ -5,8 +5,7 @@ import { createHash, createPublicKey, randomBytes, timingSafeEqual, verify } fro
 import os from 'node:os';
 import path from 'node:path';
 
-export const IDLE_MS = 30 * 60_000;
-export const LONGEST_MS = 8 * 60 * 60_000;
+export const UNLOCK_MS = 12 * 60 * 60_000;
 export const CHALLENGE_MS = 2 * 60_000;
 export const CODE_MS = 10 * 60_000;
 export const CODE_TRIES = 5;
@@ -174,13 +173,12 @@ export function check_passkey(body, purpose, passkeys, s, taken, now = Date.now(
 
 /**
  * The unlock: one at a time, for one device, kept only in memory, so a restart locks. Its token is
- * kept as a hash. Looking (`use` false) doesn't count as activity, or an open page would never lock.
+ * kept as a hash. It ends at a set time, used or not (the owner's call, 2026-12-30: one unlock a day).
  */
 export function unlock_state(on_timeout = () => {}) {
     let now_open = null;
-    const until = u => Math.min(u.used + IDLE_MS, u.started + LONGEST_MS);
     const expire = now => {
-        if (!now_open || until(now_open) > now) return;
+        if (!now_open || now_open.until > now) return;
         const { device } = now_open;
         now_open = null;
         on_timeout(device);
@@ -188,15 +186,14 @@ export function unlock_state(on_timeout = () => {}) {
     return {
         open(device, now = Date.now()) {
             const token = randomBytes(32).toString('base64url');
-            now_open = { hash: sha256(token), device, started: now, used: now };
-            return { token, until: until(now_open) };
+            now_open = { hash: sha256(token), device, until: now + UNLOCK_MS };
+            return { token, until: now_open.until };
         },
-        check(token, device, { use = false, now = Date.now() } = {}) {
+        check(token, device, { now = Date.now() } = {}) {
             expire(now);
             if (!now_open || !token || now_open.device !== device) return null;
             if (!same(sha256(token), now_open.hash)) return null;
-            if (use) now_open.used = now;
-            return { device, until: until(now_open) };
+            return { device, until: now_open.until };
         },
         /** The device it's unlocked on, or null: any device may see that, and lock it. */
         open_on(now = Date.now()) {
