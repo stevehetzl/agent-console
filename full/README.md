@@ -1,7 +1,8 @@
 # Full chat
 
 A chat that can do what Claude Code does in a terminal on the owner's Mac mini. That needs more protection
-than the read-only chat (`bridge/`), so it has a service and a page of its own. The console doesn't show it yet.
+than the read-only chat (`bridge/`), so it has a service and a page of its own.
+The console's Chat page shows it in a frame.
 
 ```
 console page ── frame ──▶ tailscale serve :8444 ──▶ 127.0.0.1:8790 gate ── runner.sock ──▶ runner ──▶ Claude Code
@@ -22,7 +23,8 @@ tricks Claude, everything the owner can reach is within reach, the gate's own fi
 
 - **The console's page isn't trusted.** The gate serves its own page from its own address, and the console
   only frames it, so the browser keeps the console from reading it or typing in it. The page listens to
-  no message from the console, and no other site may frame it.
+  no message from the console, and no other site may frame it. All the console says is `?theme=dark` or `light`.
+  A hacked console could still cover the frame to draw a click onto a button; it can't write what Claude is asked.
 - **Unlocking takes a passkey** with the person verified (Touch ID, Face ID), in a window of its own that
   nothing can frame. The passkey's reply must name this exact address, port included, as other services on
   the same Mac share its domain.
@@ -60,6 +62,8 @@ tricks Claude, everything the owner can reach is within reach, the gate's own fi
    `pm2 start full/ecosystem.config.cjs`, then `pm2 save`.
 3. `tailscale serve --bg --https=8444 http://127.0.0.1:8790`
 4. `node full/new-passkey-code.mjs`, and enter the code at `/unlock`.
+5. In Vercel, `FULL_CHAT_URL` = the `FULL_ORIGIN` above, then redeploy. Chrome asks once whether the console may
+   reach the local network: allow it.
 
 To take an update: look at what changed in `full/`, `git pull`, the `npm ci` above, then
 `pm2 restart console-full console-runner`. It ends any running session; the chats go on from where they were.

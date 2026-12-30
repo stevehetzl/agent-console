@@ -1,6 +1,53 @@
+/* The console's look (its app/globals.css): the same colours, one font, small corners */
 :root {
-    color-scheme: light dark;
-    font: 15px/1.5 system-ui, sans-serif;
+    color-scheme: light;
+    --page: #ffffff;
+    --raised: #f5f5f7;
+    --ink: #1c1c21;
+    --ink-2: #5f5f6b;
+    --border: #dcdce3;
+    --accent: #5a43c6;
+    --bad: #b42324;
+    font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+:root[data-theme='dark'] {
+    color-scheme: dark;
+    --page: #141418;
+    --raised: #1e1e24;
+    --ink: #c8c8d0;
+    --ink-2: #8f8f9b;
+    --border: #2a2a32;
+    --accent: #b4a5f8;
+    --bad: #f07c7d;
+}
+@media (prefers-color-scheme: dark) {
+    /* Opened by itself, with no theme from the console */
+    :root:not([data-theme]) {
+        color-scheme: dark;
+        --page: #141418;
+        --raised: #1e1e24;
+        --ink: #c8c8d0;
+        --ink-2: #8f8f9b;
+        --border: #2a2a32;
+        --accent: #b4a5f8;
+        --bad: #f07c7d;
+    }
+}
+*,
+::before,
+::after {
+    box-sizing: border-box;
+}
+code,
+pre {
+    font-family: inherit;
+}
+body {
+    background: var(--page);
+    color: var(--ink);
+}
+a {
+    color: var(--accent);
 }
 main {
     max-width: 24rem;
@@ -11,15 +58,32 @@ h1 {
     font-size: 1.25rem;
 }
 button,
-input {
+input,
+select,
+textarea {
     font: inherit;
-    padding: 0.5rem 0.75rem;
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0.4rem 0.75rem;
+}
+button {
+    cursor: pointer;
+    white-space: nowrap;
+}
+button:hover:not(:disabled) {
+    border-color: var(--accent);
+}
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
 }
 label {
     display: block;
     margin: 0.75rem 0 0.25rem;
 }
-details {
+main details {
     margin-top: 2rem;
 }
 [hidden] {
@@ -40,16 +104,13 @@ body.chat {
 }
 .chat header {
     align-items: center;
+    border-bottom: 1px solid var(--border);
 }
 .chat #state {
     flex: 1;
 }
-.chat button {
-    white-space: nowrap;
-}
 .chat #chats {
-    font: inherit;
-    padding: 0.4rem;
+    background: var(--page);
     min-width: 0;
     max-width: 24rem;
 }
@@ -68,18 +129,17 @@ body.chat {
     display: block;
     max-width: 48rem;
     margin: 0.75rem auto;
-    opacity: 0.6;
+    color: var(--ink-2);
 }
 #say {
-    width: min(48rem, 100%);
-    box-sizing: border-box;
+    width: min(50rem, 100%);
     margin: 0 auto;
 }
 #text {
     flex: 1;
-    font: inherit;
     font-size: 16px;
-    padding: 0.5rem;
+    padding: 0.4rem 0.75rem;
+    background: var(--raised);
     max-height: 40dvh;
     resize: none;
     min-width: 0;
@@ -87,8 +147,8 @@ body.chat {
 .you {
     white-space: pre-wrap;
     padding: 0.5rem 0.75rem;
-    border-radius: 0.5rem;
-    background: color-mix(in srgb, currentColor 9%, transparent);
+    border-radius: 3px;
+    background: var(--raised);
 }
 .claude p {
     white-space: pre-wrap;
@@ -97,8 +157,8 @@ pre {
     overflow: auto;
     max-height: 20rem;
     padding: 0.5rem 0.75rem;
-    border-radius: 0.375rem;
-    background: color-mix(in srgb, currentColor 6%, transparent);
+    border-radius: 3px;
+    background: var(--raised);
     font-size: 0.85em;
     overflow-wrap: normal;
 }
@@ -113,11 +173,11 @@ th,
 td {
     text-align: left;
     padding: 0.25rem 0.5rem;
-    border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+    border-bottom: 1px solid var(--border);
 }
 .tool {
     font-size: 0.875rem;
-    opacity: 0.75;
+    color: var(--ink-2);
 }
 .tool summary {
     cursor: pointer;
@@ -130,16 +190,15 @@ td {
 }
 .note {
     font-size: 0.875rem;
-    opacity: 0.75;
+    color: var(--ink-2);
 }
 .failed,
 .problem {
-    color: light-dark(#b3261e, #ff9c94);
-    opacity: 1;
+    color: var(--bad);
 }
 .card {
-    border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
-    border-radius: 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 3px;
     padding: 0.25rem 1rem 0.75rem;
 }
 .card.done {
@@ -161,7 +220,6 @@ td {
 .card input[type='text'] {
     margin-top: 0.5rem;
     width: 100%;
-    box-sizing: border-box;
 }
 .row {
     display: flex;

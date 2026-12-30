@@ -3715,6 +3715,15 @@ a.pager-link:hover {
 .chat-head h1 {
     margin: 0;
 }
+.full-chat {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
 .chat-slot {
     flex: 1;
     min-height: 0;

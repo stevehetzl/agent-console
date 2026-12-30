@@ -31,6 +31,7 @@ const PAGES = {
     '/': ['page/index.html', 'text/html; charset=utf-8', true],
     '/unlock': ['page/unlock.html', 'text/html; charset=utf-8', false],
     '/chat.js': ['page/chat.js', 'text/javascript; charset=utf-8', false],
+    '/theme.js': ['page/theme.js', 'text/javascript; charset=utf-8', false],
     '/markdown.js': ['page/markdown.js', 'text/javascript; charset=utf-8', false],
     '/unlock.js': ['page/unlock.js', 'text/javascript; charset=utf-8', false],
     '/style.css': ['page/style.css', 'text/css; charset=utf-8', false]
