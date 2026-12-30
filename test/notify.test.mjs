@@ -1,13 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-    agent_done,
-    merged_pr_rows,
-    merged_prs_query,
     notify_diff,
     notify_enabled,
-    NOTIFY_GAP_MS,
-    repo_owners
+    NOTIFY_GAP_MS
 } from '../lib/notify.mjs';
 
 const NOW = Date.parse('2026-12-11T12:00:00Z');
@@ -41,61 +37,35 @@ const tick = (rows_before, rows_after, o = {}) => {
 };
 
 test('the first run records the state and sends nothing', () => {
-    const rows = [item({ labels: 'agent', state: 'closed', closed_at: '2026-12-11T11:00:00Z' })];
+    const rows = [item({ labels: 'you' })];
     const out = notify_diff(null, rows, { now: NOW });
     assert.deepEqual(out.messages, []);
     assert.equal(out.state.at, NOW);
-    assert.equal(out.state.done.length, 1);
+    assert.equal(out.state.needs.length, 1);
     // nothing changes on the next tick either
     assert.deepEqual(notify_diff(out.state, rows, { now: NOW + MIN }).messages, []);
 });
 
 test('after a gap over an hour it records again without sending', () => {
-    const open = item({ labels: 'agent' });
+    const open = item();
     const prev = notify_diff(null, [open], { now: NOW - NOTIFY_GAP_MS - MIN }).state;
-    const closed = { ...open, state: 'closed', closed_at: '2026-12-11T11:59:00Z' };
-    const out = notify_diff(prev, [closed], { now: NOW });
+    const out = notify_diff(prev, [{ ...open, labels: 'you' }], { now: NOW });
     assert.deepEqual(out.messages, []);
-    assert.equal(out.state.done.length, 1);
+    assert.equal(out.state.needs.length, 1);
 });
 
-test('an agent issue moving to Done is sent once, with its merged PR', () => {
-    const open = item({
-        number: 512,
-        title: 'Export rows as CSV',
-        url: 'https://github.com/stevehetzl/invoke-db/issues/512',
-        labels: 'agent',
-        pr: 513,
-        pr_state: 'open'
-    });
-    const done = { ...open, state: 'closed', closed_at: '2026-12-11T11:59:00Z', pr_state: 'merged' };
-    // the PR is on the board too: said with the issue, not twice
-    const pr_open = item({ kind: 'pr', number: 513, labels: 'agent-pr' });
-    const pr_merged = { ...pr_open, state: 'merged', closed_at: '2026-12-11T11:59:00Z' };
-    const out = tick([open, pr_open], [done, pr_merged]);
-    assert.equal(out.messages.length, 1);
-    assert.equal(
-        out.messages[0],
-        '✅ invoke-db#512 Export rows as CSV: done (PR #513 merged)\nhttps://github.com/stevehetzl/invoke-db/issues/512'
-    );
-    assert.deepEqual(notify_diff(out.state, [done, pr_merged], { now: NOW + MIN }).messages, []);
-});
-
-test('a merged agent PR alone is sent; a Done issue without agent, or a closed PR, is not', () => {
-    const pr = item({ kind: 'pr', number: 600, labels: 'agent-pr', title: 'Fix it' });
-    const plain = item({ labels: 'bug' });
-    const other = item({ kind: 'pr', labels: 'agent-pr' });
+test('what the agents finish by themselves is not sent', () => {
+    const issue = item({ labels: 'agent', pr: 513, pr_state: 'open' });
+    const pr = item({ kind: 'pr', number: 513, labels: 'agent-pr' });
+    const at = '2026-12-11T11:59:00Z';
     const out = tick(
-        [pr, plain, other],
+        [issue, pr],
         [
-            { ...pr, state: 'merged' },
-            { ...plain, state: 'closed' },
-            { ...other, state: 'closed' }
+            { ...issue, state: 'closed', closed_at: at, pr_state: 'merged' },
+            { ...pr, state: 'merged', closed_at: at }
         ]
     );
-    assert.equal(out.messages.length, 1);
-    assert.match(out.messages[0], /^✅ invoke-db#600 Fix it: merged\n/);
-    assert.equal(agent_done({ ...other, state: 'closed' }), false);
+    assert.deepEqual(out.messages, []);
 });
 
 test('an item newly in Needs you is sent with why and its link; again after it leaves and comes back', () => {
@@ -150,11 +120,11 @@ test('stuck agent work and an issue labelled you are sent', () => {
 });
 
 test('many changes in one tick make one message: 5 items, then "and N more"', () => {
-    const before = Array.from({ length: 8 }, () => item({ labels: 'agent' }));
-    const after = before.map(r => ({ ...r, state: 'closed', closed_at: '2026-12-11T11:59:00Z' }));
+    const before = Array.from({ length: 8 }, () => item());
+    const after = before.map(r => ({ ...r, labels: 'you' }));
     const out = tick(before, after);
     assert.equal(out.messages.length, 1);
-    assert.equal(out.messages[0].match(/✅/g).length, 5);
+    assert.equal(out.messages[0].match(/⚠️/g).length, 5);
     assert.match(out.messages[0], /\n\nand 3 more$/);
 });
 
@@ -169,16 +139,14 @@ test('the replay sandbox never notifies', () => {
         ]
     );
     assert.deepEqual(out.messages, []);
-    assert.deepEqual(out.state.done, []);
     assert.deepEqual(out.state.needs, []);
 });
 
 test('an empty read keeps the state and sends nothing', () => {
-    const a = item({ labels: 'agent' });
-    const first = notify_diff(null, [a], { now: NOW - MIN });
+    const first = notify_diff(null, [item({ labels: 'you' })], { now: NOW - MIN });
     const empty = notify_diff(first.state, [], { now: NOW });
     assert.deepEqual(empty.messages, []);
-    assert.deepEqual(empty.state.done, first.state.done);
+    assert.equal(first.state.needs.length, 1);
     assert.deepEqual(empty.state.needs, first.state.needs);
 });
 
@@ -186,63 +154,6 @@ test('notify_enabled: on unless set to 0, false, no or off', () => {
     assert.equal(notify_enabled(undefined), true);
     assert.equal(notify_enabled('1'), true);
     for (const v of ['0', 'false', 'NO', ' off ']) assert.equal(notify_enabled(v), false);
-});
-
-const merged_node = (o = {}) => ({
-    number: 700,
-    title: 'Bump deps',
-    url: 'https://github.com/stevehetzl/invoke-db/pull/700',
-    mergedAt: '2026-12-11T11:59:00Z',
-    repository: { nameWithOwner: 'stevehetzl/invoke-db' },
-    labels: { nodes: [{ name: 'agent-pr' }] },
-    ...o
-});
-
-test('an agent PR merged off the boards, read from GitHub, is sent once', () => {
-    const board = [item({ labels: 'agent' })];
-    const first = notify_diff(null, board, { now: NOW - MIN, merged: [] });
-    const merged = merged_pr_rows([merged_node()]);
-    const out = notify_diff(first.state, board, { now: NOW, merged });
-    assert.deepEqual(out.messages, [
-        '✅ invoke-db#700 Bump deps: merged\nhttps://github.com/stevehetzl/invoke-db/pull/700'
-    ]);
-    assert.deepEqual(notify_diff(out.state, board, { now: NOW + MIN, merged }).messages, []);
-});
-
-test('a failed read of merged PRs keeps what was done, so nothing is sent twice', () => {
-    const board = [item({ labels: 'agent' })];
-    const merged = merged_pr_rows([merged_node()]);
-    const first = notify_diff(null, board, { now: NOW - MIN, merged });
-    const failed = notify_diff(first.state, board, { now: NOW, merged: null });
-    assert.deepEqual(failed.messages, []);
-    assert.ok(failed.state.done.includes('stevehetzl/invoke-db#700'));
-    assert.deepEqual(notify_diff(failed.state, board, { now: NOW + MIN, merged }).messages, []);
-});
-
-test('merged PRs from the sandbox, or without agent-pr, are not sent', () => {
-    const board = [item({ labels: 'agent' })];
-    const first = notify_diff(null, board, { now: NOW - MIN });
-    const merged = merged_pr_rows([
-        merged_node({ repository: { nameWithOwner: 'stevehetzl/pipeline-sandbox' } }),
-        merged_node({ number: 701, labels: { nodes: [{ name: 'bug' }] } })
-    ]);
-    assert.deepEqual(notify_diff(first.state, board, { now: NOW, merged }).messages, []);
-});
-
-test('the merged PRs search: each repo owner, agent-pr merged since the day', () => {
-    assert.deepEqual(
-        repo_owners([{ repo: 'b/x' }, { repo: 'a/y' }, { repo: 'b/z' }, { repo: null }]),
-        ['a', 'b']
-    );
-    assert.equal(
-        merged_prs_query('stevehetzl', NOW - 24 * 60 * MIN),
-        'is:pr is:merged label:agent-pr user:stevehetzl merged:>=2026-12-10 archived:false'
-    );
-    const [row, ...rest] = merged_pr_rows([merged_node(), { number: null }]);
-    assert.equal(rest.length, 0);
-    assert.equal(row.state, 'merged');
-    assert.equal(row.labels, 'agent-pr');
-    assert.equal(agent_done(row), true);
 });
 
 test('a PR the agents gave up on is sent once, by its own label (#238)', () => {
