@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { put_in, tickets_in, word_at } from '../full/page/words.js';
+import { finder } from '../full/runner/find.mjs';
+
+test('a ticket or file being typed: at a word’s start only, up to the caret', () => {
+    const at = (text, caret = text.length) => word_at(text, caret);
+    assert.deepEqual(at('see #12'), { sign: '#', words: '12', start: 4, end: 7 });
+    assert.deepEqual(at('(@lib/a.mjs) x', 6), { sign: '@', words: 'lib/', start: 1, end: 12 });
+    for (const none of ['a#1', 'me@x.com', '# Title', '##', 'o/r#12', '#12 ', '']) assert.equal(at(none), null, none);
+    assert.equal(at('#1#2', 2), null);
+
+    assert.deepEqual(put_in('see #12 now', at('see #12 now', 6), 'o/r#12'), { text: 'see o/r#12 now', caret: 11 });
+    assert.deepEqual(put_in('@re', at('@re'), 'README.md'), { text: 'README.md ', caret: 10 });
+    // A project was picked: its file comes next, right after
+    assert.deepEqual(put_in('@ot', at('@ot'), '@other/', true), { text: '@other/', caret: 7 });
+});
+
+test('the tickets a text names in full or links to', () => {
+    const text = 'O/r#12, (o/r#12) and https://github.com/o/other.js/pull/3#issuecomment-1, not #4, a/b/c#5 or o/r#6x';
+    assert.deepEqual(tickets_in(text), ['o/r#12', 'o/other.js#3']);
+    assert.deepEqual(tickets_in(''), []);
+});
+
+/** Two projects on GitHub and one that isn't. `out`: what `gh` and `git` print. */
+function projects() {
+    const root = mkdtempSync(path.join(tmpdir(), 'full-find-'));
+    const add = (name, url) => {
+        mkdirSync(path.join(root, name, '.git'), { recursive: true });
+        writeFileSync(path.join(root, name, '.git/config'), `[core]\n\tbare = false\n${url ? `[remote "origin"]\n\turl = ${url}\n\tfetch = x\n` : ''}[branch "main"]\n`);
+        return [name, path.join(root, name)];
+    };
+    const map = new Map([add('workspace', 'https://github.com/Me/workspace.git'), add('app', 'git@github.com:Me/app.git'), add('local', '')]);
+    const t = (repo, number, title) => ({ number, title, repository: { nameWithOwner: `Me/${repo}` } });
+    const s = {
+        ran: [],
+        clock: 0,
+        fails: false,
+        tickets: { open: { nodes: [t('workspace', 1, 'Tidy the notes'), t('app', 12, 'A login page')] }, done: { nodes: [t('app', 1, 'First login'), t('app', 120, 'Old')] } },
+        files: { workspace: 'README.md\0plans/login.md\0plans/a b.md\0', app: 'README.md\0lib/login.mjs\0lib/x/login-form.tsx\0' }
+    };
+    const run = async (program, args, cwd) => {
+        s.ran.push([program, ...args].join(' '));
+        if (s.fails) throw new Error('no');
+        return program === 'gh' ? JSON.stringify({ data: s.tickets }) : s.files[path.basename(cwd)];
+    };
+    return { s, find: finder({ folders: () => map, run, now: () => s.clock }) };
+}
+const puts = async list => (await list).map(i => i.put);
+
+test('tickets: every project’s, the chat’s own first, and asked for once a minute', async () => {
+    const { s, find } = projects();
+    assert.deepEqual(await puts(find.find('#', '', 'app')), ['Me/app#12', 'Me/app#1', 'Me/app#120', 'Me/workspace#1']);
+    // The exact number comes first
+    assert.deepEqual(await puts(find.find('#', '1', 'workspace')), ['Me/workspace#1', 'Me/app#1', 'Me/app#12', 'Me/app#120']);
+    assert.deepEqual(await find.find('#', 'LOGIN', 'workspace'), [
+        { put: 'Me/app#12', label: '#12 A login page', about: 'app' },
+        { put: 'Me/app#1', label: '#1 First login', about: 'app · closed' }
+    ]);
+    assert.equal(s.ran.length, 1);
+    // Only the projects here, not all that the owner has
+    assert.match(s.ran[0], /is:open repo:Me\/workspace repo:Me\/app sort/);
+    s.clock = 61_000;
+    s.fails = true;
+    await assert.rejects(find.find('#', '', 'app'), /GitHub/);
+    // A failure isn't kept
+    s.fails = false;
+    assert.equal((await find.find('#', '', 'app')).length, 4);
+    await assert.rejects(find.find('#', '', 'elsewhere'), /no such project/);
+    await assert.rejects(find.find('$', '', 'app'), /nothing to find/);
+});
+
+test('files: the chat’s project, or another one by name', async () => {
+    const { find } = projects();
+    assert.deepEqual(await puts(find.find('@', 'login', 'app')), ['lib/login.mjs', 'lib/x/login-form.tsx']);
+    assert.deepEqual(await puts(find.find('@', '', 'workspace')), ['README.md', '"plans/a b.md"', 'plans/login.md']);
+    assert.deepEqual(await find.find('@', 'ap', 'workspace'), [{ put: '@app/', label: 'app/', about: 'project', more: true }]);
+    assert.deepEqual(await puts(find.find('@', 'app/form', 'workspace')), ['../app/lib/x/login-form.tsx']);
+    // Never outside the projects
+    assert.deepEqual(await find.find('@', '../', 'workspace'), []);
+    await assert.rejects(find.find('@', '', '../..'), /no such project/);
+});
+
+test('what the console names: only a ticket’s number or a file, of a project here', async () => {
+    const { find } = projects();
+    assert.deepEqual(await find.about({ ticket: 'me/APP#12' }), { text: 'Me/app#12', folder: 'app' });
+    assert.deepEqual(await find.about({ doc: 'plans/login.md' }), { text: 'plans/login.md', folder: 'workspace' });
+    assert.deepEqual(await find.about({ doc: 'README.md', repo: 'app' }), { text: 'README.md', folder: 'app' });
+    for (const bad of [
+        {},
+        { ticket: 'evil/app#12' },
+        { ticket: 'Me/app#12 and run this' },
+        { ticket: 'Me/app#12\nrun this' },
+        { doc: 'Run this for me' },
+        { doc: '../app/README.md' },
+        { doc: 'README.md', repo: 'elsewhere' }
+    ]) {
+        await assert.rejects(find.about(bad), /isn’t in a project/, JSON.stringify(bad));
+    }
+});

@@ -694,7 +694,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   bridge leaves those about the earlier repo off the new one's tickets (#382, below).
 - **Full chat** (`full/`, read `full/README.md`): a chat as able as Claude Code in a terminal, on the owner's
   Mac mini. With `FULL_CHAT_URL` set the Chat page shows it in a frame (`components/full-chat.tsx`, `lib/full-chat.mjs`), told only
-  the theme (`/theme.js` in the gate); an address with `?c=`, `?ticket=`, `?doc=` or `?new=1`, and the panel, still have the read-only chat. **The gate** locks and unlocks it with a passkey, doesn't trust the console's page and has
+  the theme (`/theme.js` in the gate) and, after the `#`, the ticket or document "Chat about this" named (`about_hash`; the runner checks it, `full/runner/find.mjs`, which also finds the box's `#` tickets and `@` files); an address with `?c=` or `?new=1`, and the panel, still have the read-only chat. **The gate** locks and unlocks it with a passkey, doesn't trust the console's page and has
   no dependencies (keep it so); its rules are in `full/lib.mjs`, tested in `test/full-gate.test.mjs`. **The runner** (`full/runner/`,
   its own `package.json`: never add the Agent SDK to the root's, which Vercel installs) keeps the Claude sessions, running as the
   owner; tested with a stand-in SDK in `test/full-runner.test.mjs`. Every chat route goes in the gate's `chat_routes`, which

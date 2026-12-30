@@ -89,7 +89,7 @@ async function Ticket({ params, children }: { params: Props['params']; children:
     const repo = item.repo;
     const now = copy.now;
     let { rows, live } = copy;
-    const { who, bridge } = await viewer();
+    const { who, bridge, full } = await viewer();
     // #414: the owner acts on a stuck ticket here, so its labels and stage are GitHub's, not the
     // copy's that hasn't caught up
     const stuck = who ? await read_stuck_ticket(item, copy) : null;
@@ -131,7 +131,7 @@ async function Ticket({ params, children }: { params: Props['params']; children:
                     </h1>
                     <div className="ticket-actions">
                         <GitHubLink href={github} what={item.kind === 'pr' ? 'this PR' : 'this issue'} />
-                        {bridge && <ChatAboutLink href={chat_about_href(repo, Number(item.number))} />}
+                        {(full || bridge) && <ChatAboutLink href={chat_about_href(repo, Number(item.number))} full={full} />}
                     </div>
                 </div>
                 <div className="ticket-facts">

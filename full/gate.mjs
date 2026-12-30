@@ -34,7 +34,7 @@ const PAGES = {
     '/chat.js': ['page/chat.js', 'text/javascript; charset=utf-8', false],
     '/theme.js': ['page/theme.js', 'text/javascript; charset=utf-8', false],
     ...Object.fromEntries(
-        ['dom', 'highlight', 'log', 'markdown', 'steps'].map(n => [`/${n}.js`, [`page/${n}.js`, 'text/javascript; charset=utf-8', false]])
+        ['dom', 'highlight', 'log', 'markdown', 'steps', 'suggest', 'words'].map(n => [`/${n}.js`, [`page/${n}.js`, 'text/javascript; charset=utf-8', false]])
     ),
     '/unlock.js': ['page/unlock.js', 'text/javascript; charset=utf-8', false],
     '/style.css': ['page/style.css', 'text/css; charset=utf-8', false]
@@ -75,6 +75,8 @@ export function create_gate(s, { notify = () => {} } = {}) {
     /** What needs the unlock: passed on to the runner. */
     const chat_routes = {
         'GET /api/chats': ({ query }) => runner('GET', `/chats?looking=${encodeURIComponent(query.get('looking') ?? '')}`),
+        'GET /api/find': ({ query }) => runner('GET', `/find?${query}`),
+        'GET /api/about': ({ query }) => runner('GET', `/about?${query}`),
         'POST /api/send': async ({ body, device }) => {
             const { chat } = await runner('POST', '/send', { chat: body.chat, text: body.text, files: body.files, folder: body.folder });
             log({ event: 'sent', device, chat });

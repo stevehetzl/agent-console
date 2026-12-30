@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { getSessionMessages, query } from '@anthropic-ai/claude-agent-sdk';
 import { file_store } from '../files.mjs';
 import { data_folder } from '../lib.mjs';
+import { finder } from './find.mjs';
 import { project_folders } from './folders.mjs';
 import { runner_server } from './http.mjs';
 import { create_runner } from './runner.mjs';
@@ -30,6 +31,7 @@ function tell_owner(what, folder) {
     const program = process.env.FULL_NOTIFY?.trim();
     if (program) execFile(program, [`Full chat: ${WORDS[what]} in ${folder}.`], { timeout: 15_000 }, e => e && console.error(`notify: ${e.message}`));
 }
+const folders = () => project_folders(cwd);
 const runner = create_runner({
     query,
     // Looked for in every folder's sessions
@@ -40,7 +42,7 @@ const runner = create_runner({
         renameSync(`${chats}.new`, chats);
     },
     find_file: files.find,
-    folders: () => project_folders(cwd),
+    folders,
     tell_owner,
     options: {
         additionalDirectories: [files.root],
@@ -55,7 +57,7 @@ const runner = create_runner({
 });
 const socket = path.join(data, 'runner.sock');
 rmSync(socket, { force: true });
-runner_server(runner).listen(socket, () => {
+runner_server(runner, finder({ folders })).listen(socket, () => {
     chmodSync(socket, 0o600);
     console.log(`runner on ${socket}, in ${cwd} and the repos next to it`);
 });

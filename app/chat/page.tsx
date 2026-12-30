@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { ChatPage } from '@/components/chat-page';
-import { FullChat } from '@/components/full-chat';
-import { full_url, names_old_chat } from '@/lib/full-chat.mjs';
+import { FullChat, OpenAbout } from '@/components/full-chat';
+import { about_hash, full_url, names_old_chat } from '@/lib/full-chat.mjs';
 import { bridge_url } from '@/lib/plan-stream.mjs';
 import { session } from '@/lib/session';
 
@@ -40,7 +40,11 @@ async function Owner({ searchParams }: Pick<Props, 'searchParams'>) {
         );
     }
     const full = full_url(process.env.FULL_CHAT_URL);
-    if (full && !names_old_chat(await searchParams)) return <FullChat url={full} />;
+    const query = await searchParams;
+    if (full && !names_old_chat(query)) {
+        const about = about_hash(query);
+        return about ? <OpenAbout about={about} /> : <FullChat url={full} />;
+    }
     const bridge = bridge_url(process.env.NEXT_PUBLIC_BRIDGE_URL);
     if (!bridge) {
         return (

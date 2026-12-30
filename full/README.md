@@ -26,6 +26,16 @@ Paste, drop or pick them: any kind, up to 50 MB each and 20 a message. The gate 
 `~/.console-full/files/<id>/` under a plain name, and Claude is told the path and opens it itself, as when one is
 dropped on a terminal. They're removed after 30 days, as Claude Code removes its chats.
 
+## Tickets and project files
+
+`#` in the box finds a ticket or PR of any project a chat can run in, with the Mac's own `gh` (kept for a minute): by number or
+words, the chat's project first. `@` finds a file git knows of in the chat's project, and `@other-project/` one in another.
+Either puts its name in the box, and Claude opens it itself.
+
+**Chat about this**, on a ticket's page or in the Library, opens a new chat with it in the box and its project picked. Nothing is sent
+until the owner sends it. A chat remembers the tickets its messages name (`owner/name#12` or a link), so a new one that names one of
+them lists the earlier chats, and **All chats** finds them by number.
+
 ## Telegram
 
 When Claude finishes, asks something or stops with an error, and nobody has looked at that chat for a minute since, the runner
@@ -36,8 +46,10 @@ again. The page counts as looking only while it shows, in the tab in front. What
 
 - **The console's page isn't trusted.** The gate serves its own page from its own address, and the console
   only frames it, so the browser keeps the console from reading it or typing in it. The page listens to
-  no message from the console, and no other site may frame it. All the console says is `?theme=dark` or `light`.
-  A hacked console could still cover the frame to draw a click onto a button; it can't write what Claude is asked.
+  no message from the console, and no other site may frame it. All the console says is in the frame's address: `?theme=dark` or `light`, and after the `#`
+  what **Chat about this** named. The mini takes that only when it's a ticket's number in one of the projects here, or a file one of them has, and
+  writes the words for the box itself. So a hacked console could put another of the owner's tickets in the box, or
+  cover the frame to draw a click onto a button; it can't write what Claude is asked.
 - **Unlocking takes a passkey** with the person verified (Touch ID, Face ID), in a window of its own that
   nothing can frame. The passkey's reply must name this exact address, port included, as other services on
   the same Mac share its domain.
