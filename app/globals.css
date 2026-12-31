@@ -1512,7 +1512,7 @@ button.hint:focus-visible {
     border-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
-/* At phone width it goes under the search box; the dropdown and the box stay side by side */
+/* At phone width it goes under them, at the left edge; the dropdown and the box stay side by side */
 @media (max-width: 700px) {
     .work-filters {
         display: grid;
@@ -1520,9 +1520,6 @@ button.hint:focus-visible {
     }
     .work-filters .work-new {
         justify-self: start;
-    }
-    .work-search ~ .work-new {
-        grid-column: 2;
     }
 }
 .search-note {
