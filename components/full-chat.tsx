@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { DEFAULT_THEME, THEME_ATTR } from '@/lib/appearance.mjs';
 import { shared_frame } from '@/lib/chat-place.mjs';
-import { RUNNING, full_src, read_counts, shared_about } from '@/lib/full-chat.mjs';
+import { full_src, is_there, read_counts, shared_about } from '@/lib/full-chat.mjs';
 
 /** The theme changes on Settings, in another tab too (ThemeSync). */
 function subscribe(fn: () => void) {
@@ -41,12 +41,12 @@ export function FullFrame({ url, onCounts }: { url: string; onCounts: (counts: C
 
     // Only what's after the `#` changes, so the frame isn't loaded again, and `replace` adds no step to
     // Back. Its page takes it out of its address, so the same ticket can be named twice. Only once it's
-    // on the page that named it: in Safari the move there loads it again
+    // where that is to show (`is_there`)
     useEffect(() => {
-        if (!about || !loaded || !shown || (!onPage && about !== RUNNING)) return;
-        // What a link named waits for the Chat page itself (its address comes first); a ticket's Chats names its own
-        if (about !== RUNNING && !about.includes('chats=') && !frame.current?.closest('.chat-page')) return;
-        frame.current?.contentWindow?.location.replace(`${full_src(url, shown)}#${about}`);
+        if (!about || !loaded || !shown) return;
+        const place = !onPage ? 'panel' : frame.current?.closest('.chat-page') ? 'page' : 'ticket';
+        if (!is_there(about, place)) return;
+        frame.current?.contentWindow?.location.replace(`${full_src(url, shown)}#${about.hash}`);
         shared_about.put(null);
     }, [about, onPage, moves, loaded, shown, url]);
 
@@ -85,7 +85,7 @@ export function FullTicketChats({ ticket }: { ticket: string }) {
     const slot = useRef<HTMLDivElement | null>(null);
     useLayoutEffect(() => {
         if (!slot.current) return;
-        const about = new URLSearchParams({ ticket, chats: '1' }).toString();
+        const about = { hash: new URLSearchParams({ ticket, chats: '1' }).toString(), at: 'ticket' as const };
         shared_about.put(about);
         const leave = shared_frame.visit(slot.current, null);
         return () => {
@@ -106,7 +106,7 @@ export function FullTicketChats({ ticket }: { ticket: string }) {
 export function OpenAbout({ about }: { about: string }) {
     const router = useRouter();
     useEffect(() => {
-        shared_about.put(about);
+        shared_about.put({ hash: about, at: 'page' });
         router.replace('/chat');
     }, [about, router]);
     return <p className="empty">Loading…</p>;

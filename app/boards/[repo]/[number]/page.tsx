@@ -190,7 +190,7 @@ async function Stuck({
             state={stuck_state(target, open?.explanation ?? null)}
             plan={take_back ? { retry: null, reason: null, mine: true } : (open?.plan ?? null)}
             give={open?.give ?? null}
-            chat={!take_back && (full || bridge) && <ChatAboutLink href={chat_about_href(repo, ticket)} full={full} file={file} />}
+            chat={!take_back && (full || bridge) && <ChatAboutLink href={chat_about_href(repo, ticket)} file={file} />}
             max={TEXT_MAX}
             with_agents={take_back}
         >
