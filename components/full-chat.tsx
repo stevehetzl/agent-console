@@ -1,14 +1,15 @@
 'use client';
 
 // Full chat (full/README.md): the gate's own page, from the owner's Mac mini, in a frame. The console
-// can't read it or type in it, and tells it only the theme and what "Chat about this" named. There is
+// can't read it or type in it, and tells it only the theme, what "Chat about this" named and to show what runs.
+// All the frame says back is how many chats run and how many wait. There is
 // one frame, the Chat panel's (components/agent-panel.tsx), and it moves into the Chat page while that
 // shows, or a ticket's Chats (lib/chat-place.mjs), so all have the same tabs, the same chat and the same unsent text.
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { DEFAULT_THEME, THEME_ATTR } from '@/lib/appearance.mjs';
 import { shared_frame } from '@/lib/chat-place.mjs';
-import { full_src, shared_about } from '@/lib/full-chat.mjs';
+import { RUNNING, full_src, read_counts, shared_about } from '@/lib/full-chat.mjs';
 
 /** The theme changes on Settings, in another tab too (ThemeSync). */
 function subscribe(fn: () => void) {
@@ -18,7 +19,10 @@ function subscribe(fn: () => void) {
 }
 const theme = () => document.documentElement.getAttribute(THEME_ATTR) ?? DEFAULT_THEME;
 
-export function FullFrame({ url }: { url: string }) {
+export type Counts = ReturnType<typeof read_counts>;
+
+/** `onCounts`: how many chats run on the mini, null while that isn't known. */
+export function FullFrame({ url, onCounts }: { url: string; onCounts: (counts: Counts) => void }) {
     const shown = useSyncExternalStore(subscribe, theme, () => null);
     const about = useSyncExternalStore(shared_about.subscribe, shared_about.read, () => null);
     const { on_page: onPage, loads, moves } = useSyncExternalStore(shared_frame.subscribe, shared_frame.read, shared_frame.initial);
@@ -27,13 +31,21 @@ export function FullFrame({ url }: { url: string }) {
     const [done, setDone] = useState(-1);
     const loaded = done === loads;
 
+    useEffect(() => {
+        const heard = (e: MessageEvent) => {
+            if (e.origin === url && e.source === frame.current?.contentWindow) onCounts(read_counts(e.data));
+        };
+        window.addEventListener('message', heard);
+        return () => window.removeEventListener('message', heard);
+    }, [url, onCounts]);
+
     // Only what's after the `#` changes, so the frame isn't loaded again, and `replace` adds no step to
     // Back. Its page takes it out of its address, so the same ticket can be named twice. Only once it's
     // on the page that named it: in Safari the move there loads it again
     useEffect(() => {
-        if (!about || !onPage || !loaded || !shown) return;
+        if (!about || !loaded || !shown || (!onPage && about !== RUNNING)) return;
         // What a link named waits for the Chat page itself (its address comes first); a ticket's Chats names its own
-        if (!about.includes('chats=') && !frame.current?.closest('.chat-page')) return;
+        if (about !== RUNNING && !about.includes('chats=') && !frame.current?.closest('.chat-page')) return;
         frame.current?.contentWindow?.location.replace(`${full_src(url, shown)}#${about}`);
         shared_about.put(null);
     }, [about, onPage, moves, loaded, shown, url]);

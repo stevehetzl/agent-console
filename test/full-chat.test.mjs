@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chat_about_href, chat_doc_href, chat_href } from '../lib/chat-tabs.mjs';
-import { about_hash, about_store, full_src, full_url, names_old_chat } from '../lib/full-chat.mjs';
+import { about_hash, about_store, full_src, full_url, names_old_chat, read_counts } from '../lib/full-chat.mjs';
 
 test('the address: https with no path, or no Full chat', () => {
     assert.equal(full_url(' https://mini.example.ts.net:8444/ '), 'https://mini.example.ts.net:8444');
@@ -10,6 +10,13 @@ test('the address: https with no path, or no Full chat', () => {
     }
     assert.equal(full_src('https://mini:8444', 'dark'), 'https://mini:8444/?theme=dark');
     assert.equal(full_src('https://mini:8444', 'system'), 'https://mini:8444/');
+});
+
+test('what the frame says: two numbers, and nothing else', () => {
+    assert.deepEqual(read_counts({ full_chat: { running: 2, waiting: 1, title: 'x' } }), { running: 2, waiting: 1 });
+    for (const bad of [null, 'x', {}, { full_chat: null }, { full_chat: { running: '2', waiting: 0 } }, { full_chat: { running: -1, waiting: 0 } }, { full_chat: { running: 1 } }]) {
+        assert.equal(read_counts(bad), null);
+    }
 });
 
 test('links to the read-only chat’s conversations and new chat still reach it', () => {

@@ -34,7 +34,7 @@ const PAGES = {
     '/chat.js': ['page/chat.js', 'text/javascript; charset=utf-8', false],
     '/theme.js': ['page/theme.js', 'text/javascript; charset=utf-8', false],
     ...Object.fromEntries(
-        ['dom', 'highlight', 'log', 'markdown', 'projects', 'steps', 'suggest', 'words'].map(n => [`/${n}.js`, [`page/${n}.js`, 'text/javascript; charset=utf-8', false]])
+        ['dom', 'highlight', 'log', 'markdown', 'projects', 'running', 'runs', 'steps', 'suggest', 'words'].map(n => [`/${n}.js`, [`page/${n}.js`, 'text/javascript; charset=utf-8', false]])
     ),
     '/unlock.js': ['page/unlock.js', 'text/javascript; charset=utf-8', false],
     '/style.css': ['page/style.css', 'text/css; charset=utf-8', false]
@@ -98,6 +98,14 @@ export function create_gate(s, { notify = () => {} } = {}) {
         'POST /api/stop': async ({ body, device }) => {
             log({ event: 'stopped', device, chat: body.chat });
             return runner('POST', '/stop', { chat: body.chat });
+        },
+        'POST /api/stop-task': async ({ body, device }) => {
+            log({ event: 'stopped_task', device, chat: body.chat });
+            return runner('POST', '/stop-task', { chat: body.chat, task: body.task });
+        },
+        'POST /api/end': async ({ body, device }) => {
+            log({ event: 'ended', device, chat: body.chat });
+            return runner('POST', '/end', { chat: body.chat });
         }
     };
 

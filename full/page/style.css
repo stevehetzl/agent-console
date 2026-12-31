@@ -201,9 +201,21 @@ header button[aria-expanded='true'] {
 header :focus-visible {
     outline-offset: -2px;
 }
-#past {
+#running-button {
     margin-left: auto;
+}
+#running-button,
+#past {
     border-left: 1px solid var(--border);
+}
+#running-button.busy {
+    color: var(--accent);
+}
+#running-button.waiting {
+    color: var(--warn);
+}
+#running-count:empty {
+    display: none;
 }
 #tabs {
     display: flex;
@@ -269,6 +281,13 @@ header :focus-visible {
     background: var(--accent);
     animation: beat 1.2s ease-in-out infinite;
 }
+.mark.tasks {
+    background: var(--accent);
+}
+.mark.idle {
+    border: 1px solid var(--ink-2);
+    background: none;
+}
 .mark.waiting {
     background: var(--warn);
 }
@@ -277,7 +296,8 @@ header :focus-visible {
         opacity: 0.3;
     }
 }
-#chats {
+#chats,
+#running {
     position: absolute;
     z-index: 2;
     top: 100%;
@@ -290,6 +310,74 @@ header :focus-visible {
     border: 1px solid var(--axis);
     border-radius: 3px;
     background: var(--page);
+}
+#running {
+    width: min(34rem, calc(100% - 1rem));
+    padding: 0.25rem 0;
+    overflow-y: auto;
+    font-size: 0.875rem;
+}
+#running p {
+    margin: 0;
+    padding: 0.4rem 0.9rem;
+}
+#running .head {
+    display: flex;
+    justify-content: space-between;
+    color: var(--ink-2);
+}
+#running .line {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding-right: 0.6rem;
+}
+#running .name {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+    padding: 0.4rem 0 0.4rem 0.9rem;
+    text-align: left;
+    color: var(--ink);
+}
+#running .title {
+    margin-right: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#running .where {
+    /* Gives way before the title */
+    flex: 0 100 auto;
+    min-width: 0;
+    max-width: 9rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#running .where,
+#running .ago,
+#running .task {
+    color: var(--ink-2);
+}
+#running .ago {
+    flex: none;
+}
+#running .task {
+    padding-left: 2rem;
+    font-size: 0.8rem;
+}
+#running .line > button:not(.name) {
+    flex: none;
+    padding: 0 0.5rem;
+    font-size: 0.8rem;
+}
+#left {
+    margin: 0 0 0.5rem;
 }
 #find {
     flex: none;

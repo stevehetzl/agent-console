@@ -2773,6 +2773,16 @@ a.pager-link:hover {
     border-color: var(--accent);
     color: var(--accent);
 }
+/* How many chats run on the mini, beside it */
+.agent-running-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+.agent-running.waiting .agent-running-dot {
+    background: var(--warning-text);
+}
 .agent-icon {
     flex: none;
 }

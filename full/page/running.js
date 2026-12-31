@@ -1,0 +1,109 @@
+// What runs on the mini, with an open tab or not: the header's Running menu.
+import { $, button, make } from '/dom.js';
+import { counts, running_rows } from '/runs.js';
+import { ago } from '/steps.js';
+
+const WORDS = { waiting: 'waits for you', working: 'working', tasks: 'in the background', idle: 'idle' };
+
+export function running_menu({ open_chat, opened, stop_task, end }) {
+    const [toggle, menu] = [$('running-button'), $('running')];
+    let look = '';
+    let last = null;
+    let trouble = '';
+
+    /** A button that does `work` once, and says what went wrong. */
+    function act(words, about, work) {
+        const b = button(words, { title: about });
+        b.setAttribute('aria-label', about);
+        b.addEventListener('click', async () => {
+            b.disabled = true;
+            trouble = '';
+            await work().catch(e => (trouble = e.message));
+            if (last) draw(...last);
+        });
+        return b;
+    }
+    function row(c, usual) {
+        const mark = make('span', { className: `mark ${c.state}` });
+        mark.setAttribute('aria-hidden', 'true');
+        const where = c.projects.join(', ') || (c.folder === usual ? '' : c.folder);
+        const open = make(
+            'button',
+            { type: 'button', className: 'name', title: c.title, onclick: () => (toggle_menu(false), open_chat(c.id)) },
+            mark,
+            make('span', { className: 'title', textContent: c.title }),
+            ...(where ? [make('span', { className: 'where', textContent: where })] : []),
+            make('span', { className: 'ago', textContent: `${WORDS[c.state]} ${ago(c.live.since)}` })
+        );
+        const close = c.state === 'idle' ? [act('Close', `Close ${c.title}: the chat stays, its place is free`, () => end(c.id))] : [];
+        return make(
+            'div',
+            { className: 'run' },
+            make('div', { className: 'line' }, open, ...close),
+            ...c.live.tasks.map(t =>
+                make(
+                    'div',
+                    { className: 'line task' },
+                    make('span', { className: 'title', title: t.about, textContent: t.about || 'A background task' }),
+                    make('span', { className: 'ago', textContent: ago(t.at) }),
+                    act('Stop', `Stop ${t.about || 'this task'}`, () => stop_task(c.id, t.id))
+                )
+            )
+        );
+    }
+    function draw(chats, places, usual) {
+        const rows = running_rows(chats);
+        const { running, waiting } = counts(chats);
+        // Only what changed: a button must not move from under the pointer
+        const now = JSON.stringify([trouble, places, rows.map(r => [r.id, r.title, r.state, r.projects, ago(r.live.since), r.live.tasks.map(t => [t.id, ago(t.at)])])]);
+        if (look === (look = now)) return;
+        $('running-count').textContent = running || '';
+        toggle.classList.toggle('waiting', waiting > 0);
+        toggle.classList.toggle('busy', running > 0);
+        toggle.setAttribute('aria-label', `Running: ${running}${waiting ? `, ${waiting} waiting for you` : ''}`);
+        const at = [...menu.querySelectorAll('button')].indexOf(document.activeElement);
+        menu.replaceChildren(
+            make('p', { className: 'head' }, make('span', { textContent: 'Running' }), make('span', { textContent: `${rows.length} of ${places} places` })),
+            ...(trouble ? [make('p', { className: 'problem', textContent: trouble })] : []),
+            ...(rows.length ? rows.map(r => row(r, usual)) : [make('p', { className: 'note', textContent: 'Nothing is running.' })])
+        );
+        if (at >= 0) (menu.querySelectorAll('button')[at] ?? toggle).focus();
+    }
+    function toggle_menu(is) {
+        menu.hidden = !is;
+        toggle.setAttribute('aria-expanded', String(is));
+        if (!is) trouble = '';
+        else opened();
+    }
+    toggle.addEventListener('click', () => toggle_menu(menu.hidden));
+    document.addEventListener('pointerdown', event => {
+        if (!menu.hidden && !menu.contains(event.target) && !toggle.contains(event.target)) toggle_menu(false);
+    });
+    // Taken first, wherever the focus is: Esc would also stop Claude
+    document.addEventListener(
+        'keydown',
+        event => {
+            if (event.key !== 'Escape' || menu.hidden) return;
+            event.stopPropagation();
+            toggle_menu(false);
+            toggle.focus();
+        },
+        true
+    );
+    return {
+        show(chats, places, usual) {
+            last = [chats, places, usual];
+            draw(...last);
+        },
+        open: toggle_menu,
+        /** Locked: no name stays behind. */
+        clear() {
+            toggle_menu(false);
+            last = null;
+            look = '';
+            menu.replaceChildren();
+            $('running-count').textContent = '';
+            toggle.classList.remove('waiting', 'busy');
+        }
+    };
+}
