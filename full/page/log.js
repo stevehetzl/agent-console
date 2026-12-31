@@ -3,15 +3,18 @@ import { button, icon, make } from '/dom.js';
 import { code_block, render } from '/markdown.js';
 import { step, summary } from '/steps.js';
 
-/** `answer(id, answer)` sends an approval's or question's answer; `sent_file(file)` shows a file; `on_state(working)`. */
-export function chat_log(log, { answer, sent_file, on_state }) {
+/** `queued`: where messages Claude hasn't read yet wait, under the log; `send_now(id)` has it read one. `answer(id, answer)` sends an approval's or question's answer; `sent_file(file)` shows a file; `on_state(working)`. */
+export function chat_log(log, { queued, send_now, answer, sent_file, on_state }) {
     const tools = new Map();
     const cards = new Map();
+    const unread = new Map();
     let draft = null;
     let steps = null;
 
     function clear() {
         log.replaceChildren();
+        queued.replaceChildren();
+        unread.clear();
         tools.clear();
         cards.clear();
         draft = null;
@@ -73,6 +76,12 @@ export function chat_log(log, { answer, sent_file, on_state }) {
         });
     }
 
+    function said({ text, files = [] }) {
+        const e = make('div', { className: 'you' }, make('div', { className: 'said', textContent: text }));
+        if (files.length) e.lastChild.append(make('div', { className: 'files' }, ...files.map(sent_file)));
+        return e;
+    }
+
     const show_item = {
         delta({ text }) {
             if (!draft) draft = { e: put(make('div', { className: 'claude' })), text: '', due: false };
@@ -92,10 +101,18 @@ export function chat_log(log, { answer, sent_file, on_state }) {
             draft = null;
             e.replaceChildren(...render(text));
         },
-        you({ text, files = [] }) {
-            const e = make('div', { className: 'you' }, make('div', { className: 'said', textContent: text }));
-            if (files.length) e.lastChild.append(make('div', { className: 'files' }, ...files.map(sent_file)));
-            put(e);
+        queued(item) {
+            const e = said(item);
+            const now = button('Send now', { title: 'Send now (Ctrl+Enter): ends what Claude is doing', onclick: () => send_now(item.id) });
+            e.lastChild.append(make('div', { className: 'wait' }, 'Queued until Claude’s next step', now));
+            unread.set(item.id, e);
+            queued.append(e);
+        },
+        you(item) {
+            unread.get(item.id)?.remove();
+            unread.delete(item.id);
+            const e = put(said(item));
+            if (item.unread) e.lastChild.append(make('div', { className: 'wait' }, 'Claude stopped before reading this'));
         },
         note: ({ text, failed }) => put(make('p', { className: failed ? 'note failed' : 'note', textContent: text })),
         tool({ id, name, about }) {
@@ -200,6 +217,8 @@ export function chat_log(log, { answer, sent_file, on_state }) {
             draft = null;
             for (const { row } of tools.values()) row.classList.remove('running');
         },
+        /** The message that has waited longest for Claude to read it. */
+        next_queued: () => unread.keys().next().value,
         waiting: () => log.querySelector('.card:not(.done)')
     };
 }

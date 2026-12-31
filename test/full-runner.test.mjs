@@ -358,6 +358,47 @@ test('stop ends a turn, stop_all ends every session, and a crash is told', async
     assert.equal(sessions[2].options.resume, id);
 });
 
+test('a message while Claude works is queued until it is read, or sent now', async () => {
+    const { runner, sessions } = runner_with();
+    const id = await runner.send(null, 'one');
+    const { seen } = await look(runner, id);
+    const [s] = sessions;
+    const life = (item, state) => ({ type: 'command_lifecycle', command_uuid: item.id, state });
+    const told = kind => seen.filter(i => i.kind === kind);
+    await s.emit(INIT);
+    await runner.send(id, 'two');
+    await tick();
+    assert.deepEqual([told('queued').map(i => i.text), told('you').map(i => i.text), s.heard], [['two'], ['one'], ['one', 'two']]);
+    assert.equal(s.interrupted, 0);
+    const [two] = told('queued');
+    // Whoever looks later sees it wait, after what was said
+    assert.deepEqual((await look(runner, id)).kinds().filter(k => ['you', 'queued'].includes(k)), ['you', 'queued']);
+    await s.emit(life(two, 'queued'), says('a step'), life(two, 'started'));
+    assert.deepEqual(seen.at(-1), { ...two, kind: 'you' });
+    assert.deepEqual((await look(runner, id)).seen.filter(i => i.text).map(i => i.text), ['one', 'a step', 'two']);
+    // Read by now: nothing to end
+    await runner.send_now(id, two.id);
+    assert.equal(s.interrupted, 0);
+
+    await runner.send(id, 'three');
+    await runner.send_now(id, told('queued').at(-1).id);
+    assert.equal(s.interrupted, 1);
+    await runner.send(id, 'four', [], undefined, true);
+    assert.equal(s.interrupted, 2);
+    const [, three, four] = told('queued');
+    await s.emit({ type: 'result', subtype: 'error_during_execution', errors: ['[ede_diagnostic]'] }, life(three, 'started'), life(four, 'started'));
+    assert.deepEqual(seen.filter(i => i.text).slice(-3).map(i => i.text), ['Stopped.', 'three', 'four']);
+    assert.equal(runner.list()[0].working, true);
+
+    // With nothing going on there's nothing to end, and it isn't queued
+    await s.emit(DONE);
+    await runner.send(id, 'five', [], undefined, true);
+    assert.deepEqual([s.interrupted, told('queued').length], [2, 3]);
+    await runner.send(id, 'six');
+    runner.stop_all('Locked');
+    assert.deepEqual(told('you').at(-1), { ...told('queued').at(-1), kind: 'you', unread: true });
+});
+
 test('a message still waiting for the chat to be read back is dropped by stop_all', async () => {
     let read;
     const { runner, sessions } = runner_with({
@@ -410,7 +451,7 @@ test('through the gate: nothing without the unlock, and a lock stops all of it',
         return { status: res.statusCode, body: JSON.parse(text) };
     };
 
-    for (const [method, url] of [['GET', '/api/chats'], ['GET', '/api/find?sign=%23'], ['GET', '/api/about?ticket=a/b%231'], ['GET', '/api/watch?chat=x'], ['POST', '/api/send'], ['POST', '/api/answer'], ['POST', '/api/stop'], ['POST', '/api/stop-task'], ['POST', '/api/end'], ['POST', '/api/file?name=x'], ['GET', '/api/file?id=x']]) {
+    for (const [method, url] of [['GET', '/api/chats'], ['GET', '/api/find?sign=%23'], ['GET', '/api/about?ticket=a/b%231'], ['GET', '/api/watch?chat=x'], ['POST', '/api/send'], ['POST', '/api/send-now'], ['POST', '/api/answer'], ['POST', '/api/stop'], ['POST', '/api/stop-task'], ['POST', '/api/end'], ['POST', '/api/file?name=x'], ['GET', '/api/file?id=x']]) {
         assert.equal((await call(method, url, { body: method === 'POST' ? { text: 'hi' } : undefined, token: 'made-up' })).status, 401, url);
     }
     assert.equal(sessions.length, 0);

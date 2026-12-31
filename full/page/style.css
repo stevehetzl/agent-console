@@ -549,6 +549,26 @@ header :focus-visible {
     min-width: 0;
     white-space: pre-wrap;
 }
+/* Sent, but not read by Claude yet */
+#queued > .you {
+    margin-top: 0.75rem;
+    border: 1px dashed var(--border);
+    background: none;
+}
+.wait {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    margin-top: 0.35rem;
+    font-size: 0.8rem;
+    white-space: normal;
+    color: var(--ink-2);
+}
+.wait button {
+    padding: 0.1rem 0.5rem;
+    font-size: inherit;
+}
 .claude > :first-child {
     margin-top: 0;
 }

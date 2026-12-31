@@ -78,9 +78,13 @@ export function create_gate(s, { notify = () => {} } = {}) {
         'GET /api/find': ({ query }) => runner('GET', `/find?${query}`),
         'GET /api/about': ({ query }) => runner('GET', `/about?${query}`),
         'POST /api/send': async ({ body, device }) => {
-            const { chat } = await runner('POST', '/send', { chat: body.chat, text: body.text, files: body.files, projects: body.projects });
+            const { chat } = await runner('POST', '/send', { chat: body.chat, text: body.text, files: body.files, projects: body.projects, at_once: body.at_once === true });
             log({ event: 'sent', device, chat });
             return { chat };
+        },
+        'POST /api/send-now': async ({ body, device }) => {
+            log({ event: 'sent_now', device, chat: body.chat });
+            return runner('POST', '/send-now', { chat: body.chat, message: body.message });
         },
         // A file's own bytes, not JSON
         'POST /api/file': async ({ body, query, device }) => {

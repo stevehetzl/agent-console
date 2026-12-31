@@ -35,7 +35,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     const chats = new Map(load().map(c => [c.id, fresh(c)]));
 
     function fresh({ id, title, named = false, at, started = false, context = null, folder = usual, tickets = [], projects = folder === usual ? [] : [folder] }) {
-        return { projects, id, title, named, naming: null, at, started, context, folder, tickets, items: null, live: null, working: false, since: null, tasks: new Map(), waiting: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false };
+        return { projects, id, title, named, naming: null, at, started, context, folder, tickets, items: null, live: null, working: false, since: null, tasks: new Map(), waiting: new Map(), queued: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false };
     }
     const keep = () => {
         const newest = [...chats.values()].sort((a, b) => b.at - a.at);
@@ -54,6 +54,14 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             if (chat.items.length > MAX_ITEMS) chat.items.splice(0, chat.items.length - MAX_ITEMS);
         }
         for (const watcher of chat.watchers) watcher(item);
+    };
+    /** A queued message takes its place in the chat once Claude reads it, or once it never will (`unread`). */
+    const unqueue = (chat, id, more = {}) => {
+        const item = chat.queued.get(id);
+        if (!item) return false;
+        chat.queued.delete(id);
+        tell(chat, { ...item, ...more, kind: 'you' });
+        return true;
     };
     const look = chat => {
         chat.looked = Date.now();
@@ -166,8 +174,8 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         });
         const me = {
             session,
-            say(text) {
-                queue.push({ type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null });
+            say(text, uuid) {
+                queue.push({ type: 'user', uuid, message: { role: 'user', content: text }, parent_tool_use_id: null });
                 wake();
             },
             end() {
@@ -198,7 +206,11 @@ export function create_runner({ query, history, load, save, find_file, folders, 
                 if (m.type === 'system' && m.subtype === 'task_updated' && m.patch?.is_backgrounded && chat.tasks.has(m.task_id)) chat.tasks.get(m.task_id).shown = true;
                 if (m.type === 'system' && m.subtype === 'task_notification') chat.tasks.delete(m.task_id);
                 if (m.type === 'assistant' || m.type === 'stream_event' || (m.type === 'system' && m.subtype === 'init')) set_working(chat, true);
-                for (const item of read_message(m)) tell(chat, item);
+                if (m.type === 'command_lifecycle' && m.state === 'started' && unqueue(chat, m.command_uuid)) set_working(chat, true);
+                if (m.type === 'command_lifecycle' && m.state === 'cancelled') unqueue(chat, m.command_uuid, { unread: true });
+                // Claude Code calls a turn the owner ended an error, in words of its own
+                const ended = chat.stopping && m.type === 'result' && m.subtype !== 'success';
+                for (const item of ended ? [{ kind: 'note', text: 'Stopped.' }] : read_message(m)) tell(chat, item);
                 if (m.type === 'result') {
                     // Past its turn, whatever still counts as work can be seen and stopped
                     for (const task of chat.tasks.values()) task.shown = true;
@@ -224,6 +236,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         chat.tasks.clear();
         chat.stopping = false;
         for (const id of [...chat.waiting.keys()]) settle(chat, id, { behavior: 'deny', message: 'Stopped' }, 'stopped');
+        for (const id of [...chat.queued.keys()]) unqueue(chat, id, { unread: true });
         set_working(chat, false);
     }
     /** What a chat with a session is doing: `replying`, since when, and its background tasks, oldest first. */
@@ -232,6 +245,11 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         since: c.since ?? c.at,
         tasks: [...c.tasks.values()].filter(t => t.shown).map(({ id, about, at }) => ({ id, about, at }))
     });
+    /** Ends the turn. What's queued stays, and Claude reads it right away. */
+    async function interrupt(chat) {
+        chat.stopping = chat.working;
+        await chat.live?.session.interrupt();
+    }
     function close(chat) {
         const me = chat.live;
         gone(chat);
@@ -249,9 +267,10 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         folders,
         /**
          * Says something in a chat, or in a new one when `id` is null, which runs in the usual folder.
-         * `files`: ids of attached ones. `projects`: those ticked, which Claude is told when they changed. Returns the chat's id.
+         * `files`: ids of attached ones. `projects`: those ticked, which Claude is told when they changed.
+         * While Claude works it's queued: Claude reads it at its next step, or with `at_once` right away, which ends what it's doing. Returns the chat's id.
          */
-        async send(id, text, files = [], projects = undefined) {
+        async send(id, text, files = [], projects = undefined, at_once = false) {
             if (!Array.isArray(files) || files.length > MAX_FILES) throw new Error(`at most ${MAX_FILES} files a message`);
             if (typeof text !== 'string' || (!text.trim() && !files.length)) throw new Error('nothing to send');
             if (projects && !Array.isArray(projects)) throw new Error('no such project');
@@ -272,10 +291,17 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             chat.tickets = [...new Set([...chat.tickets, ...tickets_in(text)])].slice(-MAX_TICKETS);
             look(chat);
             keep();
-            tell(chat, { kind: 'you', text, ...(attached.length ? { files: attached } : {}) });
+            const item = { id: randomUUID(), text, ...(attached.length ? { files: attached } : {}) };
+            const queued = chat.working || chat.queued.size > 0;
+            if (queued) {
+                chat.queued.set(item.id, item);
+                for (const watcher of chat.watchers) watcher({ kind: 'queued', ...item });
+            } else tell(chat, { kind: 'you', ...item });
             set_working(chat, true);
-            chat.live.say(with_projects(with_files(text, paths), tells ? ticked : []));
+            chat.live.say(with_projects(with_files(text, paths), tells ? ticked : []), item.id);
             name(chat);
+            // It was sent either way
+            if (queued && at_once) await interrupt(chat).catch(e => console.error(`send now: ${e.message}`));
             return chat.id;
         },
         /** The owner's answer to an approval (`allow`) or a question (`answers`, one per question's text). */
@@ -292,9 +318,12 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         },
         /** As Esc in the terminal: this turn ends, the session stays. */
         async stop(id) {
+            await interrupt(find(id));
+        },
+        /** Has Claude read a queued message now, and any queued with it. One it has read by now changes nothing. */
+        async send_now(id, message) {
             const chat = find(id);
-            chat.stopping = chat.working;
-            await chat.live?.session.interrupt();
+            if (chat.queued.has(message)) await interrupt(chat);
         },
         /** Ends one background task. Claude is told, and may say something about it. */
         async stop_task(id, task) {
@@ -327,6 +356,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             const chat = find(id);
             await fill(chat);
             for (const item of chat.items) watcher(item);
+            for (const item of chat.queued.values()) watcher({ kind: 'queued', ...item });
             if (chat.context !== null) watcher({ kind: 'context', percent: chat.context });
             watcher({ kind: 'state', working: chat.working });
             chat.watchers.add(watcher);

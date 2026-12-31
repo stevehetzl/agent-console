@@ -10,7 +10,11 @@ export function runner_server(runner, finder, old, listed = folders => [...folde
         'GET /chats': (_, query) => ({ chats: [...runner.list(query.get('looking')), ...old.list()].sort((a, b) => b.at - a.at), folders: listed(runner.folders()), places: MAX_LIVE }),
         'GET /find': async (_, query) => ({ found: await finder.find(query.get('sign'), query.get('words') ?? '', query.get('folder'), query.getAll('project')) }),
         'GET /about': (_, query) => finder.about({ ticket: query.get('ticket'), doc: query.get('doc'), repo: query.get('repo') }),
-        'POST /send': async ({ chat, text, files, projects }) => ({ chat: await runner.send(chat ?? null, text, files, projects) }),
+        'POST /send': async ({ chat, text, files, projects, at_once }) => ({ chat: await runner.send(chat ?? null, text, files, projects, at_once === true) }),
+        'POST /send-now': async ({ chat, message }) => {
+            await runner.send_now(chat, message);
+            return { ok: true };
+        },
         'POST /answer': ({ chat, id, allow, answers }) => ({ ok: runner.answer(chat, id, { allow, answers }) }),
         'POST /stop': async ({ chat }) => {
             await runner.stop(chat);
