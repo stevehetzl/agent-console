@@ -500,8 +500,9 @@ sign-in vars in Vercel's Production environment.
 
 ## More
 
-- [`AGENTS.md`](AGENTS.md): how everything works in detail (the rules for stages, escapes,
-  judges, the boards copy, the bridge), for people and agents changing this repo.
+- [`AGENTS.md`](AGENTS.md): the rules for people and agents changing this repo, with a map to each
+  area's own in [`docs/`](docs) (Work, the owner's actions, evals, replays, projects, chat, the
+  Library, operations, the look).
 - [`docs/PLAN.md`](docs/PLAN.md): the design. [`bridge/README.md`](bridge/README.md): the
   bridge and its security. [`full/README.md`](full/README.md): Full chat and its security.
 - [Docs](https://console.stevehetzel.com/about): the glossary of every term the app uses.

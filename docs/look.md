@@ -1,0 +1,57 @@
+# Look, sidebar, Settings, layout and terms
+
+Covers `app/globals.css`, `app/layout.tsx`, `app/route.ts`, `app/settings`, `lib/appearance.mjs`, `sidebar.mjs`, `glossary.ts`, and
+`components/sidebar.tsx`, `nav.tsx`, `nav-admin.tsx`, `theme.tsx`, `term.tsx`.
+
+## Style (#224)
+
+One look, a terminal style: monospace system fonts, flat panels (`--surface` on `--page`) with 1px `--border` and `--radius`, no shadows (a floating panel
+takes the stronger `--axis` border). A new page uses the tokens and shared classes of `app/globals.css`, never its own values.
+
+- **Status text** uses `--good-text`, `--warning-text`, `--critical-text` (4.5:1 or more in both themes). Plain `--good`, `--warning` and `--critical` are
+  for marks and charts only.
+- **Badges and buttons are outlined**, the word and its border in the colour, no fill: green good, amber warning, red critical, accent running, grey muted.
+- `--accent` is for the current item, focus, links and primary buttons. Keyboard focus is a 2px `--accent` outline on everything that takes it.
+- Charts keep the `--series-*` colours, a checked palette from the dataviz reference: only their text, grid and frame follow the look.
+- Text runs wide: keep tables in `.table-wrap`, and let rows of links wrap.
+
+## Themes and sizes (#384, #385, `lib/appearance.mjs`)
+
+- `<html data-theme>` is `dark` (the default, what the server renders), `light` or `system`. **The dark values are in two blocks** of `globals.css`, one for
+  `system` and one for `dark`: change both.
+- Comfortable is the default (no `data-size`), Compact is `data-size="compact"`. One `--scale` token makes the difference (1.15, and 1 in Compact), through
+  the `--pxN` tokens, named by their Compact pixels.
+- **Use `--pxN` for every font size and every px size that holds or spaces text**: heights, paddings, gaps, column widths. Add a missing one in `:root`.
+  `test/appearance.test.mjs` fails on a fixed px `font-size`.
+- **Real pixels:** 1px borders, `--radius`, focus outlines, media and container query widths, a page's maximum width, text in the SVG charts, and the Chat
+  panel's box and limits.
+- **Never CSS `zoom` or a `transform` on the page**: it upsets the Chat panel's dragging and where popups land.
+- An SVG icon beside text keeps its Compact `width` and `height`, and a rule in `globals.css` scales it.
+- Where Comfortable doesn't fit, let it wrap or scroll in its own box, in Comfortable only (`:where(:root:not([data-size='compact']))`). A container query
+  that depends on how wide text is goes in `em`, so one serves both sizes, or needs a Comfortable copy 1.15 times as wide.
+- Choices are in localStorage and set on `<html>` by inline scripts in `<head>` before the first paint, so nothing flashes. A refused storage keeps the
+  choice until a reload.
+- **Settings** (`/settings`) is public and static: every choice belongs to the browser, with no sign-in, read or server write. A setting of how the console
+  looks goes in its Appearance pane.
+
+## Sidebar and home (#223, #267, `lib/sidebar.mjs`)
+
+- `SECTIONS` is the order. A new section goes between Work and Docs; Settings stays right below Docs, Admin last. Its `owner` entries stream in from their
+  own slots (`nav-admin.tsx`), and a blank row holds the place where the `sidebar-owner` hint is set, so the other links don't move.
+- `/` opens Chat for the signed-in owner and Evals for everyone else, by `session()`, never the hint. The redirect is temporary and `no-store`.
+  **`next.config.ts` must not redirect a plain `/`**: redirects run before pages. `test/redirects.test.mjs` fails if one takes a section's address (#264).
+- The brand links home with `prefetch={false}`, since where it goes depends on who asks.
+
+## Layout
+
+- Up to 700px wide there's no sidebar, only a header with a menu. **A new button in that header must still fit at 360px**, with the brand on one line
+  (#306).
+- **The Chat drawer (#319) narrows the page, and media queries don't see that.** Under 700px of page, `<html data-drawer-narrow>` stacks what wouldn't fit.
+  A new layout of several columns needs a rule there, or a container query as Work's tables have.
+- Pages are at most 1440px wide, `.prose` 720px.
+
+## Terms (#27)
+
+- `lib/glossary.ts` is the one place a term is defined, in a sentence or two. A new term gets an entry there, not an explanation on the page.
+- Mark it with `<Term id>` where it first appears on a page (a tile's label, a table's header, a chart's title). `/about` renders them all. Each project
+  page opens with one `page-note` line saying what it answers.
