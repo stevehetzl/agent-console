@@ -33,6 +33,27 @@ test('chat_place: the chats go to the panel’s body, to the page while it shows
     assert.equal(place.read().moves, 3);
 });
 
+test('chat_place: moved without loading a frame again where the browser can', () => {
+    const place = chat_place();
+    const [host, body, slot] = [element(), element(), element()];
+    const how = [];
+    body.moveBefore = () => {
+        throw new Error('not on the page yet');
+    };
+    slot.moveBefore = (child, before) => {
+        how.push(before);
+        child.parentNode = slot;
+    };
+    place.hold(host);
+    place.settle(body);
+    assert.equal(host.parentNode, body);
+    place.visit(slot, null);
+    assert.equal(host.parentNode, slot);
+    assert.deepEqual(how, [null]);
+    // Only the first move, which couldn't be done so, loads a frame again
+    assert.deepEqual([place.read().moves, place.read().loads], [2, 1]);
+});
+
 test('chat_place: the page can be there before the panel', () => {
     const place = chat_place();
     const [host, body, slot] = [element(), element(), element()];

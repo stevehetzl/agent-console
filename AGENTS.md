@@ -693,8 +693,9 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   goes in `PROJECT_TABLES`.** The chats on the Mac mini are kept whole (owner's history): the
   bridge leaves those about the earlier repo off the new one's tickets (#382, below).
 - **Full chat** (`full/`, read `full/README.md`): a chat as able as Claude Code in a terminal, on the owner's
-  Mac mini. With `FULL_CHAT_URL` set the Chat page shows it in a frame (`components/full-chat.tsx`, `lib/full-chat.mjs`), told only
-  the theme (`/theme.js` in the gate) and, after the `#`, the ticket or document "Chat about this" named (`about_hash`): with Full chat that opens a new chat there, not the panel, wherever this file says the panel (the runner checks it, `full/runner/find.mjs`, which also finds the box's `#` tickets and `@` files); an address with `?c=` or `?new=1`, and the panel, still have the read-only chat. **The gate** locks and unlocks it with a passkey, doesn't trust the console's page and has
+  Mac mini. With `FULL_CHAT_URL` set the Chat page, the Chat panel and a ticket's Chats (`FullTicketChats`) show it in one frame (`FullFrame` in `components/full-chat.tsx`, `lib/full-chat.mjs`), rendered once by the panel and moved
+  between them as the old chats are (#401, below; `shared_frame`), with `moveBefore` where the browser has it, so the frame isn't loaded again (Safari loads it again, and its page restores its tabs and unsent text). It's told only
+  the theme (`/theme.js` in the gate) and, after the `#`, the ticket or document "Chat about this" named (`about_hash`): with Full chat that opens a new chat there, not the panel, wherever this file says the panel (the runner checks it, `full/runner/find.mjs`, which also finds the box's `#` tickets and `@` files); only an address with `?c=` or `?new=1` still has the read-only chat (`OldChats` in `components/agent-panel.tsx`). **The gate** locks and unlocks it with a passkey, doesn't trust the console's page and has
   no dependencies (keep it so); its rules are in `full/lib.mjs`, tested in `test/full-gate.test.mjs`. **The runner** (`full/runner/`,
   its own `package.json`: never add the Agent SDK to the root's, which Vercel installs) keeps the Claude sessions, running as the
   owner; tested with a stand-in SDK in `test/full-runner.test.mjs`. Every chat route goes in the gate's `chat_routes`, which

@@ -28,9 +28,9 @@ const chats = path.join(data, 'chats.json');
 const files = file_store(data);
 const WORDS = { finished: 'Claude finished', asks: 'Claude needs an answer', failed: 'Claude stopped with an error' };
 /** Never the words of the chat: they'd go through Telegram. */
-function tell_owner(what, folder) {
+function tell_owner(what, where) {
     const program = process.env.FULL_NOTIFY?.trim();
-    if (program) execFile(program, [`Full chat: ${WORDS[what]} in ${folder}.`], { timeout: 15_000 }, e => e && console.error(`notify: ${e.message}`));
+    if (program) execFile(program, [`Full chat: ${WORDS[what]} in ${where}.`], { timeout: 15_000 }, e => e && console.error(`notify: ${e.message}`));
 }
 const claude = {
     env,

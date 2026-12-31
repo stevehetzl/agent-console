@@ -253,7 +253,7 @@ Chat panel (browser)  ──► bridge on the Mac mini (Tailscale only) ──�
 - **The bridge** (`bridge/`) runs Claude Code on the Mac mini for the Chat panel, reachable
   only over the owner's Tailscale and with read-only tools.
 - **Full chat** (`full/`) is a page on the Mac mini, locked with a passkey, for a chat that can do what
-  Claude Code does in a terminal. The Chat page shows it in a frame that the console can't read or type in.
+  Claude Code does in a terminal. The Chat page, the Chat panel and a ticket's Chats show it in one frame that the console can't read or type in.
 
 ## What's built
 

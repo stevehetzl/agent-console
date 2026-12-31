@@ -1,11 +1,13 @@
 'use client';
 
-// Full chat (full/README.md) on the Chat page: the gate's own page, from the owner's Mac mini, in a
-// frame. The console can't read it or type in it, and tells it only the theme and what "Chat about
-// this" named.
+// Full chat (full/README.md): the gate's own page, from the owner's Mac mini, in a frame. The console
+// can't read it or type in it, and tells it only the theme and what "Chat about this" named. There is
+// one frame, the Chat panel's (components/agent-panel.tsx), and it moves into the Chat page while that
+// shows, or a ticket's Chats (lib/chat-place.mjs), so all have the same tabs, the same chat and the same unsent text.
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { DEFAULT_THEME, THEME_ATTR } from '@/lib/appearance.mjs';
+import { shared_frame } from '@/lib/chat-place.mjs';
 import { full_src, shared_about } from '@/lib/full-chat.mjs';
 
 /** The theme changes on Settings, in another tab too (ThemeSync). */
@@ -16,37 +18,69 @@ function subscribe(fn: () => void) {
 }
 const theme = () => document.documentElement.getAttribute(THEME_ATTR) ?? DEFAULT_THEME;
 
-export function FullChat({ url }: { url: string }) {
+export function FullFrame({ url }: { url: string }) {
     const shown = useSyncExternalStore(subscribe, theme, () => null);
     const about = useSyncExternalStore(shared_about.subscribe, shared_about.read, () => null);
+    const { on_page: onPage, loads, moves } = useSyncExternalStore(shared_frame.subscribe, shared_frame.read, shared_frame.initial);
     const frame = useRef<HTMLIFrameElement>(null);
-    const [loaded, setLoaded] = useState(false);
+    // Which of the frame's loads is done: after some moves it loads again
+    const [done, setDone] = useState(-1);
+    const loaded = done === loads;
 
     // Only what's after the `#` changes, so the frame isn't loaded again, and `replace` adds no step to
-    // Back. Its page takes it out of its address, so the same ticket can be named twice
+    // Back. Its page takes it out of its address, so the same ticket can be named twice. Only once it's
+    // on the page that named it: in Safari the move there loads it again
     useEffect(() => {
-        if (!about || !loaded || !shown) return;
+        if (!about || !onPage || !loaded || !shown) return;
+        // What a link named waits for the Chat page itself (its address comes first); a ticket's Chats names its own
+        if (!about.includes('chats=') && !frame.current?.closest('.chat-page')) return;
         frame.current?.contentWindow?.location.replace(`${full_src(url, shown)}#${about}`);
         shared_about.put(null);
-    }, [about, loaded, shown, url]);
+    }, [about, onPage, moves, loaded, shown, url]);
 
+    return (
+        shown && (
+            <iframe
+                ref={frame}
+                className="full-chat"
+                title="Claude on the Mac mini"
+                src={full_src(url, shown)}
+                onLoad={() => setDone(shared_frame.read().loads)}
+                // Chrome asks before a public page may reach the tailnet, and a frame only by this
+                allow="local-network-access; clipboard-write"
+            />
+        )
+    );
+}
+
+/** The Chat page: the frame's place while it shows. */
+export function FullChat() {
+    const slot = useRef<HTMLDivElement | null>(null);
+    // Next keeps a left page, hidden: a layout effect's cleanup gives the frame back before that
+    useLayoutEffect(() => (slot.current ? shared_frame.visit(slot.current, null) : undefined), []);
     return (
         <div className="chat-page">
             <div className="chat-head">
                 <h1>Chat</h1>
             </div>
-            {shown && (
-                <iframe
-                    ref={frame}
-                    className="full-chat"
-                    title="Claude on the Mac mini"
-                    src={full_src(url, shown)}
-                    onLoad={() => setLoaded(true)}
-                    // Chrome asks before a public page may reach the tailnet, and a frame only by this
-                    allow="local-network-access; clipboard-write"
-                />
-            )}
+            <div className="chat-slot" ref={slot} />
         </div>
+    );
+}
+
+/** A ticket's Chats section: the same frame, on the newest chat about `ticket` (`owner/name#12`) or a new one. */
+export function FullTicketChats({ ticket }: { ticket: string }) {
+    const slot = useRef<HTMLDivElement | null>(null);
+    useLayoutEffect(() => {
+        if (!slot.current) return;
+        shared_about.put(new URLSearchParams({ ticket, chats: '1' }).toString());
+        return shared_frame.visit(slot.current, null);
+    }, [ticket]);
+    return (
+        <section className="ticket-section ticket-chats" aria-label="Chats">
+            <h2>Chats</h2>
+            <div className="chat-slot" ref={slot} />
+        </section>
     );
 }
 

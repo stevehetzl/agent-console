@@ -12,7 +12,7 @@
         <svg hidden>
             <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" /></symbol>
             <symbol id="i-close" viewBox="0 0 16 16"><path d="m4 4 8 8M12 4l-8 8" /></symbol>
-            <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" /></symbol>
+            <symbol id="i-clock" viewBox="0 0 16 16"><path d="M2.8 5.5A5.7 5.7 0 1 1 2.3 8M2.5 2.5v3.2h3.2M8 5v3.2l2.2 1.3" /></symbol>
             <symbol id="i-lock" viewBox="0 0 16 16"><path d="M3 7h10v7H3zM5 7V5a3 3 0 0 1 6 0v2" /></symbol>
             <symbol id="i-clip" viewBox="0 0 16 16">
                 <path d="m13.5 7.5-5.6 5.6a3.2 3.2 0 0 1-4.6-4.6l5.9-5.9a2.1 2.1 0 0 1 3 3l-5.8 5.9a1 1 0 0 1-1.5-1.5l5.2-5.2" />
@@ -45,7 +45,15 @@
             </div>
         </header>
         <main hidden>
+            <div id="projects">
+                <button id="projects-button" type="button" aria-expanded="false" aria-controls="projects-menu"></button>
+                <div id="projects-menu" role="group" aria-label="Projects" hidden></div>
+            </div>
             <div id="scroll">
+                <div id="welcome" hidden>
+                    <p class="title">What should get done?</p>
+                    <p>Describe a change. Claude does the work.</p>
+                </div>
                 <div id="log" aria-live="polite"></div>
                 <p id="working" hidden>Working</p>
             </div>
@@ -56,7 +64,7 @@
                 <div id="box">
                     <div id="suggest" role="listbox" aria-label="Suggestions" hidden></div>
                     <div id="attached" hidden></div>
-                    <textarea id="text" rows="2" aria-label="Message" placeholder="Message Claude" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest"></textarea>
+                    <textarea id="text" rows="2" aria-label="Message" placeholder="Describe what you want done… (paste or drop a file to attach)" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest"></textarea>
                     <button id="attach" type="button" title="Attach files" aria-label="Attach files">
                         <svg class="icon" aria-hidden="true"><use href="#i-clip" /></svg>
                     </button>
@@ -69,9 +77,15 @@
                     </button>
                 </div>
                 <div id="under">
-                    <select id="folder" aria-label="Project" title="The project Claude works in. Set by a chat’s first message."></select>
                     <span id="context" title="How full Claude’s context is"></span>
-                    <span id="keys">Enter send · Shift+Enter new line · / commands · # tickets · @ files</span>
+                    <span id="keys">
+                        <span><kbd>Enter</kbd> send</span>
+                        <span id="key-stop" hidden><kbd>Esc</kbd> stop</span>
+                        <span><kbd>Shift</kbd>+<kbd>Enter</kbd> new line</span>
+                        <span><kbd>/</kbd> commands</span>
+                        <span><kbd>#</kbd> tickets</span>
+                        <span><kbd>@</kbd> files</span>
+                    </span>
                 </div>
             </form>
         </main>

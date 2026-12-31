@@ -19,6 +19,13 @@ export function about(input = {}) {
 /** Everything a tool would do, for the owner to approve: nothing is cut. */
 export const whole = (name, input = {}) => (name === 'Bash' ? String(input.command ?? '') : JSON.stringify(input, null, 2));
 
+const TICKED = '<projects>\nThe owner ticked these projects for this chat, on this Mac. Before working in one, read its AGENTS.md:\n';
+const TICKED_END = '\n</projects>\n\n';
+/** What Claude is told: the projects ticked (their paths), then the owner's words. */
+export const with_projects = (text, paths) => (paths.length ? TICKED + paths.join('\n') + TICKED_END + text : text);
+/** The owner's words alone, for a chat that's read back. */
+const without_projects = said => (said.startsWith(TICKED) ? said.slice(said.indexOf(TICKED_END) + TICKED_END.length) : said);
+
 /** The page's items for one message. `past`: read back from a transcript, where the owner's own words show too. */
 export function read_message(m, { past = false } = {}) {
     if (m.parent_tool_use_id) return [];
@@ -42,7 +49,7 @@ export function read_message(m, { past = false } = {}) {
             .filter(c => c.type === 'tool_result')
             .map(c => ({ kind: 'tool_done', id: c.tool_use_id, failed: !!c.is_error, out: cut(text_of(c.content), MAX_OUT) }));
         if (results.length || !past) return results;
-        const { text, files } = read_files(text_of(content).trim());
+        const { text, files } = read_files(without_projects(text_of(content).trim()));
         if (files.length) return [{ kind: 'you', text, files }];
         if (text.startsWith('[Request interrupted by user')) return [{ kind: 'note', text: 'Stopped.' }];
         // Claude Code's own notes to the model are user messages too, in tags

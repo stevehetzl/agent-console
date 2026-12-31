@@ -174,23 +174,31 @@ test('how full the context is: told as it changes, and kept', async () => {
     assert.deepEqual((await look(later.runner, id)).seen, [{ kind: 'context', percent: 7 }, { kind: 'state', working: false }]);
 });
 
-test('a chat runs in the project picked for it, for good', async () => {
+test('a chat runs in the usual folder, and Claude is told of the projects ticked when they change', async () => {
     const { runner, sessions, saved } = runner_with();
-    const usual = await runner.send(null, 'a');
-    const id = await runner.send(null, 'b', [], 'other');
-    await sessions[1].emit(INIT);
-    assert.deepEqual(sessions.map(s => s.options.cwd), ['/dev/usual', '/dev/other']);
-    assert.deepEqual(runner.folders(), ['usual', 'other']);
-    // Only a name from the list, never a path
-    for (const bad of ['../secrets', '/etc', 'constructor']) await assert.rejects(runner.send(null, 'c', [], bad), /no such project/);
-    assert.equal(runner.list().length, 2);
+    const id = await runner.send(null, 'a', [], ['other']);
+    await sessions[0].emit(INIT);
+    assert.equal(sessions[0].options.cwd, '/dev/usual');
+    const told = /^<projects>\n.*AGENTS\.md:\n\/dev\/other\n<\/projects>\n\na$/;
+    assert.match(sessions[0].heard[0], told);
+    assert.deepEqual(read_message({ type: 'user', message: { content: sessions[0].heard[0] } }, { past: true }), [{ kind: 'you', text: 'a' }]);
+    assert.deepEqual(runner.list()[0].projects, ['other']);
+    await runner.send(id, 'b', [], ['other']);
+    await runner.send(id, 'c', [], []);
+    // A command stays first in its message
+    await runner.send(id, '/compact', [], ['other']);
+    await runner.send(id, 'a', [], ['other']);
+    await tick();
+    assert.deepEqual(sessions[0].heard.slice(1, 4), ['b', 'c', '/compact']);
+    assert.match(sessions[0].heard[4], told);
+    // Only names from the list, never a path
+    for (const bad of ['../secrets', '/etc', 'constructor']) await assert.rejects(runner.send(id, 'c', [], [bad]), /no such project/);
 
-    const kept = saved.at(-1).map(c => (c.id === usual ? { ...c, folder: undefined } : c));
-    const later = runner_with({ load: () => kept });
-    await later.runner.send(id, 'again', [], 'usual');
-    // One from before there was a choice
-    await later.runner.send(usual, 'again');
-    assert.deepEqual(later.sessions.map(s => s.options.cwd), ['/dev/other', '/dev/usual']);
+    // One from when a chat ran in the project picked for it goes on there, with that one ticked
+    const later = runner_with({ load: () => saved.at(-1).map(c => ({ ...c, folder: 'other', projects: undefined })) });
+    assert.deepEqual(later.runner.list()[0].projects, ['other']);
+    await later.runner.send(id, 'again', [], ['other']);
+    assert.equal(later.sessions[0].options.cwd, '/dev/other');
 });
 
 test('the projects: the usual folder first, then the repos next to it, whatever else is there', () => {
@@ -210,7 +218,7 @@ test('the owner is told once, and only of what they have not looked at', async (
     const told = [];
     const { runner, sessions } = runner_with({ unseen_ms: 20, tell_owner: (...what) => told.push(what.join(' in ')) });
     const wait = () => new Promise(done => setTimeout(done, 40));
-    const id = await runner.send(null, 'go', [], 'other');
+    const id = await runner.send(null, 'go', [], ['other']);
     await tick();
     // Background work goes on: not finished
     await sessions[0].emit(INIT, { type: 'system', subtype: 'task_started', task_id: 'b' }, DONE);
@@ -400,7 +408,8 @@ test('through the gate: nothing without the unlock, and a lock stops all of it',
     assert.equal(bytes, '{"any":"bytes"}');
     assert.equal((await call('GET', '/api/file?id=..', { token })).status, 400);
 
-    assert.deepEqual((await call('GET', '/api/find?sign=%23&words=a%26b&folder=x', { token })).body, { found: [['#', 'a&b', 'x']] });
+    assert.deepEqual((await call('GET', '/api/find?sign=%23&words=a%26b&folder=x', { token })).body, { found: [['#', 'a&b', 'x', []]] });
+    assert.deepEqual((await call('GET', '/api/find?sign=@&words=&folder=x&project=y&project=z', { token })).body, { found: [['@', '', 'x', ['y', 'z']]] });
     assert.deepEqual((await call('GET', '/api/about?ticket=a%2Fb%231', { token })).body, { ticket: 'a/b#1', doc: null, repo: null });
 
     const { body: sent } = await call('POST', '/api/send', { body: { text: 'a secret plan '.repeat(3000) }, token });

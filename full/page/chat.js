@@ -1,6 +1,7 @@
 // The page in the console's frame. The browser keeps the unlock's token, for every tab, until it ends.
 import { $, button, icon, make } from '/dom.js';
 import { chat_log } from '/log.js';
+import { projects_row } from '/projects.js';
 import { ago } from '/steps.js';
 import { suggestions } from '/suggest.js';
 import { tickets_in } from '/words.js';
@@ -56,10 +57,10 @@ async function show() {
         // Locked: what was said must not stay on the screen, nor what was about to be
         leave();
         clear();
-        for (const tab of tabs) Object.assign(tab, { text: '', files: [], folder: null });
+        for (const tab of tabs) Object.assign(tab, { text: '', files: [], projects: null });
         save();
         text.value = '';
-        for (const e of ['tabs', 'found', 'attached', 'folder', 'earlier']) $(e).replaceChildren();
+        for (const e of ['tabs', 'found', 'attached', 'projects-button', 'projects-menu', 'earlier']) $(e).replaceChildren();
         suggest.hide();
         looks.clear();
         $('find').value = '';
@@ -67,6 +68,9 @@ async function show() {
         menu(false);
         chats = null;
         folders = [];
+        projects.close();
+        projects.show([], []);
+        $('projects-button').replaceChildren();
         shown_tabs = '';
         for (const url of pictures.values()) url.then(URL.revokeObjectURL, () => {});
         pictures.clear();
@@ -98,9 +102,9 @@ window.addEventListener('message', event => {
 // Another tab locked or unlocked (null: all of it was cleared)
 window.addEventListener('storage', event => (event.key === KEY || event.key === null) && show());
 
-// The tabs: each a chat, or a new one (no id yet), with what's in its box and the project picked for it
+// The tabs: each a chat, or a new one (no id yet), with what's in its box and the projects ticked for it (null: none yet)
 
-const new_tab = (id = null) => ({ id, text: '', files: [], folder: null });
+const new_tab = (id = null, projects = null) => ({ id, text: '', files: [], projects });
 const kept = JSON.parse(sessionStorage.getItem(TABS) ?? 'null');
 let tabs = kept?.tabs ?? [new_tab()];
 let now = tabs[kept?.at] ?? tabs[0];
@@ -121,25 +125,24 @@ const unseen = new Set();
 
 /** A reload keeps the tabs and what wasn't sent yet. */
 function save() {
-    const keep = tabs.map(({ id, text, files, folder }) => ({ id, text, folder, files: files.filter(f => !f.sending).map(({ id, name }) => ({ id, name })) }));
+    const keep = tabs.map(({ id, text, files, projects }) => ({ id, text, projects, files: files.filter(f => !f.sending).map(({ id, name }) => ({ id, name })) }));
     sessionStorage.setItem(TABS, JSON.stringify({ tabs: keep, at: tabs.indexOf(now) }));
 }
-const folder_of = tab => chats?.find(c => c.id === tab.id)?.folder ?? tab.folder ?? folders[0];
-function show_folder() {
-    const mine = folder_of(now);
-    $('folder').hidden = !mine;
-    // A chat stays where it began, also once its folder is gone
-    $('folder').disabled = !!now.id || !!now.sending;
-    if (!mine) return;
-    const names = folders.includes(mine) ? folders : [...folders, mine];
-    if (is_new_look($('folder'), JSON.stringify(names))) $('folder').replaceChildren(...names.map(name => make('option', { textContent: name })));
-    $('folder').value = mine;
-}
-$('folder').addEventListener('change', () => {
-    now.folder = $('folder').value;
+const chat_of = tab => chats?.find(c => c.id === tab.id);
+/** The projects ticked: until the owner changes them, those its chat was told of. The usual folder isn't one: Claude always has it. */
+const ticks = tab => (tab.projects ?? chat_of(tab)?.projects ?? []).filter(name => name !== folders[0]);
+/** Where a chat runs: a new one in the usual folder. */
+const folder_of = tab => chat_of(tab)?.folder ?? folders[0];
+const projects = projects_row(names => {
+    now.projects = names;
     save();
-    text.focus();
+    show_projects();
 });
+const show_projects = () => {
+    const chosen = ticks(now);
+    // One whose folder is gone stays, ticked
+    if (folders.length) projects.show([...new Set([...folders.slice(1), ...chosen])], chosen);
+};
 function show_tab(tab) {
     suggest.hide();
     now = tab;
@@ -179,15 +182,24 @@ function read_address() {
 /** A new chat with it in the box, never sent by itself. The mini says what it is: the console isn't trusted. */
 async function open_named() {
     if (!named) return;
-    const asked = `/api/about?${new URLSearchParams(named)}`;
+    const about_it = new URLSearchParams(named);
     named = null;
+    // From a ticket's Chats: the newest chat about it, if there is one
+    const theirs = about_it.has('chats') && about_it.get('ticket')?.toLowerCase();
+    about_it.delete('chats');
+    if (theirs) {
+        if (!chats) await list();
+        const newest = chats?.find(c => c.tickets.some(t => t.toLowerCase() === theirs));
+        if (newest) return open_chat(newest.id);
+    }
+    const asked = `/api/about?${about_it}`;
     try {
         const { text: about, folder } = await call(asked);
         if (!unlocked) return;
         const words = `${about} `;
         let tab = tabs.find(t => !t.id && !t.sending && t.text === words) ?? tabs.find(t => !t.id && !t.sending && !t.text && !t.files.length);
         if (!tab) tabs.push((tab = new_tab()));
-        Object.assign(tab, { text: words, folder });
+        Object.assign(tab, { text: words, projects: [folder] });
         menu(false);
         show_tab(tab);
     } catch (e) {
@@ -199,7 +211,8 @@ window.addEventListener('hashchange', () => {
     if (unlocked) open_named();
 });
 function add_tab() {
-    const tab = new_tab();
+    // With the same projects, as /new
+    const tab = new_tab(null, ticks(now));
     tabs.push(tab);
     show_tab(tab);
 }
@@ -236,7 +249,7 @@ function show_tabs() {
             const name = make('button', { type: 'button', className: 'name', title, onclick: () => show_tab(tab) }, ...(state ? [mark(state)] : []), make('span', { textContent: title }));
             if (current) name.setAttribute('aria-current', 'page');
             const close = button(`Close ${title}`, { className: 'close', title: 'Close the tab. The chat stays.', onclick: () => close_tab(tab) }, icon('close'));
-            return make('div', { className: current ? 'tab current' : 'tab' }, name, ...(tabs.length > 1 || tab.id ? [close] : []));
+            return make('div', { className: current ? 'tab current' : 'tab' }, name, close);
         })
     );
     const current = $('tabs').querySelector('.current');
@@ -276,7 +289,7 @@ async function list() {
         save();
     }
     show_tabs();
-    show_folder();
+    show_projects();
     show_earlier();
     show_found();
 }
@@ -488,10 +501,11 @@ function show_box() {
     }
     const something = !!text.value.trim() || files.length > 0;
     text.readOnly = !!sending;
-    show_folder();
+    show_projects();
     show_earlier();
+    $('welcome').hidden = !!now.id;
     $('send').disabled = !!sending || !something;
-    $('stop').hidden = !working;
+    $('stop').hidden = $('key-stop').hidden = !working;
     // One button while Claude works, until there's something to add
     $('send').hidden = working && !something;
 }
@@ -566,9 +580,16 @@ document.addEventListener('drop', event => {
 // Saying something
 
 function grow() {
+    // Hidden (its frame is, or it's locked) it has no height: measured once it shows
+    if (!text.clientWidth) return;
     text.style.height = 'auto';
     text.style.height = `${text.scrollHeight}px`;
 }
+let wide = 0;
+new ResizeObserver(() => {
+    // Shown again, or the lines wrap elsewhere
+    if (wide !== (wide = text.clientWidth)) grow();
+}).observe(text);
 function typed() {
     now.text = text.value;
     save();
@@ -579,7 +600,7 @@ text.addEventListener('input', typed);
 const suggest = suggestions({
     box: text,
     list: $('suggest'),
-    ask: (sign, words) => call(`/api/find?${new URLSearchParams({ sign, words, folder: folder_of(now) ?? '' })}`).then(r => r.found),
+    ask: (sign, words) => call(`/api/find?${new URLSearchParams([['sign', sign], ['words', words], ['folder', folder_of(now) ?? ''], ...ticks(now).map(name => ['project', name])])}`).then(r => r.found),
     changed: typed,
     // On a phone, Return is a new line
     send: () => !touch.matches && $('say').requestSubmit()
@@ -603,9 +624,9 @@ $('say').addEventListener('submit', async event => {
     problem();
     // Nor may a late answer open it over the emptied box
     suggest.hide();
-    // As in the terminal: a new chat, in the same project
+    // As in the terminal: a new chat, with the same projects
     if (/^\/(clear|new)\s*$/.test(words)) {
-        Object.assign(tab, { folder: folder_of(tab), id: null, text: '' });
+        Object.assign(tab, { projects: ticks(tab), id: null, text: '' });
         return show_tab(tab);
     }
     tab.sending = true;
@@ -616,7 +637,7 @@ $('say').addEventListener('submit', async event => {
         if ((await Promise.all(with_it.map(f => f.sending ?? true))).includes(false)) return;
         const files = with_it.filter(f => tab.files.includes(f));
         if (!words.trim() && !files.length) return;
-        const sent = await call('/api/send', { chat: tab.id, text: words, files: files.map(f => f.id), folder: tab.id ? undefined : folder_of(tab) });
+        const sent = await call('/api/send', { chat: tab.id, text: words, files: files.map(f => f.id), projects: ticks(tab) });
         const is_new = tab.id !== sent.chat;
         Object.assign(tab, { id: sent.chat, text: '', files: tab.files.filter(f => !files.includes(f)), sending: false });
         save();
