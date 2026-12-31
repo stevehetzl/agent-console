@@ -133,7 +133,7 @@ test('growth: the step whose median grew most between the last two buckets with 
         start,
         items,
         gaps: Object.fromEntries(
-            ['build', 'ci', 'review', 'merge', 'deploy', 'e2e', 'total'].map(k => [
+            ['build', 'ci', 'review', 'merge', 'deploy', 'e2e', 'live', 'total'].map(k => [
                 k,
                 { median: medians[k] ?? null }
             ])

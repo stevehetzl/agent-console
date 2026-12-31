@@ -6,6 +6,8 @@
 //        [--name "Name"] [--description "…"] [--agent-pr-label agent-pr]
 //        [--ci ci] [--deploy cd] [--e2e e2e] [--dry-run]
 //
+// `--deploy status:Vercel` for a repo Vercel deploys: the deploy is read from its commit status.
+//
 // A new project is collected on the next `npm run collect`. Change or turn off a project
 // (active = 0) in its row in InvokeDB. Adding a name a removed project had first moves that
 // project's rows aside (#375, lib/retire.mjs).

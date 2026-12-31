@@ -6,9 +6,6 @@ import { fileURLToPath } from 'node:url';
 
 const dir = fileURLToPath(new URL('../.github/workflows', import.meta.url));
 
-// Its one secret only lets it view previews
-const READ_ONLY = new Set(['e2e.yml:e2e']);
-
 /** Each job of each workflow, and whether it holds a secret or a write permission. */
 function jobs() {
     return readdirSync(dir).flatMap(file => {
@@ -22,7 +19,7 @@ function jobs() {
                 // A job's own permissions replace the workflow's
                 const permissions = /^ {4}permissions:$/m.test(text) ? text : `${head}${text}`;
                 const writes = /secrets\./.test(text) || /: write$/m.test(permissions);
-                return { id, text, writes: writes && !READ_ONLY.has(id) };
+                return { id, text, writes };
             });
     });
 }

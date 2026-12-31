@@ -1,92 +1,62 @@
-# Checks every Vercel deploy (#18). Vercel's GitHub app records each deploy as a GitHub
-# Deployment (`main` → Production, each PR → Preview) and sets its status; this runs on it:
+# Checks every production deploy (#18, #478). Vercel's GitHub app posts the commit status
+# `Vercel` on each commit it deploys (no GitHub Deployment), so this runs on that status, for
+# commits of `main` only. Not on `push`: a merge by Auto-merge's token starts no push workflow.
 #
-# - success → the Playwright E2E test (`e2e/`, `npm run e2e`) against the deploy: production
-#   at PRODUCTION_URL (the unique deploy URL is behind Vercel's login), a preview at its own URL
-#   with Vercel's Protection Bypass for Automation header. Without that secret a preview is
-#   skipped with a notice.
-# - failure or error, or the E2E test failing → a report carrying the Vercel build log
-#   (`vercel inspect <url> --logs`): for production an issue labelled `bug` (one at a time: a
-#   later failure comments on the open one), for a preview a comment on its PR, and either way
-#   a Telegram message.
+# - success → the Playwright E2E test (`e2e/`, `npm run e2e`) against PRODUCTION_URL
+# - failure or error, or the E2E test failing → an issue labelled `bug` with the Vercel build
+#   log (one at a time: a later failure comments on the open one) and a Telegram message.
+#
+# A run that tested nothing ends as skipped, never as a success: the collector counts each
+# successful run as E2E passing in production (`lib/signal.mjs`).
 #
 # Secrets (each optional; what's missing is skipped with a notice):
-#   VERCEL_AUTOMATION_BYPASS_SECRET  Vercel → project → Settings → Deployment Protection →
-#                                    Protection Bypass for Automation (tests previews)
 #   VERCEL_TOKEN                     a Vercel token for the build log (team steve-cfd0)
 #   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID  the Telegram report
 name: e2e
 
 on:
-  deployment_status:
+  status:
 
-# Each job asks for its own: `e2e` runs the deployed branch's code (a PR's, for a preview), so
-# it only reads; only `report` can write issues and comments.
+# Each job asks for its own: only `report` can write issues
 permissions:
   contents: read
-
-concurrency:
-  group: e2e-${{ github.event.deployment.id }}
-  cancel-in-progress: false
 
 env:
   PRODUCTION_URL: https://console.stevehetzel.com
   VERCEL_SCOPE: steve-cfd0
   VERCEL_PROJECT: agent-console
   VERCEL_CLI: vercel@68.0.0
-  STATE: ${{ github.event.deployment_status.state }}
-  IS_PRODUCTION: ${{ github.event.deployment.production_environment || startsWith(github.event.deployment.environment, 'Production') }}
 
 jobs:
   e2e:
-    if: github.event.deployment_status.state == 'success'
+    if: >-
+      github.event.state == 'success' &&
+      github.event.context == 'Vercel' &&
+      github.event.sender.login == 'vercel[bot]' &&
+      contains(github.event.branches.*.name, 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
     steps:
-      - name: Pick the URL
-        id: target
-        env:
-          DEPLOY_URL: ${{ github.event.deployment_status.environment_url }}
-          BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-        run: |
-          if [ "$IS_PRODUCTION" = 'true' ]; then
-            echo "url=$PRODUCTION_URL" >> "$GITHUB_OUTPUT"
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          elif [ -z "$BYPASS" ]; then
-            echo "::notice::VERCEL_AUTOMATION_BYPASS_SECRET isn't set, so this preview (behind Vercel's login) isn't tested."
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          elif [ -z "$DEPLOY_URL" ]; then
-            echo "::warning::The deployment has no URL to test."
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "url=$DEPLOY_URL" >> "$GITHUB_OUTPUT"
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.target.outputs.run == 'true'
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.sha }}
           persist-credentials: false
-      - if: steps.target.outputs.run == 'true'
-        uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
-      - if: steps.target.outputs.run == 'true'
-        run: npm ci --no-audit --no-fund
-      - if: steps.target.outputs.run == 'true'
-        run: npx playwright install --with-deps chromium
-      - if: steps.target.outputs.run == 'true'
-        name: E2E
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: E2E
         env:
-          E2E_BASE_URL: ${{ steps.target.outputs.url }}
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          E2E_BASE_URL: ${{ env.PRODUCTION_URL }}
         run: |
           set -o pipefail
           echo "Testing $E2E_BASE_URL"
           npm run -s e2e 2>&1 | tee e2e.log
-      - if: failure() && steps.target.outputs.run == 'true'
+      - if: failure()
         uses: actions/upload-artifact@v6
         with:
           name: e2e
@@ -98,9 +68,12 @@ jobs:
   report:
     needs: e2e
     if: >-
-      always() && (
-        github.event.deployment_status.state == 'failure' ||
-        github.event.deployment_status.state == 'error' ||
+      always() &&
+      github.event.context == 'Vercel' &&
+      github.event.sender.login == 'vercel[bot]' &&
+      contains(github.event.branches.*.name, 'main') && (
+        github.event.state == 'failure' ||
+        github.event.state == 'error' ||
         needs.e2e.result == 'failure'
       )
     runs-on: ubuntu-latest
@@ -108,14 +81,13 @@ jobs:
     permissions:
       contents: read
       issues: write
-      pull-requests: write
     steps:
       - if: needs.e2e.result == 'failure'
         uses: actions/download-artifact@v6
         continue-on-error: true
         with:
           name: e2e
-      # No npm cache: this job holds VERCEL_TOKEN and can write issues and PR comments
+      # No npm cache: this job holds VERCEL_TOKEN and can write issues
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -123,8 +95,7 @@ jobs:
       - name: Fetch the build log
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          DEPLOY_URL: ${{ github.event.deployment_status.environment_url }}
-          SHA: ${{ github.event.deployment.sha }}
+          SHA: ${{ github.event.sha }}
         run: |
           : > build.log
           if [ -z "$VERCEL_TOKEN" ]; then
@@ -132,12 +103,9 @@ jobs:
             echo "(No build log: the repo secret VERCEL_TOKEN isn't set.)" > build.log
             exit 0
           fi
-          url="${DEPLOY_URL#https://}"
-          if [ -z "$url" ]; then
-            url=$(npx --yes "$VERCEL_CLI" list "$VERCEL_PROJECT" --meta "githubCommitSha=$SHA" \
-              --json --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN" 2>/dev/null \
-              | grep -oE '[a-z0-9-]+\.vercel\.app' | head -n 1 || true)
-          fi
+          url=$(npx --yes "$VERCEL_CLI" list "$VERCEL_PROJECT" --meta "githubCommitSha=$SHA" \
+            --json --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN" 2>/dev/null \
+            | grep -oE '[a-z0-9-]+\.vercel\.app' | head -n 1 || true)
           if [ -z "$url" ]; then
             echo "(No build log: Vercel lists no deployment of $SHA.)" > build.log
             exit 0
@@ -151,10 +119,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           E2E_RESULT: ${{ needs.e2e.result }}
-          SHA: ${{ github.event.deployment.sha }}
-          ENVIRONMENT: ${{ github.event.deployment.environment }}
-          DEPLOY_URL: ${{ github.event.deployment_status.environment_url }}
-          INSPECT_URL: ${{ github.event.deployment_status.target_url }}
+          SHA: ${{ github.event.sha }}
+          STATE: ${{ github.event.state }}
+          DESCRIPTION: ${{ github.event.description }}
+          INSPECT_URL: ${{ github.event.target_url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -162,15 +130,14 @@ jobs:
           set -euo pipefail
           short="${SHA:0:7}"
           if [ "$E2E_RESULT" = 'failure' ]; then
-            what="E2E failed after the $ENVIRONMENT deploy of $short"
+            what="E2E failed after the production deploy of $short"
           else
-            what="The $ENVIRONMENT deploy of $short failed ($STATE)"
+            what="The production deploy of $short failed ($STATE: $DESCRIPTION)"
           fi
           {
             echo "$what."
             echo
             echo "- Commit: $SHA"
-            [ -n "$DEPLOY_URL" ] && echo "- Deploy: $DEPLOY_URL"
             [ -n "$INSPECT_URL" ] && echo "- Vercel: $INSPECT_URL"
             echo "- This run: $RUN_URL"
             if [ -f e2e.log ]; then
@@ -188,24 +155,14 @@ jobs:
           } > report.md
           head -c 60000 report.md > body.md
 
-          link=""
-          if [ "$IS_PRODUCTION" = 'true' ]; then
-            title="Production deploy or E2E failed"
-            open=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
-              --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
-            if [ -n "$open" ]; then
-              link=$(gh issue comment "$open" --body-file body.md)
-            else
-              link=$(gh issue create --title "$title" --label bug --body-file body.md \
-                || gh issue create --title "$title" --body-file body.md)
-            fi
+          title="Production deploy or E2E failed"
+          open=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
+            --jq ".[] | select(.title == \"$title\") | .number" | head -n 1)
+          if [ -n "$open" ]; then
+            link=$(gh issue comment "$open" --body-file body.md)
           else
-            pr=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" --jq '[.[] | select(.state == "open")][0].number // empty' || true)
-            if [ -n "$pr" ]; then
-              link=$(gh pr comment "$pr" --body-file body.md)
-            else
-              echo "::notice::No open PR has $SHA, so the report is only in this run's summary."
-            fi
+            link=$(gh issue create --title "$title" --label bug --body-file body.md \
+              || gh issue create --title "$title" --body-file body.md)
           fi
           cat body.md >> "$GITHUB_STEP_SUMMARY"
 
