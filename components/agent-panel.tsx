@@ -88,6 +88,7 @@ function save(key: string, value: string) {
         window.localStorage.setItem(key, value);
     } catch {}
 }
+
 function measure(): View {
     const sidebar = document.querySelector<HTMLElement>('.sidebar')?.offsetWidth ?? 0;
     const scrollbar = window.innerWidth - document.documentElement.clientWidth;

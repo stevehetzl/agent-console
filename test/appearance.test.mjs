@@ -174,20 +174,6 @@ test('no font size is a fixed px that skips the scale, but the charts’ own tex
     assert.deepEqual(fixed, ['.chart .tick']);
 });
 
-test('each width that drops a chat hint has Comfortable’s, 1.15 times it', () => {
-    const rules = [
-        ...css.matchAll(/@container agent \(max-width: (\d+)px\) \{\s*([^{}]*?agent-keys[^{}]*?)\s*\{/g)
-    ].map(([, width, selector]) => ({ width: Number(width), selector }));
-    const comfortable = ":where(:root:not([data-size='compact'])) ";
-    const compact = rules.filter(r => !r.selector.startsWith(comfortable));
-    assert.equal(compact.length, 9);
-    assert.equal(rules.length, 18);
-    for (const { width, selector } of compact) {
-        const larger = rules.find(r => r.selector === comfortable + selector);
-        assert.equal(larger?.width, Math.ceil((width * 115) / 100), selector);
-    }
-});
-
 test('the device’s dark colours apply only on System, and both dark blocks are the same', () => {
     const styles = source('app/globals.css');
     assert.match(styles, /@media \(prefers-color-scheme: dark\) \{\s*:root\[data-theme='system'\] \{/);

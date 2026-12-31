@@ -468,11 +468,10 @@ test('instructions_side: a repo that can’t be read says so and hides no other'
         readers({
             [LIBRARY_REPO]: ['AGENTS.md'],
             'made-up/apple': 404,
-            [PIPELINE_REPO]: 500,
-            [CHAT_REPO]: [CHAT_PATH]
+            [PIPELINE_REPO]: 500
         })
     );
-    assert.deepEqual(tree_paths(side.root), ['workspace/AGENTS.md', 'Chat']);
+    assert.deepEqual(tree_paths(side.root), ['workspace/AGENTS.md']);
     assert.deepEqual(side.failures, [
         `apple: ${github_failure(404, 'made-up/apple')}`,
         `agent-pipeline: ${github_failure(500)}`

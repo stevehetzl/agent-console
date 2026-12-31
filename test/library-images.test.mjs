@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-    CHAT_REPO,
     IMAGE_CSP,
     LIBRARY_REPO,
     doc_link,
@@ -143,8 +142,6 @@ test('image route: only the Library’s repos', async () => {
     const apple = await ask('pics/a.png', 'apple', { projects });
     assert.equal(apple.res.status, 200);
     assert.ok(apple.reads.includes('tree made-up/apple'));
-    const chat = await ask('pics/a.png', 'agent-console', { projects });
-    assert.ok(chat.reads.includes(`tree ${CHAT_REPO}`));
 
     for (const repo of ['other', 'made-up/other', '..']) {
         const { res, reads } = await ask('pics/a.png', repo, { projects });

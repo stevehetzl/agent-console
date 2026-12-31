@@ -2735,8 +2735,8 @@ a.pager-link:hover {
     display: flex;
     flex-direction: column;
 }
-/* The projects' dropdown (components/projects-dropdown.tsx), the chat's (#243) and Work's
-   (#269): an outlined button and its list of checkboxes, over what's below */
+/* The projects' dropdown (components/projects-dropdown.tsx) on Work (#269) and Runs: an outlined button and its
+   list of checkboxes, over what's below */
 .projects-row {
     position: relative;
     overflow: hidden;
@@ -2950,14 +2950,12 @@ a.pager-link:hover {
     margin-bottom: var(--px12);
 }
 
-/* The element the panel's chats are rendered into (#401), moved between the panel's body and the
-   Chat page's slot: no box of its own, so the chat lays out in whichever holds it */
+/* The element Full chat's frame is rendered into (#401), moved between the panel's body and a page's
+   slot: no box of its own, so the frame lays out in whichever holds it */
 .chat-host {
     display: contents;
 }
-/* The Chat page (#225): the open conversations as tabs, the chat under them filling the width,
-   the message box at the bottom. The history button at the row's right end lists the past ones
-   (#243) */
+/* The Chat page (#225): the frame, filling the page */
 .chat-page {
     display: flex;
     flex-direction: column;
@@ -2998,17 +2996,6 @@ a.pager-link:hover {
     min-height: 0;
     display: flex;
     flex-direction: column;
-}
-.chat-tabs {
-    display: flex;
-    align-items: stretch;
-    min-width: 0;
-    overflow-x: auto;
-}
-@keyframes chat-busy {
-    50% {
-        opacity: 0.35;
-    }
 }
 @media (max-width: 700px) {
     .chat-page {
