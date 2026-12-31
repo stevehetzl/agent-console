@@ -3,10 +3,10 @@
 
 import http from 'node:http';
 
-/** `finder`: find.mjs's. */
-export function runner_server(runner, finder) {
+/** `finder`: find.mjs's. `old`: old.mjs's, whose chats can only be read. `listed`: tracked.mjs's. */
+export function runner_server(runner, finder, old, listed = folders => [...folders.keys()]) {
     const routes = {
-        'GET /chats': (_, query) => ({ chats: runner.list(query.get('looking')), folders: runner.folders() }),
+        'GET /chats': (_, query) => ({ chats: [...runner.list(query.get('looking')), ...old.list()].sort((a, b) => b.at - a.at), folders: listed(runner.folders()) }),
         'GET /find': async (_, query) => ({ found: await finder.find(query.get('sign'), query.get('words') ?? '', query.get('folder'), query.getAll('project')) }),
         'GET /about': (_, query) => finder.about({ ticket: query.get('ticket'), doc: query.get('doc'), repo: query.get('repo') }),
         'POST /send': async ({ chat, text, files, projects }) => ({ chat: await runner.send(chat ?? null, text, files, projects) }),
@@ -40,7 +40,10 @@ export function runner_server(runner, finder) {
     async function watch(chat, res) {
         const early = [];
         let write = item => early.push(item);
-        const stop = await runner.watch(chat, item => write(item));
+        const past = old.items(chat);
+        past?.forEach(item => write(item));
+        if (past) write({ kind: 'state', working: false });
+        const stop = past ? () => {} : await runner.watch(chat, item => write(item));
         write = item => res.write(JSON.stringify(item) + '\n');
         res.writeHead(200, { 'content-type': 'application/x-ndjson' });
         early.forEach(item => write(item));

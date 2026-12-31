@@ -699,7 +699,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   no dependencies (keep it so); its rules are in `full/lib.mjs`, tested in `test/full-gate.test.mjs`. **The runner** (`full/runner/`,
   its own `package.json`: never add the Agent SDK to the root's, which Vercel installs) keeps the Claude sessions, running as the
   owner; tested with a stand-in SDK in `test/full-runner.test.mjs`. Every chat route goes in the gate's `chat_routes`, which
-  needs the unlock. Attached files are kept by `full/files.mjs`, and Claude is told their paths, never sent their bytes. **Its page** (`full/page/`, no build step) has
+  needs the unlock. The old chat's chats are listed too, read only (`full/runner/old.mjs`, which never writes to them). Attached files are kept by `full/files.mjs`, and Claude is told their paths, never sent their bytes. **Its page** (`full/page/`, no build step) has
   the console's look with its own copy of the colours: `chat.js` (the lock, tabs, files, sending), `log.js` (one chat's messages, steps and
   cards), and the pure `steps.js`, `highlight.js` and `markdown.js` (`test/full-page.test.mjs`). An approval card shows all of what a tool would do: cut nothing. PRs that touch `full/` wait for the owner.
 - **The bridge** (#43, `bridge/`, read `bridge/README.md`): a small Node service on the owner's

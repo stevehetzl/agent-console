@@ -29,15 +29,21 @@ dropped on a terminal. They're removed after 30 days, as Claude Code removes its
 ## Tickets and project files
 
 **Projects**, ticked in the row under the tabs, are what `#` and `@` search, and Claude is told of them with the next message, and of its
-`AGENTS.md`. A chat always runs in the usual folder (`FULL_CWD`), so it has that one's notes whatever is ticked. A new tab starts with the same ones.
+`AGENTS.md`. A chat always runs in the usual folder (`FULL_CWD`), so it has that one's notes whatever is ticked: the list shows it ticked, and it can't be unticked. Under it are the projects Evals shows, read from InvokeDB every five minutes with the key in the console's `.env.local` (`FULL_PROJECTS`: another such file; without a key, every repo next to the usual folder). The other repos are only left off the list: `@name/` and **Chat about this** still reach them. A new tab starts with the same ones.
 
-`#` in the box finds a ticket or PR of the ticked projects, or with none ticked of any a chat can run in, with the Mac's own `gh` (kept for a minute): by number or
-words, the chat's project first. `@` finds a file git knows of in the ticked projects, or the chat's own, and `@project/` one in that project. The list shows each as `project/path`.
+`#` in the box finds a ticket or PR of the usual folder's repo and the ticked projects, or with none ticked of any a chat can run in, with the Mac's own `gh` (kept for a minute): by number or
+words, the chat's project first. `@` finds a file git knows of in the usual folder, the chat's own if it began in another, and the ticked projects, and `@project/` one in that project. The list shows each as `project/path`.
 Either puts its name in the box, and Claude opens it itself.
 
 **Chat about this**, on a ticket's page or in the Library, opens a new chat with it in the box and its project ticked. A ticket's **Chats** opens the newest chat about it instead, if there is one. Nothing is sent
 until the owner sends it. A chat remembers the tickets its messages name (`owner/name#12` or a link), so a new one that names one of
 them lists the earlier chats, and **All chats** finds them by number.
+
+## The old chat's chats
+
+**All chats** also has those of the read-only chat (`bridge/`), marked **read only**: `runner/old.mjs` reads them where that chat keeps them
+(`FULL_OLD_CHATS`, default `~/.console-bridge/conversations`) and never writes there. Keep that folder when the bridge goes: it's the only copy.
+A ticket's **Chats** never opens one by itself, as nothing can be said in it; a new chat about the ticket lists it.
 
 ## A chat's name
 

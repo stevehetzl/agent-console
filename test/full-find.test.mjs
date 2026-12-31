@@ -67,9 +67,9 @@ test('tickets: every project’s, the chat’s own first, and asked for once a m
         { put: 'Me/app#1', label: '#1 First login', about: 'app · closed' }
     ]);
     assert.equal(s.ran.filter(r => r.includes('is:open')).length, 1);
-    // Only the ticked projects', once some are
-    await find.find('#', '', 'workspace', ['app']);
-    assert.match(s.ran.at(-1), /is:open repo:Me\/app sort/);
+    // Only the ticked projects' and the usual folder's, once some are
+    await find.find('#', '', 'app', ['local']);
+    assert.match(s.ran.at(-1), /is:open repo:Me\/workspace sort/);
     // Only the projects here, not all that the owner has
     assert.match(s.ran[0], /is:open repo:Me\/workspace repo:Me\/app sort/);
     s.clock = 61_000;
@@ -97,7 +97,7 @@ test('tickets that changed long ago: by their number or words, asked for once', 
 
 test('files: the chat’s project, or another one by name', async () => {
     const { find } = projects();
-    assert.deepEqual(await puts(find.find('@', 'login', 'app')), ['lib/login.mjs', 'lib/x/login-form.tsx']);
+    assert.deepEqual(await puts(find.find('@', 'login', 'app')), ['lib/login.mjs', '../workspace/plans/login.md', 'lib/x/login-form.tsx']);
     assert.deepEqual(await puts(find.find('@', '', 'workspace')), ['README.md', '"plans/a b.md"', 'plans/login.md']);
     assert.deepEqual(await find.find('@', 'ap', 'workspace'), [{ put: '@app/', label: 'app/', about: 'project', more: true }]);
     assert.deepEqual(await puts(find.find('@', 'app/form', 'workspace')), ['../app/lib/x/login-form.tsx']);
@@ -107,9 +107,10 @@ test('files: the chat’s project, or another one by name', async () => {
     // Never outside the projects
     assert.deepEqual(await find.find('@', '../', 'workspace'), []);
     await assert.rejects(find.find('@', '', '../..'), /no such project/);
-    // Ticked projects: only theirs, as the chat reaches them from where it runs
+    // Ticked projects add to the chat's own, as it reaches them from where it runs
     assert.deepEqual(await find.find('@', 'login', 'workspace', ['app']), [
         { put: '../app/lib/login.mjs', label: 'app/lib/login.mjs' },
+        { put: 'plans/login.md', label: 'workspace/plans/login.md' },
         { put: '../app/lib/x/login-form.tsx', label: 'app/lib/x/login-form.tsx' }
     ]);
     assert.deepEqual(await puts(find.find('@', 'login', 'workspace', ['app', 'workspace'])), ['../app/lib/login.mjs', 'plans/login.md', '../app/lib/x/login-form.tsx']);

@@ -374,6 +374,10 @@ header :focus-visible {
 #projects-menu label:hover {
     background: var(--hover);
 }
+#projects-menu .fixed {
+    color: var(--ink-2);
+    cursor: default;
+}
 #projects-menu .all {
     border-top: 1px solid var(--border);
     border-radius: 0;
@@ -767,6 +771,11 @@ pre {
     position: relative;
     flex: none;
     padding: 0.5rem 1rem 0.6rem;
+}
+#old {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--ink-2);
 }
 #problem {
     margin: 0 0 0.5rem;

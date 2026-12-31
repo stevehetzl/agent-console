@@ -141,7 +141,7 @@ const projects = projects_row(names => {
 const show_projects = () => {
     const chosen = ticks(now);
     // One whose folder is gone stays, ticked
-    if (folders.length) projects.show([...new Set([...folders.slice(1), ...chosen])], chosen);
+    if (folders.length) projects.show([...new Set([...folders.slice(1), ...chosen])], chosen, folders[0]);
 };
 function show_tab(tab) {
     suggest.hide();
@@ -189,7 +189,7 @@ async function open_named() {
     about_it.delete('chats');
     if (theirs) {
         if (!chats) await list();
-        const newest = chats?.find(c => c.tickets.some(t => t.toLowerCase() === theirs));
+        const newest = chats?.find(c => !c.old && c.tickets.some(t => t.toLowerCase() === theirs));
         if (newest) return open_chat(newest.id);
         // None yet: the one being written about it, whatever was added to it since
         const draft = tabs.find(t => !t.id && tickets_in(t.text).includes(theirs));
@@ -295,8 +295,7 @@ async function list() {
         save();
     }
     show_tabs();
-    show_projects();
-    show_earlier();
+    show_box();
     show_found();
 }
 
@@ -306,7 +305,8 @@ const chat_row = c => {
     const state = state_of(c);
     const row = make('button', { type: 'button', className: 'chat-row', title: c.title }, make('span', { className: 'title', textContent: c.title }));
     if (state) row.prepend(mark(state));
-    if (c.folder !== folders[0]) row.append(make('span', { className: 'where', textContent: c.folder }));
+    if (c.old) row.append(make('span', { className: 'where', textContent: 'read only' }));
+    else if (c.folder !== folders[0]) row.append(make('span', { className: 'where', textContent: c.folder }));
     row.append(make('span', { className: 'ago', textContent: ago(c.at) }));
     row.addEventListener('click', () => open_chat(c.id));
     return row;
@@ -505,6 +505,10 @@ function show_box() {
             })
         );
     }
+    // One of the chat before this one can only be read
+    const old = !!chat_of(now)?.old;
+    $('old').hidden = !old;
+    $('box').hidden = $('under').hidden = $('projects').hidden = old;
     const something = !!text.value.trim() || files.length > 0;
     text.readOnly = !!sending;
     show_projects();
@@ -521,7 +525,7 @@ function drop_file(file) {
     show_box();
 }
 function attach(chosen) {
-    if (!unlocked) return;
+    if (!unlocked || chat_of(now)?.old) return;
     problem();
     const tab = now;
     for (const f of chosen) {
