@@ -408,6 +408,8 @@ export function AgentChat({
     const [repos, setRepos] = useState<string[] | null>(null);
     const [reposError, setReposError] = useState('');
     const [pages, setPages] = useState<Record<string, string>>({});
+    // The repos with an agent queue (#462), for the draft cards; null until read, or unknown
+    const [queues, setQueues] = useState<Set<string> | null>(null);
     const [ticked, setTickedState] = useState<string[]>(working);
     const tickedRef = useRef<string[]>(working);
     const setTicked = (next: string[]) => {
@@ -1130,6 +1132,7 @@ export function AgentChat({
             setReposError('');
             setRepos(r.repos);
             setPages(r.pages);
+            setQueues(r.queues && new Set(r.queues));
         });
         return () => {
             live = false;
@@ -1369,6 +1372,7 @@ export function AgentChat({
                                     key={conversationId ?? ''}
                                     bridge={bridge}
                                     drafts={t.drafts}
+                                    queues={queues}
                                     conversationId={conversationId}
                                 />
                             )}
