@@ -30,6 +30,10 @@ Made by a setup script through InvokeDB's MCP server (`create_table`, which take
 and date columns), so the schema is code. Relations are plain id columns (`run_id`,
 `parent_span_id`), not link columns: traces are many rows and are joined by the app.
 
+Each table is in its project's folder in the account: `scorecards` and `scorecard_misses` in
+`switchboard`, the rest in `agent-console`. The script makes a missing folder, and reports a
+table that's somewhere else without moving it.
+
 | Table          | One row per                           | Main columns                                                                                                                                                                                                         |
 | -------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `runs`         | agent run (one workflow run)          | `run_id`, `source` (`invokedb-pipeline`), `agent` (implement, revise, repair, …), `issue`, `pr`, `model`, `started_at`, `ended_at`, `duration_ms`, `num_turns`, `cost_usd`, `outcome` (success, error, stuck), `url` |

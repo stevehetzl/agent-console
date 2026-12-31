@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Makes the tables of lib/schema.mjs in the InvokeDB account through its MCP server
-// (create_table, add_columns). Idempotent: it adds missing tables and columns and never drops
-// or changes anything. A column that exists with another type is reported, not changed.
+// (create_folder, create_table, add_columns), each table in its folder; the work is in
+// lib/setup-tables.mjs. Idempotent: it adds missing tables and columns and never moves, drops or
+// changes anything. A table in another folder and a column with another type are reported.
 //
 //   node scripts/setup-tables.mjs [--dry-run]
 //
@@ -9,7 +10,7 @@
 
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { TABLES } from '../lib/schema.mjs';
+import { setup_tables } from '../lib/setup-tables.mjs';
 
 const env_file = fileURLToPath(new URL('../.env.local', import.meta.url));
 if (existsSync(env_file)) process.loadEnvFile(env_file);
@@ -49,35 +50,7 @@ async function call_tool(name, args = {}) {
     return result.structuredContent;
 }
 
-const { tables: existing } = await call_tool('list_tables');
-const by_name = new Map(existing.map(t => [t.name, t]));
-let changes = 0;
-let mismatches = 0;
-
-for (const table of TABLES) {
-    const found = by_name.get(table.name);
-    if (!found) {
-        console.log(`create ${table.name} (${table.columns.length} columns)`);
-        if (!dry_run) await call_tool('create_table', table);
-        changes++;
-        continue;
-    }
-    const have = new Map(found.columns.map(c => [c.name, c.type]));
-    const missing = table.columns.filter(c => !have.has(c.name));
-    for (const c of table.columns) {
-        if (have.has(c.name) && have.get(c.name) !== c.type) {
-            console.warn(`  ${table.name}.${c.name} is ${have.get(c.name)}, the schema says ${c.type}`);
-            mismatches++;
-        }
-    }
-    if (missing.length) {
-        console.log(`add to ${table.name}: ${missing.map(c => c.name).join(', ')}`);
-        if (!dry_run) await call_tool('add_columns', { table: table.name, columns: missing });
-        changes++;
-    } else {
-        console.log(`ok ${table.name}`);
-    }
-}
+const { changes, mismatches } = await setup_tables(call_tool, { dry_run });
 
 console.log(
     changes === 0

@@ -290,7 +290,10 @@ npm test           # unit tests (node:test)
 ```
 
 Put `INVOKEDB_BASE` and `INVOKEDB_API_KEY` (read-write, all tables) in `.env.local`, then make
-the tables (`lib/schema.mjs` is the schema; the script only ever adds):
+the tables (`lib/schema.mjs` is the schema; the script only ever adds). Each table goes in its
+project's folder in the account (`switchboard` for the scorecard tables, `agent-console` for the
+rest), which the script makes if it's missing; a table that's somewhere else is reported, not
+moved:
 
 ```sh
 node scripts/setup-tables.mjs --dry-run && node scripts/setup-tables.mjs
