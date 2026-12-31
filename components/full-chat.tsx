@@ -73,8 +73,14 @@ export function FullTicketChats({ ticket }: { ticket: string }) {
     const slot = useRef<HTMLDivElement | null>(null);
     useLayoutEffect(() => {
         if (!slot.current) return;
-        shared_about.put(new URLSearchParams({ ticket, chats: '1' }).toString());
-        return shared_frame.visit(slot.current, null);
+        const about = new URLSearchParams({ ticket, chats: '1' }).toString();
+        shared_about.put(about);
+        const leave = shared_frame.visit(slot.current, null);
+        return () => {
+            // Left before the frame was told: the Chat page mustn't open it later
+            if (shared_about.read() === about) shared_about.put(null);
+            leave();
+        };
     }, [ticket]);
     return (
         <section className="ticket-section ticket-chats" aria-label="Chats">

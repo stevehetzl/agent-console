@@ -42,13 +42,17 @@ export function projects_row(change) {
     button.addEventListener('click', () => open(menu.hidden));
     document.addEventListener('pointerdown', event => !$('projects').contains(event.target) && open(false));
     $('projects').addEventListener('focusout', event => event.relatedTarget && !$('projects').contains(event.relatedTarget) && open(false));
-    $('projects').addEventListener('keydown', event => {
-        if (event.key !== 'Escape' || menu.hidden) return;
-        // Esc would also stop Claude
-        event.stopPropagation();
-        open(false);
-        button.focus();
-    });
+    // Taken first, wherever the focus is: Esc would also stop Claude
+    document.addEventListener(
+        'keydown',
+        event => {
+            if (event.key !== 'Escape' || menu.hidden) return;
+            event.stopPropagation();
+            open(false);
+            button.focus();
+        },
+        true
+    );
     new ResizeObserver(say).observe($('projects'));
     return {
         show(all, chosen) {
