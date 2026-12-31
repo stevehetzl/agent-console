@@ -192,4 +192,6 @@ test('e2e.yml: only Vercel’s status on main, and it never passes without testi
     const e2e = code.slice(code.indexOf('\n  e2e:'), code.indexOf('\n  report:'));
     assert.match(e2e, /state == 'success'[\s\S]*context == 'Vercel'[\s\S]*branches\.\*\.name, 'main'/);
     assert.doesNotMatch(e2e, /- if: (?!failure\(\))/, 'no step of it is skipped');
+    const report = code.slice(code.indexOf('\n  report:'));
+    assert.match(report, /\n\s+if: always\(\)\n\s+run: exit 1\n$/, 'a failed deploy ends the run as failed');
 });

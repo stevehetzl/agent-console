@@ -6,7 +6,7 @@
 # - failure or error, or the E2E test failing → an issue labelled `bug` with the Vercel build
 #   log (one at a time: a later failure comments on the open one) and a Telegram message.
 #
-# A run that tested nothing ends as skipped, never as a success: the collector counts each
+# A run that tested nothing ends as skipped or failed, never as a success: the collector counts each
 # successful run as E2E passing in production (`lib/signal.mjs`).
 #
 # Secrets (each optional; what's missing is skipped with a notice):
@@ -176,3 +176,7 @@ jobs:
             --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
             --data-urlencode "text=$text" \
             --data-urlencode "disable_web_page_preview=true"
+      # Without a test the run mustn't pass, or the collector counts it as E2E passing (#478)
+      - name: End as failed
+        if: always()
+        run: exit 1
