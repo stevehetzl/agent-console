@@ -15,7 +15,7 @@ const run_it = (program, args, cwd) =>
     );
 
 /** `owner/name` of a repo's GitHub, or null. */
-function repo_of(folder) {
+export function repo_of(folder) {
     try {
         const config = readFileSync(path.join(folder, '.git/config'), 'utf8');
         const origin = /\[remote "origin"\]([^[]*)/.exec(config)?.[1] ?? '';
@@ -123,7 +123,7 @@ export function finder({ folders, run = run_it, now = Date.now }) {
             const name = path.posix.basename(at);
             return name.startsWith(wanted) ? 0 : name.includes(wanted) ? 1 : at.includes(wanted) ? 2 : null;
         };
-        const where = other ? [other] : projects.length ? projects : [folder];
+        const where = other ? [other] : [...new Set([folder, ...projects])];
         const found = (await Promise.all(where.map(async name => (await files(name)).map(file => ({ name, file, score: score(file) })))))
             .flat()
             .filter(f => f.score !== null)
@@ -136,7 +136,7 @@ export function finder({ folders, run = run_it, now = Date.now }) {
     return {
         /**
          * What fits the words after a `#` or an `@`, in a chat that runs in `folder`: from the `projects` ticked for
-         * it, or with none the tickets of all and the files of its own.
+         * it, or with none the tickets of all. Its own folder's files always count.
          */
         async find(sign, words, folder, projects = []) {
             projects.forEach(folder_path);

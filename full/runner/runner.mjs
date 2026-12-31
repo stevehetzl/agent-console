@@ -231,7 +231,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
                 .sort((a, b) => b.at - a.at)
                 .map(c => ({ id: c.id, title: c.title, at: c.at, folder: c.folder, tickets: c.tickets, projects: c.projects, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0 }));
         },
-        folders: () => [...folders().keys()],
+        folders,
         /**
          * Says something in a chat, or in a new one when `id` is null, which runs in the usual folder.
          * `files`: ids of attached ones. `projects`: those ticked, which Claude is told when they changed. Returns the chat's id.

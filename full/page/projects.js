@@ -1,11 +1,12 @@
 // The projects ticked for a chat, in a row under the tabs, as in the console's old chat (components/projects-dropdown.tsx).
 import { $, make } from '/dom.js';
 
-/** `change(names)`: other projects were ticked. Returns `show(names, ticked)` and `close()`. */
+/** `change(names)`: other projects were ticked. Returns `show(names, ticked, always)` and `close()`; `always`: the one every chat has, ticked for good. */
 export function projects_row(change) {
     const [button, menu] = [$('projects-button'), $('projects-menu')];
     let names = [];
     let ticked = [];
+    let every_chats = null;
     let look = '';
 
     const box = (words, checked, on_change) => {
@@ -18,7 +19,14 @@ export function projects_row(change) {
         const every = box('All projects', all, () => change(all ? [] : names));
         every.className = 'all';
         every.firstChild.indeterminate = !all && ticked.length > 0;
+        const fixed = every_chats && box(every_chats, true);
+        if (fixed) {
+            fixed.className = 'fixed';
+            fixed.title = 'Every chat has it';
+            fixed.firstChild.disabled = true;
+        }
         menu.replaceChildren(
+            ...(fixed ? [fixed] : []),
             ...names.map(name => box(name, ticked.includes(name), () => change(names.filter(n => (n === name) !== ticked.includes(n))))),
             every,
             make('p', { textContent: 'Pick projects to search with # and @.' })
@@ -37,7 +45,7 @@ export function projects_row(change) {
     function open(is) {
         menu.hidden = !is;
         button.setAttribute('aria-expanded', String(is));
-        if (is) menu.querySelector('input')?.focus();
+        if (is) menu.querySelector('input:enabled')?.focus();
     }
     button.addEventListener('click', () => open(menu.hidden));
     document.addEventListener('pointerdown', event => !$('projects').contains(event.target) && open(false));
@@ -55,10 +63,11 @@ export function projects_row(change) {
     );
     new ResizeObserver(say).observe($('projects'));
     return {
-        show(all, chosen) {
-            if (look === (look = JSON.stringify([all, chosen]))) return;
+        show(all, chosen, always = null) {
+            if (look === (look = JSON.stringify([all, chosen, always]))) return;
             names = all;
             ticked = chosen;
+            every_chats = always;
             draw();
             say();
         },

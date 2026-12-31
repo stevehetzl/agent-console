@@ -107,9 +107,10 @@ test('files: the chat’s project, or another one by name', async () => {
     // Never outside the projects
     assert.deepEqual(await find.find('@', '../', 'workspace'), []);
     await assert.rejects(find.find('@', '', '../..'), /no such project/);
-    // Ticked projects: only theirs, as the chat reaches them from where it runs
+    // Ticked projects add to the chat's own, as it reaches them from where it runs
     assert.deepEqual(await find.find('@', 'login', 'workspace', ['app']), [
         { put: '../app/lib/login.mjs', label: 'app/lib/login.mjs' },
+        { put: 'plans/login.md', label: 'workspace/plans/login.md' },
         { put: '../app/lib/x/login-form.tsx', label: 'app/lib/x/login-form.tsx' }
     ]);
     assert.deepEqual(await puts(find.find('@', 'login', 'workspace', ['app', 'workspace'])), ['../app/lib/login.mjs', 'plans/login.md', '../app/lib/x/login-form.tsx']);

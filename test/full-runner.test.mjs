@@ -11,6 +11,7 @@ import { inline, parse } from '../full/page/markdown.js';
 import { project_folders } from '../full/runner/folders.mjs';
 import { runner_server } from '../full/runner/http.mjs';
 import { about, read_message, whole } from '../full/runner/messages.mjs';
+import { old_chats } from '../full/runner/old.mjs';
 import { MAX_LIVE, create_runner } from '../full/runner/runner.mjs';
 import { clean_title, titler } from '../full/runner/title.mjs';
 
@@ -361,7 +362,7 @@ test('through the gate: nothing without the unlock, and a lock stops all of it',
     writeFileSync(path.join(data, 'passkeys.json'), JSON.stringify([passkey]));
     const { runner, sessions } = runner_with();
     const finder = { find: async (...asked) => [asked], about: async named => named };
-    const back = runner_server(runner, finder);
+    const back = runner_server(runner, finder, old_chats(path.join(data, 'none')));
     await new Promise(done => back.listen(path.join(data, 'runner.sock'), done));
     const gate = create_gate({ ...S, data });
     await new Promise(done => gate.listen(0, '127.0.0.1', done));
