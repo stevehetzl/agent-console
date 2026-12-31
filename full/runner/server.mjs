@@ -15,7 +15,7 @@ import { runner_server } from './http.mjs';
 import { old_chats } from './old.mjs';
 import { create_runner } from './runner.mjs';
 import { titler } from './title.mjs';
-import { read_projects, tracked } from './tracked.mjs';
+import { read_repos, tracked } from './tracked.mjs';
 
 const env_file = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(env_file)) process.loadEnvFile(env_file);
@@ -65,7 +65,7 @@ const runner = create_runner({
 const socket = path.join(data, 'runner.sock');
 rmSync(socket, { force: true });
 const old = old_chats(process.env.FULL_OLD_CHATS || path.join(os.homedir(), '.console-bridge/conversations'));
-const listed = tracked({ read: read_projects(process.env.FULL_PROJECTS || fileURLToPath(new URL('../../.env.local', import.meta.url))) });
+const listed = tracked({ read: read_repos(process.env.FULL_PROJECTS || fileURLToPath(new URL('../../.env.local', import.meta.url))) });
 runner_server(runner, finder({ folders }), old, listed).listen(socket, () => {
     chmodSync(socket, 0o600);
     console.log(`runner on ${socket}, in ${cwd} and the repos next to it`);
