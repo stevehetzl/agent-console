@@ -29,8 +29,7 @@ project".
 - **Protected repos** (`PROTECTED_REPOS`) are matched by repo name, whoever owns it, never by slug. The page and the action both refuse them.
 - The repo is **gone** only when the owner's token and `GITHUB_READ_TOKEN` both get a 404 (`public_repo` gets one for a private repo too). Anything else is
   "couldn't check".
-- **Whatever a teardown leaves behind gets a step or a mention on the page.** Today it names the bridge's clone (gone by itself in about 5 minutes; wait for
-  that before using the name again), collected rows, chats, notes and replays.
+- **Whatever a teardown leaves behind gets a step or a mention on the page.** Today it names collected rows, chats, notes and replays.
 
 ## A name used again (#375)
 
@@ -38,4 +37,4 @@ project".
   every row under it to `<slug>~<UTC time>`, which no project can have. Nothing is deleted.
 - **A new table with a `project` column goes in `PROJECT_TABLES`.** `spans` go with their run.
 - A protected repo's rows never move. A `projects` row made by hand in InvokeDB skips all this.
-- Chats are kept whole; the bridge leaves those about the earlier repo off the new one's tickets (#382, `bridge/README.md`).
+- Chats are kept whole.

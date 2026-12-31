@@ -8,13 +8,11 @@ import { GitHubLink } from '@/components/github-link';
 import { HashScroll } from '@/components/hash-scroll';
 import { LocalTime } from '@/components/local-time';
 import { Markdown } from '@/components/markdown';
-import { chat_doc_href } from '@/lib/chat-tabs.mjs';
+import { chat_doc_href } from '@/lib/chat-links.mjs';
 import { projects } from '@/lib/data';
 import { full_url } from '@/lib/full-chat.mjs';
 import { highlight_code } from '@/lib/highlight.mjs';
 import {
-    CHAT_NAME,
-    CHAT_PATH,
     LIBRARY_REPO,
     allowed_docs,
     doc_github_url,
@@ -31,7 +29,6 @@ import {
     status_of
 } from '@/lib/library.mjs';
 import { can_read_library, library_changed, library_text, library_tree } from '@/lib/library-read';
-import { bridge_url } from '@/lib/plan-stream.mjs';
 import { session } from '@/lib/session';
 
 export const metadata: Metadata = { title: 'Library · agent-console' };
@@ -104,8 +101,7 @@ async function Document({ searchParams }: Pick<Props, 'searchParams'>) {
     };
     const raw = shown_as === 'raw';
     const address = doc_href(found.path, source.key);
-    const full_chat = !!full_url(process.env.FULL_CHAT_URL);
-    const chat = full_chat || !!bridge_url(process.env.NEXT_PUBLIC_BRIDGE_URL);
+    const chat = !!full_url(process.env.FULL_CHAT_URL);
     const full = `${source.key}/${found.path}`;
 
     return (
@@ -113,7 +109,6 @@ async function Document({ searchParams }: Pick<Props, 'searchParams'>) {
             <header className="library-doc-head">
                 <div className="library-doc-meta">
                     <div>
-                        {source.chat && found.path === CHAT_PATH && <strong>{CHAT_NAME}</strong>}
                         <code className="library-path">{view.tab === 'instructions' ? full : found.path}</code>
                         {changed && (
                             <span className="muted">

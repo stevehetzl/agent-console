@@ -206,7 +206,7 @@ page, apart from work items and judges.
   linked PR (#232, rules in `lib/changes.mjs`); the **Runs** naming it or its PRs, oldest
   first, each linking its trace, with the count and total cost (and any run in progress from
   the live copy); the **Judges**' judgments of its PRs at the current versions; and, for the
-  owner, **Chats** (#229, below) with their count. The section is in the URL
+  owner, **Chats** (#229, below). The section is in the URL
   (`?tab=changes|runs|judges|chats`); one that's unknown, or that this viewer doesn't have,
   shows the Ticket. The header and list are the route's layout, so changing section renders
   only the page, which reads only the open section's data. Only a row of the boards copy
@@ -235,7 +235,7 @@ page, apart from work items and judges.
   labelled `agent-stuck`, `needs-owner` or `you`, a panel at the top of the Ticket section says
   why: the Claude app's last comment before the pipeline's note, else the note, with the run.
   Public for a public repo. The signed-in owner can reply and retry, take it over (`you`) or
-  chat about it with the explanation attached; only what agent-pipeline acts on is offered. Work
+  chat about it; only what agent-pipeline acts on is offered. Work
   shows the reason's first line under a stuck row, from the live copy.
 - **Handing a ticket over** (#420, `lib/stuck.mjs`): on an open issue labelled `you` the panel
   gives the "Needs a local session" line as the reason, and the owner can give the issue to an
@@ -258,84 +258,28 @@ page, apart from work items and judges.
   No InvokeDB write: the toggle shows GitHub's answer at once and the copy catches up on its
   next refresh. The ticket page, which doesn't refresh by itself, is read again every 15 s until
   the copy agrees, for 3 minutes at most.
-- **Create** (#45): the Chat panel's draft cards file Claude's draft issues with the owner's
-  token, one at a time or all at once, optionally handed to the agents (`agent`).
 - **New project** (`/projects/new`, #334, owner only; `app/projects/new/page.tsx`,
   `app/new-project-actions.ts`, rules in `lib/new-project.mjs`): a button on Work, after the
   search box (#370), opens a form that dispatches this repo's New project workflow (#333) with the owner's token, after
   refusing a bad name, an existing repo or a run for the name still going. The URL keeps the
   request id, the page reads that run's jobs and steps every 5 s, and at the end links the repo,
   its board and the live site. No InvokeDB write: the workflow adds the project.
-- **Chat** (`/chat`, #225, owner only; `app/chat/page.tsx`, `components/chat-page.tsx`, the
-  tabs' rules `lib/chat-tabs.mjs`): the Chat panel's chats full size. The open conversations
-  are tabs (close ×, + for new), each its own mounted `AgentChat` so switching never cuts a
-  reply off; past ones are under a history button at the right end of the tab row (#243), a menu
-  of the bridge's conversations, newest activity first (#320, `components/chat-tabs.tsx`,
-  `components/conversation-history.tsx`). A new chat from + or `/new` starts with a copy of the
-  projects ticked in the chat that was showing (#411). The panel and the page are **one set of
-  tabs** (#401):
-  rendered once by the panel into one element, which moves between the panel's body and a slot
-  on the page (`lib/chat-place.mjs`), so nothing is remounted and unsent text, attachments,
-  waiting messages and a streaming reply go both ways. They're remembered in sessionStorage
-  `chat-tabs` (#419: a reload keeps them, a new browser tab starts with one New chat) and, on
-  `/chat` only, the shown one is in the URL.
-  `/chat?c=<id>` opens and shows a conversation (an id the bridge lacks says so and starts a new
-  chat); what the URL names is used once, so Back doesn't reopen a tab closed since. The page
-  checks `session()`; anyone else gets a card and never the bridge's address. On `/chat` the
-  panel's frame (floating, or docked as a side drawer, #319) is hidden; elsewhere it links its
-  shown tab's conversation ("Open in Chat"). Conversation text goes only between the browser and
-  the bridge.
-- **Several chats at once** (#400, `bridge/`, `lib/chat-turns.mjs`): each tab sends as soon as
-  its own conversation is free, and every answering tab is marked. The bridge runs up to 3 turns
-  (`BRIDGE_MAX_TURNS`; about 200 MB of memory each on the Mac mini), one a conversation, so no two
-  resume and save the same session, from any tab or device. A message it refuses (full, or that
-  conversation answering) waits in the chat, says so, and is sent when `GET /health` shows a
-  place. Its repo copies change only with no turn running; if overlapping turns have kept them
-  from a whole sync for 10 minutes (`BRIDGE_MAX_STALE_SECONDS`), new turns wait until the running
-  ones end and the sync has run.
-- **Titles for new chats** (#270, `bridge/`): when a conversation starts, the bridge runs a
-  second, short `claude` beside the reply (`claude-haiku-5-5`, one turn, no tools, no session,
-  30 s) that names it from the first message, given on stdin as text to name. Until then, and if
-  it fails or answers oddly, the title is the start of the message. The title is kept on the
-  conversation and, while the reply runs, sent as a `title` event, so the tab changes at once.
-  Only a first message with text is named.
-- **Tickets in the chat** (#226, panel and Chat; rules in `lib/agent-chat.mjs`, Server Actions
-  `lib/chat-actions.ts`): `#` at a word's start lists Work's tickets from the stored boards copy
-  (open first, then recently finished, never the sandbox), filtered by number or title and by
-  the projects chosen in a multi-select dropdown above the conversation (#243; per
-  conversation, in localStorage `chat-working`). With none chosen it offers no tickets, and its
-  one line opens the dropdown. A pick inserts `owner/name#123`. Mentioned references and GitHub links with
-  a ticket page (on a board, or a board issue's linked PR) link to it (others to GitHub; code
-  untouched). "Chat about this" on a ticket page or a Library document (#348) opens the Chat
-  panel (with Full chat in it where that's on, `full/README.md`) over the page, floating or docked as last used, on a new chat with the reference in its
-  box, focused and not sent, and a ticket's repo chosen. It takes only an untouched empty tab,
-  and asked twice it shows the chat already started. It stays a link to `/chat?ticket=` or
-  `?doc=`, which Cmd/Ctrl or middle click follows.
-- **Files, ticked projects and a ticket's chats** (#229): `@` lists file names the bridge finds
-  (`GET /files`) in the chosen projects and the owner's notes, and inserts `name/path`. The
-  chosen projects go with each message, and the bridge tells Claude that turn that the owner is
-  working with them (context, not a limit). Only those the bridge holds are sent; its list
-  changes, so the chat reads it again when a chosen one is missing or refused (one more send),
-  and a message names the projects it went without (#342). A refused `@` search reads it again
-  too, and searches the projects still held (#362). The bridge reads the tickets the
-  owner's messages mention, and keeps those filed from a conversation's drafts, which the console's browser sends
-  it (#317, `POST /conversations/<id>/tickets`, kept apart as `created_tickets`); a ticket page
-  shows the owner those conversations ("Chats"), read by the browser from the bridge: the Chat page's tabs (#309, one shared component, `components/chat-tabs.tsx`),
-  live and on the shared turn, starting with the ticket's newest chat (with none, a new one),
-  with "Past chats" at the right end of the row for the others. No card around the section, so
-  the chat is one box on the page's background. These tabs aren't saved or put in the URL. A new
-  chat starts there too (#297: + or `/new`): its first message gets the ticket's reference in
-  front (`with_ticket_ref`), so the bridge ties it to the ticket with no change of its own, and
-  the list and count are read again as it starts and ends a turn.
+- **Chat** (`/chat`, #225, owner only; `app/chat/page.tsx`, `components/full-chat.tsx`): Full chat's frame, full size.
+  The Chat panel on every other page, the page and a ticket's **Chats** (#229) share **one frame** (#401): rendered once by
+  the panel into one element, which moves into a slot on the page (`lib/chat-place.mjs`), so the tabs, unsent text and a
+  streaming reply are the same everywhere. The page checks `session()`; anyone else gets a card and never the frame's
+  address. "Chat about this" on a ticket page or a Library document (#348) opens the panel over the page on a new chat about
+  it; it stays a link to `/chat?ticket=` or `?doc=`, which Cmd/Ctrl or middle click follows. An earlier, read-only chat that
+  drafted issues, with its own service on the Mac mini, was removed in #481.
 - **Full chat** (#426, `full/`, `full/README.md`): a chat as able as Claude Code in a terminal, running as the
-  owner (their call: no separate macOS account). A page served by the Mac mini, which the console will show in a frame and doesn't control;
+  owner (their call: no separate macOS account). A page served by the Mac mini, which the console shows in a frame and doesn't control;
   unlocked with a passkey, for one device at a time. On the Chat page once `FULL_CHAT_URL` is set.
 - **Library** (`/library`, #228, owner only, read-only; `app/library/`, rules in
   `lib/library.mjs`, reads in `lib/library-read.ts`), in two tabs (#273): **Context**, the
   Markdown of the private `stevehetzl/workspace` repo but its instructions, and
   **Instructions**, a folder per repo (the workspace, each active project but the sandbox, and
   agent-pipeline) with its `AGENTS.md`, `.agents/skills/**/*.md` and a `CLAUDE.md` that does more
-  than import `AGENTS.md`, plus this repo's `bridge/planner-prompt.md` as "Chat". Left, the tree
+  than import `AGENTS.md`. Left, the tree
   (folders collapse and count their documents, each document says how long ago it changed, a
   filter by name; at phone width it opens from a button); right, the chosen one rendered, with
   its path, last change, a GitHub link and "Chat about this" (a new chat in the Chat panel, with
@@ -353,20 +297,17 @@ page, apart from work items and judges.
   `nosniff` and a CSP that lets an SVG run nothing; an image on another site is only a link.
   **Preview / Raw** (`&view=raw`) shows the file's text with a Copy button. No raw HTML.
 - **Admin** (`/admin`, #79, owner only, from the account menu): the health of the pinger, the
-  boards copy, the bridge, the hourly collect and the judges (rules in
+  boards copy, the hourly collect and the judges (rules in
   `lib/admin-health.mjs`), all read-only. Below them, the projects, each with a **guided
   teardown** (#373, `/admin/projects/<slug>/teardown`, rules in `lib/teardown.mjs`): the owner
   deletes the repo, the Vercel project and the board on their sites (the console holds no token
-  that can delete a repo) and their local checkouts (#381; the page also says the bridge's own
-  clone goes by itself, and names what's kept), and the console removes the `projects` row once GitHub answers 404
+  that can delete a repo) and their local checkouts (#381; the page also names what's kept), and the console removes the `projects` row once GitHub answers 404
   for the repo and the name is typed (`INVOKEDB_PROJECTS_KEY`, read-write on `projects` only).
   The console's own repos and a few others are protected; collected rows are kept. **A name used
   again** (#375, `lib/retire.mjs`): `scripts/projects.mjs add`, which the New project workflow
   registers with, first moves the rows still under the slug in `runs`, `work_items`,
   `eval_cases` and `eval_results` (the slug in `result_id` too) to `<slug>~<UTC time>`, which no
-  project can have, so the new project's PR numbers meet no old work item or judgment. The
-  bridge keeps the chats, and leaves those about the earlier repo off the new one's tickets
-  (#382): by each repo's creation date, against when a chat named or drafted for it.
+  project can have, so the new project's PR numbers meet no old work item or judgment.
 - A collector (a script, then a scheduled GitHub Action in this repo) pulls new runs since the
   last one, idempotent on `run_id`.
 - Later: a tracing SDK (`POST /api/traces`) for other agents; an InvokeDB webhook on

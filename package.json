@@ -21,7 +21,6 @@
         "replay": "node scripts/replay.mjs",
         "replay:report": "node scripts/replay-report.mjs",
         "replay:baseline": "node scripts/replay-baseline.mjs",
-        "bridge": "node bridge/server.mjs",
         "e2e": "playwright test"
     },
     "dependencies": {

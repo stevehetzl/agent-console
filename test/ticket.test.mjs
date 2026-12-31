@@ -190,7 +190,7 @@ test('a public repo’s body shows, empty as empty', () => {
 
 const tabs_of = has => ticket_sections(has).map(s => s.tab);
 
-test('ticket_sections: in order; Runs and Judges for a project, Chats for the owner with a bridge', () => {
+test('ticket_sections: in order; Runs and Judges for a project, Chats for the owner with Full chat', () => {
     assert.deepEqual(tabs_of({ project: true, chats: true }), ['ticket', 'changes', 'runs', 'judges', 'chats']);
     assert.deepEqual(tabs_of({ project: true, chats: false }), ['ticket', 'changes', 'runs', 'judges']);
     assert.deepEqual(tabs_of({ project: false, chats: true }), ['ticket', 'changes', 'chats']);

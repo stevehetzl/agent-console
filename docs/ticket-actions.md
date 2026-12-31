@@ -1,15 +1,15 @@
 # The owner's writes on tickets
 
 Covers the `agent` toggle (`lib/label-toggle.mjs`, `app/work-actions.ts`), Request changes (`lib/request-changes.mjs`), stuck tickets and handing one over
-(`lib/stuck.mjs`, both in `app/ticket-actions.ts`), and Create (`lib/issue-create.mjs`, `lib/issue-actions.ts`, `lib/draft-*.mjs`, `components/draft-batch.tsx`).
+(`lib/stuck.mjs`, both in `app/ticket-actions.ts`).
 
 ## Rules for all of them
 
-- The app has six writes: these four, New project's dispatch and teardown ([projects.md](projects.md)). Each action calls `session()` itself and acts with
+- The app has five writes: these three, New project's dispatch and teardown ([projects.md](projects.md)). Each action calls `session()` itself and acts with
   the owner's token.
-- The repo and number (for Create, the repo) must be in the **stored** copy of the boards (`board_copy_rows()`, never refreshed by the action), so a forged
+- The repo and number must be in the **stored** copy of the boards (`board_copy_rows()`, never refreshed by the action), so a forged
   repo is refused. Then GitHub is read with the owner's token before anything is written.
-- **None of the four writes to InvokeDB.** The page shows GitHub's answer at once, and the copy catches up at its next refresh.
+- **None of the three writes to InvokeDB.** The page shows GitHub's answer at once, and the copy catches up at its next refresh.
 - The sign-in's scope is `public_repo`, so they work on public repos only.
 - Steps stop at the first failure, which says what was and wasn't done. Doing it again finishes the job without repeating a comment.
 - They rest on how agent-pipeline's workflows behave. **A change there to labels, comment markers, `revise.yml`'s input or the queue's rules needs one
@@ -23,7 +23,7 @@ Covers the `agent` toggle (`lib/label-toggle.mjs`, `app/work-actions.ts`), Reque
 - **Nor beside `in-session`** (#468): a chat session is on it and the queue skips it. No "+ agent" there ("agent ×" stays), and the action, "Give it to
   an agent" and a retry refuse.
 - **In a repo without an agent queue** (#462, [work.md](work.md)) nothing adds `agent`: no "+ agent" (`offers_toggle`; "agent ×" stays, to take it off),
-  no "Assign Agent" on its draft cards ("Create all and Assign Agent" files those without it), and the actions and "Give it to an agent" refuse.
+  and the actions and "Give it to an agent" refuse.
 
 ## Request changes (#227)
 
@@ -47,8 +47,6 @@ Covers the `agent` toggle (`lib/label-toggle.mjs`, `app/work-actions.ts`), Reque
     only opens a separate fix PR.
   - No "I'll do it myself" on a PR: the queue would wait on it and mark it again.
 - A refused dispatch puts `agent-stuck` back. After an action the page goes by GitHub's labels, not the copy's.
-- "Chat about this" attaches the explanation as a file, which the bridge marks as material, not the owner's words. Only the panel's read-only chat takes it:
-  Full chat reads the ticket itself.
 - Work's line under a stuck row is read by the boards' refresh, from public repos only.
 
 ## Giving a ticket to an agent, and taking one back (#420)
@@ -59,14 +57,3 @@ Covers the `agent` toggle (`lib/label-toggle.mjs`, `app/work-actions.ts`), Reque
 - **Give it to an agent:** take the line out of the body as GitHub has it now (refused if the body changed since the page was read, `text_mark`), post the
   note, add `agent`, remove `agent-stuck`, and **last** remove `you`, since that wakes the queue. A failure stops with `you` still on.
 - **I'll do it myself:** on an open issue labelled `agent` or `agent-stuck` with no open PR and no agent on it. Add `you` first, then remove the others.
-
-## Create: filing Claude's drafts (#45)
-
-- Before posting, the action looks for an open issue of the same title the owner opened that day, and returns that one, so a lost answer files nothing
-  twice. The post is never retried.
-- `#draft-N` in a body becomes `owner/name#number` once draft N is filed. **Only a dependency line makes a draft wait** (#330): one starting "Blocked by" or
-  "After", then the list. Any other mention of an unfiled draft becomes its title in quotes, so no `#draft-N` reaches GitHub. Drafts that block each other,
-  or a line naming one not there, stop that Create.
-- What was filed is remembered in this browser (localStorage `agent-created`, #130) and sent to the bridge, which links the ticket to the conversation
-  (#317). Nothing waits for that, and a failure shows nowhere.
-- A folded card (#350) is a CSS line clamp; Create always files the whole body.

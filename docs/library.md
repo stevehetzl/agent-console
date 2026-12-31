@@ -28,17 +28,17 @@ The Library shows the private `stevehetzl/workspace` and each repo's instruction
 - The document decides the tab, so old `?doc=` links still land. The layout reads the trees (it gets no search params), so choosing a document re-renders
   only the page.
 - "Instructions" are a root `AGENTS.md` or `CLAUDE.md` and `.agents/skills/**/*.md` (`is_instruction_path`), without a `CLAUDE.md` that only imports
-  `AGENTS.md`, plus `bridge/planner-prompt.md` as "Chat".
+  `AGENTS.md`.
 
 ## Markdown (`lib/markdown.mjs`)
 
-- One reader for chat, tickets, PR descriptions and documents. It makes plain data that React renders, **never HTML**.
-- Checklists, front matter, reference links, heading ids, joined lines and images are for documents only (`parse_markdown` with a resolver). Chat and
-  tickets have none of it.
+- One reader for tickets, PR descriptions and documents. It makes plain data that React renders, **never HTML**.
+- Checklists, front matter, reference links, heading ids, joined lines and images are for documents only (`parse_markdown` with a resolver). Tickets
+  have none of it.
 
 ## Syntax colours (#325, `lib/highlight.mjs`)
 
-- **Server only:** just the Library's page imports it and passes it on as a prop, since the chat runs `components/markdown.tsx` in the browser.
+- **Server only:** just the Library's page imports it and passes it on as a prop, since `components/markdown.tsx` also runs in the browser.
   `test/highlight.test.mjs` holds this.
 - Code stays plain with no language or an unknown one (never guessed), over the size limits, on an error, or if a character would change.
 - Markdown's grammar is our own: highlight.js's italicises from any `_`, and takes minutes on some text.

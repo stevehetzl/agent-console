@@ -1,4 +1,4 @@
-// The projects ticked for a chat, in a row under the tabs, as in the console's old chat (components/projects-dropdown.tsx).
+// The projects ticked for a chat, in a row under the tabs, as the console's own dropdown (components/projects-dropdown.tsx).
 import { $, make, popover } from '/dom.js';
 
 /** `change(names)`: other projects were ticked. Returns `show(names, ticked, always)` and `close()`; `always`: the one every chat has, ticked for good. */

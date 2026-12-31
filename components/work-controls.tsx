@@ -9,7 +9,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from 'react';
 import { ProjectsDropdown } from '@/components/projects-dropdown';
-import { filter_label } from '@/lib/agent-chat.mjs';
+import { filter_label } from '@/lib/filter-label.mjs';
 import { toggle_choice } from '@/lib/boards.mjs';
 import { follow_url, is_text_field, SEARCH_MAX, search_href, search_text, work_href } from '@/lib/ticket-search.mjs';
 

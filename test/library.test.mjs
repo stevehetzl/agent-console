@@ -1,8 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    CHAT_PATH,
-    CHAT_REPO,
     LIBRARY_REPO,
     MAX_TIMED,
     PIPELINE_REPO,
@@ -31,7 +29,6 @@ import {
     times_query
 } from '../lib/library.mjs';
 import { parse_markdown } from '../lib/markdown.mjs';
-import { chat_doc_href, doc_tab, fresh_tabs } from '../lib/chat-tabs.mjs';
 
 // Every document here is made up: the real repo is private, this one is public
 
@@ -293,41 +290,11 @@ test('folders_of: a document’s folders, outermost first', () => {
     assert.deepEqual(folders_of(null), []);
 });
 
-test('Chat about this: a new tab with workspace/<path> in the box', () => {
-    let n = 0;
-    const make_key = () => `k${n++}`;
-    const path = 'projects/pear/notes/first idea.md';
-    const href = chat_doc_href(path);
-    const param = new URL(href, 'https://c.test').searchParams.get('doc');
-    assert.equal(param, path);
-
-    const state = fresh_tabs(make_key);
-    const next = doc_tab(state, param, make_key);
-    assert.equal(next.tabs.length, 1);
-    assert.equal(next.tabs[0].draft, `workspace/${path}`);
-    assert.equal(next.tabs[0].id, null);
-
-    // A tab with a conversation is left alone; a busy new chat isn't taken either
-    const open = { tabs: [{ key: 'a', id: 'abc' }], active: 'a' };
-    const added = doc_tab(open, 'README.md', make_key);
-    assert.equal(added.tabs.length, 2);
-    assert.equal(added.tabs[0].draft, undefined);
-    assert.equal(added.tabs.find(t => t.key === added.active)?.draft, 'workspace/README.md');
-    assert.equal(doc_tab(state, 'README.md', make_key, [state.active]).tabs.length, 2);
-
-    // An empty tab a ticket's chat left is reused without its repo
-    const ticket = { tabs: [{ key: 't', id: null, draft: 'o/r#1', working: ['o/r'] }], active: 't' };
-    assert.equal(doc_tab(ticket, 'README.md', make_key).tabs[0].working, undefined);
-
-    // Not a document's path: nothing changes
-    for (const bad of [null, '', '../x.md', 'x.txt', 'a\nb.md']) assert.equal(doc_tab(state, bad, make_key), state);
-});
-
 test('is_instruction_path: the root AGENTS.md and CLAUDE.md, and the skills’ Markdown', () => {
     for (const ok of ['AGENTS.md', 'CLAUDE.md', '.agents/skills/a.md', '.agents/skills/pick/SKILL.md']) {
         assert.equal(is_instruction_path(ok), true, ok);
     }
-    for (const bad of ['README.md', 'projects/apple/AGENTS.md', '.agents/notes.md', '.agents/skills/a.sh', CHAT_PATH]) {
+    for (const bad of ['README.md', 'projects/apple/AGENTS.md', '.agents/notes.md', '.agents/skills/a.sh', 'docs/prompt.md']) {
         assert.equal(is_instruction_path(bad), false, bad);
     }
 });
@@ -341,44 +308,36 @@ test('only_imports_agents: a CLAUDE.md with nothing of its own', () => {
     }
 });
 
-test('library_sources: the workspace, each project but the sandbox, agent-pipeline and Chat’s repo', () => {
+test('library_sources: the workspace, each project but the sandbox, and agent-pipeline', () => {
     const sources = library_sources([
         { project: 'apple', repo: 'made-up/apple' },
-        { project: 'console', repo: CHAT_REPO },
         { project: 'replay', repo: 'made-up/bench' },
         { project: 'bench', repo: 'stevehetzl/pipeline-sandbox' },
         { project: 'other', repo: 'elsewhere/apple' }
     ]);
     assert.deepEqual(
-        sources.map(s => [s.key, s.repo, s.instructions, s.chat]),
+        sources.map(s => [s.key, s.repo, s.instructions]),
         [
-            ['workspace', LIBRARY_REPO, true, false],
-            ['apple', 'made-up/apple', true, false],
-            ['agent-console', CHAT_REPO, true, true],
-            ['elsewhere/apple', 'elsewhere/apple', true, false],
-            ['agent-pipeline', PIPELINE_REPO, true, false]
+            ['workspace', LIBRARY_REPO, true],
+            ['apple', 'made-up/apple', true],
+            ['elsewhere/apple', 'elsewhere/apple', true],
+            ['agent-pipeline', PIPELINE_REPO, true]
         ]
     );
-    // Without this repo as a project, only what Chat is told comes from it
     assert.deepEqual(
-        library_sources([]).map(s => [s.key, s.instructions, s.chat]),
-        [
-            ['workspace', true, false],
-            ['agent-pipeline', true, false],
-            ['agent-console', false, true]
-        ]
+        library_sources([]).map(s => s.key),
+        ['workspace', 'agent-pipeline']
     );
 });
 
 const docs_of = paths => paths.map(path => ({ path, sha: `sha-${path}` }));
 
-test('allowed_docs: all of the workspace, of another repo only its instructions and Chat’s', () => {
-    const tree = docs_of(['README.md', 'AGENTS.md', '.agents/skills/x/SKILL.md', CHAT_PATH]);
+test('allowed_docs: all of the workspace, of another repo only its instructions', () => {
+    const tree = docs_of(['README.md', 'AGENTS.md', '.agents/skills/x/SKILL.md', 'docs/prompt.md']);
     const paths = source => allowed_docs(source, tree).map(d => d.path);
-    const [workspace, pipeline, chat] = library_sources([]);
+    const [workspace, pipeline] = library_sources([]);
     assert.equal(paths(workspace).length, 4);
     assert.deepEqual(paths(pipeline), ['AGENTS.md', '.agents/skills/x/SKILL.md']);
-    assert.deepEqual(paths(chat), [CHAT_PATH]);
 });
 
 test('an address holds the tab and the document, so a reload shows the same', () => {
@@ -388,7 +347,6 @@ test('an address holds the tab and the document, so a reload shows the same', ()
         ['AGENTS.md', 'workspace', 'instructions'],
         ['.agents/skills/pick a/SKILL.md', 'workspace', 'instructions'],
         ['AGENTS.md', 'apple', 'instructions'],
-        [CHAT_PATH, 'agent-console', 'instructions'],
         ['AGENTS.md', 'elsewhere/apple', 'instructions']
     ];
     for (const [doc, repo, tab] of cases) {
@@ -406,22 +364,12 @@ test('library_view: old ?doc= links land on their document’s tab', () => {
     assert.equal(library_view({ tab: ['instructions', 'x'], doc: ['a.md'] }).tab, 'context');
 });
 
-test('another repo’s document: its own GitHub address, Chat name and Chat box', () => {
+test('another repo’s document: its own GitHub address and name', () => {
     assert.equal(
         doc_github_url('.agents/skills/a.md', 'made-up/apple'),
         'https://github.com/made-up/apple/blob/HEAD/.agents/skills/a.md'
     );
     assert.equal(doc_ref('AGENTS.md', 'made-up/apple'), 'apple/AGENTS.md');
-    const params = new URL(chat_doc_href(CHAT_PATH, CHAT_REPO), 'https://c.test').searchParams;
-    assert.deepEqual([params.get('repo'), params.get('doc')], ['agent-console', CHAT_PATH]);
-    assert.equal(chat_doc_href('AGENTS.md'), '/chat?doc=AGENTS.md');
-
-    let n = 0;
-    const make_key = () => `k${n++}`;
-    const state = fresh_tabs(make_key);
-    const next = doc_tab(state, CHAT_PATH, make_key, null, 'agent-console');
-    assert.equal(next.tabs[0].draft, `agent-console/${CHAT_PATH}`);
-    for (const bad of ['..', 'a/b', 'a b', '.']) assert.equal(doc_tab(state, 'a.md', make_key, null, bad), state, bad);
 });
 
 test('times_query: of the repo asked about', () => {
@@ -471,7 +419,7 @@ test('context_side: the workspace’s documents but its instructions', async () 
     assert.deepEqual(refused.failures, [github_failure(401)]);
 });
 
-test('instructions_side: a folder per repo that has any, and Chat', async () => {
+test('instructions_side: a folder per repo that has any', async () => {
     const sources = library_sources([
         { project: 'apple', repo: 'made-up/apple' },
         { project: 'empty', repo: 'made-up/empty' }
@@ -483,8 +431,7 @@ test('instructions_side: a folder per repo that has any, and Chat', async () => 
                 [LIBRARY_REPO]: WORKSPACE_FILES,
                 'made-up/apple': ['README.md', 'AGENTS.md', 'CLAUDE.md', 'docs/PLAN.md'],
                 'made-up/empty': ['README.md'],
-                [PIPELINE_REPO]: ['.agents/skills/ship/SKILL.md'],
-                [CHAT_REPO]: ['AGENTS.md', CHAT_PATH]
+                [PIPELINE_REPO]: ['.agents/skills/ship/SKILL.md']
             },
             // This one says something of its own; the workspace's only imports
             { 'made-up/apple sha-CLAUDE.md': '@AGENTS.md\n\nBe brief.' }
@@ -495,8 +442,7 @@ test('instructions_side: a folder per repo that has any, and Chat', async () => 
         'apple/AGENTS.md',
         'apple/CLAUDE.md',
         'workspace/.agents/skills/tidy.md',
-        'workspace/AGENTS.md',
-        'Chat'
+        'workspace/AGENTS.md'
     ]);
     assert.deepEqual(
         side.root.folders.map(f => [f.name, f.count]),
@@ -506,14 +452,10 @@ test('instructions_side: a folder per repo that has any, and Chat', async () => 
             ['workspace', 2]
         ]
     );
-    assert.equal(side.root.count, 6);
+    assert.equal(side.root.count, 5);
     assert.deepEqual(side.failures, []);
 
-    // Each file's address finds it again, the Chat one included
-    const chat = doc_href(CHAT_PATH, 'agent-console');
-    assert.equal(side.root.files[0].href, chat);
-    assert.ok(side.root.files[0].at);
-    assert.equal(path_of_href(side.root, chat), 'Chat');
+    // Each file's address finds it again
     assert.equal(path_of_href(side.root, doc_href('AGENTS.md')), 'workspace/AGENTS.md');
     assert.equal(path_of_href(side.root, doc_href('AGENTS.md', 'apple')), 'apple/AGENTS.md');
     assert.equal(path_of_href(side.root, null), null);

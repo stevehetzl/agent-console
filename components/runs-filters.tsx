@@ -8,7 +8,7 @@
 import { useRouter } from 'next/navigation';
 import { useOptimistic, useRef, useState, useTransition } from 'react';
 import { ProjectsDropdown } from '@/components/projects-dropdown';
-import { filter_label } from '@/lib/agent-chat.mjs';
+import { filter_label } from '@/lib/filter-label.mjs';
 import { toggle_choice } from '@/lib/boards.mjs';
 import { agents_of, filter_href, STATUSES } from '@/lib/runs-feed.mjs';
 

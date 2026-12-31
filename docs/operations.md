@@ -38,7 +38,7 @@ each deploy".
 ## Admin (#79)
 
 - Owner only, checked by the page; the sidebar link only hides it. The health rows are read-only; the one write is teardown ([projects.md](projects.md)).
-- The rules for alive, behind and down are in `lib/admin-health.mjs`. The bridge is asked from the browser: the server can't reach it.
+- The rules for alive, behind and down are in `lib/admin-health.mjs`.
 
 ## The pinger and Telegram (#213, #235, `lib/notify.mjs`, the one place)
 

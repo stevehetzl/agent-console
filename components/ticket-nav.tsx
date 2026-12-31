@@ -4,7 +4,6 @@
 // the page's layout, which doesn't get the search params, so it reads the open one here.
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { TicketChatsCount } from '@/components/ticket-chats';
 import { section_href, ticket_section } from '@/lib/ticket-sections.mjs';
 
 export function TicketNav({ sections }: { sections: { tab: string; label: string }[] }) {
@@ -21,7 +20,6 @@ export function TicketNav({ sections }: { sections: { tab: string; label: string
                     scroll={false}
                 >
                     {s.label}
-                    {s.tab === 'chats' && <TicketChatsCount />}
                 </Link>
             ))}
         </nav>

@@ -7,37 +7,23 @@
 // them. A smaller window fits the panel on screen only, and a larger one gives them back. At
 // 560px and narrower it's a fixed sheet along the bottom, with no corner handles and no drag.
 //
-// Its chats are tabs (#320, components/chat-tabs.tsx), with the history button for past ones at
-// the right end of the row, and they are the Chat page's too (#401): one set of tabs, mounted
-// here once, in an element of their own that shows in the panel's body, or in the Chat page's
-// slot while that page is showing (lib/chat-place.mjs). Moving it remounts no chat, so a reply
-// goes on and unsent text, attachments and waiting messages stay. The chats mount on the panel's
-// first open, or on /chat. The open tabs are remembered for this browser tab (sessionStorage
-// `chat-tabs`, lib/chat-tabs.mjs; #419): a reload has them again, and a new one starts with a new
-// chat. Every page load starts with the panel closed (#177), and closing it only hides it. While
-// the Chat page shows, the shown tab is in its address (`?c=<id>`); no other page's address is
-// ever changed.
+// It holds Full chat's frame (full/README.md, components/full-chat.tsx), rendered here once, in an element of
+// its own that shows in the panel's body, or in the slot of the Chat page or a ticket's Chats while that is
+// showing (lib/chat-place.mjs). Moving it remounts nothing. Every page load starts with the panel closed (#177),
+// and closing it only hides it.
 //
 // "Dock to side" in the title bar makes it a drawer (#319): full height on the right, its left
 // edge the handle for its width. Above 900px wide it pushes the page over (`--drawer-w`, the
 // padding of `.shell`), narrower it covers it, and on the phone's sheet there's no drawer. The
 // mode and the width are remembered apart from the floating box, so "Float" puts the panel back
-// where it was. Switching changes only the element's attribute and style, so the chats inside
-// never remount.
+// where it was. Switching changes only the element's attribute and style, so the frame never remounts.
 //
-// "Chat about this" on a ticket's page or in the Library (#348, components/chat-about-link.tsx)
-// opens the panel as it was last used, on a new chat with the reference in its box. The request
-// (lib/panel-requests.mjs) waits for the tabs to be there; `about_tab` in lib/chat-tabs.mjs
-// says which tab it gets.
-//
-// With Full chat (`full`, full/README.md) the panel holds its frame instead, which moves to the Chat page and
-// back the same way (components/full-chat.tsx). The old chats then show only on /chat?c=… and ?new=1.
+// "Chat about this" on a ticket's page or in the Library opens it (#348, lib/panel-requests.mjs).
 //
 // Beside the button is how many chats run on the mini, with a tab or not: it opens the panel on the frame's own
 // list of them. For that the frame loads with the page, out of sight, in a browser that has had Full chat open.
 //
-// On the Chat page (#225) the button and the panel's frame are hidden, and are as they were when
-// the page is left. Elsewhere the title bar links the shown tab's conversation in Chat.
+// On the Chat page (#225) the button and the panel are hidden, and are as they were when the page is left.
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -50,9 +36,6 @@ import {
     type PointerEvent as ReactPointerEvent
 } from 'react';
 import { createPortal } from 'react-dom';
-import { type BridgeStatus } from '@/components/agent-chat';
-import { ChatTabs, make_key, useChatTabs, type Tabs } from '@/components/chat-tabs';
-import { ConversationHistory, useConversationList } from '@/components/conversation-history';
 import { FullFrame, type Counts } from '@/components/full-chat';
 import { RobotIcon } from '@/components/robot-icon';
 import {
@@ -73,27 +56,11 @@ import {
     resize_box,
     shown_box
 } from '@/lib/agent-panel.mjs';
-import { shared_chats, shared_frame } from '@/lib/chat-place.mjs';
+import { shared_frame } from '@/lib/chat-place.mjs';
 import { RUNNING, about_hash, shared_about } from '@/lib/full-chat.mjs';
-import {
-    CHAT_TABS_KEY,
-    MIRRORED,
-    about_tab,
-    chat_href,
-    linked_tabs,
-    mirror_href,
-    parse_tabs,
-    save_tabs,
-    type about_of_href
-} from '@/lib/chat-tabs.mjs';
+import { type about_of_href } from '@/lib/chat-links.mjs';
 import { shared_panel } from '@/lib/panel-requests.mjs';
 import { section_of } from '@/lib/sidebar.mjs';
-import { panel_key } from '@/lib/chat-turns.mjs';
-
-// The panel's tabs record their turns beside a ticket's (lib/chat-turns.mjs), under keys that say
-// they're the panel's
-const panel_tab_key = () => panel_key(make_key());
-const saved_tabs = () => parse_tabs(load_tabs(), panel_tab_key) as Tabs;
 
 /** What "Chat about this" named (#348) */
 type About = ReturnType<typeof about_of_href>;
@@ -104,17 +71,9 @@ type View = { vw: number; vh: number; taken: number };
 const BOX_KEY = 'agent-panel-box';
 /** Set once Full chat was open in this browser. */
 const FULL_KEY = 'full-chat-used';
-// localStorage keys no longer used: whether the panel was open and which conversation (#177),
-// and the open tabs, now in sessionStorage (#419)
-const STALE_KEYS = ['agent-panel-open', 'agent-conversation', CHAT_TABS_KEY];
-
-/** The title bar's line under "Chat": where Claude runs, and whether the bridge answers. */
-const STATUS_WORDS: Record<BridgeStatus, string> = {
-    checking: 'Connecting to the Mac mini…',
-    online: 'Claude on the Mac mini',
-    offline: 'Mac mini unreachable',
-    refused: 'Not allowed from this device'
-};
+// localStorage keys no longer used: whether the panel was open and which conversation (#177), and what the
+// read-only chat that Full chat replaced (#481) kept
+const STALE_KEYS = ['agent-panel-open', 'agent-conversation', 'chat-tabs', 'chat-working', 'agent-history', 'agent-created'];
 
 // Browser storage can be missing or refuse (private windows): the panel works without it
 function load(key: string): string | null {
@@ -129,20 +88,6 @@ function save(key: string, value: string) {
         window.localStorage.setItem(key, value);
     } catch {}
 }
-// The open tabs alone last only as long as the browser tab (#419)
-function load_tabs(): string | null {
-    try {
-        return window.sessionStorage.getItem(CHAT_TABS_KEY);
-    } catch {
-        return null;
-    }
-}
-function store_tabs(value: string) {
-    try {
-        window.sessionStorage.setItem(CHAT_TABS_KEY, value);
-    } catch {}
-}
-
 function measure(): View {
     const sidebar = document.querySelector<HTMLElement>('.sidebar')?.offsetWidth ?? 0;
     const scrollbar = window.innerWidth - document.documentElement.clientWidth;
@@ -175,135 +120,23 @@ function follow(e: ReactPointerEvent<HTMLDivElement>, move: (dx: number, dy: num
     el.addEventListener('pointercancel', up);
 }
 
-/** The element the chats are rendered into, to be moved between the panel and the Chat page. */
-function chats_element() {
+/** The element the frame is rendered into, to be moved between the panel and a page. */
+function frame_element() {
     if (typeof document === 'undefined') return null;
     const el = document.createElement('div');
     el.className = 'chat-host';
     return el;
 }
 
-/**
- * The one set of chat tabs, the panel's and the Chat page's (#401). Mounted on the panel's first
- * open or on /chat and kept from then on, so the bridge is only asked once a chat is wanted.
- */
-function SharedChats({
-    bridge,
-    about,
-    onAboutTaken,
-    onShown,
-    moved
-}: {
-    bridge: string;
-    /** A "Chat about this" still to be given its tab */
-    about: About | null;
-    /** It has its tab: it's used once */
-    onAboutTaken: () => void;
-    /** The shown tab's conversation */
-    onShown: (id: string | null) => void;
-    /** Counts up when the chats show again somewhere they were moved to */
-    moved: number;
-}) {
-    const { on_page: onPage, arrival, visits } = useSyncExternalStore(
-        shared_chats.subscribe,
-        shared_chats.read,
-        shared_chats.initial
-    );
-    const conversations = useConversationList(bridge);
-    const { list, load_list } = conversations;
-    const tabs = useChatTabs(load_list, saved_tabs, panel_tab_key);
-    const { state, shownId, setState, kept } = tabs;
-
-    // After the chats have said what they hold (their effects run first), on the first open too
-    useEffect(() => {
-        if (!about) return;
-        const keep = kept();
-        setState(s => (s ? (about_tab(s, about, panel_tab_key, keep) as Tabs) : s));
-        onAboutTaken();
-    }, [about, kept, setState, onAboutTaken]);
-
-    // What the Chat page's address named: a conversation, a ticket or a document
-    useEffect(() => {
-        if (!arrival || shared_chats.read().arrival !== arrival) return;
-        const keep = kept();
-        setState(s => (s ? (linked_tabs(s, arrival, panel_tab_key, keep) as Tabs) : s));
-        shared_chats.arrived(arrival);
-    }, [arrival, kept, setState]);
-
-    // The list is read as the chats start, and again each time the Chat page shows
-    useEffect(() => {
-        void load_list();
-    }, [load_list, visits]);
-    useEffect(() => onShown(shownId), [shownId, onShown]);
-
-    // Remember the tabs, wherever they were changed
-    useEffect(() => {
-        if (state) store_tabs(save_tabs(state));
-    }, [state]);
-    // And on the Chat page only, keep the shown conversation in the URL (once what it named has
-    // been taken)
-    useEffect(() => {
-        if (!state || !onPage || arrival) return;
-        const href = mirror_href(window.location, shownId, window.history.state);
-        if (href !== null) window.history.replaceState({ [MIRRORED]: true }, '', href);
-    }, [state, shownId, onPage, arrival]);
-
-    return (
-        <ChatTabs
-            tabs={tabs}
-            bridge={bridge}
-            list={list}
-            onStatus={shared_chats.say}
-            menu={<ConversationHistory tabs={tabs} conversations={conversations} />}
-            // The panel stays across pages, so a ticket link can open in place; on the Chat page,
-            // leaving would take the chat out of sight
-            ticketsInNewTab={onPage}
-            moved={moved}
-            visits={visits}
-        />
-    );
-}
-
-const nothing = () => {};
-
-/** The old chats while Full chat has the panel: out of sight, but for an address that names one. */
-function OldChats({ bridge }: { bridge: string }) {
-    const { on_page: onPage, moves } = useSyncExternalStore(
-        shared_chats.subscribe,
-        shared_chats.read,
-        shared_chats.initial
-    );
-    const [host] = useState(chats_element);
-    useLayoutEffect(() => (host ? shared_chats.hold(host) : undefined), [host]);
-    const home = useCallback((el: HTMLDivElement | null) => (el ? shared_chats.settle(el) : undefined), []);
-    const [started, setStarted] = useState(false);
-    if (onPage && !started) setStarted(true);
-    const [moved, setMoved] = useState(0);
-    if (onPage && moved !== moves) setMoved(moves);
-    return (
-        <>
-            <div ref={home} hidden />
-            {started &&
-                host &&
-                createPortal(
-                    <SharedChats bridge={bridge} about={null} onAboutTaken={nothing} onShown={nothing} moved={moved} />,
-                    host
-                )}
-        </>
-    );
-}
-
-/** `full`: Full chat's address, whose frame the panel then holds. One of the two is set. */
-export function AgentPanel({ bridge, full }: { bridge: string | null; full: string | null }) {
-    const place = full ? shared_frame : shared_chats;
-    const { on_page: onPage, status, moves } = useSyncExternalStore(place.subscribe, place.read, place.initial);
-    // The chats' element, made once
-    const [host] = useState(chats_element);
-    useLayoutEffect(() => (host ? place.hold(host) : undefined), [host, place]);
-    const home = useCallback((el: HTMLDivElement | null) => (el ? place.settle(el) : undefined), [place]);
+/** `full`: Full chat's address, whose frame the panel holds. */
+export function AgentPanel({ full }: { full: string }) {
+    const { on_page: onPage } = useSyncExternalStore(shared_frame.subscribe, shared_frame.read, shared_frame.initial);
+    // The frame's element, made once
+    const [host] = useState(frame_element);
+    useLayoutEffect(() => (host ? shared_frame.hold(host) : undefined), [host]);
+    const home = useCallback((el: HTMLDivElement | null) => (el ? shared_frame.settle(el) : undefined), []);
     const [open, setOpen] = useState(false);
-    // The chats mount on first open, or on the Chat page (so the bridge is only checked once a
-    // chat is wanted), and then stay mounted, keeping their tabs
+    // The frame mounts on first open or on a page that shows it, and then stays mounted
     const [started, setStarted] = useState(false);
     if (onPage && !started) setStarted(true);
     // The floating box the owner chose, null until they drag or resize it. It's the one saved;
@@ -314,13 +147,8 @@ export function AgentPanel({ bridge, full }: { bridge: string | null; full: stri
     const [mode, setMode] = useState<Mode | null>(null);
     const [wanted, setWanted] = useState<number | null>(null);
     const [view, setView] = useState<View>({ vw: 0, vh: 0, taken: 0 });
-    // The shown tab's conversation, for "Open in Chat"
-    const [conversation, setConversation] = useState<string | null>(null);
-    // A "Chat about this" (#348) until the tabs have taken it
-    const [about, setAbout] = useState<About | null>(null);
-    const about_taken = useCallback(() => setAbout(null), []);
     // Full chat's frame is also away in a ticket's Chats
-    const onChat = section_of(usePathname()) === 'chat' || (!!full && onPage);
+    const onChat = section_of(usePathname()) === 'chat' || onPage;
     const [counts, setCounts] = useState<Counts>(null);
     const docked = mode === 'drawer';
     // The floating box on screen; the window is measured when the panel is first opened
@@ -330,11 +158,6 @@ export function AgentPanel({ bridge, full }: { bridge: string | null; full: stri
     const limits = drawer_limits(view.vw, view.taken);
     const pushing = docked && open && !onChat;
     const squeezed = drawer_squeezes(width, view.vw, view.taken);
-    // Moving the chats loses their scroll position: each time they're in sight again after a move,
-    // they're told, and show their newest message
-    const [moved, setMoved] = useState(0);
-    if ((onPage || (open && !onChat)) && moved !== moves) setMoved(moves);
-
     const show = useCallback((value: boolean) => {
         setOpen(value);
         if (value) {
@@ -348,27 +171,22 @@ export function AgentPanel({ bridge, full }: { bridge: string | null; full: stri
 
     // A browser that never had Full chat open may not reach the mini, and Chrome would ask about it
     useEffect(() => {
-        if (!full) return;
         if (started) return save(FULL_KEY, '1');
         if (!load(FULL_KEY)) return;
         const soon = setTimeout(() => setStarted(true));
         return () => clearTimeout(soon);
-    }, [full, started]);
+    }, [started]);
 
     // Takes the buttons' requests (#348). A panel already open stays where and as it is
     useEffect(
         () =>
             shared_panel.listen((asked: About) => {
-                if (!full) {
-                    show(true);
-                    return setAbout(asked);
-                }
                 const hash = about_hash(asked);
                 if (hash) shared_about.put({ hash, at: 'here' });
                 // In a ticket's Chats the frame is in sight already, and takes it there
                 if (!shared_frame.read().on_page) show(true);
             }),
-        [show, full]
+        [show]
     );
 
     function switch_mode() {
@@ -547,13 +365,9 @@ export function AgentPanel({ bridge, full }: { bridge: string | null; full: stri
                         </span>
                         <span className="agent-heading">
                             <span className="agent-title">Chat</span>
-                            <span className="agent-sub">
-                                {/* The frame says itself whether the mini answers */}
-                                {!full && <span className={`agent-dot ${status}`} aria-hidden="true" />}
-                                {full ? 'Claude on the Mac mini' : STATUS_WORDS[status]}
-                            </span>
+                            <span className="agent-sub">Claude on the Mac mini</span>
                         </span>
-                        <Link className="agent-open-chat" href={full ? '/chat' : chat_href(conversation)}>
+                        <Link className="agent-open-chat" href="/chat">
                             Open in Chat
                         </Link>
                         <button
@@ -588,7 +402,7 @@ export function AgentPanel({ bridge, full }: { bridge: string | null; full: stri
                             </svg>
                         </button>
                     </div>
-                    {/* The chats' element goes here, unless the Chat page has it */}
+                    {/* The frame's element goes here, unless a page has it */}
                     <div className="agent-body" ref={home} />
                     {!docked &&
                         CORNERS.map(corner => (
@@ -602,25 +416,7 @@ export function AgentPanel({ bridge, full }: { bridge: string | null; full: stri
                         ))}
                 </div>
             )}
-            {started &&
-                host &&
-                createPortal(
-                    full ? (
-                        <FullFrame url={full} onCounts={setCounts} />
-                    ) : (
-                        bridge && (
-                            <SharedChats
-                                bridge={bridge}
-                                about={about}
-                                onAboutTaken={about_taken}
-                                onShown={setConversation}
-                                moved={moved}
-                            />
-                        )
-                    ),
-                    host
-                )}
-            {full && bridge && <OldChats bridge={bridge} />}
+            {started && host && createPortal(<FullFrame url={full} onCounts={setCounts} />, host)}
         </>
     );
 }

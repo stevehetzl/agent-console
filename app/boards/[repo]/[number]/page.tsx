@@ -13,9 +13,8 @@ import { Outcome } from '@/components/outcome';
 import { PrChanges } from '@/components/pr-changes';
 import { Term } from '@/components/term';
 import { FullTicketChats } from '@/components/full-chat';
-import { TicketChats } from '@/components/ticket-chats';
 import { changes_prs } from '@/lib/changes.mjs';
-import { chat_about_href } from '@/lib/chat-tabs.mjs';
+import { chat_about_href } from '@/lib/chat-links.mjs';
 import {
     all_runs,
     eval_results,
@@ -35,7 +34,7 @@ import { pr_changes_read, ticket_body_read, type ChangesRead, type TicketBody } 
 import { elapsed, runs_for } from '@/lib/pipeline-stage.mjs';
 import { job_of } from '@/lib/runs-feed.mjs';
 import { TEXT_MAX } from '@/lib/request-changes.mjs';
-import { explanation_file, offers_take_back, PANEL_ID, stuck_state } from '@/lib/stuck.mjs';
+import { offers_take_back, PANEL_ID, stuck_state } from '@/lib/stuck.mjs';
 import { run_totals, ticket_judgments, ticket_prs, ticket_runs, ticket_section } from '@/lib/ticket.mjs';
 import { read_sections, read_stuck_ticket, read_ticket, viewer } from './read';
 
@@ -83,9 +82,9 @@ async function Section({ params, tab }: { params: Props['params']; tab: string |
     const { copy, item } = read;
     if (!item || !item.repo || !item.number) notFound();
     const repo = item.repo;
-    const { bridge, full } = await viewer();
+    const { full } = await viewer();
 
-    const { project, sections } = await read_sections(repo, full || !!bridge);
+    const { project, sections } = await read_sections(repo, full);
     const open = ticket_section(tab, sections);
 
     if (open === 'changes') {
@@ -116,10 +115,6 @@ async function Section({ params, tab }: { params: Props['params']; tab: string |
         );
     }
     if (open === 'chats' && full) return <FullTicketChats ticket={`${repo}#${Number(item.number)}`} />;
-    // Only the signed-in owner with a bridge has the section, so `bridge` is there
-    if (open === 'chats' && bridge) {
-        return <TicketChats bridge={bridge} repo={repo} ticket={`${repo}#${Number(item.number)}`} />;
-    }
     const github = item.url || `${repo_url(repo)}/${item.kind === 'pr' ? 'pull' : 'issues'}/${item.number}`;
     return (
         <>
@@ -155,7 +150,7 @@ async function Stuck({
     copy: { rows: BoardItem[]; live: LivePipeline; now: number };
     github: string;
 }) {
-    const { who, bridge, full } = await viewer();
+    const { who, full } = await viewer();
     const stuck = await read_stuck_ticket(item, copy);
     const repo = item.repo as string;
     const ticket = Number(item.number);
@@ -177,7 +172,6 @@ async function Stuck({
         );
     }
     const target = open?.target ?? null;
-    const file = target && open?.explanation ? explanation_file(repo, target.number, open.explanation) : undefined;
     // #420: "I'll do it myself" with no panel of its own, by GitHub where it was read, else by
     // the stored copy
     const take_back = !target && (open ? open.mine : !stuck && offers_take_back(item, copy.live));
@@ -191,7 +185,7 @@ async function Stuck({
             state={stuck_state(target, open?.explanation ?? null)}
             plan={take_back ? { retry: null, reason: null, mine: true } : (open?.plan ?? null)}
             give={open?.give ?? null}
-            chat={!take_back && (full || bridge) && <ChatAboutLink href={chat_about_href(repo, ticket)} file={file} />}
+            chat={!take_back && full && <ChatAboutLink href={chat_about_href(repo, ticket)} />}
             max={TEXT_MAX}
             with_agents={take_back}
         >

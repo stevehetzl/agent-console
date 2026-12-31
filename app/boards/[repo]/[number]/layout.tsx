@@ -7,11 +7,10 @@ import { ChatAboutLink } from '@/components/chat-about-link';
 import { GitHubLink } from '@/components/github-link';
 import { LocalTime, RecentAge } from '@/components/local-time';
 import { RequestChanges } from '@/components/request-changes';
-import { TicketChatsRead } from '@/components/ticket-chats';
 import { TicketNav } from '@/components/ticket-nav';
 import { Labels, StageBadge, stages, type Badge, type Stage } from '@/components/work-stage';
 import { label_badges, pr_of } from '@/lib/boards.mjs';
-import { chat_about_href } from '@/lib/chat-tabs.mjs';
+import { chat_about_href } from '@/lib/chat-links.mjs';
 import { agent_queues, type BoardItem, type LivePipeline } from '@/lib/data';
 import { repo_url } from '@/lib/format';
 import { AGENT_LABEL, has_agent_label, offers_toggle } from '@/lib/label-toggle.mjs';
@@ -90,7 +89,7 @@ async function Ticket({ params, children }: { params: Props['params']; children:
     const repo = item.repo;
     const now = copy.now;
     let { rows, live } = copy;
-    const { who, bridge, full } = await viewer();
+    const { who, full } = await viewer();
     // #414: the owner acts on a stuck ticket here, so its labels and stage are GitHub's, not the
     // copy's that hasn't caught up
     const stuck = who ? await read_stuck_ticket(item, copy) : null;
@@ -122,10 +121,10 @@ async function Ticket({ params, children }: { params: Props['params']; children:
         ) : null;
     const shown = toggle ? badges.filter(b => b.name !== AGENT_LABEL) : badges;
 
-    const { sections } = await read_sections(repo, full || !!bridge);
+    const { sections } = await read_sections(repo, full);
 
     return (
-        <TicketChatsRead bridge={full ? null : bridge} ticket={`${repo}#${Number(item.number)}`}>
+        <>
             <header className="card ticket-head">
                 <div className="ticket-title">
                     <h1>
@@ -133,7 +132,7 @@ async function Ticket({ params, children }: { params: Props['params']; children:
                     </h1>
                     <div className="ticket-actions">
                         <GitHubLink href={github} what={item.kind === 'pr' ? 'this PR' : 'this issue'} />
-                        {(full || bridge) && <ChatAboutLink href={chat_about_href(repo, Number(item.number))} />}
+                        {full && <ChatAboutLink href={chat_about_href(repo, Number(item.number))} />}
                     </div>
                 </div>
                 <div className="ticket-facts">
@@ -173,7 +172,7 @@ async function Ticket({ params, children }: { params: Props['params']; children:
                 <TicketNav sections={sections} />
                 <div className="ticket-panel">{children}</div>
             </div>
-        </TicketChatsRead>
+        </>
     );
 }
 
