@@ -15,6 +15,9 @@ export function pick_words(list, { model, effort }) {
     return effort ? `${name} · ${effort_words(effort)}` : name;
 }
 /** The efforts to choose from: the model's own, after the default. */
-export const effort_choices = (list, model) => [{ value: null, words: 'Default' }, ...chosen_model(list, model).efforts.map(value => ({ value, words: effort_words(value) }))];
+export const effort_choices = (list, model) => {
+    const { efforts, effort } = chosen_model(list, model);
+    return [{ value: null, words: effort ? `Default (${effort_words(effort).toLowerCase()})` : 'Default' }, ...efforts.map(value => ({ value, words: effort_words(value) }))];
+};
 /** Another model keeps the effort, if it has it. */
 export const with_model = (list, { effort }, model) => ({ model, effort: chosen_model(list, model).efforts.includes(effort) ? effort : null });

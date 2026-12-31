@@ -168,6 +168,8 @@ const model = model_menu({
         } catch (e) {
             problem(e.message);
         }
+    },
+    settled() {
         show_box();
         list();
     }
@@ -592,7 +594,7 @@ function show_box() {
     const something = !!text.value.trim() || files.length > 0;
     text.readOnly = !!sending;
     show_projects();
-    model.show(chat_of(now) ?? new_pick);
+    model.show(chat_of(now) ?? new_pick, now);
     show_earlier();
     $('welcome').hidden = !!now.id;
     $('send').disabled = !!sending || !something;

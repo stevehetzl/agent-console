@@ -304,26 +304,32 @@ test('the owner is told once, and only of what they have not looked at', async (
     assert.equal(told.length, 4);
 });
 
-const MODELS = { models: [{ id: 'big', efforts: ['low', 'max'] }, { id: 'small', efforts: [] }], usual: { id: 'big-2', efforts: ['low', 'max'] } };
+const MODELS = { models: [{ id: 'big', efforts: ['low', 'max'], effort: 'low' }, { id: 'small', efforts: [] }], usual: { id: 'big-2', efforts: ['low', 'max'], effort: 'low' } };
 
 test('a chat’s model and effort: from its next step on, for new chats too, and kept', async () => {
     const picks = [];
-    const { runner, sessions, saved } = runner_with({ models: async () => MODELS, save_pick: p => picks.push(p) });
+    const { runner, sessions, saved } = runner_with({ models: async () => MODELS, effort_of: async model => `of ${model}`, save_pick: p => picks.push(p) });
     const id = await runner.send(null, 'go');
     assert.ok(!('model' in sessions[0].options) && !('effort' in sessions[0].options));
     await runner.pick_model(id, 'big', 'low');
     await runner.pick_model(id, 'big', 'max');
     await runner.pick_model(id);
-    // Back to Claude Code's own: its model by name, as none would be the account's
-    assert.deepEqual(sessions[0].set, ['big', { effortLevel: 'low' }, { effortLevel: 'max' }, 'big-2', { effortLevel: null }]);
+    // Back to Claude Code's own, both by name: to the SDK none is something else
+    assert.deepEqual(sessions[0].set, ['big', { effortLevel: 'low' }, 'big', { effortLevel: 'max' }, 'big-2', { effortLevel: 'low' }]);
     await assert.rejects(runner.pick_model(id, 'made-up'), /no such model/);
     await assert.rejects(runner.pick_model(id, 'small', 'low'), /no such effort/);
     await assert.rejects(runner.pick_model('nope', 'big'), /no such chat/);
-    assert.equal(sessions[0].set.length, 5);
+    assert.equal(sessions[0].set.length, 6);
+
+    // One whose effort the list leaves out
+    await runner.pick_model(id, 'small');
+    assert.deepEqual(sessions[0].set.splice(6), ['small', { effortLevel: 'of small' }]);
+    await runner.pick_model(id);
+    sessions[0].set.splice(6);
 
     // Picked where nothing was said yet: only for new chats
     await runner.pick_model(null, 'big', 'low');
-    assert.deepEqual([sessions[0].set.length, picks.at(-1)], [5, { model: 'big', effort: 'low' }]);
+    assert.deepEqual([sessions[0].set.length, picks.at(-1)], [6, { model: 'big', effort: 'low' }]);
     const other = await runner.send(null, 'another');
     assert.deepEqual([sessions[1].options.model, sessions[1].options.effort], ['big', 'low']);
     const of = (r, chat) => { const c = r.list().find(x => x.id === chat); return [c.model, c.effort]; };
@@ -333,6 +339,26 @@ test('a chat’s model and effort: from its next step on, for new chats too, and
     assert.deepEqual([of(later.runner, other), later.runner.picked()], [['big', 'low'], { model: 'big', effort: 'low' }]);
     await later.runner.send(other, 'more');
     assert.equal(later.sessions[0].options.model, 'big');
+});
+
+test('a resumed chat set back to Default is told the settings’ model, and sends even without it', async () => {
+    const chat = { id: 'c', title: 'c', at: 1, started: true, model: 'big' };
+    const { runner, sessions } = runner_with({ load: () => [chat], models: async () => MODELS });
+    await runner.pick_model('c');
+    await runner.send('c', 'go on');
+    assert.deepEqual([sessions[0].options.resume, sessions[0].options.model], ['c', 'big-2']);
+    const without = runner_with({ load: () => [{ ...chat, model: null }], models: async () => Promise.reject(new Error('no')) });
+    await without.runner.send('c', 'go on');
+    assert.equal(without.sessions[0].options.model, undefined);
+});
+
+test('of two quick picks the last one holds, however long the first takes', async () => {
+    const { runner, sessions } = runner_with({ models: async () => MODELS });
+    const id = await runner.send(null, 'go');
+    const waits = [20, 0];
+    sessions[0].setModel = async model => (await new Promise(done => setTimeout(done, waits.shift())), sessions[0].set.push(model));
+    await Promise.all([runner.pick_model(id, 'small'), runner.pick_model(id, 'big', 'max')]);
+    assert.deepEqual([sessions[0].set.at(-2), sessions[0].set.at(-1), runner.list()[0].model, runner.picked().model], ['big', { effortLevel: 'max' }, 'big', 'big']);
 });
 
 test('a model that could not be set is not shown as set', async () => {
@@ -348,22 +374,26 @@ test('the models: Claude Code’s own list, only those with auto mode, asked for
     const rows = [row('default'), row('big'), row('old', { overflow: true }), row('plain', { supportsAutoMode: undefined })];
     const read = read_models(rows, 'big-2');
     assert.deepEqual(read.models.map(m => [m.id, m.older]), [['big', false], ['old', true]]);
-    assert.deepEqual(read.usual, { id: 'big-2', name: 'big', efforts: ['low'] });
-    assert.deepEqual(read_models(rows, 'odd').usual, { id: 'odd', name: 'odd', efforts: [] });
+    assert.deepEqual(read.usual, { id: 'big-2', name: 'big', efforts: ['low'], effort: null });
+    assert.deepEqual(read_models(rows, 'odd').usual, { id: 'odd', name: 'odd', efforts: [], effort: null });
+    assert.equal(read_models(rows, 'big-2', { big: 'max' }).usual.effort, 'max');
 
     let asked = 0;
     let closed = 0;
     let fails = true;
-    const query = () => (asked++, { supportedModels: async () => (fails ? Promise.reject(new Error('no')) : rows), getContextUsage: async () => ({ model: 'big-2' }), close: () => closed++ });
-    const list = model_list({ query });
+    const query = ({ options }) => (asked++, { setModel: async () => {}, getSettings: async () => ({ applied: { effort: options.model ? 'max' : 'low' } }), supportedModels: async () => (fails ? Promise.reject(new Error('no')) : rows), getContextUsage: async () => ({ model: 'big-2' }), close: () => closed++ });
+    const { list, effort_of } = model_list({ query });
     await assert.rejects(list(), /Try again/);
     fails = false;
-    assert.deepEqual(await list(), read);
-    assert.deepEqual([await list(), asked, closed], [read, 2, 2]);
+    const got = await list();
+    // An older one's effort is only looked up when it's picked
+    assert.deepEqual([got.usual.effort, got.models.map(m => m.effort)], ['low', ['low', null]]);
+    assert.deepEqual([await list(), asked, closed], [got, 2, 2]);
+    assert.equal(await effort_of('old'), 'max');
     // One that never answers doesn't hang the page
     const stuck = model_list({ query: () => ({ supportedModels: () => new Promise(() => {}), getContextUsage: async () => ({}), close: () => closed++ }), max_ms: 5 });
-    await assert.rejects(stuck(), /Try again/);
-    assert.equal(closed, 3);
+    await assert.rejects(stuck.list(), /Try again/);
+    assert.equal(closed, 4);
 });
 
 test('approvals and questions wait for the owner', async () => {

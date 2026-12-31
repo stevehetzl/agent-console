@@ -84,14 +84,15 @@ test('the page: every script is served, and every icon and id it names is there'
 });
 
 test('the model picker: its words, a model’s own efforts, and what another model keeps', () => {
-    const list = { models: [{ id: 'big', name: 'Big 2', efforts: ['low', 'xhigh'] }, { id: 'small', name: 'Small 1', efforts: ['low'] }], usual: { id: 'big-2', name: 'Big 2', efforts: ['low', 'xhigh'] } };
+    const list = { models: [{ id: 'big', name: 'Big 2', efforts: ['low', 'xhigh'] }, { id: 'small', name: 'Small 1', efforts: ['low'] }], usual: { id: 'big-2', name: 'Big 2', efforts: ['low', 'xhigh'], effort: 'xhigh' } };
     const none = { model: null, effort: null };
     assert.equal(pick_words(null, none), 'Default model');
     assert.equal(pick_words(list, none), 'Big 2');
     assert.equal(pick_words(list, { model: 'small', effort: 'low' }), 'Small 1 · Low');
     // One that is gone still says what it was
     assert.equal(pick_words(list, { model: 'gone', effort: null }), 'gone');
-    assert.deepEqual(effort_choices(list, null).map(e => e.words), ['Default', 'Low', 'Extra high']);
+    assert.deepEqual(effort_choices(list, null).map(e => e.words), ['Default (extra high)', 'Low', 'Extra high']);
+    assert.deepEqual(effort_choices(list, 'small').map(e => e.words), ['Default', 'Low']);
     assert.deepEqual(with_model(list, { model: 'big', effort: 'low' }, 'small'), { model: 'small', effort: 'low' });
     assert.deepEqual(with_model(list, { model: 'big', effort: 'xhigh' }, 'small'), { model: 'small', effort: null });
 });

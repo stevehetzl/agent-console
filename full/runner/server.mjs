@@ -47,6 +47,7 @@ const write = (file, value) => {
     renameSync(`${file}.new`, file);
 };
 const settingSources = ['user', 'project', 'local'];
+const model_lists = model_list({ query, options: { ...claude, cwd, settingSources } });
 const folders = () => project_folders(cwd);
 const runner = create_runner({
     query,
@@ -54,7 +55,8 @@ const runner = create_runner({
     history: id => getSessionMessages(id),
     load: () => (existsSync(chats) ? JSON.parse(readFileSync(chats, 'utf8')) : []),
     save: list => write(chats, list),
-    models: model_list({ query, options: { ...claude, cwd, settingSources } }),
+    models: model_lists.list,
+    effort_of: model_lists.effort_of,
     ...(existsSync(pick) ? { pick: JSON.parse(readFileSync(pick, 'utf8')) } : {}),
     save_pick: value => write(pick, value),
     find_file: files.find,

@@ -2,18 +2,26 @@
 import { $, make, popover } from '/dom.js';
 import { chosen_model, effort_choices, pick_words, with_model } from '/model-words.js';
 
-/** `load()`: the runner's list. `change(pick)`: another was picked. It never fails. Returns `show(pick)`, `load()`, `open()` and `clear()`. */
-export function model_menu({ load, change }) {
+/** `load()`: the runner's list. `change(pick)`: another was picked. It never fails. `settled()`: show what holds now. Returns `show(pick, tab)`, `load()`, `open()` and `clear()`. */
+export function model_menu({ load, change, settled }) {
     const [button, menu] = [$('model-button'), $('model-menu')];
     let list = null;
     let pick = { model: null, effort: null };
     let failed = null;
     let look = '';
+    let shown_tab = null;
+    /** Picks on their way to the mini. */
+    let busy = 0;
 
-    /** The menu shows what holds, also when what was clicked couldn't be set. */
+    /** Shown at once, so that a next click builds on it. Then what holds, also when it couldn't be set. */
     const set = async next => {
-        await change(next);
+        pick = next;
         draw();
+        busy++;
+        await change(next);
+        if (--busy) return;
+        look = '';
+        settled();
     };
     const radio = (name, value, checked, next, ...words) => make('label', {}, make('input', { type: 'radio', name, value: value ?? '', checked, onchange: () => set(next) }), ...words);
     const row = (value, name, about) => {
@@ -61,7 +69,9 @@ export function model_menu({ load, change }) {
     });
     draw();
     return {
-        show({ model = null, effort = null }) {
+        show({ model = null, effort = null }, tab) {
+            if (busy && tab === shown_tab) return;
+            shown_tab = tab;
             if (look === (look = JSON.stringify([model, effort]))) return;
             pick = { model, effort };
             draw();
