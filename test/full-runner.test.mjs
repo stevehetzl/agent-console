@@ -399,6 +399,7 @@ test('the models: Claude Code’s own list, only those with auto mode, asked for
     assert.deepEqual(read.usual, { id: 'big-2', name: 'big', efforts: ['low'], effort: null });
     assert.deepEqual(read_models(rows, 'odd').usual, { id: 'odd', name: 'odd', efforts: [], effort: null });
     assert.equal(read_models(rows, 'big-2', { big: 'max' }).usual.effort, 'max');
+    assert.deepEqual(read_models(rows, 'default-2', { default: 'low' }).usual, { id: 'default-2', name: 'default-2', efforts: ['low'], effort: 'low' });
 
     let asked = 0;
     let closed = 0;

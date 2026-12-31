@@ -9,7 +9,9 @@ export function read_models(rows, usual_id, own = {}) {
     const models = rows
         .filter(r => r.value !== 'default' && r.supportsAutoMode)
         .map(r => ({ id: r.value, is: r.resolvedModel ?? r.value, name: r.displayName, about: r.description, efforts: r.supportedEffortLevels ?? [], effort: own[r.value] ?? null, older: r.overflow === true }));
-    const { name, efforts, effort } = models.find(m => m.is === usual_id) ?? { name: usual_id, efforts: [], effort: null };
+    // The settings' model may have no row but "default"
+    const row = rows.find(r => (r.resolvedModel ?? r.value) === usual_id);
+    const { name, efforts, effort } = models.find(m => m.is === usual_id) ?? { name: usual_id, efforts: row?.supportedEffortLevels ?? [], effort: own[row?.value] ?? null };
     return { models, usual: { id: usual_id, name, efforts, effort } };
 }
 
