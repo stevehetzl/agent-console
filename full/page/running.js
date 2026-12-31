@@ -11,14 +11,17 @@ export function running_menu({ open_chat, opened, stop_task, end }) {
     let last = null;
     let trouble = '';
 
-    /** A button that does `work` once, and says what went wrong. */
-    function act(words, about, work) {
+    /** A button that does `work` once, and says what went wrong. `key`: what it acts on. */
+    function act(key, words, about, work) {
         const b = button(words, { title: about });
+        b.dataset.key = key;
         b.setAttribute('aria-label', about);
         b.addEventListener('click', async () => {
             b.disabled = true;
             trouble = '';
             await work().catch(e => (trouble = e.message));
+            // The same words as last time would draw nothing
+            b.disabled = false;
             if (last) draw(...last);
         });
         return b;
@@ -35,7 +38,8 @@ export function running_menu({ open_chat, opened, stop_task, end }) {
             ...(where ? [make('span', { className: 'where', textContent: where })] : []),
             make('span', { className: 'ago', textContent: `${WORDS[c.state]} ${ago(c.live.since)}` })
         );
-        const close = c.state === 'idle' ? [act('Close', `Close ${c.title}: the chat stays, its place is free`, () => end(c.id))] : [];
+        open.dataset.key = `open ${c.id}`;
+        const close = c.state === 'idle' ? [act(`close ${c.id}`, 'Close', `Close ${c.title}: the chat stays, its place is free`, () => end(c.id))] : [];
         return make(
             'div',
             { className: 'run' },
@@ -46,7 +50,7 @@ export function running_menu({ open_chat, opened, stop_task, end }) {
                     { className: 'line task' },
                     make('span', { className: 'title', title: t.about, textContent: t.about || 'A background task' }),
                     make('span', { className: 'ago', textContent: ago(t.at) }),
-                    act('Stop', `Stop ${t.about || 'this task'}`, () => stop_task(c.id, t.id))
+                    act(`stop ${c.id} ${t.id}`, 'Stop', `Stop ${t.about || 'this task'}`, () => stop_task(c.id, t.id))
                 )
             )
         );
@@ -61,13 +65,14 @@ export function running_menu({ open_chat, opened, stop_task, end }) {
         toggle.classList.toggle('waiting', waiting > 0);
         toggle.classList.toggle('busy', running > 0);
         toggle.setAttribute('aria-label', `Running: ${running}${waiting ? `, ${waiting} waiting for you` : ''}`);
-        const at = [...menu.querySelectorAll('button')].indexOf(document.activeElement);
+        // By what it acts on, never by its place: Enter mustn't end another one
+        const focused = menu.contains(document.activeElement) && document.activeElement.dataset.key;
         menu.replaceChildren(
             make('p', { className: 'head' }, make('span', { textContent: 'Running' }), make('span', { textContent: `${rows.length} of ${places} places` })),
             ...(trouble ? [make('p', { className: 'problem', textContent: trouble })] : []),
             ...(rows.length ? rows.map(r => row(r, usual)) : [make('p', { className: 'note', textContent: 'Nothing is running.' })])
         );
-        if (at >= 0) (menu.querySelectorAll('button')[at] ?? toggle).focus();
+        if (focused) ([...menu.querySelectorAll('button')].find(b => b.dataset.key === focused) ?? toggle).focus();
     }
     function toggle_menu(is) {
         menu.hidden = !is;

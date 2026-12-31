@@ -92,8 +92,7 @@ test('what runs: a chat’s background tasks, one ended by hand, and an idle cha
     assert.deepEqual([live().replying, about()], [true, ['the build']]);
     await sessions[0].emit({ type: 'system', subtype: 'task_updated', task_id: 'step', patch: { is_backgrounded: true } });
     assert.deepEqual(about(), ['the build', 'the step']);
-    for (const task_id of ['step', 'watcher']) await sessions[0].emit({ type: 'system', subtype: 'task_notification', task_id });
-    await sessions[0].emit(DONE);
+    await sessions[0].emit({ type: 'system', subtype: 'task_notification', task_id: 'step' }, DONE);
     assert.deepEqual([live().replying, about()], [false, ['the build']]);
 
     const stopped = [];
@@ -103,6 +102,8 @@ test('what runs: a chat’s background tasks, one ended by hand, and an idle cha
     assert.deepEqual(stopped, ['build']);
     assert.throws(() => runner.end(id), /at work/);
     await sessions[0].emit({ type: 'system', subtype: 'task_notification', task_id: 'build', status: 'stopped' });
+    // The ambient watcher is still there, and no work
+    assert.equal(runner.list().find(c => c.id === id).working, false);
     runner.end(id);
     assert.deepEqual([sessions[0].closed, live()], [true, null]);
     // It goes on where it was

@@ -284,8 +284,8 @@ function show_tabs() {
 }
 $('add').addEventListener('click', add_tab);
 
-/** Whether the frame shows: the console keeps it, hidden, while another of its pages is open. */
-let in_view = true;
+/** Whether the frame shows: the console loads it hidden, and keeps it so while it isn't wanted. Not until the browser says so. */
+let in_view = false;
 const seen_now = () => in_view && !document.hidden;
 const seen_again = () => unlocked && seen_now() && list();
 new IntersectionObserver(entries => {

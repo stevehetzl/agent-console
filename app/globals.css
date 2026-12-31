@@ -580,8 +580,9 @@ a.account-item {
     }
 }
 /* In Comfortable the signed-in owner's whole row needs about 421px, so the brand shows its mark
-   alone, still read (#385) */
+   alone, still read (#385). In both sizes while the count of what runs is there too */
 @media (max-width: 440px) {
+    .page-top:has(.agent-running) .brand-name,
     :where(:root:not([data-size='compact'])) .page-top:has(.account-menu) .brand-name {
         position: absolute;
         width: 1px;

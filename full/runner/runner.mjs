@@ -189,9 +189,10 @@ export function create_runner({ query, history, load, save, find_file, folders, 
                     chat.started = true;
                     keep();
                 }
-                if (m.type === 'system' && m.subtype === 'task_started') {
-                    // One Claude waits for is part of its turn, not in the background; an ambient one is no work
-                    const shown = m.is_backgrounded !== false && !m.ambient;
+                // An ambient one is no work: it neither shows nor keeps the chat's place
+                if (m.type === 'system' && m.subtype === 'task_started' && !m.ambient) {
+                    // One Claude waits for is part of its turn, not in the background
+                    const shown = m.is_backgrounded !== false;
                     chat.tasks.set(m.task_id, { id: m.task_id, about: String(m.description ?? '').slice(0, 200), at: Date.now(), shown });
                 }
                 if (m.type === 'system' && m.subtype === 'task_updated' && m.patch?.is_backgrounded && chat.tasks.has(m.task_id)) chat.tasks.get(m.task_id).shown = true;
@@ -199,6 +200,8 @@ export function create_runner({ query, history, load, save, find_file, folders, 
                 if (m.type === 'assistant' || m.type === 'stream_event' || (m.type === 'system' && m.subtype === 'init')) set_working(chat, true);
                 for (const item of read_message(m)) tell(chat, item);
                 if (m.type === 'result') {
+                    // Past its turn, whatever still counts as work can be seen and stopped
+                    for (const task of chat.tasks.values()) task.shown = true;
                     set_working(chat, false);
                     // One the owner stopped is no news
                     if (!chat.stopping) tell_later(chat, m.subtype !== 'success' || m.is_error ? 'failed' : 'finished');
