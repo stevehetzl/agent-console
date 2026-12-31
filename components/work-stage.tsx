@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { labels_of } from '@/lib/boards.mjs';
 import type { BoardItem, LivePipeline, LiveRun } from '@/lib/data';
 import { elapsed, pipeline_stage, runs_for } from '@/lib/pipeline-stage.mjs';
+import { has_agent_queue } from '@/lib/projects.mjs';
 
 export interface Badge {
     name: string;
@@ -19,9 +20,10 @@ export type StageOf = (item: BoardItem) => Stage | null;
 
 /**
  * Each row's stage (#50): its labels (an open PR's live ones), its linked PR (live, else its
- * own board row), that PR's CI and the runs in progress naming it.
+ * own board row), that PR's CI, the runs in progress naming it and whether its repo has an agent
+ * queue (`agent_queues`, #462).
  */
-export function stages(rows: BoardItem[], live: LivePipeline): StageOf {
+export function stages(rows: BoardItem[], live: LivePipeline, queues: Set<string> | null): StageOf {
     const ref = (repo: string | null, n: number | null) => `${repo}#${n}`;
     const pr_rows = new Map<string, BoardItem>();
     for (const r of rows) if (r.kind === 'pr' && r.repo && r.number) pr_rows.set(ref(r.repo, r.number), r);
@@ -43,7 +45,7 @@ export function stages(rows: BoardItem[], live: LivePipeline): StageOf {
         }
         const runs = runs_for(item, live.runs) as LiveRun[];
         const at = { kind: item.kind, state: item.state, labels };
-        return pipeline_stage(at, { pr, ci, runs }) as Stage | null;
+        return pipeline_stage(at, { pr, ci, runs, queue: has_agent_queue(queues, item.repo) }) as Stage | null;
     };
 }
 

@@ -6,8 +6,9 @@
 // owner's own token, reading the PR there first. Nothing is written to InvokeDB; the stage
 // follows on the copy's next refresh. The rules are lib/request-changes.mjs. And (#414) the
 // owner's actions on a stuck ticket, by the same rules; those are lib/stuck.mjs.
-import { board_copy, projects } from '@/lib/data';
+import { agent_queues, board_copy, projects } from '@/lib/data';
 import { agent_of } from '@/lib/pipeline-stage.mjs';
+import { has_agent_queue } from '@/lib/projects.mjs';
 import { check_request, check_text, send_request, type SendResult } from '@/lib/request-changes.mjs';
 import { session, sign_in_config } from '@/lib/session';
 import { check_reply, check_stuck_request, send_stuck, type SendResult as StuckResult } from '@/lib/stuck.mjs';
@@ -59,7 +60,8 @@ export async function unstick(
         action,
         text: reply.text,
         seen: String(seen),
-        ci_workflows: [agent_of(ci)]
+        ci_workflows: [agent_of(ci)],
+        has_queue: has_agent_queue(await agent_queues(), checked.repo)
     });
 }
 

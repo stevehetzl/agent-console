@@ -48,6 +48,9 @@ Covers `lib/boards.mjs`, `boards-fetch`, `boards-sync`, `live-copy`, `pipeline-s
 
 - Every open row has one stage, in this order: an agent run in progress that names it; a label that waits on the owner, on it or its open PR; the open PR's
   CI and review labels; its PR merged; `agent` → Queued; else Not started. Closed rows have none. The `pipeline_stage` comment has the details.
+- **Queued only where a queue can start it (#462):** a repo has one when it's an active project that runs `implement` (`queue_repos`, `lib/projects.mjs`),
+  not when it has an `agent-queue.yml`: agent-pipeline's is the reusable one. Elsewhere `agent` shows Not started, "no agents in this repo". Projects
+  that can't be read → every repo counts as having one. A new project's row can take a few minutes to count (`projects()` is cached).
 - **The live copy (#81)**, `live_pipeline`, is written by the boards' refresh under the same lock: agent runs going or queued, open PRs with labels, CI and
   `mergeable`, CI and deploy runs on default branches (#216), a stuck ticket's reason (#414), repos GitHub wouldn't read, and a `meta` row with the time.
   Its row ids are listed at the top of `lib/live-copy.mjs`. Its errors never fail the boards' refresh. With no copy, or one over 3 min old, the stages come

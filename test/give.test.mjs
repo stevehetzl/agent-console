@@ -340,3 +340,12 @@ test('add_refusal: no agent beside you, by what GitHub says now', async () => {
     assert.match(await ask(200, {}), /Couldn’t check/);
     assert.match(await ask(0), /Couldn’t check/);
 });
+
+test('a repo without an agent queue: giving is refused, whatever workflow files it has (#462)', async () => {
+    const gh = github();
+    assert.match((await read(gh, { has_queue: false })).give.reason, /agent queue is off or missing/);
+    const out = await give(gh, { has_queue: false });
+    assert.equal(out.ok, false);
+    assert.deepEqual(gh.writes, []);
+    assert.equal((await read(gh)).give.reason, null);
+});

@@ -10,7 +10,7 @@ import { one_per_item, read_sync, refresh_boards } from './boards-sync.mjs';
 import { GitHub } from './github.mjs';
 import { InvokeDB } from './invokedb.mjs';
 import { live_from_rows, NO_LIVE } from './live-copy.mjs';
-import { active_projects } from './projects.mjs';
+import { active_projects, queue_repos } from './projects.mjs';
 import { retry_once } from './refresh-failure.mjs';
 import { baseline_marks } from './replay.mjs';
 import { TABLE } from './schema.mjs';
@@ -88,6 +88,15 @@ export async function projects(): Promise<Project[]> {
     cacheLife('minutes');
     cacheTag(PROJECTS_TAG);
     return active_projects(await db().query_all(TABLE.projects)) as Project[];
+}
+
+/** The repos with an agent queue (#462, `queue_repos`); null when the projects can't be read. */
+export async function agent_queues(): Promise<Set<string> | null> {
+    try {
+        return queue_repos(await projects());
+    } catch {
+        return null;
+    }
 }
 
 export interface ProjectRow {

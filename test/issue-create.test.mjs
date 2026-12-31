@@ -286,3 +286,11 @@ test('github_error never echoes more than the message', () => {
     assert.equal(github_error(422, { message: 'Validation Failed' }), 'GitHub answered HTTP 422: Validation Failed.');
     assert.equal(github_error(500, null), 'GitHub answered HTTP 500.');
 });
+
+test('check_draft: hand to agents only in a repo with an agent queue (#462)', () => {
+    const queues = new Set(['stevehetzl/agent-console']);
+    const ask = (repo, agent) => check_draft({ ...draft, repo, agent }, { session: OWNER, repos, queues });
+    assert.match(ask('stevehetzl/invokedb', true).error, /No agents work in stevehetzl\/invokedb/);
+    assert.equal(ask('stevehetzl/invokedb', false).ok, true);
+    assert.deepEqual(ask('stevehetzl/agent-console', true).issue.labels, ['enhancement', 'agent']);
+});

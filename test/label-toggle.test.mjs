@@ -6,6 +6,7 @@ import {
     has_agent_label,
     label_error,
     label_request,
+    offers_toggle,
     PENDING_MS,
     shown_has
 } from '../lib/label-toggle.mjs';
@@ -108,4 +109,22 @@ test('shown_has: the toggle answer until it is old, else the copy', () => {
     assert.equal(shown_has(false, null, 0), false);
     assert.equal(shown_has(false, { has: true, at: 1000 }, 1000 + 5000), true);
     assert.equal(shown_has(false, { has: true, at: 1000 }, 1000 + PENDING_MS), false);
+});
+
+test('a repo without an agent queue: agent can come off, never go on (#462)', () => {
+    const none = new Set(['stevehetzl/dash']);
+    const here = new Set([issue.repo]);
+    const labelled = { ...issue, labels: 'agent' };
+    assert.equal(offers_toggle(issue, none), false);
+    assert.equal(offers_toggle(labelled, none), true);
+    assert.equal(offers_toggle(issue, here), true);
+    assert.equal(offers_toggle(issue, null), true);
+    assert.equal(offers_toggle(rows[1], here), false);
+
+    const ask = (add, queues) => check_toggle({ session: me, owner, rows, repo: issue.repo, number: 39, add, queues });
+    const r = ask(true, none);
+    assert.match(r.ok ? '' : r.error, /No agents work in that repo/);
+    assert.equal(ask(false, none).ok, true);
+    assert.equal(ask(true, here).ok, true);
+    assert.equal(ask(true, null).ok, true);
 });

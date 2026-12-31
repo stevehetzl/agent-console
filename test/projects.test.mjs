@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
     INVOKEDB_PROJECT,
     SANDBOX_REPO,
+    has_agent_queue,
     is_sandbox_project,
+    queue_repos,
     active_projects,
     project_settings,
     workflow_name
@@ -79,4 +81,23 @@ test('is_sandbox_project: the replay project or the sandbox repo, nothing else (
     assert.equal(is_sandbox_project(INVOKEDB_PROJECT), false);
     assert.equal(is_sandbox_project('invokedb'), false);
     assert.equal(is_sandbox_project(null), false);
+});
+
+test('queue_repos: active projects that run implement, never the sandbox (#462)', () => {
+    const row = (project, repo, agent_workflows = 'implement,review', active = 1) => ({ project, repo, agent_workflows, active });
+    const queues = queue_repos(
+        active_projects([
+            row('dash', 'stevehetzl/Dash'),
+            row('reviews', 'stevehetzl/reviews', 'review'),
+            row('off', 'stevehetzl/off', 'implement', 0),
+            row('replay', SANDBOX_REPO)
+        ])
+    );
+    assert.deepEqual([...queues], ['stevehetzl/dash']);
+    assert.equal(has_agent_queue(queues, 'SteveHetzl/dash'), true);
+    // it has an agent-queue.yml (the reusable one) but isn't a project
+    assert.equal(has_agent_queue(queues, 'stevehetzl/agent-pipeline'), false);
+    assert.equal(has_agent_queue(queues, null), false);
+    // the projects couldn't be read
+    assert.equal(has_agent_queue(null, 'stevehetzl/agent-pipeline'), true);
 });

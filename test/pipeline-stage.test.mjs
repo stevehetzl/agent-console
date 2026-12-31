@@ -350,3 +350,14 @@ test('elapsed is short', () => {
     assert.equal(elapsed('2026-11-29T09:55:00Z', now), '1h 5m');
     assert.equal(elapsed(null, now), null);
 });
+
+test('agent in a repo without an agent queue is Not started, saying why (#462)', () => {
+    const s = pipeline_stage(issue(['agent']), { queue: false });
+    assert.equal(s.key, 'not_started');
+    assert.equal(s.detail, 'no agents in this repo');
+    assert.equal(pipeline_stage(issue(['agent']), { queue: true }).key, 'queued');
+    // nothing else about it changes
+    assert.equal(pipeline_stage(issue(['bug']), { queue: false }).detail, null);
+    assert.equal(pipeline_stage(issue(['agent']), { queue: false, pr: { number: 5, state: 'merged' } }).key, 'merged');
+    assert.equal(pipeline_stage(issue(['agent', 'agent-stuck']), { queue: false }).key, 'owner');
+});

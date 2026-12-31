@@ -11,9 +11,9 @@ import { TicketNav } from '@/components/ticket-nav';
 import { Labels, StageBadge, stages, type Badge, type Stage } from '@/components/work-stage';
 import { label_badges, pr_of } from '@/lib/boards.mjs';
 import { chat_about_href } from '@/lib/chat-tabs.mjs';
-import { type BoardItem, type LivePipeline } from '@/lib/data';
+import { agent_queues, type BoardItem, type LivePipeline } from '@/lib/data';
 import { repo_url } from '@/lib/format';
-import { AGENT_LABEL, can_toggle, has_agent_label } from '@/lib/label-toggle.mjs';
+import { AGENT_LABEL, has_agent_label, offers_toggle } from '@/lib/label-toggle.mjs';
 import { header_detail } from '@/lib/pipeline-stage.mjs';
 import {
     read_request_state,
@@ -100,7 +100,8 @@ async function Ticket({ params, children }: { params: Props['params']; children:
             live: LivePipeline;
         });
     }
-    const stage = stages(rows, live)(item);
+    const queues = await agent_queues();
+    const stage = stages(rows, live, queues)(item);
     const badges = label_badges(item) as Badge[];
     const pr = pr_of(item);
     const closing = closing_time(item, now);
@@ -109,7 +110,7 @@ async function Ticket({ params, children }: { params: Props['params']; children:
     const requested = who ? request_pr(item, live) : null;
     // The `agent` toggle, by Work's rule (#39, #410): it takes the `agent` badge's place
     const toggle =
-        who && can_toggle(item) ? (
+        who && offers_toggle(item, queues) ? (
             <AgentToggle
                 repo={repo}
                 number={Number(item.number)}
