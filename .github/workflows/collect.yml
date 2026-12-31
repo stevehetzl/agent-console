@@ -7,7 +7,8 @@
 # INVOKEDB_BASE; without the key the run says so and stops. ANTHROPIC_API_KEY for the judges
 # (the agent-evals workspace, capped at $5 a month); without it only the judges are skipped.
 # GitHub is read with the workflow token, or COLLECT_GITHUB_TOKEN when set (a token that can
-# read the projects' Actions logs, if the workflow token can't read another repo's).
+# read the projects' Actions logs, if the workflow token can't read another repo's; it needs
+# "Commit statuses: read" too, for deploy times).
 name: Collect
 
 on:
@@ -24,6 +25,7 @@ permissions:
   actions: read
   pull-requests: read
   issues: read
+  statuses: read # deploy times from a commit status (#478)
 
 concurrency:
   group: collect

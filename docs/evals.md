@@ -24,6 +24,15 @@ Covers `lib/collect.mjs`, `parse`, `signal`, `time-to-signal`, `escapes`, `judge
   `COLLECT_GITHUB_TOKEN`.
 - `changed_fields` compares dates to the minute, from when InvokeDB gave no more (before 2026-11-28). Durations have their own `duration_ms` columns.
 
+## Deploys and E2E (#478)
+
+- `deploy_workflow` is a workflow, or **`status:<context>`** for a project deployed outside Actions (`status:Vercel`). The time is the first success of that
+  status on the PR's merge commit or a later first-parent commit of the default branch: a merged branch's own commits carry a preview's.
+- With a status, only `e2e_workflow` runs that a `status` event started count, and a PR deployed before the first of them gets no `e2e_at`. It was never tested,
+  so don't backfill one.
+- A deploy time already stored is kept and not read again.
+- The page ends at the last step the project tracks (`last_step`): E2E (once an item has reached it), the deploy or the merge. PRs deployed before E2E ran are counted apart.
+
 ## Escaped defects (#15, `lib/escapes.mjs`, the one place)
 
 - The rule is at the top of the file: within 7 days of the merge, a bug-fix, repair or security PR that names the PR or rewrites its lines; a revert; or the
