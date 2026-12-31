@@ -114,8 +114,9 @@ export function finder({ folders, run = run_it, now = Date.now }) {
     async function find_files(words, folder, projects) {
         folder_path(folder);
         const slash = words.indexOf('/');
-        const names = [...folders().keys()].filter(n => n !== folder);
-        // `@other-project/…`: that one's files
+        // Its own too once projects are ticked: a plain `@` searches only those
+        const names = [...folders().keys()].filter(n => n !== folder || projects.length);
+        // `@project/…`: that one's files
         const other = names.find(n => n === words.slice(0, Math.max(slash, 0)));
         const wanted = (other ? words.slice(slash + 1) : words).toLowerCase();
         const score = file => {

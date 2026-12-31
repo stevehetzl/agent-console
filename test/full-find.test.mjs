@@ -110,6 +110,9 @@ test('files: the chat’s project, or another one by name', async () => {
         { put: '../app/lib/x/login-form.tsx', label: 'lib/x/login-form.tsx', about: 'app' }
     ]);
     assert.deepEqual(await puts(find.find('@', 'login', 'workspace', ['app', 'workspace'])), ['../app/lib/login.mjs', 'plans/login.md', '../app/lib/x/login-form.tsx']);
+    // The chat's own is still there by name
+    assert.deepEqual(await find.find('@', 'work', 'workspace', ['app']), [{ put: '@workspace/', label: 'workspace/', about: 'project', more: true }]);
+    assert.deepEqual(await puts(find.find('@', 'workspace/login', 'workspace', ['app'])), ['plans/login.md']);
     await assert.rejects(find.find('@', '', 'app', ['../..']), /no such project/);
 });
 
