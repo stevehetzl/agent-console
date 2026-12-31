@@ -17,7 +17,7 @@ const CHAT = {
     created_tickets: ['Me/app#9'],
     turns: [
         { role: 'you', text: 'Look at Me/app#7', images: 2, files: ['a.pdf'] },
-        { role: 'claude', text: `Here it is.\n\n${BLOCK}`, tools: ['Read /repos/app/a.mjs', 'Grep: x y'], drafts: [{ repo: 'Me/app', title: 'Login', body: 'Do it' }], error: null },
+        { role: 'claude', text: `Here it is.\n\n${BLOCK}`, tools: ['Read /repos/app/a.mjs', 'Grep: x y'], drafts: [{ repo: 'Me/app', title: 'Login', body: 'Do it' }, { repo: null, title: 'Other', body: 'Later' }], error: null },
         { role: 'you', text: 'And?' },
         { role: 'claude', text: 'See Me/app#8', tools: [], drafts: [], error: 'Stopped.' },
         { role: 'claude', text: '', error: 'claude exited with 1' }
@@ -44,6 +44,7 @@ test('an old chat is listed with its tickets, and reads back whole', () => {
         { kind: 'tool', id: '1-1', name: 'Grep', about: 'x y' },
         { kind: 'text', text: 'Here it is.' },
         { kind: 'text', text: '**Draft for Me/app: Login**\n\nDo it' },
+        { kind: 'text', text: '**Draft: Other**\n\nLater' },
         { kind: 'you', text: 'And?' },
         { kind: 'text', text: 'See Me/app#8' },
         { kind: 'note', failed: false, text: 'Stopped.' },

@@ -97,7 +97,8 @@ export function finder({ folders, run = run_it, now = Date.now }) {
         });
 
     async function find_tickets(words, folder, projects) {
-        const names = repos().flatMap(([repo, name]) => (!projects.length || projects.includes(name) ? [repo] : []));
+        const [usual] = folders().keys();
+        const names = repos().flatMap(([repo, name]) => (!projects.length || name === usual || projects.includes(name) ? [repo] : []));
         const mine = repo_of(folder_path(folder))?.toLowerCase();
         const wanted = words.toLowerCase();
         const rank = t => (String(t.number) === words ? 0 : 2) + (t.repo.toLowerCase() === mine ? 0 : 1);

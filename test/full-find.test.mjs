@@ -67,9 +67,9 @@ test('tickets: every project’s, the chat’s own first, and asked for once a m
         { put: 'Me/app#1', label: '#1 First login', about: 'app · closed' }
     ]);
     assert.equal(s.ran.filter(r => r.includes('is:open')).length, 1);
-    // Only the ticked projects', once some are
-    await find.find('#', '', 'workspace', ['app']);
-    assert.match(s.ran.at(-1), /is:open repo:Me\/app sort/);
+    // Only the ticked projects' and the usual folder's, once some are
+    await find.find('#', '', 'app', ['local']);
+    assert.match(s.ran.at(-1), /is:open repo:Me\/workspace sort/);
     // Only the projects here, not all that the owner has
     assert.match(s.ran[0], /is:open repo:Me\/workspace repo:Me\/app sort/);
     s.clock = 61_000;

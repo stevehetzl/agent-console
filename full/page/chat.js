@@ -508,7 +508,7 @@ function show_box() {
     // One of the chat before this one can only be read
     const old = !!chat_of(now)?.old;
     $('old').hidden = !old;
-    $('say').hidden = $('projects').hidden = old;
+    $('box').hidden = $('under').hidden = $('projects').hidden = old;
     const something = !!text.value.trim() || files.length > 0;
     text.readOnly = !!sending;
     show_projects();

@@ -8,7 +8,7 @@ import { tickets_in } from '../page/words.js';
 const list_of = value => (Array.isArray(value) ? value : []);
 /** The issues Claude drafted, as JSON at the end of a reply: shown as text instead. */
 const DRAFTS = /`{3,}issue-drafts\s*\n[\s\S]*?(?:(?<=\n)[ \t]*`{3,}[ \t\r]*(?![^\n])|(?![\s\S]))/g;
-const as_text = d => `**Draft for ${d.repo}: ${d.title}**\n\n${d.body}`;
+const as_text = d => `**Draft${d.repo ? ` for ${d.repo}` : ''}: ${d.title || 'Untitled'}**\n\n${d.body ?? ''}`;
 
 const strings = value => list_of(value).filter(v => typeof v === 'string');
 /** The page's items for one turn. `at`: its place in the chat. */
