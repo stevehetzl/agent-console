@@ -101,13 +101,16 @@ test('files: the chat’s project, or another one by name', async () => {
     assert.deepEqual(await puts(find.find('@', '', 'workspace')), ['README.md', '"plans/a b.md"', 'plans/login.md']);
     assert.deepEqual(await find.find('@', 'ap', 'workspace'), [{ put: '@app/', label: 'app/', about: 'project', more: true }]);
     assert.deepEqual(await puts(find.find('@', 'app/form', 'workspace')), ['../app/lib/x/login-form.tsx']);
+    // Every file says which project it's in, the chat's own too, and can be typed that way
+    assert.deepEqual(await find.find('@', 'login', 'workspace'), [{ put: 'plans/login.md', label: 'workspace/plans/login.md' }]);
+    assert.deepEqual(await puts(find.find('@', 'workspace/login', 'workspace')), ['plans/login.md']);
     // Never outside the projects
     assert.deepEqual(await find.find('@', '../', 'workspace'), []);
     await assert.rejects(find.find('@', '', '../..'), /no such project/);
     // Ticked projects: only theirs, as the chat reaches them from where it runs
     assert.deepEqual(await find.find('@', 'login', 'workspace', ['app']), [
-        { put: '../app/lib/login.mjs', label: 'lib/login.mjs', about: 'app' },
-        { put: '../app/lib/x/login-form.tsx', label: 'lib/x/login-form.tsx', about: 'app' }
+        { put: '../app/lib/login.mjs', label: 'app/lib/login.mjs' },
+        { put: '../app/lib/x/login-form.tsx', label: 'app/lib/x/login-form.tsx' }
     ]);
     assert.deepEqual(await puts(find.find('@', 'login', 'workspace', ['app', 'workspace'])), ['../app/lib/login.mjs', 'plans/login.md', '../app/lib/x/login-form.tsx']);
     // The chat's own is still there by name

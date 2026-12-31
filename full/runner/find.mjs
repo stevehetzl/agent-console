@@ -114,8 +114,7 @@ export function finder({ folders, run = run_it, now = Date.now }) {
     async function find_files(words, folder, projects) {
         folder_path(folder);
         const slash = words.indexOf('/');
-        // Its own too once projects are ticked: a plain `@` searches only those
-        const names = [...folders().keys()].filter(n => n !== folder || projects.length);
+        const names = [...folders().keys()];
         // `@project/…`: that one's files
         const other = names.find(n => n === words.slice(0, Math.max(slash, 0)));
         const wanted = (other ? words.slice(slash + 1) : words).toLowerCase();
@@ -129,7 +128,7 @@ export function finder({ folders, run = run_it, now = Date.now }) {
             .flat()
             .filter(f => f.score !== null)
             .sort((a, b) => a.score - b.score || a.file.split('/').length - b.file.split('/').length || a.file.localeCompare(b.file))
-            .map(({ name, file }) => ({ put: as_word(name === folder ? file : `../${name}/${file}`), label: file, about: name === folder ? '' : name }));
+            .map(({ name, file }) => ({ put: as_word(name === folder ? file : `../${name}/${file}`), label: `${name}/${file}` }));
         const others = words && slash < 0 ? names.filter(n => n.toLowerCase().startsWith(wanted)).slice(0, 3) : [];
         return [...others.map(n => ({ put: `@${n}/`, label: `${n}/`, about: 'project', more: true })), ...found].slice(0, SHOWN);
     }
