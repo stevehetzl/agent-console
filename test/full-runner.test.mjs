@@ -11,6 +11,7 @@ import { inline, parse } from '../full/page/markdown.js';
 import { project_folders } from '../full/runner/folders.mjs';
 import { runner_server } from '../full/runner/http.mjs';
 import { about, read_message, whole } from '../full/runner/messages.mjs';
+import { model_list, read_models } from '../full/runner/models.mjs';
 import { old_chats } from '../full/runner/old.mjs';
 import { MAX_LIVE, create_runner } from '../full/runner/runner.mjs';
 import { clean_title, titler } from '../full/runner/title.mjs';
@@ -29,6 +30,9 @@ function fake_sdk() {
         s.close = () => ((s.closed = true), wake());
         s.interrupt = async () => s.interrupted++;
         s.percentage = 0;
+        s.set = [];
+        s.setModel = async model => void s.set.push(model);
+        s.applyFlagSettings = async settings => void s.set.push(settings);
         s.getContextUsage = async () => ({ percentage: s.percentage });
         s[Symbol.asyncIterator] = async function* () {
             while (true) {
@@ -300,6 +304,68 @@ test('the owner is told once, and only of what they have not looked at', async (
     assert.equal(told.length, 4);
 });
 
+const MODELS = { models: [{ id: 'big', efforts: ['low', 'max'] }, { id: 'small', efforts: [] }], usual: { id: 'big-2', efforts: ['low', 'max'] } };
+
+test('a chat’s model and effort: from its next step on, for new chats too, and kept', async () => {
+    const picks = [];
+    const { runner, sessions, saved } = runner_with({ models: async () => MODELS, save_pick: p => picks.push(p) });
+    const id = await runner.send(null, 'go');
+    assert.ok(!('model' in sessions[0].options) && !('effort' in sessions[0].options));
+    await runner.pick_model(id, 'big', 'low');
+    await runner.pick_model(id, 'big', 'max');
+    await runner.pick_model(id);
+    // Back to Claude Code's own: its model by name, as none would be the account's
+    assert.deepEqual(sessions[0].set, ['big', { effortLevel: 'low' }, { effortLevel: 'max' }, 'big-2', { effortLevel: null }]);
+    await assert.rejects(runner.pick_model(id, 'made-up'), /no such model/);
+    await assert.rejects(runner.pick_model(id, 'small', 'low'), /no such effort/);
+    await assert.rejects(runner.pick_model('nope', 'big'), /no such chat/);
+    assert.equal(sessions[0].set.length, 5);
+
+    // Picked where nothing was said yet: only for new chats
+    await runner.pick_model(null, 'big', 'low');
+    assert.deepEqual([sessions[0].set.length, picks.at(-1)], [5, { model: 'big', effort: 'low' }]);
+    const other = await runner.send(null, 'another');
+    assert.deepEqual([sessions[1].options.model, sessions[1].options.effort], ['big', 'low']);
+    const of = (r, chat) => { const c = r.list().find(x => x.id === chat); return [c.model, c.effort]; };
+    assert.deepEqual([of(runner, id), of(runner, other)], [[null, null], ['big', 'low']]);
+
+    const later = runner_with({ load: () => saved.at(-1), pick: picks.at(-1) });
+    assert.deepEqual([of(later.runner, other), later.runner.picked()], [['big', 'low'], { model: 'big', effort: 'low' }]);
+    await later.runner.send(other, 'more');
+    assert.equal(later.sessions[0].options.model, 'big');
+});
+
+test('a model that could not be set is not shown as set', async () => {
+    const { runner, sessions } = runner_with({ models: async () => MODELS });
+    const id = await runner.send(null, 'go');
+    sessions[0].setModel = async () => Promise.reject(new Error('refused'));
+    await assert.rejects(runner.pick_model(id, 'big'), /refused/);
+    assert.deepEqual([runner.list()[0].model, runner.picked()], [null, { model: null, effort: null }]);
+});
+
+test('the models: Claude Code’s own list, only those with auto mode, asked for once', async () => {
+    const row = (value, more) => ({ value, resolvedModel: `${value}-2`, displayName: value, description: '', supportsAutoMode: true, supportedEffortLevels: ['low'], ...more });
+    const rows = [row('default'), row('big'), row('old', { overflow: true }), row('plain', { supportsAutoMode: undefined })];
+    const read = read_models(rows, 'big-2');
+    assert.deepEqual(read.models.map(m => [m.id, m.older]), [['big', false], ['old', true]]);
+    assert.deepEqual(read.usual, { id: 'big-2', name: 'big', efforts: ['low'] });
+    assert.deepEqual(read_models(rows, 'odd').usual, { id: 'odd', name: 'odd', efforts: [] });
+
+    let asked = 0;
+    let closed = 0;
+    let fails = true;
+    const query = () => (asked++, { supportedModels: async () => (fails ? Promise.reject(new Error('no')) : rows), getContextUsage: async () => ({ model: 'big-2' }), close: () => closed++ });
+    const list = model_list({ query });
+    await assert.rejects(list(), /Try again/);
+    fails = false;
+    assert.deepEqual(await list(), read);
+    assert.deepEqual([await list(), asked, closed], [read, 2, 2]);
+    // One that never answers doesn't hang the page
+    const stuck = model_list({ query: () => ({ supportedModels: () => new Promise(() => {}), getContextUsage: async () => ({}), close: () => closed++ }), max_ms: 5 });
+    await assert.rejects(stuck(), /Try again/);
+    assert.equal(closed, 3);
+});
+
 test('approvals and questions wait for the owner', async () => {
     const { runner, sessions } = runner_with();
     const id = await runner.send(null, 'go');
@@ -451,7 +517,7 @@ test('through the gate: nothing without the unlock, and a lock stops all of it',
         return { status: res.statusCode, body: JSON.parse(text) };
     };
 
-    for (const [method, url] of [['GET', '/api/chats'], ['GET', '/api/find?sign=%23'], ['GET', '/api/about?ticket=a/b%231'], ['GET', '/api/watch?chat=x'], ['POST', '/api/send'], ['POST', '/api/send-now'], ['POST', '/api/answer'], ['POST', '/api/stop'], ['POST', '/api/stop-task'], ['POST', '/api/end'], ['POST', '/api/file?name=x'], ['GET', '/api/file?id=x']]) {
+    for (const [method, url] of [['GET', '/api/chats'], ['GET', '/api/find?sign=%23'], ['GET', '/api/about?ticket=a/b%231'], ['GET', '/api/watch?chat=x'], ['GET', '/api/models'], ['POST', '/api/model'], ['POST', '/api/send'], ['POST', '/api/send-now'], ['POST', '/api/answer'], ['POST', '/api/stop'], ['POST', '/api/stop-task'], ['POST', '/api/end'], ['POST', '/api/file?name=x'], ['GET', '/api/file?id=x']]) {
         assert.equal((await call(method, url, { body: method === 'POST' ? { text: 'hi' } : undefined, token: 'made-up' })).status, 401, url);
     }
     assert.equal(sessions.length, 0);

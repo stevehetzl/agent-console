@@ -28,6 +28,7 @@ shows only on `/chat?c=…` and `/chat?new=1` (`OldChats`).
   for being seen.
 - It moves with `moveBefore` where the browser has it. Safari loads it again, so its page restores its tabs and unsent text, and is told nothing on the way
   (`is_there`).
+- To the Agent SDK `setModel(undefined)` is the account's default model, not the one in Claude Code's settings: the runner names that one (`models.mjs`).
 - In `full/`: every chat route goes in the gate's `chat_routes`, which needs the unlock. The Agent SDK is only in `full/runner/package.json`: Vercel
   installs the root's. An approval card shows all of what a tool would do: cut nothing. Claude is told attached files' paths, never sent their bytes.
   `runner/old.mjs` never writes to the old chats. `full/page/` has no build step and its own copy of the colours: change them with `app/globals.css`.

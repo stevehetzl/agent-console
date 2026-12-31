@@ -1016,8 +1016,8 @@ body.dropping #box {
     height: 1.1rem;
 }
 #under {
+    position: relative;
     display: flex;
-    justify-content: space-between;
     gap: 1rem;
     min-height: 1.5rem;
     padding: 0.35rem 0.1rem 0;
@@ -1071,6 +1071,90 @@ body.dropping #box {
     background: var(--page);
     white-space: nowrap;
     pointer-events: none;
+}
+/* The model and effort, in a menu that opens upwards */
+#model {
+    flex: none;
+    max-width: 65%;
+}
+#model-button {
+    display: block;
+    max-width: 100%;
+    padding: 0 0.4rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: inherit;
+    line-height: inherit;
+    color: inherit;
+}
+#model-button[aria-expanded='true'] {
+    border-color: var(--accent);
+}
+#model-menu {
+    position: absolute;
+    z-index: 3;
+    bottom: 100%;
+    left: 0;
+    width: min(26rem, 100%);
+    max-height: 60dvh;
+    padding: 0.5rem;
+    overflow-y: auto;
+    border: 1px solid var(--axis);
+    border-radius: 3px;
+    background: var(--page);
+    font-size: 0.875rem;
+}
+#model-menu fieldset {
+    min-width: 0;
+    margin: 0 0 0.5rem;
+    padding: 0;
+    border: 0;
+}
+#model-menu legend,
+#model-menu p {
+    margin: 0;
+    padding: 0.2rem 0.5rem;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+}
+#model-menu label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.35rem 0.5rem;
+    border-radius: 3px;
+    color: var(--ink);
+    cursor: pointer;
+}
+#model-menu label:hover {
+    background: var(--hover);
+}
+#model-menu input {
+    flex: none;
+    margin: 0;
+}
+#model-menu .name {
+    flex: none;
+}
+#model-menu .about {
+    min-width: 0;
+    margin-left: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.8rem;
+    color: var(--ink-2);
+}
+#model-menu summary {
+    padding: 0.35rem 0.5rem;
+    color: var(--ink-2);
+    cursor: pointer;
+}
+#model-menu .efforts {
+    display: flex;
+    flex-wrap: wrap;
 }
 /* One line: the hints there's no room for wrap out of sight, the last first */
 #keys {
@@ -1173,6 +1257,12 @@ kbd {
 }
 .picture.whole img {
     width: var(--width);
+}
+/* No room beside the model */
+@media (max-width: 30rem) {
+    #keys {
+        display: none;
+    }
 }
 @media (max-width: 40rem) {
     .tab {

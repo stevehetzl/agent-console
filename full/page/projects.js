@@ -1,5 +1,5 @@
 // The projects ticked for a chat, in a row under the tabs, as in the console's old chat (components/projects-dropdown.tsx).
-import { $, make } from '/dom.js';
+import { $, make, popover } from '/dom.js';
 
 /** `change(names)`: other projects were ticked. Returns `show(names, ticked, always)` and `close()`; `always`: the one every chat has, ticked for good. */
 export function projects_row(change) {
@@ -42,25 +42,7 @@ export function projects_row(change) {
         button.title = words;
         button.setAttribute('aria-label', words ? `Projects: ${words}` : 'Add projects');
     }
-    function open(is) {
-        menu.hidden = !is;
-        button.setAttribute('aria-expanded', String(is));
-        if (is) menu.querySelector('input:enabled')?.focus();
-    }
-    button.addEventListener('click', () => open(menu.hidden));
-    document.addEventListener('pointerdown', event => !$('projects').contains(event.target) && open(false));
-    $('projects').addEventListener('focusout', event => event.relatedTarget && !$('projects').contains(event.relatedTarget) && open(false));
-    // Taken first, wherever the focus is: Esc would also stop Claude
-    document.addEventListener(
-        'keydown',
-        event => {
-            if (event.key !== 'Escape' || menu.hidden) return;
-            event.stopPropagation();
-            open(false);
-            button.focus();
-        },
-        true
-    );
+    const { open } = popover($('projects'), button, menu, () => menu.querySelector('input:enabled')?.focus());
     new ResizeObserver(say).observe($('projects'));
     return {
         show(all, chosen, always = null) {

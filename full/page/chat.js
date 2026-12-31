@@ -2,6 +2,7 @@
 import { context_meter } from '/context.js';
 import { $, button, icon, make } from '/dom.js';
 import { chat_log } from '/log.js';
+import { model_menu } from '/model.js';
 import { projects_row } from '/projects.js';
 import { running_menu } from '/running.js';
 import { counts, still_running } from '/runs.js';
@@ -56,6 +57,7 @@ async function show() {
         if (!before) show_tab(now);
         else if (!watching) watch();
         list();
+        if (!before) model.load();
         open_named();
     } else if (status) {
         // Locked: what was said must not stay on the screen, nor what was about to be
@@ -71,6 +73,8 @@ async function show() {
         problem();
         menu(false);
         running.clear();
+        model.clear();
+        new_pick = {};
         say_left(null);
         chats = null;
         folders = [];
@@ -149,6 +153,25 @@ const show_projects = () => {
     // One whose folder is gone stays, ticked
     if (folders.length) projects.show([...new Set([...folders.slice(1), ...chosen])], chosen, folders[0]);
 };
+/** What a new chat starts with: the last model and effort picked in any. */
+let new_pick = {};
+const model = model_menu({
+    load: () => call('/api/models'),
+    async change(pick) {
+        const tab = now;
+        problem();
+        try {
+            const { pick: set } = await call('/api/model', { chat: tab.id, ...pick });
+            new_pick = set;
+            const chat = chat_of(tab);
+            if (chat) Object.assign(chat, set);
+        } catch (e) {
+            problem(e.message);
+        }
+        show_box();
+        list();
+    }
+});
 function show_tab(tab) {
     suggest.hide();
     now = tab;
@@ -308,6 +331,7 @@ async function list() {
     }
     chats = got.chats;
     folders = got.folders;
+    new_pick = got.pick ?? {};
     running.show(chats, got.places, folders[0]);
     tell_console(counts(chats));
     // One the mini no longer has. Not one that was made since it was asked
@@ -568,6 +592,7 @@ function show_box() {
     const something = !!text.value.trim() || files.length > 0;
     text.readOnly = !!sending;
     show_projects();
+    model.show(chat_of(now) ?? new_pick);
     show_earlier();
     $('welcome').hidden = !!now.id;
     $('send').disabled = !!sending || !something;
@@ -702,6 +727,12 @@ async function say(at_once = false) {
     if (/^\/(clear|new)\s*$/.test(words)) {
         Object.assign(tab, { projects: null, id: null, text: '' });
         return show_tab(tab);
+    }
+    // Typed into Claude Code it would change the session behind the menu's back
+    if (/^\/(model|effort)(\s|$)/.test(words)) {
+        tab.text = text.value = '';
+        typed();
+        return model.open();
     }
     tab.sending = true;
     show_box();

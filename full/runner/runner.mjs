@@ -20,9 +20,10 @@ const NAMED_FROM = { first: 2, last: 6, characters: 1500 };
 /**
  * `find_file(id)`: where an attached file is. `folders()`: where a chat may run, a Map of names to paths, the usual one first. `query`: the Agent SDK's. `history(id)`: a session's past messages. `load`/`save`: the list of chats.
  * `name_chat(said, signal)`: a name for a chat where that was said, or null when it isn't clear yet.
+ * `models()`: models.mjs's list. `pick`: the last `{ model, effort }` picked, which a new chat starts with, kept with `save_pick`. Null in either is Claude Code's own setting.
  * `tell_owner(what, where)`: Claude `finished`, `asks` or `failed` in a chat nobody has looked at since.
  */
-export function create_runner({ query, history, load, save, find_file, folders, name_chat = async () => null, tell_owner = () => {}, unseen_ms = UNSEEN_MS, options = {} }) {
+export function create_runner({ query, history, load, save, find_file, folders, name_chat = async () => null, tell_owner = () => {}, unseen_ms = UNSEEN_MS, models = async () => ({ models: [], usual: null }), pick = { model: null, effort: null }, save_pick = () => {}, options = {} }) {
     /** Goes up each time everything is stopped. */
     let stops = 0;
     let naming = new AbortController();
@@ -34,13 +35,13 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     const [usual] = folders().keys();
     const chats = new Map(load().map(c => [c.id, fresh(c)]));
 
-    function fresh({ id, title, named = false, at, started = false, context = null, folder = usual, tickets = [], projects = folder === usual ? [] : [folder] }) {
-        return { projects, id, title, named, naming: null, at, started, context, folder, tickets, items: null, live: null, working: false, since: null, tasks: new Map(), waiting: new Map(), queued: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false };
+    function fresh({ id, title, named = false, at, started = false, context = null, model = null, effort = null, folder = usual, tickets = [], projects = folder === usual ? [] : [folder] }) {
+        return { projects, id, title, named, naming: null, at, started, context, model, effort, folder, tickets, items: null, live: null, working: false, since: null, tasks: new Map(), waiting: new Map(), queued: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false };
     }
     const keep = () => {
         const newest = [...chats.values()].sort((a, b) => b.at - a.at);
         for (const c of newest.slice(MAX_CHATS)) if (!c.live && !c.watchers.size) chats.delete(c.id);
-        save(newest.slice(0, MAX_CHATS).map(({ id, title, named, at, started, context, folder, tickets, projects }) => ({ id, title, named, at, started, context, folder, tickets, projects })));
+        save(newest.slice(0, MAX_CHATS).map(({ id, title, named, at, started, context, model, effort, folder, tickets, projects }) => ({ id, title, named, at, started, context, model, effort, folder, tickets, projects })));
     };
     const find = id => {
         const chat = chats.get(id);
@@ -167,6 +168,8 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             options: {
                 ...options,
                 cwd,
+                ...(chat.model ? { model: chat.model } : {}),
+                ...(chat.effort ? { effort: chat.effort } : {}),
                 ...(chat.started ? { resume: chat.id } : { sessionId: chat.id }),
                 includePartialMessages: true,
                 canUseTool: ask(chat)
@@ -262,9 +265,34 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             if (chats.has(looking)) look(chats.get(looking));
             return [...chats.values()]
                 .sort((a, b) => b.at - a.at)
-                .map(c => ({ id: c.id, title: c.title, at: c.at, folder: c.folder, tickets: c.tickets, projects: c.projects, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0, live: c.live ? live_state(c) : null }));
+                .map(c => ({ id: c.id, title: c.title, at: c.at, folder: c.folder, tickets: c.tickets, projects: c.projects, model: c.model, effort: c.effort, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0, live: c.live ? live_state(c) : null }));
         },
         folders,
+        models,
+        /** What a new chat starts with. */
+        picked: () => pick,
+        /**
+         * Sets a chat's model and effort, from Claude's next step on, and what new chats start with. Without `id` only the latter.
+         * Null in either is Claude Code's own setting, which this never writes.
+         */
+        async pick_model(id, model = null, effort = null) {
+            const chat = id ? find(id) : null;
+            const { models: all, usual: own } = await models();
+            const chosen = model === null ? own : all.find(m => m.id === model);
+            if (!chosen) throw new Error('no such model');
+            if (effort !== null && !chosen.efforts.includes(effort)) throw new Error('that model has no such effort');
+            if (chat) {
+                // One that isn't running gets them when it starts. To the SDK no model is the account's default, not the settings'
+                if (chat.model !== model) await chat.live?.session.setModel(model ?? own.id);
+                chat.model = model;
+                if (chat.effort !== effort) await chat.live?.session.applyFlagSettings({ effortLevel: effort });
+                chat.effort = effort;
+                keep();
+            }
+            pick = { model, effort };
+            save_pick(pick);
+            return pick;
+        },
         /**
          * Says something in a chat, or in a new one when `id` is null, which runs in the usual folder.
          * `files`: ids of attached ones. `projects`: those ticked, which Claude is told when they changed.
@@ -278,7 +306,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             const paths = files.map(f => find_file(f));
             const attached = paths.map(as_file);
             const title = (text.trim() || attached.map(f => f.name).join(', ')).split('\n')[0].slice(0, 80);
-            const chat = id ? find(id) : fresh({ id: randomUUID(), title, at: Date.now() });
+            const chat = id ? find(id) : fresh({ id: randomUUID(), title, at: Date.now(), ...pick });
             const before = stops;
             await fill(chat);
             if (stops !== before) throw new Error('Stopped before it was sent.');
