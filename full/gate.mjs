@@ -56,7 +56,7 @@ export function create_gate(s, { notify = () => {} } = {}) {
         appendFileSync(file('log.jsonl'), last_line + '\n', { mode: 0o600 });
     };
     const broken = broken_line(lines);
-    if (broken) notify(`Full chat: its log was changed at line ${broken}.`);
+    if (broken) notify(`Console: its log was changed at line ${broken}.`);
     log({ event: 'started', ...(broken ? { broken_line: broken } : {}) });
 
     const open = challenges();
@@ -167,7 +167,7 @@ export function create_gate(s, { notify = () => {} } = {}) {
             const others = read('passkeys.json', []).filter(p => p.id !== passkey.id);
             save('passkeys.json', [...others, { ...passkey, device }]);
             log({ event: 'passkey_added', device, passkey: passkey.id });
-            notify(`Full chat: a passkey was added on ${device}. If that wasn't you, stop console-full on the mini.`);
+            notify(`Console: a passkey was added on ${device}. If that wasn't you, stop console-full on the mini.`);
             return { ok: true };
         },
         'POST /api/unlock/options': () => ({
