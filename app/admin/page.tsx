@@ -3,9 +3,9 @@ import Link from 'next/link';
 import { connection } from 'next/server';
 import { Suspense, type ReactNode } from 'react';
 import { BridgeHealth } from '@/components/bridge-health';
+import { RelativeTime } from '@/components/local-time';
 import { StatusBadge } from '@/components/status-badge';
 import { admin_health, COLLECT_WORKFLOW, STATUS_BADGES } from '@/lib/admin-health.mjs';
-import { relative_time } from '@/lib/boards.mjs';
 import { board_sync_row, judge_costs, project_rows } from '@/lib/data';
 import { money } from '@/lib/format';
 import { collect_runs } from '@/lib/github-live';
@@ -94,15 +94,10 @@ async function Projects() {
     );
 }
 
-/** A time as "3 min ago", with the exact time (UTC) on hover; "never" without one. */
+/** A time as "3 min ago", with the exact time on hover; "never" without one. */
 function Ago({ at, now }: { at: number | null; now: number }) {
     if (!at) return <span className="muted">never</span>;
-    const iso = new Date(at).toISOString();
-    return (
-        <time dateTime={iso} title={iso}>
-            {relative_time(at, now)}
-        </time>
-    );
+    return <RelativeTime at={at} now={now} />;
 }
 
 function Row({ name, status, children }: { name: string; status: Status; children: ReactNode }) {

@@ -2,10 +2,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
+import { LocalTime } from '@/components/local-time';
 import { Outcome } from '@/components/outcome';
 import { Term } from '@/components/term';
 import { project as get_project, run_with_spans, type Span } from '@/lib/data';
-import { agent_color, duration, money, project_path, repo_url, when } from '@/lib/format';
+import { agent_color, duration, money, project_path, repo_url } from '@/lib/format';
 import { waterfall } from '@/lib/stats.mjs';
 
 type Props = PageProps<'/evals/[project]/runs/[id]'>;
@@ -52,7 +53,7 @@ async function Run({ params }: { params: Props['params'] }) {
                 {run.pr ? ` · PR #${run.pr}` : ''}
             </h1>
             <p className="sub">
-                {when(run.started_at)} UTC · <a href={run.url}>GitHub job log</a>
+                <LocalTime at={run.started_at} /> · <a href={run.url}>GitHub job log</a>
             </p>
 
             <section className="card">

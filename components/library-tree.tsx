@@ -8,6 +8,8 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
+import { useZone } from '@/components/local-time';
+import { zoned_time } from '@/lib/dates.mjs';
 import {
     doc_href,
     filter_tree,
@@ -47,6 +49,7 @@ export function LibraryTree({ context, instructions }: { context: Side; instruct
     const { root, truncated, failures } = view.tab === 'instructions' ? instructions : context;
     const href = view.doc ? doc_href(view.doc, view.repo) : null;
     const current = root && path_of_href(root, href);
+    const zone = useZone();
     const [query, setQuery] = useState('');
     // The folders opened or closed by hand, by tab and path
     const [toggled, setToggled] = useState<Record<string, boolean>>({});
@@ -100,7 +103,7 @@ export function LibraryTree({ context, instructions }: { context: Side; instruct
                     >
                         <span className="library-name">{f.name}</span>
                         {f.at && (
-                            <time className="library-ago" dateTime={f.at} title={`Changed ${f.at}`}>
+                            <time className="library-ago" dateTime={f.at} title={`Changed ${zoned_time(f.at, zone)}`}>
                                 {f.ago}
                             </time>
                         )}

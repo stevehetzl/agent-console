@@ -4,9 +4,9 @@
 // (lib/stuck.mjs `read_stuck`). Both are untrusted text, rendered by the same Markdown renderer
 // as the body, never as HTML.
 import Link from 'next/link';
+import { LocalTime, RecentAge } from '@/components/local-time';
 import { Markdown } from '@/components/markdown';
-import { relative_time } from '@/lib/boards.mjs';
-import { repo_url, when } from '@/lib/format';
+import { repo_url } from '@/lib/format';
 import { YOU_LABEL } from '@/lib/label-toggle.mjs';
 import { PANEL_LABELS, STUCK_LABEL, without_markers, type StuckRead } from '@/lib/stuck.mjs';
 
@@ -97,8 +97,8 @@ export function StuckWhy({
                         {explanation.at && (
                             <>
                                 {' · '}
-                                <time dateTime={explanation.at}>{when(explanation.at)} UTC</time> (
-                                {relative_time(explanation.at, now)})
+                                <LocalTime at={explanation.at} now={now} />
+                                <RecentAge at={explanation.at} now={now} />
                             </>
                         )}
                         {' · '}

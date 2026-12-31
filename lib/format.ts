@@ -1,5 +1,3 @@
-import { parse_db_date } from './dates.mjs';
-
 export { duration, short_duration } from './durations.mjs';
 
 export function repo_url(repo: string): string {
@@ -40,28 +38,13 @@ export function percent(n: number | null | undefined): string {
     return `${Math.round(n * 100)}%`;
 }
 
-const DATE_TIME = new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'UTC'
-});
-
-/** 'Nov 28, 12:01' (UTC) from an InvokeDB date cell. */
-export function when(value: string | null | undefined): string {
-    const ms = parse_db_date(value);
-    return Number.isFinite(ms) ? DATE_TIME.format(ms) : '–';
-}
-
 const DAY_LABEL = new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC'
 });
 
-/** 'Nov 28' from 'YYYY-MM-DD'. */
+/** 'Nov 28' from 'YYYY-MM-DD', a chart's UTC day. A time is `<LocalTime>`'s (components/local-time.tsx). */
 export function day_label(day: string): string {
     return DAY_LABEL.format(Date.parse(`${day}T00:00:00Z`));
 }

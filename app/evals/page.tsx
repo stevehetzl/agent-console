@@ -4,6 +4,7 @@ import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { BarChart, type BarDay } from '@/components/bar-chart';
 import { GapChart, MEDIAN_COLOR, P90_COLOR, type GapPoint } from '@/components/gap-chart';
+import { LocalTime } from '@/components/local-time';
 import { Term } from '@/components/term';
 import { cross_project } from '@/lib/cross-project.mjs';
 import { all_runs, projects, work_items } from '@/lib/data';
@@ -16,7 +17,7 @@ import {
     sort_href,
     sort_projects
 } from '@/lib/evals-nav.mjs';
-import { day_label, money, percent, project_path, repo_url, short_duration, when } from '@/lib/format';
+import { day_label, money, percent, project_path, repo_url, short_duration } from '@/lib/format';
 import { is_sandbox_project } from '@/lib/projects.mjs';
 import { span_label } from '@/lib/stats.mjs';
 
@@ -288,7 +289,7 @@ async function AllProjects({ searchParams }: Pick<Props, 'searchParams'>) {
                                     <td className="r num">{money(r.cost, 0)}</td>
                                     <td className="r num">{percent(r.success_rate)}</td>
                                     <td className="r num">
-                                        {r.last_ms !== null ? `${when(new Date(r.last_ms).toISOString())} UTC` : '–'}
+                                        <LocalTime at={r.last_ms} short />
                                     </td>
                                 </tr>
                             ))}

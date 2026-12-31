@@ -4,13 +4,14 @@ import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { BarChart, type BarDay } from '@/components/bar-chart';
 import { GapChart, MEDIAN_COLOR, P90_COLOR, type GapPoint } from '@/components/gap-chart';
+import { LocalTime } from '@/components/local-time';
 import { Outcome } from '@/components/outcome';
 import { Term } from '@/components/term';
 import { GLOSSARY, type TermKey } from '@/lib/glossary';
 import { all_runs, project as get_project, work_items, type WorkItem } from '@/lib/data';
 import { activity_window, quiet_note, span_label } from '@/lib/stats.mjs';
 import { escape_rate, REDECIDE_PER_RUN } from '@/lib/escapes.mjs';
-import { day_label, percent, project_path, repo_url, short_duration, when } from '@/lib/format';
+import { day_label, percent, project_path, repo_url, short_duration } from '@/lib/format';
 import { GAPS, time_to_signal } from '@/lib/time-to-signal.mjs';
 import { RANGES } from '@/lib/evals-nav.mjs';
 
@@ -271,7 +272,9 @@ async function Signal({ params, searchParams }: Props) {
                                                         '–'
                                                     )}
                                                 </td>
-                                                <td>{when(s.labelled_at)}</td>
+                                                <td>
+                                                    <LocalTime at={s.labelled_at} short />
+                                                </td>
                                                 {GAPS.map(g => (
                                                     <td
                                                         key={g.key}
@@ -444,7 +447,9 @@ function Escapes({
                                                     '–'
                                                 )}
                                             </td>
-                                            <td>{when(x.merged_at)}</td>
+                                            <td>
+                                                <LocalTime at={x.merged_at} short />
+                                            </td>
                                             <td>
                                                 <Kind kind={x.kind} />
                                             </td>

@@ -1,9 +1,10 @@
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
+import { LocalTime } from '@/components/local-time';
 import { Term } from '@/components/term';
 import { project as get_project, scorecards } from '@/lib/data';
-import { duration, repo_url, when } from '@/lib/format';
+import { duration, repo_url } from '@/lib/format';
 import { SCORECARD_PROJECT, SIDE_LABELS, scorecard_versions } from '@/lib/scorecards.mjs';
 
 type Props = PageProps<'/evals/[project]/scorecards'>;
@@ -125,7 +126,7 @@ function SetVersion({ v, repo }: { v: Version; repo: string }) {
                                         <code>{r.model}</code>
                                     </div>
                                     <div className="muted">
-                                        {side_label(r.side)} · {when(r.ran_at)}
+                                        {side_label(r.side)} · <LocalTime at={r.ran_at} short />
                                     </div>
                                 </td>
                                 <td className="r num">
@@ -178,7 +179,7 @@ function SetVersion({ v, repo }: { v: Version; repo: string }) {
             {missed.map(r => (
                 <details className="scorecard-misses" key={r.id}>
                     <summary>
-                        Misses of <code>{r.model}</code>, {side_label(r.side)}, {when(r.ran_at)} (
+                        Misses of <code>{r.model}</code>, {side_label(r.side)}, <LocalTime at={r.ran_at} short /> (
                         {r.misses.length})
                     </summary>
                     <ul>
