@@ -19,7 +19,7 @@ import {
 import { AgentToggle } from '@/components/agent-toggle';
 import { KeepBoards, type RefreshFailure } from '@/components/keep-boards';
 import { LiveRefresh } from '@/components/live-refresh';
-import { RelativeTime } from '@/components/local-time';
+import { RelativeTime, RunLink } from '@/components/local-time';
 import { WorkControls } from '@/components/work-controls';
 import { WorkGroup } from '@/components/work-group';
 import { default_open } from '@/lib/work-groups.mjs';
@@ -371,13 +371,12 @@ function RunningNow({
                 })}
                 {branch_runs.map(r => {
                     const since = r.status === 'queued' ? 'queued' : elapsed(r.started_at, now);
-                    const tip = r.started_at ? `The run on GitHub, started ${r.started_at}` : 'The run on GitHub';
                     return (
                         <li key={`branch-${r.id}`}>
-                            <a href={r.url} className="label tone-running" title={tip}>
+                            <RunLink at={r.started_at} href={r.url} className="label tone-running">
                                 {r.workflow}
                                 {since && ` · ${since}`}
-                            </a>
+                            </RunLink>
                             <span className="muted">{r.repo.split('/')[1]}</span>
                             <code>{r.branch}</code>
                         </li>

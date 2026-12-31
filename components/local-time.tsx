@@ -3,7 +3,7 @@
 // Times in the reader's own time zone (#471): every time a page shows goes through here. The
 // server can't know the zone, so its HTML says it in UTC, and the browser puts its own in when
 // it hydrates. `at` is an InvokeDB date cell, an ISO string or milliseconds.
-import { useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { parse_db_date, recent_age, relative_time, zoned_time } from '@/lib/dates.mjs';
 
 type At = string | number | null | undefined;
@@ -55,4 +55,15 @@ export function RelativeTime({ at, now }: { at: At; now: number }) {
 export function RecentAge({ at, now }: { at: At; now: number }) {
     const age = recent_age(at, now, useZone());
     return age ? ` (${age})` : null;
+}
+
+/** A link to a run on GitHub that says on hover when it started: a `title` can't hold a component. */
+export function RunLink({ at, href, className, children }: { at: At; href: string; className?: string; children: ReactNode }) {
+    const zone = useZone();
+    const started = iso_of(at) ? `, started ${zoned_time(at, zone)}` : '';
+    return (
+        <a href={href} className={className} title={`The run on GitHub${started}`}>
+            {children}
+        </a>
+    );
 }
