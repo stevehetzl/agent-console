@@ -803,9 +803,6 @@ h2 {
 .seg label:last-child {
     border-radius: 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0;
 }
-.seg.wrap {
-    flex-wrap: wrap;
-}
 /* Buttons are outlined: their text and border, no fill */
 select,
 input,
@@ -1206,7 +1203,7 @@ h1.page-title {
     font-size: var(--px16);
 }
 
-/* (#168) The Judgments list's filters */
+/* (#168) The Judgments list's filters: dropdowns (#477) */
 .judgment-filters {
     display: flex;
     flex-wrap: wrap;

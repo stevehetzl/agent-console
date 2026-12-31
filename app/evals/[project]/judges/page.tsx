@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
+import { JudgmentFilters } from '@/components/judgment-filters';
 import { Judgments } from '@/components/judgments';
 import { Hint, Term } from '@/components/term';
 import { eval_results, project as get_project, work_items } from '@/lib/data';
@@ -48,8 +49,6 @@ async function Judges({ params, searchParams }: Pick<Props, 'params' | 'searchPa
     const q = judgments_query(query, judges);
     const v = judgments_view(s.judgments, q, { judges });
     const base = project_path(p.project, '/judges');
-    /** A view's URL; a change of filter starts at page 1, and the list stays in view. */
-    const href = (change: Partial<typeof q>) => `${base}${judgments_search({ ...q, page: 1, ...change })}#judgments`;
 
     return (
         <>
@@ -145,36 +144,17 @@ async function Judges({ params, searchParams }: Pick<Props, 'params' | 'searchPa
                             not met, out of scope, or code quality below 3); partly met passed
                             with a “Done when” item only partly met.
                         </p>
-                        <div className="judgment-filters">
-                            <Filter
-                                label="Outcome"
-                                options={OUTCOMES.map(o => ({
-                                    key: o.key,
-                                    label: o.label,
-                                    count: v.counts.outcomes[o.key] ?? 0,
-                                    href: href({ outcome: o.key })
-                                }))}
-                                current={q.outcome}
-                            />
-                            <Filter
-                                label="Judge"
-                                options={[
-                                    { judge: 'all', label: 'All' },
-                                    ...judges
-                                ].map(j => ({
-                                    key: j.judge,
-                                    label: j.label,
-                                    count: v.counts.judges[j.judge] ?? 0,
-                                    href: href({ judge: j.judge })
-                                }))}
-                                current={q.judge}
-                            />
-                            <Filter
-                                label="Sort"
-                                options={SORTS.map(o => ({ key: o.key, label: o.label, href: href({ sort: o.key }) }))}
-                                current={q.sort}
-                            />
-                        </div>
+                        <JudgmentFilters
+                            base={base}
+                            view={{ outcome: q.outcome, judge: q.judge, sort: q.sort }}
+                            outcomes={OUTCOMES.map(o => ({ ...o, count: v.counts.outcomes[o.key] ?? 0 }))}
+                            judges={[{ judge: 'all', label: 'All' }, ...judges].map(j => ({
+                                key: j.judge,
+                                label: j.label,
+                                count: v.counts.judges[j.judge] ?? 0
+                            }))}
+                            sorts={SORTS}
+                        />
                         {v.total === 0 ? (
                             <p className="empty">No judgment matches these filters.</p>
                         ) : (
@@ -196,25 +176,6 @@ async function Judges({ params, searchParams }: Pick<Props, 'params' | 'searchPa
                 </>
             )}
         </>
-    );
-}
-
-type Option = { key: string; label: string; href: string; count?: number };
-
-/** One filter (#168): its options as links, the current one marked, each with its count. */
-function Filter({ label, options, current }: { label: string; options: Option[]; current: string }) {
-    return (
-        <div className="judgment-filter">
-            <span className="muted">{label}</span>
-            <nav className="seg wrap" aria-label={label}>
-                {options.map(o => (
-                    <Link key={o.key} href={o.href} scroll={false} aria-current={o.key === current ? 'true' : undefined}>
-                        {o.label}
-                        {o.count === undefined ? null : <span className="muted num"> {o.count}</span>}
-                    </Link>
-                ))}
-            </nav>
-        </div>
     );
 }
 
