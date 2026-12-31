@@ -199,3 +199,9 @@ test('status_view: agent is queued only in a repo with an agent queue (#462)', (
     // the projects couldn't be read: as before
     assert.deepEqual(status_view(rows, { fetched_at: NOW }, { now: NOW }).todo.map(b => b.queued), [1, 1]);
 });
+
+test('status_view: agent beside in-session isn’t queued (#468)', () => {
+    const rows = [item({ number: 1, title: 'Here', labels: 'agent, in-session' })];
+    const s = status_view(rows, { fetched_at: NOW }, { now: NOW });
+    assert.deepEqual(s.todo.map(b => [b.queued, b.items[0].queued]), [[0, false]]);
+});

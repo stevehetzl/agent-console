@@ -361,3 +361,16 @@ test('agent in a repo without an agent queue is Not started, saying why (#462)',
     assert.equal(pipeline_stage(issue(['agent']), { queue: false, pr: { number: 5, state: 'merged' } }).key, 'merged');
     assert.equal(pipeline_stage(issue(['agent', 'agent-stuck']), { queue: false }).key, 'owner');
 });
+
+test('In session: a chat session is on it, until an open PR, a run or the owner says more (#468)', () => {
+    const s = pipeline_stage(issue(['bug', 'in-session']));
+    assert.equal(s.key, 'in_session');
+    assert.equal(s.label, 'In session');
+    // the queue skips it, and a merged PR may not be the end of the work
+    assert.equal(key(pipeline_stage(issue(['agent', 'in-session']))), 'in_session');
+    assert.equal(key(pipeline_stage(issue(['in-session']), { pr: { number: 5, state: 'merged' } })), 'in_session');
+    assert.equal(key(pipeline_stage(issue(['in-session']), { pr: { number: 5, state: 'open', labels: [] } })), 'in_review');
+    assert.equal(key(pipeline_stage(issue(['in-session']), { runs: [run('implement')] })), 'implementing');
+    assert.equal(key(pipeline_stage(issue(['in-session', 'hold']))), 'owner');
+    assert.equal(pipeline_stage(issue(['in-session'], 'closed')), null);
+});
