@@ -1,7 +1,7 @@
 # AGENTS.md
 
 For coding agents working in this repo. It holds only what would trip you up whatever you work on. Each area's rules are in `docs/<area>.md` (the map
-below): read an area's file before you change that area.
+below): read an area's file before you change **or review** that area. Its rules count as this file's.
 
 agent-console is the console for the Claude agents that run on [agent-pipeline](https://github.com/stevehetzl/agent-pipeline): the work on every
 board, their runs, traces, judges and time to signal, and a chat that plans work. It's Next.js 16 on Vercel (https://console.stevehetzel.com), with its data
@@ -13,8 +13,8 @@ Node 22, `npm ci`. Before a PR all four must pass, as in CI: `npm run lint`, `np
 `npm run dev` serves http://localhost:3000. `npm run e2e` tests a deploy, so it isn't in CI: when a page's markup changes, keep `e2e/` in step.
 
 **These write to real data or accounts:** `npm run collect`, `judge`, `setup:tables`, `scorecard`, `replay`, `replay:baseline`, and `scripts/projects.mjs`,
-`seed-replay.mjs` and `migrations/`. Never run them to test, and never from an agent in Actions; in a local session, only when the owner asks. Each takes
-`--dry-run`. `npm run status` only reads: start a local session with it (Work's view as text; the boards are the live status).
+`seed-replay.mjs` and `migrations/`. Never run them to test, and never from an agent in Actions; in a local session, only when the owner asks. For a dry
+run call the script itself (`node scripts/collect.mjs --dry-run`): `npm run` without `--` drops the flag, and it writes for real. `npm run status` only reads: start a local session with it (Work's view as text; the boards are the live status).
 
 ## Safety
 
