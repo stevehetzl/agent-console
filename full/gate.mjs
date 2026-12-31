@@ -176,7 +176,6 @@ export function create_gate(s, { notify = () => {} } = {}) {
             }
             save('passkeys.json', passkeys.map(p => (p.id === used.id ? used : p)));
             log({ event: 'unlocked', device, passkey: used.id });
-            notify(`Full chat unlocked on ${device}.`);
             return unlock.open(device);
         },
         // Needs no unlock: whoever may reach the gate may always lock it

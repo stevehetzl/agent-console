@@ -66,6 +66,8 @@ When Claude finishes, asks something or stops with an error, and nobody has look
 says so through `FULL_NOTIFY`: the project's name, never the words of the chat. Once for each, until the chat is looked at
 again. The page counts as looking only while it shows, in the tab in front. What the owner or a lock stopped isn’t told.
 
+The gate also tells of a new passkey, and of a changed line in its log. An unlock is only in the log.
+
 ## What it holds to
 
 - **The console's page isn't trusted.** The gate serves its own page from its own address, and the console

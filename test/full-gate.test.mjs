@@ -281,7 +281,9 @@ test('the gate: add a passkey with a code, unlock, look, lock', async t => {
     await call('POST', '/api/lock', { headers: { 'x-forwarded-for': '100.1.1.2' } });
     assert.equal((await look('100.1.1.1')).body.unlocked, false);
 
-    assert.equal(told.length, 2);
+    // The new passkey, not the unlock (owner, 2026-12-31): that one is only in the log
+    assert.equal(told.length, 1);
+    assert.match(told[0], /passkey was added/);
     const log = readFileSync(path.join(data, 'log.jsonl'), 'utf8').trim().split('\n');
     assert.equal(broken_line(log), 0);
     assert.deepEqual(log.map(l => JSON.parse(l).event), [
