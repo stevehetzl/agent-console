@@ -12,7 +12,6 @@ import {
     owner_pr_state,
     owner_row,
     pr_of,
-    relative_time,
     ticket_count,
     work_groups,
     work_view
@@ -20,6 +19,7 @@ import {
 import { AgentToggle } from '@/components/agent-toggle';
 import { KeepBoards, type RefreshFailure } from '@/components/keep-boards';
 import { LiveRefresh } from '@/components/live-refresh';
+import { RelativeTime } from '@/components/local-time';
 import { WorkControls } from '@/components/work-controls';
 import { WorkGroup } from '@/components/work-group';
 import { default_open } from '@/lib/work-groups.mjs';
@@ -470,7 +470,6 @@ function Row({
     // (#315) The PR an issue's row stands for is open, whatever the issue's row last read
     const pr = pr_of(owner_row(item));
     const when = done ? finished_at(item) : parse_db_date(item.updated_at);
-    const iso = Number.isFinite(when) ? new Date(when).toISOString() : undefined;
     const labels = badges.length || toggle ? <Labels badges={badges} toggle={toggle} /> : null;
     const pr_link = pr ? <PrLink pr={pr} /> : null;
     const badge = stage ? <StageBadge stage={stage} now={now} /> : null;
@@ -510,7 +509,7 @@ function Row({
             <td className="c-labels wide">{labels}</td>
             <td className="c-pr wide">{pr_link}</td>
             <td className="c-updated wide muted">
-                <time dateTime={iso}>{relative_time(when, now)}</time>
+                <RelativeTime at={when} now={now} />
                 {done && item.older && (
                     <span
                         className="flag"

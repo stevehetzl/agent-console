@@ -22,7 +22,6 @@ import {
     page_of,
     pr_of,
     QUIET_DONE_SHOWN,
-    relative_time,
     short_repo,
     ticket_count,
     work_groups,
@@ -450,20 +449,6 @@ test('work_view: a held PR in Needs you, ready to merge before newer items (#65)
     ];
     const ids = work_view(rows, { now: NOW }).needs_you.map(r => r.item_id);
     assert.deepEqual(ids, ['pr:stevehetzl/agent-console#64', 'a']);
-});
-
-test('relative_time: just now, minutes, hours, yesterday, then the date', () => {
-    assert.equal(relative_time('2026-11-29T11:59:30Z', NOW), 'just now');
-    assert.equal(relative_time('2026-11-29T13:00:00Z', NOW), 'just now');
-    assert.equal(relative_time('2026-11-29T11:55:00Z', NOW), '5 min ago');
-    assert.equal(relative_time('2026-11-29T10:00:00Z', NOW), '2 h ago');
-    assert.equal(relative_time('2026-11-28T13:00:00Z', NOW), '23 h ago');
-    assert.equal(relative_time('2026-11-28T11:00:00Z', NOW), 'yesterday');
-    assert.equal(relative_time('2026-11-28 01:05:00 AM', NOW), 'yesterday');
-    assert.equal(relative_time(Date.parse('2026-11-24T08:00:00Z'), NOW), 'Nov 24');
-    assert.equal(relative_time('2025-12-30T08:00:00Z', NOW), 'Dec 30, 2025');
-    assert.equal(relative_time(null, NOW), '–');
-    assert.equal(relative_time('not a date', NOW), '–');
 });
 
 test('board_url: the owner of its repos and the board number', () => {

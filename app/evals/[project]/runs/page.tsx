@@ -2,10 +2,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
+import { LocalTime } from '@/components/local-time';
 import { Outcome } from '@/components/outcome';
 import { Term } from '@/components/term';
 import { project as get_project, runs_page, type RunFilters } from '@/lib/data';
-import { agent_color, duration, money, project_path, repo_url, when } from '@/lib/format';
+import { agent_color, duration, money, project_path, repo_url } from '@/lib/format';
 
 const OUTCOMES = ['success', 'error', 'cancelled'];
 
@@ -81,7 +82,7 @@ async function Runs({ params, searchParams }: Props) {
                 />
                 <button type="submit">Filter</button>
                 {filtered && <Link href={base}>Clear</Link>}
-                <span className="sub-inline">Every agent job, newest first. Times are UTC.</span>
+                <span className="sub-inline">Every agent job, newest first.</span>
             </form>
 
             <section className="card">
@@ -114,7 +115,9 @@ async function Runs({ params, searchParams }: Props) {
                                 {page.data.map(r => (
                                     <tr key={r.run_id}>
                                         <td className="num">
-                                            <Link href={`${base}/${r.run_id}`}>{when(r.started_at)}</Link>
+                                            <Link href={`${base}/${r.run_id}`}>
+                                                <LocalTime at={r.started_at} short />
+                                            </Link>
                                         </td>
                                         <td>
                                             <span

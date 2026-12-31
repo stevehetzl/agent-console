@@ -48,52 +48,24 @@ test('closed_issues: a PR’s page links the issues the copy says it closes, onc
     assert.deepEqual(closed_issues(issue, rows), []);
 });
 
-const NOW = Date.parse('2026-12-28T17:30:00Z');
 const closed = { ...issue, state: 'closed', closed_at: '2026-12-28T15:21:00.000Z' };
 
-test('closing_time: a closed issue says Closed, with its date and time in UTC and its age', () => {
-    assert.deepEqual(closing_time(closed, NOW), {
-        word: 'Closed',
-        iso: '2026-12-28T15:21:00.000Z',
-        date: 'Dec 28, 15:21 UTC',
-        age: '2 h ago'
-    });
+test('closing_time: a closed issue says Closed, with its time', () => {
+    assert.deepEqual(closing_time(closed), { word: 'Closed', iso: '2026-12-28T15:21:00.000Z' });
 });
 
 test('closing_time: a merged PR says Merged, a PR closed without merging says Closed', () => {
     const done = { ...pr_row, closed_at: closed.closed_at };
-    assert.equal(closing_time({ ...done, state: 'merged' }, NOW).word, 'Merged');
-    assert.equal(closing_time({ ...done, state: 'closed' }, NOW).word, 'Closed');
+    assert.equal(closing_time({ ...done, state: 'merged' }).word, 'Merged');
+    assert.equal(closing_time({ ...done, state: 'closed' }).word, 'Closed');
 });
 
 test('closing_time: nothing for an open ticket or without a closing time', () => {
-    assert.equal(closing_time({ ...closed, state: 'open' }, NOW), null);
+    assert.equal(closing_time({ ...closed, state: 'open' }), null);
     for (const closed_at of [null, undefined, '', 'soon']) {
         // Never its last update instead
-        assert.equal(closing_time({ ...closed, closed_at, updated_at: closed.closed_at }, NOW), null);
+        assert.equal(closing_time({ ...closed, closed_at, updated_at: closed.closed_at }), null);
     }
-});
-
-test('closing_time: the year when it isn’t the current one', () => {
-    const old = closing_time({ ...closed, closed_at: '2025-12-28T15:21:00.000Z' }, NOW);
-    assert.equal(old.date, 'Dec 28, 2025, 15:21 UTC');
-    assert.equal(old.age, null);
-    // Last year, yet closed yesterday: the year and the age
-    const eve = closing_time(
-        { ...closed, closed_at: '2025-12-31T01:00:00.000Z' },
-        Date.parse('2026-01-01T12:00:00Z')
-    );
-    assert.equal(eve.date, 'Dec 31, 2025, 01:00 UTC');
-    assert.equal(eve.age, 'yesterday');
-});
-
-test('closing_time: the age only while relative_time gives one, never a second date', () => {
-    const age = closed_at => closing_time({ ...closed, closed_at }, NOW).age;
-    assert.equal(age('2026-12-28T17:29:30Z'), 'just now');
-    assert.equal(age('2026-12-28T17:25:00Z'), '5 min ago');
-    assert.equal(age('2026-12-27T01:00:00Z'), 'yesterday');
-    assert.equal(age('2026-12-26T23:00:00Z'), null);
-    assert.equal(age('2026-11-24T12:00:00Z'), null);
 });
 
 test('find_ticket: only a row of the stored copy, never the sandbox', () => {

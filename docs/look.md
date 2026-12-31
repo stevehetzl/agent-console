@@ -31,6 +31,8 @@ takes the stronger `--axis` border). A new page uses the tokens and shared class
   that depends on how wide text is goes in `em`, so one serves both sizes, or needs a Comfortable copy 1.15 times as wide.
 - Choices are in localStorage and set on `<html>` by inline scripts in `<head>` before the first paint, so nothing flashes. A refused storage keeps the
   choice until a reload.
+- **Times are the reader's** (#471): show one through `components/local-time.tsx`, never formatted on the server, which only knows UTC. Charts and tables by day or
+  week stay in UTC, and say so: the server groups them once for every reader.
 - **Settings** (`/settings`) is public and static: every choice belongs to the browser, with no sign-in, read or server write. A setting of how the console
   looks goes in its Appearance pane.
 

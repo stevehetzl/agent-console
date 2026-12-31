@@ -7,6 +7,7 @@ import { ChatAboutLink } from '@/components/chat-about-link';
 import { Judgments, type Judgment } from '@/components/judgments';
 import { StuckActions } from '@/components/stuck-actions';
 import { StuckWhy, type RunLink } from '@/components/stuck-why';
+import { LocalTime } from '@/components/local-time';
 import { Markdown } from '@/components/markdown';
 import { Outcome } from '@/components/outcome';
 import { PrChanges } from '@/components/pr-changes';
@@ -29,7 +30,7 @@ import {
     type WorkItem
 } from '@/lib/data';
 import { parse_details } from '@/lib/eval-stats.mjs';
-import { agent_color, duration, money, project_path, repo_url, when } from '@/lib/format';
+import { agent_color, duration, money, project_path, repo_url } from '@/lib/format';
 import { pr_changes_read, ticket_body_read, type ChangesRead, type TicketBody } from '@/lib/github-live';
 import { elapsed, runs_for } from '@/lib/pipeline-stage.mjs';
 import { job_of } from '@/lib/runs-feed.mjs';
@@ -327,7 +328,7 @@ async function Runs({
             {runs.length > 0 && (
                 <p className="sub-inline">
                     {totals.count} {totals.count === 1 ? 'run' : 'runs'}, {money(totals.cost_usd)}{' '}
-                    <Term id="cost">cost</Term> in all. Times are UTC.
+                    <Term id="cost">cost</Term> in all.
                 </p>
             )}
             {live.length > 0 && (
@@ -369,7 +370,9 @@ async function Runs({
                             {runs.map(r => (
                                 <tr key={r.run_id}>
                                     <td className="num">
-                                        <Link href={trace(r.run_id)}>{when(r.started_at)}</Link>
+                                        <Link href={trace(r.run_id)}>
+                                            <LocalTime at={r.started_at} short />
+                                        </Link>
                                     </td>
                                     <td>
                                         <span

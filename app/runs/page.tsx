@@ -4,11 +4,11 @@ import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { KeepBoards, type RefreshFailure } from '@/components/keep-boards';
 import { LiveRefresh } from '@/components/live-refresh';
+import { LocalTime, RelativeTime } from '@/components/local-time';
 import { Outcome } from '@/components/outcome';
 import { RunFocus } from '@/components/run-focus';
 import { RunsFilters } from '@/components/runs-filters';
 import { Term } from '@/components/term';
-import { relative_time } from '@/lib/boards.mjs';
 import { boards_error_kind } from '@/lib/boards-fetch.mjs';
 import {
     board_items,
@@ -23,7 +23,7 @@ import {
     type Project,
     type Run
 } from '@/lib/data';
-import { agent_color, duration, money, project_path, repo_url, when } from '@/lib/format';
+import { agent_color, duration, money, project_path, repo_url } from '@/lib/format';
 import { elapsed } from '@/lib/pipeline-stage.mjs';
 import {
     drop_finished,
@@ -400,7 +400,11 @@ function Row({
                     <span className="muted">{project}</span>
                     <span>{entry.agent}</span>
                     <State entry={entry} now={now} />
-                    {!entry.live && <span className="muted">{relative_time(entry.started_at, now)}</span>}
+                    {!entry.live && (
+                        <span className="muted">
+                            <RelativeTime at={entry.started_at} now={now} />
+                        </span>
+                    )}
                 </span>
             </Link>
             {skip && (
@@ -452,7 +456,7 @@ function Detail({
                     <State entry={entry} now={now} />
                 </Fact>
                 <Fact label="Started">
-                    {entry.started_at ? `${when(entry.started_at)} UTC` : '–'}
+                    <LocalTime at={entry.started_at} />
                 </Fact>
                 <Fact label="Duration">
                     {entry.live ? (elapsed(entry.started_at, now) ?? '–') : duration(entry.duration_ms)}

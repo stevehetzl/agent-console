@@ -5,6 +5,7 @@ import { Suspense, type ReactNode } from 'react';
 import { AgentToggle } from '@/components/agent-toggle';
 import { ChatAboutLink } from '@/components/chat-about-link';
 import { GitHubLink } from '@/components/github-link';
+import { LocalTime, RecentAge } from '@/components/local-time';
 import { RequestChanges } from '@/components/request-changes';
 import { TicketChatsRead } from '@/components/ticket-chats';
 import { TicketNav } from '@/components/ticket-nav';
@@ -104,7 +105,7 @@ async function Ticket({ params, children }: { params: Props['params']; children:
     const stage = stages(rows, live, queues)(item);
     const badges = label_badges(item) as Badge[];
     const pr = pr_of(item);
-    const closing = closing_time(item, now);
+    const closing = closing_time(item);
     const github = item.url || `${repo_url(repo)}/${item.kind === 'pr' ? 'pull' : 'issues'}/${item.number}`;
     // "Request changes" (#227): for the signed-in owner, on a ticket with an open PR
     const requested = who ? request_pr(item, live) : null;
@@ -156,8 +157,8 @@ async function Ticket({ params, children }: { params: Props['params']; children:
                     ))}
                     {closing && (
                         <span className="muted">
-                            {closing.word} <time dateTime={closing.iso}>{closing.date}</time>
-                            {closing.age && ` (${closing.age})`}
+                            {closing.word} <LocalTime at={closing.iso} now={now} />
+                            <RecentAge at={closing.iso} now={now} />
                         </span>
                     )}
                 </div>
