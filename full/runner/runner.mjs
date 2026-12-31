@@ -282,6 +282,8 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     }
     /** For what's picked before anything was said: takes its turn as a chat's does. */
     const no_chat = {};
+    /** Every pick on its way, in any chat: a new one starts with the last. Never fails. */
+    let all_picks = Promise.resolve();
 
     return {
         /** `looking`: the chat the owner has before them now, if any. */
@@ -305,6 +307,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             const turn = chat ?? no_chat;
             const done = Promise.resolve(turn.picking).then(() => set_model(chat, model, effort));
             turn.picking = done.catch(() => {});
+            all_picks = Promise.all([all_picks, turn.picking]);
             return done;
         },
         /**
@@ -320,8 +323,10 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             const paths = files.map(f => find_file(f));
             const attached = paths.map(as_file);
             const title = (text.trim() || attached.map(f => f.name).join(', ')).split('\n')[0].slice(0, 80);
-            const chat = id ? find(id) : fresh({ id: randomUUID(), title, at: Date.now(), ...pick });
             const before = stops;
+            // What was picked just before holds for this message
+            await (id ? find(id).picking : all_picks);
+            const chat = id ? find(id) : fresh({ id: randomUUID(), title, at: Date.now(), ...pick });
             await fill(chat);
             // Its message goes out either way
             const own = !chat.live && chat.started && !chat.model ? await models().catch(() => null) : null;

@@ -361,6 +361,28 @@ test('of two quick picks the last one holds, however long the first takes', asyn
     assert.deepEqual([sessions[0].set.at(-2), sessions[0].set.at(-1), runner.list()[0].model, runner.picked().model], ['big', { effortLevel: 'max' }, 'big', 'big']);
 });
 
+test('a message sent right after a pick goes to the model picked, and a lock still stops it', async () => {
+    const slow = async () => (await new Promise(done => setTimeout(done, 20)), MODELS);
+    const { runner, sessions } = runner_with({ models: slow });
+    const id = await runner.send(null, 'go');
+    // In a chat: set before the message is read
+    const order = [];
+    sessions[0].setModel = async () => void order.push([...sessions[0].heard]);
+    runner.pick_model(id, 'big', 'max');
+    await runner.send(id, 'next');
+    await tick();
+    assert.deepEqual([order, sessions[0].heard], [[['go']], ['go', 'next']]);
+    // A new chat, after a pick in another one and after one of its own
+    runner.pick_model(id, 'small');
+    await runner.send(null, 'new');
+    assert.equal(sessions[1].options.model, 'small');
+    runner.pick_model(null, 'big');
+    const late = runner.send(null, 'too late');
+    runner.stop_all('locked');
+    await assert.rejects(late, /Stopped before/);
+    assert.equal(sessions.length, 2);
+});
+
 test('a model that could not be set is not shown as set', async () => {
     const { runner, sessions } = runner_with({ models: async () => MODELS });
     const id = await runner.send(null, 'go');
@@ -502,6 +524,7 @@ test('a message still waiting for the chat to be read back is dropped by stop_al
         history: () => new Promise(done => (read = done))
     });
     const sending = runner.send('c', 'go');
+    await tick();
     runner.stop_all('Locked');
     read([]);
     await assert.rejects(sending, /Stopped/);
