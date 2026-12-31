@@ -29,7 +29,7 @@ dropped on a terminal. They're removed after 30 days, as Claude Code removes its
 ## Tickets and project files
 
 **Projects**, ticked in the row under the tabs, are what `#` and `@` search, and Claude is told of them with the next message, and of its
-`AGENTS.md`. A chat always runs in the usual folder (`FULL_CWD`), so it has that one's notes whatever is ticked: the list shows it ticked, and it can't be unticked. Under it are the projects Evals shows, read from InvokeDB every five minutes with the key in the console's `.env.local` (`FULL_PROJECTS`: another such file; without a key, every repo next to the usual folder). The other repos are only left off the list: `@name/` and **Chat about this** still reach them. A new tab starts with the same ones.
+`AGENTS.md`. A chat always runs in the usual folder (`FULL_CWD`), so it has that one's notes whatever is ticked: the list shows it ticked, and it can't be unticked. Under it are the projects of Work's boards, read from InvokeDB every five minutes with the key in the console's `.env.local` (`FULL_PROJECTS`: another such file; without a key, every repo next to the usual folder). The other repos are only left off the list: `@name/` and **Chat about this** still reach them. A new tab starts with the same ones.
 
 `#` in the box finds a ticket or PR of the usual folder's repo and the ticked projects, or with none ticked of any a chat can run in, with the Mac's own `gh` (kept for a minute): by number or
 words, the chat's project first. `@` finds a file git knows of in the usual folder, the chat's own if it began in another, and the ticked projects, and `@project/` one in that project. The list shows each as `project/path`.
