@@ -511,7 +511,14 @@ function picture(file) {
 }
 function sent_file(file) {
     if (!type_of(file.name)) return make('span', { className: 'file' }, icon('file'), file.name);
-    const e = make('button', { type: 'button', className: 'picture', title: file.name }, picture(file));
+    const img = picture(file);
+    const e = make('button', { type: 'button', className: 'picture loading', title: file.name }, img);
+    // Its real size on this screen: a Retina screenshot has two pixels for each of the page's
+    img.addEventListener('load', () => {
+        img.style.setProperty('--width', `${img.naturalWidth / devicePixelRatio}px`);
+        img.style.setProperty('--ratio', img.naturalWidth / img.naturalHeight);
+        e.classList.remove('loading');
+    });
     e.addEventListener('click', () => e.classList.toggle('whole'));
     return e;
 }

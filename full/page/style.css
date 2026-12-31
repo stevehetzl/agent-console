@@ -1080,23 +1080,25 @@ kbd {
 .files {
     margin: 0.4rem 0 0.2rem;
 }
-/* A set height: the chat doesn't jump as pictures come in */
+/* At most 10rem tall until it's clicked, and never larger than it is (`sent_file` sets the sizes) */
 .picture {
     padding: 0;
-    height: 10rem;
-    min-width: 4rem;
     max-width: 100%;
     overflow: hidden;
 }
+/* Most are that tall, so the chat hardly jumps as they come in */
+.picture.loading {
+    height: 10rem;
+    min-width: 4rem;
+}
 .picture img {
     display: block;
-    height: 100%;
+    width: min(var(--width), 10rem * var(--ratio));
     max-width: 100%;
-    object-fit: contain;
-}
-.picture.whole,
-.picture.whole img {
     height: auto;
+}
+.picture.whole img {
+    width: var(--width);
 }
 @media (max-width: 40rem) {
     .tab {
