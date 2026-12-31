@@ -332,7 +332,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   (owner's call, 2026-11-29) but for the owner's writes, the `agent` toggle (#39), Create (#45)
   and Request changes (#227), below; this app is meant to become the pipeline's console. In its
   filter row, after the search box, the owner has **New project** (#334, above; #370): an outline
-  button in the accent (`.work-new`), under the box up to 700px wide, and a row of its own while
+  button in the accent (`.work-new`), under the dropdown up to 700px wide, and a row of its own while
   the boards load, can't be read or are empty, so it never depends on that read.
 - **Search on Work** (#234, `lib/ticket-search.mjs`, the one place for the matching rule, pure
   and tested in `test/ticket-search.test.mjs`): `matches_search`: a number (`224`, `#224`) goes
