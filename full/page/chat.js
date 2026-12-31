@@ -191,6 +191,12 @@ async function open_named() {
         if (!chats) await list();
         const newest = chats?.find(c => c.tickets.some(t => t.toLowerCase() === theirs));
         if (newest) return open_chat(newest.id);
+        // None yet: the one being written about it, whatever was added to it since
+        const draft = tabs.find(t => !t.id && tickets_in(t.text).includes(theirs));
+        if (draft) {
+            menu(false);
+            return show_tab(draft);
+        }
     }
     const asked = `/api/about?${about_it}`;
     try {
