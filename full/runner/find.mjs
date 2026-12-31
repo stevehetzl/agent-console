@@ -55,9 +55,8 @@ export function finder({ folders, run = run_it, now = Date.now }) {
     /** `[repo, folder's name]` of every project on GitHub. */
     const repos = () => [...folders()].map(([name, where]) => [repo_of(where), name]).filter(([repo]) => repo);
 
-    /** Open ones first, the latest change first. */
-    function tickets() {
-        const names = repos().map(([repo]) => repo);
+    /** Of the repos `names`. Open ones first, the latest change first. */
+    function tickets(names) {
         if (!names.length) return Promise.resolve([]);
         return keep(`tickets ${names}`, TICKETS_MS, async () => {
             const all = `${names.map(r => `repo:${r}`).join(' ')} sort:updated-desc`;
@@ -70,10 +69,9 @@ export function finder({ folders, run = run_it, now = Date.now }) {
         });
     }
     /** Those with this number, or these words, that changed too long ago to be among `tickets`. */
-    function older(words) {
-        const names = repos().map(([repo]) => repo);
+    function older(words, names) {
         if (!names.length) return Promise.resolve([]);
-        return keep('older', TICKETS_MS, async () => new Map()).then(asked => {
+        return keep(`older ${names}`, TICKETS_MS, async () => new Map()).then(asked => {
             if (!asked.has(words)) asked.set(words, ask_older(words, names).catch(() => (asked.delete(words), [])));
             return asked.get(words);
         });
@@ -98,25 +96,27 @@ export function finder({ folders, run = run_it, now = Date.now }) {
             return [...new Set(out.split('\0').filter(Boolean))];
         });
 
-    async function find_tickets(words, folder) {
+    async function find_tickets(words, folder, projects) {
+        const names = repos().flatMap(([repo, name]) => (!projects.length || projects.includes(name) ? [repo] : []));
         const mine = repo_of(folder_path(folder))?.toLowerCase();
         const wanted = words.toLowerCase();
         const rank = t => (String(t.number) === words ? 0 : 2) + (t.repo.toLowerCase() === mine ? 0 : 1);
         const fits = t => (/^\d+$/.test(words) ? String(t.number).startsWith(words) : `${t.repo} ${t.title}`.toLowerCase().includes(wanted));
-        const recent = (await tickets()).filter(fits);
+        const recent = (await tickets(names)).filter(fits);
         const has_it = recent.some(t => rank(t) === 0);
         const ask = NUMBER.test(words) ? !has_it : words.length > 2 && recent.length < SHOWN;
-        const all = ask ? [...recent, ...(await older(words))] : recent;
+        const all = ask ? [...recent, ...(await older(words, names))] : recent;
         return [...new Map(all.map(t => [`${t.repo}#${t.number}`, t])).values()]
             .sort((a, b) => rank(a) - rank(b))
             .slice(0, SHOWN)
             .map(t => ({ put: `${t.repo}#${t.number}`, label: `#${t.number} ${t.title}`, about: t.repo.split('/')[1] + (t.is_open ? '' : ' · closed') }));
     }
-    async function find_files(words, folder) {
+    async function find_files(words, folder, projects) {
         folder_path(folder);
         const slash = words.indexOf('/');
-        const names = [...folders().keys()].filter(n => n !== folder);
-        // `@other-project/…`: that one's files
+        // Its own too once projects are ticked: a plain `@` searches only those
+        const names = [...folders().keys()].filter(n => n !== folder || projects.length);
+        // `@project/…`: that one's files
         const other = names.find(n => n === words.slice(0, Math.max(slash, 0)));
         const wanted = (other ? words.slice(slash + 1) : words).toLowerCase();
         const score = file => {
@@ -124,20 +124,25 @@ export function finder({ folders, run = run_it, now = Date.now }) {
             const name = path.posix.basename(at);
             return name.startsWith(wanted) ? 0 : name.includes(wanted) ? 1 : at.includes(wanted) ? 2 : null;
         };
-        const found = (await files(other ?? folder))
-            .map(file => ({ file, score: score(file) }))
+        const where = other ? [other] : projects.length ? projects : [folder];
+        const found = (await Promise.all(where.map(async name => (await files(name)).map(file => ({ name, file, score: score(file) })))))
+            .flat()
             .filter(f => f.score !== null)
             .sort((a, b) => a.score - b.score || a.file.split('/').length - b.file.split('/').length || a.file.localeCompare(b.file))
-            .map(({ file }) => ({ put: as_word(other ? `../${other}/${file}` : file), label: file, about: other ?? '' }));
-        const projects = words && slash < 0 ? names.filter(n => n.toLowerCase().startsWith(wanted)).slice(0, 3) : [];
-        return [...projects.map(n => ({ put: `@${n}/`, label: `${n}/`, about: 'project', more: true })), ...found].slice(0, SHOWN);
+            .map(({ name, file }) => ({ put: as_word(name === folder ? file : `../${name}/${file}`), label: file, about: name === folder ? '' : name }));
+        const others = words && slash < 0 ? names.filter(n => n.toLowerCase().startsWith(wanted)).slice(0, 3) : [];
+        return [...others.map(n => ({ put: `@${n}/`, label: `${n}/`, about: 'project', more: true })), ...found].slice(0, SHOWN);
     }
 
     return {
-        /** What fits the words after a `#` or an `@`, in a chat that runs in `folder`. */
-        async find(sign, words, folder) {
-            if (sign === '#') return find_tickets(words, folder);
-            if (sign === '@') return find_files(words, folder);
+        /**
+         * What fits the words after a `#` or an `@`, in a chat that runs in `folder`: from the `projects` ticked for
+         * it, or with none the tickets of all and the files of its own.
+         */
+        async find(sign, words, folder, projects = []) {
+            projects.forEach(folder_path);
+            if (sign === '#') return find_tickets(words, folder, projects);
+            if (sign === '@') return find_files(words, folder, projects);
             throw new Error('nothing to find');
         },
         /**

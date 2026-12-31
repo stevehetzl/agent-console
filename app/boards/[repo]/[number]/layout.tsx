@@ -120,10 +120,10 @@ async function Ticket({ params, children }: { params: Props['params']; children:
         ) : null;
     const shown = toggle ? badges.filter(b => b.name !== AGENT_LABEL) : badges;
 
-    const { sections } = await read_sections(repo, !!bridge);
+    const { sections } = await read_sections(repo, full || !!bridge);
 
     return (
-        <TicketChatsRead bridge={bridge} ticket={`${repo}#${Number(item.number)}`}>
+        <TicketChatsRead bridge={full ? null : bridge} ticket={`${repo}#${Number(item.number)}`}>
             <header className="card ticket-head">
                 <div className="ticket-title">
                     <h1>

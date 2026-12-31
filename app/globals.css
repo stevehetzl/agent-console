@@ -2108,7 +2108,8 @@ details[open] > summary.changes-head::before {
 .ticket-chats > p {
     padding: 0 calc(var(--px16) + 1px);
 }
-.ticket-chats .chat-main {
+.ticket-chats .chat-main,
+.ticket-chats .chat-slot {
     height: clamp(var(--px360), 100dvh - var(--px320), var(--px720));
 }
 /* The box cuts off what overflows it: the menu of past chats fits the shortest one */
@@ -2117,7 +2118,8 @@ details[open] > summary.changes-head::before {
 }
 /* A phone's header card and section row take more of the window */
 @media (max-width: 700px) {
-    .ticket-chats .chat-main {
+    .ticket-chats .chat-main,
+    .ticket-chats .chat-slot {
         height: clamp(var(--px360), 100dvh - var(--px400), var(--px720));
     }
 }
@@ -3677,7 +3679,8 @@ a.pager-link:hover {
 :root[data-drawer-narrow] .ticket-nav a {
     padding: var(--px6) var(--px8);
 }
-:root[data-drawer-narrow] .ticket-chats .chat-main {
+:root[data-drawer-narrow] .ticket-chats .chat-main,
+:root[data-drawer-narrow] .ticket-chats .chat-slot {
     height: clamp(var(--px360), 100dvh - var(--px400), var(--px720));
 }
 :root[data-drawer-narrow] .library {
@@ -3723,6 +3726,15 @@ a.pager-link:hover {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
+}
+/* While the panel is dragged or resized over it */
+:root[data-dragging] iframe {
+    pointer-events: none;
+}
+/* In the Chat panel: the panel is the box */
+.agent-panel .full-chat {
+    border: 0;
+    border-radius: 0;
 }
 .chat-slot {
     flex: 1;

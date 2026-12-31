@@ -2,7 +2,7 @@
 
 A chat that can do what Claude Code does in a terminal on the owner's Mac mini. That needs more protection
 than the read-only chat (`bridge/`), so it has a service and a page of its own.
-The console's Chat page shows it in a frame.
+The console's Chat page, its Chat panel and a ticket's Chats show it in one frame, which moves between them.
 
 ```
 console page ── frame ──▶ tailscale serve :8444 ──▶ 127.0.0.1:8790 gate ── runner.sock ──▶ runner ──▶ Claude Code
@@ -28,11 +28,14 @@ dropped on a terminal. They're removed after 30 days, as Claude Code removes its
 
 ## Tickets and project files
 
-`#` in the box finds a ticket or PR of any project a chat can run in, with the Mac's own `gh` (kept for a minute): by number or
-words, the chat's project first. `@` finds a file git knows of in the chat's project, and `@other-project/` one in another.
+**Projects**, ticked in the row under the tabs, are what `#` and `@` search, and Claude is told of them with the next message, and of its
+`AGENTS.md`. A chat always runs in the usual folder (`FULL_CWD`), so it has that one's notes whatever is ticked. A new tab starts with the same ones.
+
+`#` in the box finds a ticket or PR of the ticked projects, or with none ticked of any a chat can run in, with the Mac's own `gh` (kept for a minute): by number or
+words, the chat's project first. `@` finds a file git knows of in the ticked projects, or the chat's own, and `@project/` one in another (or in the chat's own, once some are ticked).
 Either puts its name in the box, and Claude opens it itself.
 
-**Chat about this**, on a ticket's page or in the Library, opens a new chat with it in the box and its project picked. Nothing is sent
+**Chat about this**, on a ticket's page or in the Library, opens a new chat with it in the box and its project ticked. A ticket's **Chats** opens the newest chat about it instead, if there is one. Nothing is sent
 until the owner sends it. A chat remembers the tickets its messages name (`owner/name#12` or a link), so a new one that names one of
 them lists the earlier chats, and **All chats** finds them by number.
 
@@ -53,8 +56,8 @@ again. The page counts as looking only while it shows, in the tab in front. What
 - **The console's page isn't trusted.** The gate serves its own page from its own address, and the console
   only frames it, so the browser keeps the console from reading it or typing in it. The page listens to
   no message from the console, and no other site may frame it. All the console says is in the frame's address: `?theme=dark` or `light`, and after the `#`
-  what **Chat about this** named. The mini takes that only when it's a ticket's number in one of the projects here, or a file one of them has, and
-  writes the words for the box itself. So a hacked console could put another of the owner's tickets in the box, or
+  what **Chat about this** or a ticket's **Chats** named. The mini takes that only when it's a ticket's number in one of the projects here, or a file one of them has, and
+  writes the words for the box itself. So a hacked console could open another of the owner's chats, put another of the owner's tickets in the box, or
   cover the frame to draw a click onto a button; it can't write what Claude is asked.
 - **Unlocking takes a passkey** with the person verified (Touch ID, Face ID), in a window of its own that
   nothing can frame. The passkey's reply must name this exact address, port included, as other services on
@@ -87,7 +90,7 @@ again. The page counts as looking only while it shows, in the tab in front. What
     ```
 
     The addresses are in `tailscale status`. Also: `FULL_CONSOLES` (who may frame the page), `FULL_PORT`,
-    `FULL_DATA` (default `~/.console-full`), `FULL_CWD` (where a chat runs unless another repo in the same folder is picked, default `~/dev/workspace`), `FULL_CLAUDE` (default
+    `FULL_DATA` (default `~/.console-full`), `FULL_CWD` (where every chat runs; the repos next to it are the projects, default `~/dev/workspace`), `FULL_CLAUDE` (default
     `~/.local/bin/claude`).
 
 2. `npm ci --omit=optional --prefix full/runner` (the SDK without its own copy of Claude Code: it uses the Mac's), then

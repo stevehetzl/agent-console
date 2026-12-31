@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { MAX_FILES, as_file, with_files } from '../files.mjs';
 import { tickets_in } from '../page/words.js';
-import { read_message, whole } from './messages.mjs';
+import { read_message, whole, with_projects } from './messages.mjs';
 
 /** Claude processes kept at once: each takes some hundreds of MB. */
 export const MAX_LIVE = 4;
@@ -20,7 +20,7 @@ const NAMED_FROM = { first: 2, last: 6, characters: 1500 };
 /**
  * `find_file(id)`: where an attached file is. `folders()`: where a chat may run, a Map of names to paths, the usual one first. `query`: the Agent SDK's. `history(id)`: a session's past messages. `load`/`save`: the list of chats.
  * `name_chat(said, signal)`: a name for a chat where that was said, or null when it isn't clear yet.
- * `tell_owner(what, folder)`: Claude `finished`, `asks` or `failed` in a chat nobody has looked at since.
+ * `tell_owner(what, where)`: Claude `finished`, `asks` or `failed` in a chat nobody has looked at since.
  */
 export function create_runner({ query, history, load, save, find_file, folders, name_chat = async () => null, tell_owner = () => {}, unseen_ms = UNSEEN_MS, options = {} }) {
     /** Goes up each time everything is stopped. */
@@ -34,13 +34,13 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     const [usual] = folders().keys();
     const chats = new Map(load().map(c => [c.id, fresh(c)]));
 
-    function fresh({ id, title, named = false, at, started = false, context = null, folder = usual, tickets = [] }) {
-        return { id, title, named, naming: null, at, started, context, folder, tickets, items: null, live: null, working: false, tasks: new Set(), waiting: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false };
+    function fresh({ id, title, named = false, at, started = false, context = null, folder = usual, tickets = [], projects = folder === usual ? [] : [folder] }) {
+        return { projects, id, title, named, naming: null, at, started, context, folder, tickets, items: null, live: null, working: false, tasks: new Set(), waiting: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false };
     }
     const keep = () => {
         const newest = [...chats.values()].sort((a, b) => b.at - a.at);
         for (const c of newest.slice(MAX_CHATS)) if (!c.live && !c.watchers.size) chats.delete(c.id);
-        save(newest.slice(0, MAX_CHATS).map(({ id, title, named, at, started, context, folder, tickets }) => ({ id, title, named, at, started, context, folder, tickets })));
+        save(newest.slice(0, MAX_CHATS).map(({ id, title, named, at, started, context, folder, tickets, projects }) => ({ id, title, named, at, started, context, folder, tickets, projects })));
     };
     const find = id => {
         const chat = chats.get(id);
@@ -66,7 +66,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         setTimeout(() => {
             if (chat.looked >= at || chat.told.has(what) || !holds()) return;
             chat.told.add(what);
-            tell_owner(what, chat.folder);
+            tell_owner(what, chat.projects.join(', ') || chat.folder);
         }, unseen_ms).unref();
     };
     const set_working = (chat, working) => {
@@ -229,32 +229,37 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             if (chats.has(looking)) look(chats.get(looking));
             return [...chats.values()]
                 .sort((a, b) => b.at - a.at)
-                .map(c => ({ id: c.id, title: c.title, at: c.at, folder: c.folder, tickets: c.tickets, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0 }));
+                .map(c => ({ id: c.id, title: c.title, at: c.at, folder: c.folder, tickets: c.tickets, projects: c.projects, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0 }));
         },
         folders: () => [...folders().keys()],
         /**
-         * Says something in a chat, or in a new one when `id` is null, which then runs in `folder` for good.
-         * `files`: ids of attached ones. Returns the chat's id.
+         * Says something in a chat, or in a new one when `id` is null, which runs in the usual folder.
+         * `files`: ids of attached ones. `projects`: those ticked, which Claude is told when they changed. Returns the chat's id.
          */
-        async send(id, text, files = [], folder = undefined) {
+        async send(id, text, files = [], projects = undefined) {
             if (!Array.isArray(files) || files.length > MAX_FILES) throw new Error(`at most ${MAX_FILES} files a message`);
             if (typeof text !== 'string' || (!text.trim() && !files.length)) throw new Error('nothing to send');
+            if (projects && !Array.isArray(projects)) throw new Error('no such project');
+            const ticked = (projects ?? []).map(folder_path);
             const paths = files.map(f => find_file(f));
             const attached = paths.map(as_file);
             const title = (text.trim() || attached.map(f => f.name).join(', ')).split('\n')[0].slice(0, 80);
-            const chat = id ? find(id) : fresh({ id: randomUUID(), title, at: Date.now(), folder });
+            const chat = id ? find(id) : fresh({ id: randomUUID(), title, at: Date.now() });
             const before = stops;
             await fill(chat);
             if (stops !== before) throw new Error('Stopped before it was sent.');
             if (!chat.live) start(chat);
             chats.set(chat.id, chat);
             chat.at = Date.now();
+            // A command has to come first in its message: they're told with the next one
+            const tells = projects && !text.startsWith('/') && JSON.stringify(projects) !== JSON.stringify(chat.projects);
+            if (tells) chat.projects = projects;
             chat.tickets = [...new Set([...chat.tickets, ...tickets_in(text)])].slice(-MAX_TICKETS);
             look(chat);
             keep();
             tell(chat, { kind: 'you', text, ...(attached.length ? { files: attached } : {}) });
             set_working(chat, true);
-            chat.live.say(with_files(text, paths));
+            chat.live.say(with_projects(with_files(text, paths), tells ? ticked : []));
             name(chat);
             return chat.id;
         },

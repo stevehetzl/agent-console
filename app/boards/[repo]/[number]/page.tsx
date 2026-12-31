@@ -11,6 +11,7 @@ import { Markdown } from '@/components/markdown';
 import { Outcome } from '@/components/outcome';
 import { PrChanges } from '@/components/pr-changes';
 import { Term } from '@/components/term';
+import { FullTicketChats } from '@/components/full-chat';
 import { TicketChats } from '@/components/ticket-chats';
 import { changes_prs } from '@/lib/changes.mjs';
 import { chat_about_href } from '@/lib/chat-tabs.mjs';
@@ -81,9 +82,9 @@ async function Section({ params, tab }: { params: Props['params']; tab: string |
     const { copy, item } = read;
     if (!item || !item.repo || !item.number) notFound();
     const repo = item.repo;
-    const { bridge } = await viewer();
+    const { bridge, full } = await viewer();
 
-    const { project, sections } = await read_sections(repo, !!bridge);
+    const { project, sections } = await read_sections(repo, full || !!bridge);
     const open = ticket_section(tab, sections);
 
     if (open === 'changes') {
@@ -113,6 +114,7 @@ async function Section({ params, tab }: { params: Props['params']; tab: string |
             </Suspense>
         );
     }
+    if (open === 'chats' && full) return <FullTicketChats ticket={`${repo}#${Number(item.number)}`} />;
     // Only the signed-in owner with a bridge has the section, so `bridge` is there
     if (open === 'chats' && bridge) {
         return <TicketChats bridge={bridge} repo={repo} ticket={`${repo}#${Number(item.number)}`} />;

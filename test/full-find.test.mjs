@@ -67,6 +67,9 @@ test('tickets: every project’s, the chat’s own first, and asked for once a m
         { put: 'Me/app#1', label: '#1 First login', about: 'app · closed' }
     ]);
     assert.equal(s.ran.filter(r => r.includes('is:open')).length, 1);
+    // Only the ticked projects', once some are
+    await find.find('#', '', 'workspace', ['app']);
+    assert.match(s.ran.at(-1), /is:open repo:Me\/app sort/);
     // Only the projects here, not all that the owner has
     assert.match(s.ran[0], /is:open repo:Me\/workspace repo:Me\/app sort/);
     s.clock = 61_000;
@@ -101,6 +104,16 @@ test('files: the chat’s project, or another one by name', async () => {
     // Never outside the projects
     assert.deepEqual(await find.find('@', '../', 'workspace'), []);
     await assert.rejects(find.find('@', '', '../..'), /no such project/);
+    // Ticked projects: only theirs, as the chat reaches them from where it runs
+    assert.deepEqual(await find.find('@', 'login', 'workspace', ['app']), [
+        { put: '../app/lib/login.mjs', label: 'lib/login.mjs', about: 'app' },
+        { put: '../app/lib/x/login-form.tsx', label: 'lib/x/login-form.tsx', about: 'app' }
+    ]);
+    assert.deepEqual(await puts(find.find('@', 'login', 'workspace', ['app', 'workspace'])), ['../app/lib/login.mjs', 'plans/login.md', '../app/lib/x/login-form.tsx']);
+    // The chat's own is still there by name
+    assert.deepEqual(await find.find('@', 'work', 'workspace', ['app']), [{ put: '@workspace/', label: 'workspace/', about: 'project', more: true }]);
+    assert.deepEqual(await puts(find.find('@', 'workspace/login', 'workspace', ['app'])), ['plans/login.md']);
+    await assert.rejects(find.find('@', '', 'app', ['../..']), /no such project/);
 });
 
 test('what the console names: only a ticket’s number or a file, of a project here', async () => {

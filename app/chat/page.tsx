@@ -15,8 +15,8 @@ export const metadata: Metadata = { title: 'Chat · agent-console' };
  * (#401, components/chat-page.tsx gives them their place), and the conversations go between
  * the browser and the bridge on the Mac mini; this server only renders the frame.
  *
- * With `FULL_CHAT_URL` set, the page is Full chat (full/README.md) instead, unless the address names
- * one of the old chat's things. The old chat stays in the panel until Full chat does all it does.
+ * With `FULL_CHAT_URL` set, the page and the panel are Full chat (full/README.md) instead, one frame that
+ * moves between them. Only an address that names one of the old chat's things still shows the old chat.
  */
 type Props = PageProps<'/chat'>;
 
@@ -43,7 +43,7 @@ async function Owner({ searchParams }: Pick<Props, 'searchParams'>) {
     const query = await searchParams;
     if (full && !names_old_chat(query)) {
         const about = about_hash(query);
-        return about ? <OpenAbout about={about} /> : <FullChat url={full} />;
+        return about ? <OpenAbout about={about} /> : <FullChat />;
     }
     const bridge = bridge_url(process.env.NEXT_PUBLIC_BRIDGE_URL);
     if (!bridge) {
