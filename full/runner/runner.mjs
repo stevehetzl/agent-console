@@ -14,14 +14,18 @@ const MAX_ITEMS = 2000;
 const MAX_CHATS = 200;
 /** Tickets remembered of a chat. */
 const MAX_TICKETS = 50;
+/** What a chat is named from: its first messages and its latest, each cut to this. */
+const NAMED_FROM = { first: 2, last: 6, characters: 1500 };
 
 /**
  * `find_file(id)`: where an attached file is. `folders()`: where a chat may run, a Map of names to paths, the usual one first. `query`: the Agent SDK's. `history(id)`: a session's past messages. `load`/`save`: the list of chats.
+ * `name_chat(said, signal)`: a name for a chat where that was said, or null when it isn't clear yet.
  * `tell_owner(what, folder)`: Claude `finished`, `asks` or `failed` in a chat nobody has looked at since.
  */
-export function create_runner({ query, history, load, save, find_file, folders, tell_owner = () => {}, unseen_ms = UNSEEN_MS, options = {} }) {
+export function create_runner({ query, history, load, save, find_file, folders, name_chat = async () => null, tell_owner = () => {}, unseen_ms = UNSEEN_MS, options = {} }) {
     /** Goes up each time everything is stopped. */
     let stops = 0;
+    let naming = new AbortController();
     const folder_path = name => {
         const found = folders().get(name);
         if (!found) throw new Error('no such project');
@@ -30,13 +34,13 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     const [usual] = folders().keys();
     const chats = new Map(load().map(c => [c.id, fresh(c)]));
 
-    function fresh({ id, title, at, started = false, context = null, folder = usual, tickets = [] }) {
-        return { id, title, at, started, context, folder, tickets, items: null, live: null, working: false, tasks: new Set(), waiting: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false };
+    function fresh({ id, title, named = false, at, started = false, context = null, folder = usual, tickets = [] }) {
+        return { id, title, named, naming: null, at, started, context, folder, tickets, items: null, live: null, working: false, tasks: new Set(), waiting: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false };
     }
     const keep = () => {
         const newest = [...chats.values()].sort((a, b) => b.at - a.at);
         for (const c of newest.slice(MAX_CHATS)) if (!c.live && !c.watchers.size) chats.delete(c.id);
-        save(newest.slice(0, MAX_CHATS).map(({ id, title, at, started, context, folder, tickets }) => ({ id, title, at, started, context, folder, tickets })));
+        save(newest.slice(0, MAX_CHATS).map(({ id, title, named, at, started, context, folder, tickets }) => ({ id, title, named, at, started, context, folder, tickets })));
     };
     const find = id => {
         const chat = chats.get(id);
@@ -77,6 +81,22 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         chat.context = usage.percentage;
         keep();
         for (const watcher of chat.watchers) watcher({ kind: 'context', percent: chat.context });
+    }
+    /** Until a chat has a name its title is how its first message starts. Tried at each message and each reply, one after the other. */
+    function name(chat) {
+        if (chat.named) return;
+        const { signal } = naming;
+        const try_it = async () => {
+            if (chat.named || signal.aborted) return;
+            const said = chat.items
+                .filter(i => i.kind === 'you' || i.kind === 'text')
+                .map(i => ({ who: i.kind === 'you' ? 'Owner' : 'Claude', text: (i.text.trim() || (i.files ?? []).map(f => f.name).join(', ')).slice(0, NAMED_FROM.characters) }));
+            const title = await name_chat(said.filter((_, i) => i < NAMED_FROM.first || i >= said.length - NAMED_FROM.last), signal);
+            if (!title || signal.aborted) return;
+            Object.assign(chat, { title, named: true });
+            keep();
+        };
+        chat.naming = Promise.resolve(chat.naming).then(try_it).catch(e => console.error(`title: ${e.message}`));
     }
     async function fill(chat) {
         if (chat.items) return;
@@ -177,6 +197,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
                     // One the owner stopped is no news
                     if (!chat.stopping) tell_later(chat, m.subtype !== 'success' || m.is_error ? 'failed' : 'finished');
                     chat.stopping = false;
+                    name(chat);
                 }
                 if (m.type === 'result' || (m.type === 'assistant' && !m.parent_tool_use_id)) measure(chat, me);
             }
@@ -234,6 +255,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             tell(chat, { kind: 'you', text, ...(attached.length ? { files: attached } : {}) });
             set_working(chat, true);
             chat.live.say(with_files(text, paths));
+            name(chat);
             return chat.id;
         },
         /** The owner's answer to an approval (`allow`) or a question (`answers`, one per question's text). */
@@ -257,6 +279,8 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         /** Ends every session and its background work, and whatever is about to start one. `why` is told in each chat. */
         stop_all(why) {
             stops++;
+            naming.abort();
+            naming = new AbortController();
             const live = [...chats.values()].filter(c => c.live);
             for (const chat of live) {
                 tell(chat, { kind: 'note', text: why });

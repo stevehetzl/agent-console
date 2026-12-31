@@ -36,6 +36,12 @@ Either puts its name in the box, and Claude opens it itself.
 until the owner sends it. A chat remembers the tickets its messages name (`owner/name#12` or a link), so a new one that names one of
 them lists the earlier chats, and **All chats** finds them by number.
 
+## A chat's name
+
+A chat is called what its first message starts with until a second, short run of Claude (Haiku, no tools, `runner/title.mjs`) has named it
+from what was said. That is tried at each message and each reply until the chat's subject is clear, so one that starts with “test” gets its name later. A name
+stays once given.
+
 ## Telegram
 
 When Claude finishes, asks something or stops with an error, and nobody has looked at that chat for a minute since, the runner

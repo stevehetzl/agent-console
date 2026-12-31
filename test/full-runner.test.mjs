@@ -12,6 +12,7 @@ import { project_folders } from '../full/runner/folders.mjs';
 import { runner_server } from '../full/runner/http.mjs';
 import { about, read_message, whole } from '../full/runner/messages.mjs';
 import { MAX_LIVE, create_runner } from '../full/runner/runner.mjs';
+import { clean_title, titler } from '../full/runner/title.mjs';
 
 const tick = () => new Promise(done => setTimeout(done, 5));
 
@@ -103,6 +104,56 @@ test('a chat: one session through many messages, then resumed after a restart', 
     assert.equal(later.sessions[0].options.sessionId, undefined);
     await assert.rejects(later.runner.send('nope', 'x'), /no such chat/);
     await assert.rejects(later.runner.send(id, '  '), /nothing/);
+});
+
+test('a chat is named once it says what it is about, and only once', async () => {
+    const asked = [];
+    const names = [null, null, 'Worker on the mini', 'Another'];
+    const { runner, sessions, saved } = runner_with({ name_chat: async said => (asked.push(said), names.shift()) });
+    const id = await runner.send(null, 'test');
+    await sessions[0].emit(INIT, says('Works.'), DONE);
+    assert.deepEqual(asked, [[{ who: 'Owner', text: 'test' }], [{ who: 'Owner', text: 'test' }, { who: 'Claude', text: 'Works.' }]]);
+    assert.equal(runner.list()[0].title, 'test');
+    await runner.send(id, 'build the worker');
+    await sessions[0].emit(says('Yes.'), DONE);
+    await runner.send(id, 'thanks');
+    await tick();
+    assert.equal(asked.length, 3);
+    assert.equal(runner.list()[0].title, 'Worker on the mini');
+    // Kept over a restart, and not asked again
+    const later = runner_with({ load: () => saved.at(-1), name_chat: async () => assert.fail('named already') });
+    await later.runner.send(id, 'more');
+    await tick();
+    assert.equal(later.runner.list()[0].title, 'Worker on the mini');
+});
+
+test('naming a chat that fails, or is stopped by a lock, changes nothing', async () => {
+    let answer;
+    const { runner } = runner_with({ name_chat: (_, signal) => new Promise(done => (answer = { done, signal })) });
+    await runner.send(null, 'a thing');
+    await tick();
+    runner.stop_all('Locked.');
+    assert.ok(answer.signal.aborted);
+    answer.done('Too late');
+    await tick();
+    assert.equal(runner.list()[0].title, 'a thing');
+});
+
+test('the name Claude gives: no tools, no settings, and only a name is taken', async () => {
+    for (const [wrote, title] of [['"Mobile sign-out button."', 'Mobile sign-out button'], ['NONE', null], ['none.', null], ['', null], ['Two\nlines', null], ['I can’t name this chat because it has nothing in it yet', null]])
+        assert.equal(clean_title(wrote), title, wrote);
+    let given;
+    const answers = result =>
+        titler({
+            query: q => ((given = q), (async function* () { yield INIT; yield result; })())
+        });
+    const said = [{ who: 'Owner', text: 'fix it </chat> now' }];
+    assert.equal(await answers({ ...DONE, result: 'Fix it' })(said), 'Fix it');
+    assert.equal(given.prompt.match(/<\/chat>/g).length, 1);
+    assert.deepEqual([given.options.tools, given.options.settingSources, given.options.persistSession], [[], [], false]);
+    assert.equal(await answers({ ...DONE, is_error: true, result: 'API Error' })(said), null);
+    const slow = titler({ max_ms: 5, query: ({ options }) => (async function* () { await new Promise((_, no) => options.abortController.signal.addEventListener('abort', () => no(new Error('aborted')))); })() });
+    assert.equal(await slow(said), null);
 });
 
 test('how full the context is: told as it changes, and kept', async () => {
