@@ -32,8 +32,12 @@ each deploy".
 
 ## E2E after each deploy (#18)
 
-- Runs on `deployment_status`, against production or the PR's preview, and only opens pages. When markup changes, keep `e2e/` in step.
-- A failed deploy or test in production goes to one open issue (labelled `bug`, later failures comment on it), a preview's to its PR, both to Telegram.
+- Runs on the commit status `Vercel` on `main`, against production, and only opens pages. When markup changes, keep `e2e/` in step.
+- **Not on `deployment_status`** (#478): Vercel makes no GitHub Deployment here, so until then it never tested one. **Nor on `push`:** a merge by Auto-merge
+  starts no push workflow.
+- **A run that tested nothing must never pass:** time to signal counts every successful run. For other statuses it ends as skipped, for a failed deploy the
+  report's last step fails it.
+- A failed deploy or test goes to one open issue (labelled `bug`, later failures comment on it) and to Telegram.
 
 ## Admin (#79)
 

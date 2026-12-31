@@ -91,7 +91,7 @@ export const GLOSSARY = {
         term: 'Time to signal',
         group: 'Time to signal',
         definition:
-            'How long from handing an issue to an agent until something says whether the change worked: the issue’s agent label to E2E tests passing after the deploy.'
+            'How long from handing an issue to an agent until something says whether the change worked: the issue’s agent label to E2E tests passing after the deploy, or to the last step the project tracks.'
     },
     gap: {
         term: 'Gap',
@@ -131,10 +131,15 @@ export const GLOSSARY = {
         definition:
             'From the deploy to the end-to-end tests passing against it: the change works where users are.'
     },
+    gap_live: {
+        term: 'To production',
+        group: 'Time to signal',
+        definition: 'From the agent label to the change being deployed, before the E2E tests.'
+    },
     gap_total: {
         term: 'Total',
         group: 'Time to signal',
-        definition: 'The whole way, from the agent label to E2E passed.'
+        definition: 'The whole way, from the agent label to E2E passed, or to the last step the project tracks.'
     },
     escape: {
         term: 'Escaped defect',

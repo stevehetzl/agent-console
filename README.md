@@ -402,11 +402,11 @@ run's. After pulling a change to the pinger, `pm2 restart console-pinger`.
 
 ### After each deploy (#18)
 
-`.github/workflows/e2e.yml` runs on every Vercel deploy's status. A successful deploy gets the
-Playwright test in `e2e/` (production at https://console.stevehetzel.com, a PR's preview at
-its own URL): the main pages load with data and no console errors. A failed deploy, or a
-failed test, is reported with the Vercel build log: an issue labelled `bug` for production
-(later failures comment on it), a comment on the PR for a preview, and a Telegram message.
+`.github/workflows/e2e.yml` runs on the `Vercel` commit status of each deploy of `main`. A
+successful deploy gets the Playwright test in `e2e/` against https://console.stevehetzel.com:
+the main pages load with data and no console errors. A failed deploy, or a failed test, is
+reported with the Vercel build log: an issue labelled `bug` (later failures comment on it) and a
+Telegram message.
 
 ```sh
 npx playwright install chromium
@@ -415,8 +415,7 @@ E2E_BASE_URL=http://localhost:3000 npm run e2e   # or any other deploy
 ```
 
 Its repo secrets are each optional (without one, that part is skipped with a notice):
-`VERCEL_AUTOMATION_BYPASS_SECRET` (Vercel → Settings → Deployment Protection → Protection
-Bypass for Automation, to test previews), `VERCEL_TOKEN` (scope `steve-cfd0`, for the build
+`VERCEL_TOKEN` (scope `steve-cfd0`, for the build
 log), and `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (the report).
 
 ### Configuration (Vercel)

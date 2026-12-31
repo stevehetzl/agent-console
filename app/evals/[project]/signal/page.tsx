@@ -12,7 +12,7 @@ import { all_runs, project as get_project, work_items, type WorkItem } from '@/l
 import { activity_window, quiet_note, span_label } from '@/lib/stats.mjs';
 import { escape_rate, REDECIDE_PER_RUN } from '@/lib/escapes.mjs';
 import { day_label, percent, project_path, repo_url, short_duration } from '@/lib/format';
-import { GAPS, time_to_signal } from '@/lib/time-to-signal.mjs';
+import { gaps_to, last_step, time_to_signal } from '@/lib/time-to-signal.mjs';
 import { RANGES } from '@/lib/evals-nav.mjs';
 
 type Props = PageProps<'/evals/[project]/signal'>;
@@ -21,7 +21,7 @@ export default function SignalPage({ params, searchParams }: Props) {
     return (
         <>
             <p className="page-note">
-                How long an agent&apos;s change takes from its issue to proven in production (
+                How long an agent&apos;s change takes from its issue to its last tracked step (
                 <Term id="time_to_signal">time to signal</Term>), which step slows it, and how
                 many merges needed fixing afterwards.
             </p>
@@ -31,6 +31,13 @@ export default function SignalPage({ params, searchParams }: Props) {
         </>
     );
 }
+
+/** How the page names the last step a project tracks. */
+const END = {
+    merge: { name: 'merged', reached: 'merged', way: 'its merge' },
+    deploy: { name: 'deployed', reached: 'deployed', way: 'its deploy' },
+    e2e: { name: 'E2E', reached: 'reached E2E', way: 'E2E passing after its deploy' }
+};
 
 function change_text(ms: number | null | undefined): string {
     if (ms === null || ms === undefined) return '–';
@@ -60,11 +67,15 @@ async function Signal({ params, searchParams }: Props) {
     // A quiet project shows the range up to its last run (#166)
     const w = activity_window(runs, { days });
     const note = quiet_note(w, days);
-    const t = time_to_signal(items, { days, now: w.end });
+    // Timed to the last step the project tracks (#478)
+    const last = last_step(p, items);
+    const t = time_to_signal(items, { days, now: w.end, last });
+    const steps = gaps_to(last);
+    const end = END[last];
     const per = t.size === 'week' ? 'week' : 'day';
     const bucket_label = (start: string) =>
         t.size === 'week' ? `Week of ${day_label(start)}` : day_label(start);
-    const grew = GAPS.find(g => g.key === t.growth.grew);
+    const grew = steps.find(g => g.key === t.growth.grew);
     // The dates the charts cover (#185)
     const span = t.buckets.length ? span_label(Date.parse(t.buckets[0].start), w.end) : '';
 
@@ -83,8 +94,7 @@ async function Signal({ params, searchParams }: Props) {
                     ))}
                 </div>
                 <span className="sub-inline">
-                    Each agent PR from the issue&apos;s <code>agent</code> label to E2E passing
-                    after its deploy. Grouped by the {per} it was labelled, UTC.
+                    Each agent PR from the issue&apos;s <code>agent</code> label to {end.way}. Grouped by the {per} it was labelled, UTC.
                 </span>
             </div>
             {note && <p className="live-note muted">{note}</p>}
@@ -92,13 +102,27 @@ async function Signal({ params, searchParams }: Props) {
             <div className="tiles">
                 <Tile
                     label={<Term id="work_item">Work items</Term>}
-                    value={`${t.finished} / ${t.items}`}
-                    note="reached E2E"
+                    value={`${t.finished} / ${t.items - t.untested}`}
+                    note={
+                        t.untested
+                            ? `${end.reached}, and ${t.untested} deployed before E2E ran`
+                            : end.reached
+                    }
                 />
+                {last === 'e2e' && t.untested > 0 && (
+                    <Tile
+                        label={
+                            <>
+                                <Term id="median" />, labelled → deployed
+                            </>
+                        }
+                        value={short_duration(t.overall.live.median)}
+                    />
+                )}
                 <Tile
                     label={
                         <>
-                            <Term id="median" />, labelled → E2E
+                            <Term id="median" />, labelled → {end.name}
                         </>
                     }
                     value={short_duration(t.overall.total.median)}
@@ -106,7 +130,7 @@ async function Signal({ params, searchParams }: Props) {
                 <Tile
                     label={
                         <>
-                            <Term id="p90" />, labelled → E2E
+                            <Term id="p90" />, labelled → {end.name}
                         </>
                     }
                     value={short_duration(t.overall.total.p90)}
@@ -156,7 +180,7 @@ async function Signal({ params, searchParams }: Props) {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {GAPS.map(g => (
+                                    {steps.map(g => (
                                         <tr
                                             key={g.key}
                                             className={g.key === 'total' ? 'total-row' : undefined}
@@ -203,7 +227,7 @@ async function Signal({ params, searchParams }: Props) {
                             <span>Each chart has its own scale.</span>
                         </div>
                         <div className="multiples">
-                            {GAPS.map(g => {
+                            {steps.map(g => {
                                 const points: GapPoint[] = t.buckets.map(b => ({
                                     start: b.start,
                                     label: day_label(b.start),
@@ -230,7 +254,7 @@ async function Signal({ params, searchParams }: Props) {
                     <section className="card">
                         <h2>Slowest items</h2>
                         {t.slowest.length === 0 ? (
-                            <p className="empty">No item in this range has reached E2E yet.</p>
+                            <p className="empty">No item in this range has {end.reached} yet.</p>
                         ) : (
                             <div className="table-wrap">
                                 <table>
@@ -239,7 +263,7 @@ async function Signal({ params, searchParams }: Props) {
                                             <th>PR</th>
                                             <th>Issue</th>
                                             <th>Labelled</th>
-                                            {GAPS.map(g => (
+                                            {steps.map(g => (
                                                 <th key={g.key} className="r">
                                                     {g.label}
                                                 </th>
@@ -275,7 +299,7 @@ async function Signal({ params, searchParams }: Props) {
                                                 <td>
                                                     <LocalTime at={s.labelled_at} short />
                                                 </td>
-                                                {GAPS.map(g => (
+                                                {steps.map(g => (
                                                     <td
                                                         key={g.key}
                                                         className={`r num${g.key === 'total' ? ' strong' : ''}`}

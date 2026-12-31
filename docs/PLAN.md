@@ -22,7 +22,8 @@ All public, through the GitHub API:
 - **Pull requests labelled `agent-pr`** (76 merged on 2026-11-28) and their issues: opened,
   labels over time (`review-ok`, `review-changes`, `agent-stuck`, `hold`), review verdicts,
   revision rounds, CI results, merge time, diff size.
-- **Deploys and E2E** (`cd.yml`, `e2e.yml`) after each merge.
+- **Deploys and E2E** after each merge: the project's own workflows (`cd.yml`, `e2e.yml`), or for a
+  project deployed outside Actions a commit status on `main` (`status:Vercel`, #478).
 
 ## Tables in InvokeDB
 
@@ -49,7 +50,7 @@ table that's somewhere else without moving it.
 ## Time to signal
 
 For each work item: labelled → PR opened → first CI result → first review verdict → merged →
-deployed → E2E passed. The dashboard shows each gap's median and p90 over time, and which one
+deployed → E2E passed, or up to the last step the project tracks (#478). The dashboard shows each gap's median and p90 over time, and which one
 grew.
 
 ## Escaped defects (#15)
