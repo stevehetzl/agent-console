@@ -5,7 +5,7 @@ export function context_meter(percent) {
     if (percent === null) return null;
     return {
         fill: Math.min(100, Math.max(0, percent)),
-        level: percent >= 95 ? 'bad' : percent >= 80 ? 'warn' : '',
+        level: percent >= 80 ? 'high' : percent >= 50 ? 'mid' : 'low',
         words: `${percent}% context`
     };
 }

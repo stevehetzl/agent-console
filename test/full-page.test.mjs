@@ -46,20 +46,19 @@ test('what runs: who waits first, idle last, and what a closed tab leaves', () =
 });
 
 test('how full the context is: the fill stays in the track, the words keep the number', () => {
-    const drawn = [0, 1, 46, 79, 80, 94, 95, 100, 120].map(percent => {
+    const drawn = [0, 1, 49, 50, 79, 80, 100, 120].map(percent => {
         const { fill, level, words } = context_meter(percent);
         return [fill, level, words];
     });
     assert.deepEqual(drawn, [
-        [0, '', '0% context'],
-        [1, '', '1% context'],
-        [46, '', '46% context'],
-        [79, '', '79% context'],
-        [80, 'warn', '80% context'],
-        [94, 'warn', '94% context'],
-        [95, 'bad', '95% context'],
-        [100, 'bad', '100% context'],
-        [100, 'bad', '120% context']
+        [0, 'low', '0% context'],
+        [1, 'low', '1% context'],
+        [49, 'low', '49% context'],
+        [50, 'mid', '50% context'],
+        [79, 'mid', '79% context'],
+        [80, 'high', '80% context'],
+        [100, 'high', '100% context'],
+        [100, 'high', '120% context']
     ]);
     assert.equal(context_meter(null), null);
 });
