@@ -1082,6 +1082,7 @@ kbd {
 }
 /* At most 10rem tall until it's clicked, and never larger than it is (`sent_file` sets the sizes) */
 .picture {
+    align-self: flex-start;
     padding: 0;
     max-width: 100%;
     overflow: hidden;
