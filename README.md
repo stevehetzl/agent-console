@@ -13,8 +13,8 @@ agent-console collects every one of those runs and answers three questions:
   working right now.
 - **How well are the agents doing?** Traces of every run, cost and success rates, time to
   signal, defects that escaped, and LLM judges that score each pull request.
-- **What should they do next?** A chat with Claude that reads the repos and drafts issues for
-  the agents.
+- **What should they do next?** For the owner, a chat with Claude Code on their own Mac, which
+  reads the repos and does what it does in a terminal.
 
 Its data lives in InvokeDB, "the database for you and your AI agents", so the console is also
 a working showcase of the product it measures. (Called agent-evals until 2026-11-29.)
@@ -46,7 +46,7 @@ for a person; a held PR and the issue it closes are one row), then In Progress, 
 (Queued, Implementing, In review, Waiting on owner…), its labels and its PR. It's read from a
 copy of the boards kept in InvokeDB and refreshed every minute, so it loads fast.
 
-A **projects** dropdown above the table (the one Chat has) filters it to the projects you tick,
+A **projects** dropdown above the table filters it to the projects you tick,
 one, several or all; with none ticked it shows every project, and the button says
 **All projects**. The table follows as you tick, and the choice is in the URL
 (`/boards?board=2&board=5`), so it survives a reload and can be bookmarked.
@@ -83,8 +83,8 @@ the top of its page: the agent's latest explanation, who wrote it and when, with
 comment and the run (only for a public repo). On Work, a stuck row in Needs you shows its first
 line. The signed-in owner can act there: **Reply and retry** posts the text as their comment, takes
 `agent-stuck` off and, for a PR, starts the agent that would act on it (Revise, Resolve or
-Repair); an empty box only retries. **Chat about this** opens a chat with the explanation attached
-as a file (with Full chat, only the ticket's number: its Claude reads the ticket itself). Where a retry would do nothing, it isn't offered, and the panel says why.
+Repair); an empty box only retries. **Chat about this** opens a chat that names the ticket, not sent (its
+Claude reads the ticket itself). Where a retry would do nothing, it isn't offered, and the panel says why.
 
 An issue marked as the owner's (`you`) shows its "Needs a local session" line as the reason, and
 **Give it to an agent** hands it over: the line comes out of the issue's text, an optional note is
@@ -124,75 +124,24 @@ plus escaped defects), **Judges** (the LLM judges' scores: pass rates, by week, 
 the failures with their reasoning) and **Replays** (the project's replayed cases, label
 against label).
 
-### The Chat panel: planning work with Claude
-
-<img src="docs/screenshots/agent-panel.png" alt="The Chat panel: a floating chat, &quot;What should get done?&quot;" width="420">
+### Chat: Claude Code on the Mac mini
 
 For the signed-in owner, the **Chat** button at the top right of every page opens a chat with Claude Code running
-on the owner's Mac mini. Describe a change in any repo; Claude reads the code and the open
-issues, asks what it needs, and drafts issues for the agents. It only plans: it can read the
-repos but never edits code. It feels like the Claude Code CLI: conversations are kept and can
-be resumed, messages queue while Claude works, Esc stops a turn, ↑/↓ recall history, Claude's
-steps show as they run, and `/new`, `/resume` and `/clear` work in the box. `/clear` starts a
-new conversation in the same tab, with the same projects; the old one stays under `/resume`.
-(While Claude is answering there, the new one opens in a tab beside it, so the reply goes on.)
-
-The panel holds its chats in tabs: + starts another, × closes one (the conversation stays), and
-the history button at the right end of the row lists the past ones. The tabs stay while you move
-between pages or close the panel, and are remembered in this browser; after a reload the panel
-is closed and has the same ones.
+on the owner's Mac mini, as able as in a terminal: it reads and changes the repos, files issues and opens PRs, and asks
+before what needs the owner's word. It's a page of the Mac mini's own, locked with a passkey and reachable only over
+the owner's Tailscale, shown here in a frame that the console can't read or type in ([`full/README.md`](full/README.md)).
 
 The panel floats, and a button in its title bar docks it to the side: a full-height drawer on
 the right whose left edge you drag (or move with ← / →) to change its width. On a window wider
 than 900px the page makes room for it; narrower, it covers the page. **Float** puts the panel
 back where it was, and the mode and width are remembered in this browser.
 
-For longer planning, **Chat** (`/chat`, in the sidebar for the owner) is the same chat full
-size: the panel's own tabs, not a copy. What you open, close or switch in one place is so in
-the other, and moving between them keeps unsent text, attachments, waiting messages and a reply
-that's streaming. `/chat?c=<id>` opens a conversation, so it survives a reload or a bookmark.
-The panel links its shown tab's conversation there ("Open in Chat", also while Claude answers)
-and is hidden on that page.
+**Chat** (`/chat`, in the sidebar for the owner) is the same frame full size, and so is a ticket's **Chats**, which opens
+on the newest chat about that ticket. All have the same tabs, the same chat and the same unsent text. Beside the Chat button is how many
+chats are running, which opens the list of them.
 
-Several chats can be answered at the same time, up to 3, each tab marked while Claude answers in
-it; Stop, Esc and closing a tab act on that tab alone. A conversation answers one message at a
-time. When the bridge is full, a message waits, says so, and sends by itself once there's room.
-
-A new conversation is named by Claude: at first its tab shows the start of the message, and a
-few seconds later a short title ("Mobile sign-out button"), which the history menu and a ticket
-page's list of chats show too. If that doesn't work, the start of the message stays.
-
-To bring a ticket into the conversation, type **`#`** at the start of a word: a menu lists
-Work's tickets (open first, then the recently finished), filtered as you type by number or
-title, and picking one (↑/↓ and Enter or Tab, or a click) puts its full reference,
-`owner/name#123`, in the box. The menu lists only the tickets of the projects chosen with the
-**+ Add projects** button above the conversation, a multi-select dropdown with "All
-projects"; with none chosen it offers no tickets, and its one line, "Pick a project first",
-opens the dropdown. The choice is remembered per conversation in this browser, and a new chat
-from **+** or `/new` starts with the projects of the chat that was showing. A ticket's
-page has **Chat about this**, which opens the Chat panel over the ticket, floating or docked as
-you last had it, on a new chat with that reference in the box and its project chosen, not sent.
-The panel's other chats stay as they are (a reply there goes on), and pressing it again shows
-the chat it started. Cmd/Ctrl-click or a middle click opens it on the Chat page instead. In a ticket's **Chats**
-with Full chat on, the new chat opens right there. Any
-`owner/name#123` or GitHub
-link to an issue or PR in the conversation links to its ticket page when it has one (it's on a
-board, or it's the linked PR of an issue there; on the Chat page, in a new browser tab so a
-reply isn't cut off), else to GitHub.
-
-To point Claude at a file, type **`@`**: a menu lists the files of the chosen projects and,
-always, the owner's notes in `workspace` (first, each with its title), asked of the bridge as
-you type. Picking one puts `name/path` (e.g. `invoke-db/AGENTS.md`) in the box. With no project
-chosen it offers only the notes, and a line that opens the dropdown. Secret files are never
-listed. The chosen projects also go with each message, so "what's left to do?" means them; a
-project named in the message wins, and Claude can still read every repo. A ticket's page shows
-the **Chats** that mention it or filed it from a draft (for the owner, read by the browser from
-the bridge) with the Chat page's tabs: the latest one to start with, to read and reply to there, and **Past chats**
-at the end of the row for the others. **+** (or `/new`), or the empty chat a ticket with none
-shows, starts one about the ticket right there, with the shown chat's projects (with none
-ticked, the ticket's): the first message gets its reference in front, which is what ties the
-chat to it. These tabs stay on the ticket's page: they aren't added to
-the Chat page's.
+A ticket's page and a Library document have **Chat about this**, which opens the panel over the page on a new chat that
+names it, not sent. Cmd/Ctrl-click or a middle click opens it on the Chat page instead.
 
 ### Library: the plans, handoffs and instructions
 
@@ -203,8 +152,7 @@ read-only, in two tabs:
   `stevehetzl/workspace` repo but its instructions.
 - **Instructions**: what the agents are told, a folder per repo: the workspace's, each active
   project's and agent-pipeline's `AGENTS.md` and skills (`.agents/skills/`), a `CLAUDE.md` that
-  says more than "import `AGENTS.md`", and what Chat is told (`bridge/planner-prompt.md`), shown
-  as **Chat**.
+  says more than "import `AGENTS.md`".
 
 On the left, the files as a folder tree: folders collapse and say how many documents they hold,
 each document says how long ago it changed, and a box filters by name (on a phone the tree opens
@@ -237,7 +185,7 @@ GitHub (boards, PRs, Actions logs) ──► collector (hourly) ──► Invoke
         │                                                          ▲
         └──────► board refresh (every minute, from the Mac mini) ──┘
 
-Chat panel (browser)  ──► bridge on the Mac mini (Tailscale only) ──► claude -p, read-only tools
+Chat (a frame)  ──► Full chat on the Mac mini (Tailscale only, a passkey) ──► Claude Code
 ```
 
 - **The collector** (`npm run collect`, hourly in Actions) turns every agent job into a trace
@@ -250,8 +198,6 @@ Chat panel (browser)  ──► bridge on the Mac mini (Tailscale only) ──�
   (`board_items`, `live_pipeline`) are copied into InvokeDB, so a Work load makes no GitHub
   call. A visit refreshes a copy over 15 s old in the background, and a small pinger on the
   Mac mini triggers a refresh every minute, so it's current when nobody is looking.
-- **The bridge** (`bridge/`) runs Claude Code on the Mac mini for the Chat panel, reachable
-  only over the owner's Tailscale and with read-only tools.
 - **Full chat** (`full/`) is a page on the Mac mini, locked with a passkey, for a chat that can do what
   Claude Code does in a terminal. The Chat page, the Chat panel and a ticket's Chats show it in one frame that the console can't read or type in.
 
@@ -268,10 +214,9 @@ Chat panel (browser)  ──► bridge on the Mac mini (Tailscale only) ──�
 | **Escaped defects** | Merged agent PRs that needed fixing within 7 days, with the evidence |
 | **LLM as a judge** | Three versioned rubrics, pass rates, pass rates by week, failures with reasoning |
 | **Model scorecards** | [Switchboard](https://github.com/stevehetzl/switchboard)'s models on its fixed set of support tickets, side by side: each part's score, time, tokens and cost |
-| **Chat panel** | Plans work with Claude, CLI-style, with saved conversations; files the drafted issues across repos in one click, optionally handed to the agents |
-| **Chat** | The Chat panel's chat full size, for the owner: the open conversations as tabs, each with its own link, past ones under a history button; `#` picks a ticket and `@` a file from the chosen projects, mentioned tickets link to their pages, and a ticket page starts a chat about it and shows the chats that mention or filed it |
+| **Chat** | For the owner: Claude Code on the Mac mini in a frame, in a panel over any page, full size, or about one ticket on its page |
 | **Library** | For the owner: the private workspace repo's plans and handoffs, and every repo's instructions for agents, as folder trees and rendered documents |
-| **Admin** | Whether the pinger, bridge, boards copy, collect and judges are alive, and a guided teardown of a project |
+| **Admin** | Whether the pinger, boards copy, collect and judges are alive, and a guided teardown of a project |
 | **Settings** | The look, for anyone: dark (the default), light or the device's theme; Comfortable (the default) or Compact size |
 | **In the terminal** | `npm run status`: the Work view for a CLI session |
 | **Deploy checks** | A Playwright test after every Vercel deploy; a failed deploy or test reported with its build log |
@@ -333,8 +278,7 @@ you to delete your local checkouts (`~/dev/<repo>`, on every computer, after sav
 that was never pushed), and,
 once GitHub answers 404 for the repo and you've typed the name, removes the project's row (with
 `INVOKEDB_PROJECTS_KEY`). The console can't delete repos. The console's own repos and a few
-others are protected (`lib/teardown.mjs`). The bridge deletes its own clone within about
-5 minutes of the repo being gone: wait for that before using the name again. Your chats about
+others are protected (`lib/teardown.mjs`). Your chats about
 the project, any notes on it in `workspace` and any replays of it in `pipeline-sandbox` are
 kept. So are the runs and judgements already collected: when
 the name is used again, `projects.mjs add` (which New project registers with) first moves them to
@@ -484,8 +428,7 @@ log), and `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` (the report).
 | `GITHUB_READ_TOKEN` | A classic token with `repo` and `read:project`, to refresh the copy and to read the Library’s files (the private workspace repo, and each repo’s instructions) |
 | `BOARDS_REFRESH_SECRET` | 32+ random characters, the pinger's bearer secret |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `AUTH_SECRET`, `OWNER_LOGIN` | Sign in with GitHub, owner only (below) |
-| `NEXT_PUBLIC_BRIDGE_URL` | The bridge's Tailscale address, for the Chat panel and page |
-| `FULL_CHAT_URL` | Full chat's Tailscale address (`FULL_ORIGIN` in `full/.env`), for the Chat page; without it the page is the panel's chat |
+| `FULL_CHAT_URL` | Full chat's Tailscale address (`FULL_ORIGIN` in `full/.env`), for Chat; without it there is none |
 
 Keys and tokens stay on the server; nothing secret is `NEXT_PUBLIC_*`.
 
@@ -502,6 +445,5 @@ sign-in vars in Vercel's Production environment.
 - [`AGENTS.md`](AGENTS.md): the rules for people and agents changing this repo, with a map to each
   area's own in [`docs/`](docs) (Work, the owner's actions, evals, replays, projects, chat, the
   Library, operations, the look).
-- [`docs/PLAN.md`](docs/PLAN.md): the design. [`bridge/README.md`](bridge/README.md): the
-  bridge and its security. [`full/README.md`](full/README.md): Full chat and its security.
+- [`docs/PLAN.md`](docs/PLAN.md): the design. [`full/README.md`](full/README.md): Full chat and its security.
 - [Docs](https://console.stevehetzel.com/about): the glossary of every term the app uses.

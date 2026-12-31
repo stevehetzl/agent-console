@@ -36,9 +36,9 @@ Covers `lib/boards.mjs`, `boards-fetch`, `boards-sync`, `live-copy`, `pipeline-s
 
 ## Filters and search
 
-- The projects filter is the URL's `board`, repeated. Nothing ticked and everything ticked both mean all (`chosen_boards`). Work, Runs and Chat share one
+- The projects filter is the URL's `board`, repeated. Nothing ticked and everything ticked both mean all (`chosen_boards`). Work and Runs share one
   dropdown (`components/projects-dropdown.tsx`).
-- **Search** (#234): `matches_search` is the one rule, also for the chat's `#`: a number matches ticket numbers that start with it, else the title must have
+- **Search** (#234): `matches_search` is the one rule: a number matches ticket numbers that start with it, else the title must have
   every word. It runs on the server over the stored copy and covers all of Done's pages.
 - `work-controls.tsx` holds the text, so the 15 s refresh keeps it and the focus; it tells its own searches from Back's (`follow_url`). Typing adds no
   history entries.

@@ -1,9 +1,8 @@
 'use client';
 
-// The multi-select dropdown, shared by the chat's projects (components/chat-projects.tsx, #243),
-// Work's filter (components/work-controls.tsx, #269) and Runs' three (components/runs-filters.tsx,
-// #271): an outlined button and, under it, a list of checkboxes with "All projects" (or
-// `allLabel`) below them, and under that one more box of the caller's (`extra`). The button says
+// The multi-select dropdown, shared by Work's filter (components/work-controls.tsx, #269) and
+// Runs' three (components/runs-filters.tsx, #271): an outlined button and, under it, a list of
+// checkboxes with "All projects" (or `allLabel`) below them, and under that one more box of the caller's (`extra`). The button says
 // `full`, or `short` where that doesn't fit its row. What's chosen and whether the list is open
 // are the caller's; it closes on Esc and on a press or the focus going outside
 // (components/use-dismiss.ts).
@@ -25,8 +24,6 @@ export function ProjectsDropdown({
     short,
     label,
     tooltip,
-    arrow = true,
-    hint,
     groupLabel = 'Projects',
     allLabel = 'All projects',
     extra,
@@ -46,9 +43,6 @@ export function ProjectsDropdown({
     /** The button's name for a screen reader */
     label: string;
     tooltip?: string;
-    /** Whether the button ends in ▾ */
-    arrow?: boolean;
-    hint?: string;
     /** The list's name for a screen reader, and the words of its "all" box */
     groupLabel?: string;
     allLabel?: string;
@@ -107,7 +101,7 @@ export function ProjectsDropdown({
                     onClick={() => onOpen(!open)}
                 >
                     {fits ? full : short}
-                    {arrow && <span aria-hidden="true"> ▾</span>}
+                    <span aria-hidden="true"> ▾</span>
                 </button>
                 <span ref={measure} className="projects-button projects-measure" aria-hidden="true">
                     {full} ▾
@@ -138,7 +132,6 @@ export function ProjectsDropdown({
                             {extra.label}
                         </label>
                     )}
-                    {hint && <p className="projects-hint">{hint}</p>}
                 </div>
             )}
         </div>

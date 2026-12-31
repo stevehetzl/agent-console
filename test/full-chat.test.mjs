@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chat_about_href, chat_doc_href, chat_href } from '../lib/chat-tabs.mjs';
-import { about_hash, about_store, full_src, full_url, is_there, names_old_chat, read_counts } from '../lib/full-chat.mjs';
+import { chat_about_href, chat_doc_href } from '../lib/chat-links.mjs';
+import { about_hash, about_store, full_src, full_url, is_there, read_counts } from '../lib/full-chat.mjs';
 
 test('the address: https with no path, or no Full chat', () => {
     assert.equal(full_url(' https://mini.example.ts.net:8444/ '), 'https://mini.example.ts.net:8444');
@@ -17,14 +17,6 @@ test('what the frame says: two numbers, and nothing else', () => {
     for (const bad of [null, 'x', {}, { full_chat: null }, { full_chat: { running: '2', waiting: 0 } }, { full_chat: { running: -1, waiting: 0 } }, { full_chat: { running: 1 } }]) {
         assert.equal(read_counts(bad), null);
     }
-});
-
-test('links to the read-only chat’s conversations and new chat still reach it', () => {
-    assert.equal(names_old_chat({}), false);
-    assert.equal(names_old_chat({ other: 'x' }), false);
-    for (const key of ['c', 'new']) assert.equal(names_old_chat({ [key]: 'x' }), true);
-    // Its new chat has an address of its own: a bare /chat is Full chat
-    assert.equal(names_old_chat(Object.fromEntries(new URL(chat_href(null), 'https://c').searchParams)), true);
 });
 
 test('“Chat about this”: what the frame is told, once', () => {

@@ -31,8 +31,8 @@ export default function AboutPage() {
                         <Link href="/chat">Chat</Link> (owner only)
                     </dt>
                     <dd>
-                        Chat with Claude, which runs on the owner’s Mac mini and reads the repos,
-                        to plan work and draft issues. The Chat button at the top of every other
+                        Chat with Claude, which runs on the owner’s Mac mini and can do there what
+                        Claude Code does in a terminal. The Chat button at the top of every other
                         page opens it in a floating panel, which can also be docked to the side.
                     </dd>
                     <dt>
@@ -81,7 +81,7 @@ export default function AboutPage() {
                     </dt>
                     <dd>
                         Whether what keeps the console running is alive: the Mac mini’s pinger, the
-                        copy of the boards, the chat’s bridge, the hourly collect and the judges.
+                        copy of the boards, the hourly collect and the judges.
                     </dd>
                 </dl>
             </section>
@@ -163,13 +163,9 @@ export default function AboutPage() {
                         hands it to the agents or takes it back.
                     </li>
                     <li>
-                        In the chat, filing its draft issues: “Create”, or “Create and Assign
-                        Agent”, which also adds <code>agent</code>.
-                    </li>
-                    <li>
                         On a ticket’s page, “Request changes”, which sends an agent’s open PR back
-                        to the agents with the owner’s comment; “Chat about this”; and the list of
-                        chats that mention the ticket or filed it.
+                        to the agents with the owner’s comment; “Chat about this”; and the
+                        chats about the ticket.
                     </li>
                     <li>
                         On a stuck ticket’s page, “Reply and retry”, which posts the owner’s reply

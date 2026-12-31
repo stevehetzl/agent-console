@@ -1,11 +1,6 @@
-// Claude's reply text, and the owner's messages (#98), as Markdown (#84): lib/markdown.mjs reads it into plain data and this
-// renders that as React elements, so no HTML in a reply is ever rendered as HTML (React
+// Markdown from GitHub (issues, comments, documents) (#84): lib/markdown.mjs reads it into plain data and this
+// renders that as React elements, so no HTML in it is ever rendered as HTML (React
 // escapes every string) and links are only http(s) or mailto, opening in a new tab.
-//
-// In the chat (#226) `tickets` links the tickets a message mentions (lib/agent-chat.mjs
-// `link_tickets`): one with a ticket page to it, in this tab (the Agent panel stays
-// mounted as the page changes, so its reply goes on) or, with `newTab` (the Chat page, where
-// leaving would cut a streaming reply off), in a new one.
 //
 // In the Library (#228) `resolve` turns a document's relative links into the Library's own (same
 // tab), headings keep their levels, under the page's h1, and hand-wrapped lines are joined. A
@@ -15,14 +10,13 @@
 // here, since this component also runs in the browser.
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { link_tickets } from '@/lib/agent-chat.mjs';
 import { parse_markdown } from '@/lib/markdown.mjs';
 
 type Inline =
     | { type: 'text'; text: string }
     | { type: 'code'; text: string }
     | { type: 'strong' | 'em' | 'del'; children: Inline[] }
-    | { type: 'link'; href: string; children: Inline[]; auto?: boolean; ticket?: boolean; local?: boolean }
+    | { type: 'link'; href: string; children: Inline[]; auto?: boolean; local?: boolean }
     | { type: 'image'; src: string; alt: string }
     | { type: 'br' };
 
@@ -38,15 +32,8 @@ type Block =
 
 type Align = 'left' | 'center' | 'right' | null;
 
-export interface TicketLinks {
-    /** `owner/name#n` → its ticket page, for the references that have one */
-    pages: Record<string, string>;
-    /** Open a ticket page in a new browser tab */
-    newTab?: boolean;
-}
-
 /** `linked`: inside a link, where an image has none of its own. */
-function inlines(list: Inline[], newTab: boolean, linked = false): ReactNode[] {
+function inlines(list: Inline[], linked = false): ReactNode[] {
     return list.map((n, i) => {
         switch (n.type) {
             case 'text':
@@ -54,36 +41,30 @@ function inlines(list: Inline[], newTab: boolean, linked = false): ReactNode[] {
             case 'code':
                 return <code key={i}>{n.text}</code>;
             case 'strong':
-                return <strong key={i}>{inlines(n.children, newTab, linked)}</strong>;
+                return <strong key={i}>{inlines(n.children, linked)}</strong>;
             case 'em':
-                return <em key={i}>{inlines(n.children, newTab, linked)}</em>;
+                return <em key={i}>{inlines(n.children, linked)}</em>;
             case 'del':
-                return <del key={i}>{inlines(n.children, newTab, linked)}</del>;
+                return <del key={i}>{inlines(n.children, linked)}</del>;
             case 'link':
                 // A heading of the same document: the browser's own jump (components/hash-scroll.tsx)
                 if (n.local && n.href.startsWith('#')) {
                     return (
                         <a key={i} href={n.href}>
-                            {inlines(n.children, newTab, true)}
+                            {inlines(n.children, true)}
                         </a>
                     );
                 }
-                if (n.local || (n.ticket && !newTab)) {
+                if (n.local) {
                     return (
-                        <Link key={i} href={n.href} className={n.ticket ? 'ticket-link' : undefined}>
-                            {inlines(n.children, newTab, true)}
+                        <Link key={i} href={n.href}>
+                            {inlines(n.children, true)}
                         </Link>
                     );
                 }
                 return (
-                    <a
-                        key={i}
-                        href={n.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={n.ticket ? 'ticket-link' : undefined}
-                    >
-                        {inlines(n.children, newTab, true)}
+                    <a key={i} href={n.href} target="_blank" rel="noopener noreferrer">
+                        {inlines(n.children, true)}
                     </a>
                 );
             case 'image': {
@@ -105,13 +86,13 @@ function inlines(list: Inline[], newTab: boolean, linked = false): ReactNode[] {
 
 type Highlight = (code: string, lang: string) => ReactNode;
 
-function blocks(list: Block[], newTab: boolean, asDocument = false, highlight?: Highlight): ReactNode[] {
+function blocks(list: Block[], asDocument = false, highlight?: Highlight): ReactNode[] {
     return list.map((b, i) => {
         switch (b.type) {
             case 'paragraph':
-                return <p key={i}>{inlines(b.children, newTab)}</p>;
+                return <p key={i}>{inlines(b.children)}</p>;
             case 'heading': {
-                // Headings stay small inside a chat bubble; a document keeps its levels
+                // Headings stay small in a comment or an issue; a document keeps its levels
                 const H = (asDocument ? `h${Math.min(b.level + 1, 6)}` : b.level <= 2 ? 'h4' : 'h5') as
                     | 'h2'
                     | 'h3'
@@ -120,7 +101,7 @@ function blocks(list: Block[], newTab: boolean, asDocument = false, highlight?: 
                     | 'h6';
                 return (
                     <H key={i} id={b.id}>
-                        {inlines(b.children, newTab)}
+                        {inlines(b.children)}
                     </H>
                 );
             }
@@ -131,7 +112,7 @@ function blocks(list: Block[], newTab: boolean, asDocument = false, highlight?: 
                     </pre>
                 );
             case 'quote':
-                return <blockquote key={i}>{blocks(b.children, newTab, asDocument, highlight)}</blockquote>;
+                return <blockquote key={i}>{blocks(b.children, asDocument, highlight)}</blockquote>;
             case 'list': {
                 const items = b.items.map((item, j) => {
                     const checked = b.checked?.[j] ?? null;
@@ -146,7 +127,7 @@ function blocks(list: Block[], newTab: boolean, asDocument = false, highlight?: 
                                     aria-label={checked ? 'Done' : 'Not done'}
                                 />
                             )}
-                            {blocks(item, newTab, asDocument, highlight)}
+                            {blocks(item, asDocument, highlight)}
                         </li>
                     );
                 });
@@ -168,7 +149,7 @@ function blocks(list: Block[], newTab: boolean, asDocument = false, highlight?: 
                                 <tr>
                                     {b.head.map((cell, j) => (
                                         <th key={j} style={style(j)}>
-                                            {inlines(cell, newTab)}
+                                            {inlines(cell)}
                                         </th>
                                     ))}
                                 </tr>
@@ -178,7 +159,7 @@ function blocks(list: Block[], newTab: boolean, asDocument = false, highlight?: 
                                     <tr key={r}>
                                         {row.map((cell, j) => (
                                             <td key={j} style={style(j)}>
-                                                {inlines(cell, newTab)}
+                                                {inlines(cell)}
                                             </td>
                                         ))}
                                     </tr>
@@ -211,13 +192,11 @@ function blocks(list: Block[], newTab: boolean, asDocument = false, highlight?: 
 
 export function Markdown({
     text,
-    tickets,
     resolve,
     image,
     highlight
 }: {
     text: string;
-    tickets?: TicketLinks;
     /** A document (#228): where a relative link goes, or null to leave its text */
     resolve?: (href: string) => string | null;
     /** A document's image (#274): where its bytes are, or null to show its alt text */
@@ -226,7 +205,5 @@ export function Markdown({
     highlight?: Highlight;
 }) {
     const parsed = parse_markdown(text, resolve, image) as Block[];
-    const shown = tickets ? (link_tickets(parsed, tickets.pages) as Block[]) : parsed;
-    const newTab = Boolean(tickets?.newTab);
-    return <div className="plan-text md">{blocks(shown, newTab, Boolean(resolve), highlight)}</div>;
+    return <div className="plan-text md">{blocks(parsed, Boolean(resolve), highlight)}</div>;
 }

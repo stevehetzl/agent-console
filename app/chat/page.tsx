@@ -1,22 +1,16 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
-import { ChatPage } from '@/components/chat-page';
 import { FullChat, OpenAbout } from '@/components/full-chat';
-import { about_hash, full_url, names_old_chat } from '@/lib/full-chat.mjs';
-import { bridge_url } from '@/lib/plan-stream.mjs';
+import { about_hash, full_url } from '@/lib/full-chat.mjs';
 import { session } from '@/lib/session';
 
 export const metadata: Metadata = { title: 'Chat · agent-console' };
 
 /**
- * Chat (#225): the Chat panel's chats full size, for the owner only. The page checks `session()`
- * itself; anyone else gets a card and never the bridge's address. The chats are the panel's own
- * (#401, components/chat-page.tsx gives them their place), and the conversations go between
- * the browser and the bridge on the Mac mini; this server only renders the frame.
- *
- * With `FULL_CHAT_URL` set, the page and the panel are Full chat (full/README.md) instead, one frame that
- * moves between them. Only an address that names one of the old chat's things still shows the old chat.
+ * Chat (#225), for the owner only: Full chat (full/README.md) full size, in the one frame it shares with the Chat
+ * panel. The page checks `session()` itself; anyone else gets a card and never the frame's address. What is said
+ * goes between the browser and the Mac mini; this server only renders the frame.
  */
 type Props = PageProps<'/chat'>;
 
@@ -40,22 +34,17 @@ async function Owner({ searchParams }: Pick<Props, 'searchParams'>) {
         );
     }
     const full = full_url(process.env.FULL_CHAT_URL);
-    const query = await searchParams;
-    if (full && !names_old_chat(query)) {
-        const about = about_hash(query);
-        return about ? <OpenAbout about={about} /> : <FullChat />;
-    }
-    const bridge = bridge_url(process.env.NEXT_PUBLIC_BRIDGE_URL);
-    if (!bridge) {
+    if (!full) {
         return (
             <>
                 <h1>Chat</h1>
                 <div className="card empty">
-                    The bridge’s address isn’t set (<code>NEXT_PUBLIC_BRIDGE_URL</code>), so there’s no chat
-                    here. See <code>bridge/README.md</code>.
+                    Full chat’s address isn’t set (<code>FULL_CHAT_URL</code>), so there’s no chat here. See{' '}
+                    <code>full/README.md</code>.
                 </div>
             </>
         );
     }
-    return <ChatPage />;
+    const about = about_hash(await searchParams);
+    return about ? <OpenAbout about={about} /> : <FullChat />;
 }

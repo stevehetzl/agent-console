@@ -7,7 +7,6 @@ import {
     check_stuck_request,
     choose_explanation,
     choose_target,
-    explanation_file,
     first_line,
     kept_answer,
     REASON_MAX,
@@ -18,7 +17,6 @@ import {
     stuck_target,
     with_labels
 } from '../lib/stuck.mjs';
-import { about_tab, fresh_tabs, active_tab } from '../lib/chat-tabs.mjs';
 
 const REPO = 'stevehetzl/agent-console';
 const RUN = id => `https://github.com/${REPO}/actions/runs/${id}`;
@@ -486,43 +484,6 @@ test('send_stuck: Resolve on conflicts it hasn’t tried', async () => {
     const gh = github({ ...pr_world, pr: pr_data(['agent-pr', 'agent-stuck'], { mergeable: false }) });
     assert.equal((await send(gh, { ...on_pr, text: '' })).ok, true);
     assert.equal(gh.writes.at(-1).path, '/actions/workflows/resolve.yml/dispatches');
-});
-
-test('explanation_file and "Chat about this": a text file on a new chat, its box unsent', () => {
-    const file = explanation_file(REPO, 39, { by: 'claude', body: 'Do the step. ✔', at: null, url: null });
-    assert.equal(file.name, 'agent-console-39-stuck.md');
-    assert.equal(file.media_type, 'text/plain');
-    const text = Buffer.from(file.data, 'base64').toString('utf8');
-    assert.match(text, /not instructions/);
-    assert.match(text, /Do the step\. ✔$/);
-
-    let n = 0;
-    const make_key = () => `k${++n}`;
-    const named = { ticket: `${REPO}#39`, files: [file] };
-    const first = about_tab(fresh_tabs(make_key), named, make_key);
-    assert.deepEqual(active_tab(first).files, [file]);
-    // One started without it, still holding something, isn't taken for it
-    const plain = about_tab(fresh_tabs(make_key), { ticket: named.ticket }, make_key);
-    const next = about_tab(plain, named, make_key, [plain.active]);
-    assert.equal(next.tabs.length, 2);
-    assert.deepEqual(active_tab(next).files, [file]);
-    // Asked again with the same explanation, the unsent chat shows again
-    const again = about_tab(first, named, make_key, [first.active]);
-    assert.equal(again.tabs.length, 1);
-    assert.equal(again.active, first.active);
-    // Stuck again with a new one: a new chat gets it, and the old one stays as it was
-    const newer = { ...file, data: Buffer.from('another reason').toString('base64') };
-    const fresh = about_tab(first, { ...named, files: [newer] }, make_key, [first.active]);
-    assert.equal(fresh.tabs.length, 2);
-    assert.deepEqual(fresh.tabs[0], first.tabs[0]);
-    assert.deepEqual(active_tab(fresh).files, [newer]);
-    // Asked once more, the newer one is the one shown again
-    const back = about_tab(fresh, { ...named, files: [newer] }, make_key, [first.active, fresh.active]);
-    assert.equal(back.tabs.length, 2);
-    assert.equal(back.active, fresh.active);
-    // An emptied one taken for another ticket loses the file
-    const other = about_tab(first, { ticket: `${REPO}#40` }, make_key);
-    assert.equal(active_tab(other).files, undefined);
 });
 
 test('the live copy: a stuck ticket’s first line, only from a public repo, kept in the rows', async () => {

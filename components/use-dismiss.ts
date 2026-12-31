@@ -1,8 +1,7 @@
 'use client';
 
-// How the chat's menus close (#243: the projects' dropdown, the Chat page's history): on Esc, and
-// on a press or the focus going outside them. Esc is taken before anything else sees it, so it
-// closes the menu without also stopping a running reply.
+// How a menu closes (#243: components/projects-dropdown.tsx): on Esc, and on a press or the focus
+// going outside it. Esc is taken before anything else sees it, so it closes only the menu.
 import { useEffect, useRef, type RefObject } from 'react';
 
 /**

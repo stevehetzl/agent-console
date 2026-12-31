@@ -1,6 +1,6 @@
 'use client';
 
-// Work's projects filter (#269, the dropdown the chat has) and search box (#234). Both are in the
+// Work's projects filter (#269) and search box (#234). Both are in the
 // URL (`?board=2&board=5&q=`), replaced as the owner ticks or types (no history entry for each),
 // and the server filters the tickets by them. The text and the open list live here, so the 15 s
 // refresh keeps them and the focus. A change of projects carries what's in the box, even before
@@ -9,7 +9,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useOptimistic, useRef, useState, useTransition, type ReactNode } from 'react';
 import { ProjectsDropdown } from '@/components/projects-dropdown';
-import { filter_label } from '@/lib/agent-chat.mjs';
+import { filter_label } from '@/lib/filter-label.mjs';
 import { toggle_choice } from '@/lib/boards.mjs';
 import { follow_url, is_text_field, SEARCH_MAX, search_href, search_text, work_href } from '@/lib/ticket-search.mjs';
 

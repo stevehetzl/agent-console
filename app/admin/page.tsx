@@ -2,14 +2,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { connection } from 'next/server';
 import { Suspense, type ReactNode } from 'react';
-import { BridgeHealth } from '@/components/bridge-health';
 import { RelativeTime } from '@/components/local-time';
 import { StatusBadge } from '@/components/status-badge';
 import { admin_health, COLLECT_WORKFLOW, STATUS_BADGES } from '@/lib/admin-health.mjs';
 import { board_sync_row, judge_costs, project_rows } from '@/lib/data';
 import { money } from '@/lib/format';
 import { collect_runs } from '@/lib/github-live';
-import { bridge_url } from '@/lib/plan-stream.mjs';
 import { active_projects } from '@/lib/projects.mjs';
 import { session } from '@/lib/session';
 import { is_protected, teardown_path } from '@/lib/teardown.mjs';
@@ -31,8 +29,8 @@ export default function AdminPage() {
         <>
             <h1>Admin</h1>
             <p className="page-note">
-                Whether each part that keeps the console running is alive (the Mac mini’s pinger
-                and bridge, the copy of the boards, the hourly collect and the judges), and the
+                Whether each part that keeps the console running is alive (the Mac mini’s
+                pinger, the copy of the boards, the hourly collect and the judges), and the
                 projects.
             </p>
             <Suspense fallback={<p className="empty">Checking…</p>}>
@@ -139,7 +137,6 @@ async function Health() {
         judged: value(judged),
         collect: value(collect)
     });
-    const bridge = bridge_url(process.env.NEXT_PUBLIC_BRIDGE_URL);
 
     return (
         <div className="card">
@@ -181,21 +178,6 @@ async function Health() {
                             <Unread what="board_sync from InvokeDB" />
                         )}
                     </Row>
-                    <tr>
-                        <th scope="row">Bridge</th>
-                        {bridge ? (
-                            <BridgeHealth bridge={bridge} />
-                        ) : (
-                            <>
-                                <td>
-                                    <StatusBadge status="unknown" />
-                                </td>
-                                <td className="muted">
-                                    NEXT_PUBLIC_BRIDGE_URL isn’t set, so there’s no bridge to ask.
-                                </td>
-                            </>
-                        )}
-                    </tr>
                     <Row name="Hourly collect" status={runs?.status ?? 'unknown'}>
                         {runs ? (
                             <>

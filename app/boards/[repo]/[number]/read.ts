@@ -6,7 +6,6 @@ import { agent_queues, board_copy, projects, type BoardItem, type LivePipeline, 
 import { stuck_read } from '@/lib/github-live';
 import { agent_of } from '@/lib/pipeline-stage.mjs';
 import { full_url } from '@/lib/full-chat.mjs';
-import { bridge_url } from '@/lib/plan-stream.mjs';
 import { has_agent_queue } from '@/lib/projects.mjs';
 import { request_pr } from '@/lib/request-changes.mjs';
 import { session } from '@/lib/session';
@@ -75,13 +74,8 @@ export async function read_stuck_ticket(item: BoardItem, copy: { rows: BoardItem
     return { issue, pr, read: await stuck_github(item.repo as string, issue, pr) };
 }
 
-/**
- * The signed-in owner (or null) and, only for them when there's a bridge to chat with, its
- * address, for "Chat about this" (#226) and the ticket's chats (#229): nobody else is given it. `full`:
- * Full chat takes "Chat about this".
- */
+/** The signed-in owner (or null), and whether they have Full chat, for "Chat about this" (#226) and the ticket's Chats (#229). */
 export async function viewer() {
     const who = await session();
-    const address = bridge_url(process.env.NEXT_PUBLIC_BRIDGE_URL);
-    return { who, bridge: address && who ? address : null, full: !!who && !!full_url(process.env.FULL_CHAT_URL) };
+    return { who, full: !!who && !!full_url(process.env.FULL_CHAT_URL) };
 }

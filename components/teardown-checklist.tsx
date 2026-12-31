@@ -10,7 +10,6 @@ import { useEffect, useState, useTransition } from 'react';
 import { remove_torn_down_project } from '@/app/teardown-actions';
 import {
     board_settings_url,
-    BRIDGE_CLONE_MINUTES,
     checkout_folder,
     name_matches,
     repo_settings_url,
@@ -191,9 +190,8 @@ export function TeardownChecklist({
                         <p role="status">
                             <code>{slug}</code> is no longer a project here.{' '}
                             <Link href="/projects/new">New project</Link> takes the name again once the repo, the
-                            Vercel project and the board are gone. Delete the local checkouts first too, and give
-                            the bridge about {BRIDGE_CLONE_MINUTES} minutes from deleting the repo to delete its
-                            clone. <Link href="/admin">Back to Admin</Link>
+                            Vercel project and the board are gone. Delete the local checkouts first
+                            too. <Link href="/admin">Back to Admin</Link>
                         </p>
                     ) : (
                         <form

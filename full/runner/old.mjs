@@ -1,4 +1,4 @@
-// The chats of the read-only chat that came before this one (`bridge/`), to read back (full/README.md). Nothing
+// The chats of the read-only chat that came before this one, to read back (full/README.md). Nothing
 // here writes: its files are the owner's history. Tested in test/full-old.test.mjs.
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';

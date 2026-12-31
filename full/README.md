@@ -1,7 +1,7 @@
 # Full chat
 
 A chat that can do what Claude Code does in a terminal on the owner's Mac mini. That needs more protection
-than the read-only chat (`bridge/`), so it has a service and a page of its own.
+than the console, so it has a service and a page of its own.
 The console's Chat page, its Chat panel and a ticket's Chats show it in one frame, which moves between them.
 
 ```
@@ -62,8 +62,8 @@ Claude Code in a terminal isn't in it: the runner didn't start it.
 
 ## The old chat's chats
 
-**All chats** also has those of the read-only chat (`bridge/`), marked **read only**: `runner/old.mjs` reads them where that chat keeps them
-(`FULL_OLD_CHATS`, default `~/.console-bridge/conversations`) and never writes there. Keep that folder when the bridge goes: it's the only copy.
+**All chats** also has those of the read-only chat it replaced, marked **read only**: `runner/old.mjs` reads them where that chat kept them
+(`FULL_OLD_CHATS`, default `~/.console-bridge/conversations`) and never writes there. Never delete that folder: it's the only copy.
 A ticket's **Chats** never opens one by itself, as nothing can be said in it; a new chat about the ticket lists it.
 
 ## A chat's name

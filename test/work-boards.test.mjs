@@ -1,8 +1,8 @@
 // Work's projects dropdown (#269): which boards the URL chooses (lib/boards.mjs), what they show,
-// the URL a choice makes (lib/ticket-search.mjs) and the button's words (lib/agent-chat.mjs).
+// the URL a choice makes (lib/ticket-search.mjs) and the button’s words (lib/filter-label.mjs).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { filter_label } from '../lib/agent-chat.mjs';
+import { filter_label } from '../lib/filter-label.mjs';
 import { chosen_boards, toggle_choice, work_groups, work_view } from '../lib/boards.mjs';
 import { matches_search, work_href } from '../lib/ticket-search.mjs';
 

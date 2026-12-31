@@ -69,7 +69,7 @@ export function FullFrame({ url, onCounts }: { url: string; onCounts: (counts: C
 export function FullChat() {
     const slot = useRef<HTMLDivElement | null>(null);
     // Next keeps a left page, hidden: a layout effect's cleanup gives the frame back before that
-    useLayoutEffect(() => (slot.current ? shared_frame.visit(slot.current, null) : undefined), []);
+    useLayoutEffect(() => (slot.current ? shared_frame.visit(slot.current) : undefined), []);
     return (
         <div className="chat-page">
             <div className="chat-head">
@@ -87,7 +87,7 @@ export function FullTicketChats({ ticket }: { ticket: string }) {
         if (!slot.current) return;
         const about = { hash: new URLSearchParams({ ticket, chats: '1' }).toString(), at: 'ticket' as const };
         shared_about.put(about);
-        const leave = shared_frame.visit(slot.current, null);
+        const leave = shared_frame.visit(slot.current);
         return () => {
             // Left before the frame was told: the Chat page mustn't open it later
             if (shared_about.read() === about) shared_about.put(null);
