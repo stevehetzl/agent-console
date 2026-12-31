@@ -67,6 +67,13 @@ export function model_menu({ load, change, settled }) {
         fetch_list();
         focus();
     });
+    // The menu is in the message's form, where Enter on a radio would send what's in the box
+    menu.addEventListener('keydown', event => {
+        if (event.key !== 'Enter' || event.target.type !== 'radio') return;
+        event.preventDefault();
+        open(false);
+        button.focus();
+    });
     draw();
     return {
         show({ model = null, effort = null }, tab) {
