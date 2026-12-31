@@ -92,7 +92,7 @@ function blocks(list: Block[], asDocument = false, highlight?: Highlight): React
             case 'paragraph':
                 return <p key={i}>{inlines(b.children)}</p>;
             case 'heading': {
-                // Headings stay small inside a chat bubble; a document keeps its levels
+                // Headings stay small in a comment or an issue; a document keeps its levels
                 const H = (asDocument ? `h${Math.min(b.level + 1, 6)}` : b.level <= 2 ? 'h4' : 'h5') as
                     | 'h2'
                     | 'h3'

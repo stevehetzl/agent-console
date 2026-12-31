@@ -1,6 +1,6 @@
 'use client';
 
-// Work's projects filter (#269, the dropdown the chat has) and search box (#234). Both are in the
+// Work's projects filter (#269) and search box (#234). Both are in the
 // URL (`?board=2&board=5&q=`), replaced as the owner ticks or types (no history entry for each),
 // and the server filters the tickets by them. The text and the open list live here, so the 15 s
 // refresh keeps them and the focus. A change of projects carries what's in the box, even before

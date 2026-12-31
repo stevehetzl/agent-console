@@ -1,7 +1,7 @@
 'use client';
 
 // Runs' filters (#271): a multi-select dropdown each for status, project and agent, the one Work
-// and the chat have (components/projects-dropdown.tsx). They're in the URL
+// has (components/projects-dropdown.tsx). They're in the URL
 // (`?status=failed&status=running&project=…&needs=you`), replaced as boxes are ticked (no history
 // entry for each), and the server filters the runs by them. Which list is open lives here, so the
 // 15 s refresh keeps it. The rules: lib/runs-feed.mjs.

@@ -2462,18 +2462,6 @@ a.pager-link:hover {
         font-size: var(--px12);
     }
 }
-@keyframes plan-pulse {
-    0%,
-    80%,
-    100% {
-        opacity: 0.25;
-        transform: translateY(0);
-    }
-    40% {
-        opacity: 1;
-        transform: translateY(-2px);
-    }
-}
 .plan-text {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -2571,9 +2559,6 @@ a.pager-link:hover {
 .plan-text.md th {
     font-weight: 600;
     background: var(--hover);
-}
-.draft {
-    margin: 0;
 }
 
 /* The Chat button (in the header since #71) and its floating panel (#63) */
@@ -2729,7 +2714,6 @@ a.pager-link:hover {
     color: var(--ink);
 }
 .agent-body {
-    container: agent / inline-size;
     flex: 1;
     min-height: 0;
     display: flex;
@@ -2794,20 +2778,6 @@ a.pager-link:hover {
     border-top-left-radius: 0;
     border-top-right-radius: 0;
 }
-.projects-hint {
-    margin: 0;
-    padding: var(--px6) var(--px8) var(--px4);
-    font-size: var(--px11);
-    color: var(--ink-2);
-}
-/* Hints the panel has no room for are dropped, never wrapped (#113): @ files (#229) first, then
-   # tickets (#226), then / commands, then Shift+Enter; Enter and, while running, Esc stay.
-   Each width is what the hints up to that one need on the line under the box (the panel less
-   28px of padding) in the widest of the monospace fonts, with a little to spare (#336); running
-   needs Esc's ~85px more */
-/* Narrower than any panel: nothing rather than a second line */
-/* Comfortable's hints are --scale (1.15) times as wide, and a container query can't read a
-   variable: the widths above times 1.15, rounded up (#385) */
 /* A phone: the panel is a sheet along the bottom */
 @media (max-width: 560px) {
     .agent-panel,

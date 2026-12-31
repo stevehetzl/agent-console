@@ -4,7 +4,7 @@ For coding agents working in this repo. It holds only what would trip you up wha
 below): read an area's file before you change **or review** that area. Its rules count as this file's.
 
 agent-console is the console for the Claude agents that run on [agent-pipeline](https://github.com/stevehetzl/agent-pipeline): the work on every
-board, their runs, traces, judges and time to signal, and a chat that plans work. It's Next.js 16 on Vercel (https://console.stevehetzel.com), with its data
+board, their runs, traces, judges and time to signal, and a chat with Claude Code. It's Next.js 16 on Vercel (https://console.stevehetzel.com), with its data
 in **InvokeDB** (the owner's own product, `stevehetzl/invoke-db`). `README.md` says what each page does; `docs/PLAN.md` has the design.
 
 ## Commands

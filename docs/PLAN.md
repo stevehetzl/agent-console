@@ -171,7 +171,7 @@ page, apart from work items and judges.
   `board_items` + `board_sync`, refreshed from GitHub by `lib/boards-sync.mjs` on visits and
   by the Mac mini's pinger every minute; rules in `lib/boards.mjs`), with "Updated <n>s ago",
   a Refresh button and a refresh every 15 s while the tab is visible. A multi-select dropdown of
-  the projects, the one Chat has (#269, `components/projects-dropdown.tsx`), filters it: none
+  the projects (#269, `components/projects-dropdown.tsx`), filters it: none
   or every one ticked shows all, and the choice is in the URL (`?board=2&board=5`). In Needs
   you, an open issue and the open PR that closes it, waiting on the owner, are one row (#315):
   the issue's, with the PR's link, state and labels. Each open row has its pipeline stage (#50, `lib/pipeline-stage.mjs`),

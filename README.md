@@ -13,8 +13,8 @@ agent-console collects every one of those runs and answers three questions:
   working right now.
 - **How well are the agents doing?** Traces of every run, cost and success rates, time to
   signal, defects that escaped, and LLM judges that score each pull request.
-- **What should they do next?** A chat with Claude that reads the repos and drafts issues for
-  the agents.
+- **What should they do next?** For the owner, a chat with Claude Code on their own Mac, which
+  reads the repos and does what it does in a terminal.
 
 Its data lives in InvokeDB, "the database for you and your AI agents", so the console is also
 a working showcase of the product it measures. (Called agent-evals until 2026-11-29.)
@@ -46,7 +46,7 @@ for a person; a held PR and the issue it closes are one row), then In Progress, 
 (Queued, Implementing, In review, Waiting on owner…), its labels and its PR. It's read from a
 copy of the boards kept in InvokeDB and refreshed every minute, so it loads fast.
 
-A **projects** dropdown above the table (the one Chat has) filters it to the projects you tick,
+A **projects** dropdown above the table filters it to the projects you tick,
 one, several or all; with none ticked it shows every project, and the button says
 **All projects**. The table follows as you tick, and the choice is in the URL
 (`/boards?board=2&board=5`), so it survives a reload and can be bookmarked.
@@ -83,8 +83,8 @@ the top of its page: the agent's latest explanation, who wrote it and when, with
 comment and the run (only for a public repo). On Work, a stuck row in Needs you shows its first
 line. The signed-in owner can act there: **Reply and retry** posts the text as their comment, takes
 `agent-stuck` off and, for a PR, starts the agent that would act on it (Revise, Resolve or
-Repair); an empty box only retries. **Chat about this** opens a chat with the explanation attached
-as a file (with Full chat, only the ticket's number: its Claude reads the ticket itself). Where a retry would do nothing, it isn't offered, and the panel says why.
+Repair); an empty box only retries. **Chat about this** opens a chat that names the ticket, not sent (its
+Claude reads the ticket itself). Where a retry would do nothing, it isn't offered, and the panel says why.
 
 An issue marked as the owner's (`you`) shows its "Needs a local session" line as the reason, and
 **Give it to an agent** hands it over: the line comes out of the issue's text, an optional note is
