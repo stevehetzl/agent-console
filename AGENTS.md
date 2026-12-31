@@ -1090,6 +1090,7 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
   `parse.mjs`, `signal.mjs`, `stats.mjs`, `time-to-signal.mjs`, `escapes.mjs`, `projects.mjs`
   `durations.mjs`, `judges.mjs`, `eval-stats.mjs`, `evals-nav.mjs`, `cross-project.mjs` (#185), `pipeline-stage.mjs`,
   `agent-chat.mjs` (#226: the chat's tickets too), `chat-place.mjs` (#401), `attachments.mjs` (#359), `ticket-search.mjs` (#234), `stuck.mjs` (#414; but its `read_stuck` and `send_stuck`, given a `fetch`), `notify.mjs` (#213; but its `pipeline_left` and `read_idle`, #235, given clients), `ticket.mjs` (#222) and `ticket-sections.mjs` (#283), `runs-feed.mjs` (#233), `changes.mjs` (#232; but its `read_pr_changes`, given a `get`), `request-changes.mjs` (#227; but its `read_request_state` and `send_request`, given a `fetch`), `sidebar.mjs` (#223), `chat-tabs.mjs` (#225) and `chat-turns.mjs` (#400), `panel-requests.mjs` (#348), `library.mjs` (#228; but its `context_side` and `instructions_side`, given readers, and `image_response`, #274, given the session and reads), `draft-created.mjs`, `draft-fold.mjs` (#350), `work-groups.mjs`, `markdown.mjs`, `highlight.mjs` and `markdown-grammar.mjs` (#325), `admin-health.mjs`, `status.mjs`, `label-toggle.mjs`, `refresh-failure.mjs`, `teardown.mjs` (#373; but its `read_repo_state`, `read_teardown` and `remove_project`, given a `fetch`), `new-project.mjs` (#333; #334: but its `start_project` and `read_progress`, given a `fetch`), `appearance.mjs` (#384),
+  `setup-tables.mjs` (#442; but its `setup_tables`, given `call_tool`),
   `replay.mjs` (#104: the replay suite's cases, their pick and rows, two labels compared; #105: the runner's branch, caller rewrite and issue; #106: the marker read back, a case's checks, totals and outcomes; #107: the comparison page's labels, default pair and links; #203: the report's data and Markdown; #206: a project's replays for its Replays tab),
   `issue-create.mjs` (but its `file_issue`, given a `fetch`) and `auth.mjs` are pure (as are
   `live-copy.mjs`'s `live_rows`, `live_from_rows` and `diff_live`) (a
@@ -1353,8 +1354,12 @@ projects (#11), time to signal (#4), escaped defects (#15) and the LLM judges (#
 ## Schema
 
 `lib/schema.mjs` is the one definition of the InvokeDB tables (string, number and date columns;
-booleans as 1/0 numbers). To change it, edit that file and run `node scripts/setup-tables.mjs`,
-which only adds tables and columns. Renames, type changes and drops are done by hand in the app.
+booleans as 1/0 numbers). To change it, edit that file and run `node scripts/setup-tables.mjs`
+(`lib/setup-tables.mjs`, tested in `test/setup-tables.test.mjs`), which only adds tables and
+columns. Each table has a `folder`, its project's folder in the account (`switchboard` for
+`scorecards` and `scorecard_misses`, `agent-console` for the rest): a new table is created in
+it, the folder first if it's missing; a table that's somewhere else is reported, not moved.
+Renames, moves, type changes and drops are done by hand in the app.
 The account is marked internal in InvokeDB (no counted caps; done 2026-11-28 with a direct SQL
 update, since the admin area refuses an admin's own account).
 
