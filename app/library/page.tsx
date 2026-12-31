@@ -21,6 +21,7 @@ import {
     doc_github_url,
     doc_href,
     doc_link,
+    doc_size,
     find_doc,
     github_failure,
     image_href,
@@ -119,6 +120,7 @@ async function Document({ searchParams }: Pick<Props, 'searchParams'>) {
                             Changed <time dateTime={changed}>{when(changed)} UTC</time> ({ago(changed)})
                         </span>
                     )}
+                    <span className="muted">{doc_size(read.text)}</span>
                     <GitHubLink href={doc_github_url(found.path, source.repo)} what="this document" />
                     {chat && <ChatAboutLink href={chat_doc_href(found.path, source.repo)} />}
                 </div>
