@@ -227,8 +227,8 @@ window.addEventListener('hashchange', () => {
     if (unlocked) open_named();
 });
 function add_tab() {
-    // With the same projects, as /new
-    const tab = new_tab(null, ticks(now));
+    // With no projects ticked, as /new
+    const tab = new_tab();
     tabs.push(tab);
     show_tab(tab);
 }
@@ -673,9 +673,9 @@ $('say').addEventListener('submit', async event => {
     problem();
     // Nor may a late answer open it over the emptied box
     suggest.hide();
-    // As in the terminal: a new chat, with the same projects
+    // As in the terminal: a new chat, with no projects ticked
     if (/^\/(clear|new)\s*$/.test(words)) {
-        Object.assign(tab, { projects: ticks(tab), id: null, text: '' });
+        Object.assign(tab, { projects: null, id: null, text: '' });
         return show_tab(tab);
     }
     tab.sending = true;
