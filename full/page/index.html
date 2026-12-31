@@ -62,6 +62,7 @@
                 </div>
                 <div id="log" aria-live="polite"></div>
                 <p id="working" hidden>Working</p>
+                <div id="queued" aria-live="polite"></div>
             </div>
             <form id="say">
                 <button id="latest" type="button" hidden></button>
@@ -87,7 +88,8 @@
                 <div id="under">
                     <span id="context" title="How full Claude’s context is"></span>
                     <span id="keys">
-                        <span><kbd>Enter</kbd> send</span>
+                        <span><kbd>Enter</kbd> <span id="key-enter">send</span></span>
+                        <span id="key-now" hidden><kbd>Ctrl</kbd>+<kbd>Enter</kbd> send now</span>
                         <span id="key-stop" hidden><kbd>Esc</kbd> stop</span>
                         <span><kbd>Shift</kbd>+<kbd>Enter</kbd> new line</span>
                         <span><kbd>/</kbd> commands</span>

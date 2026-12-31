@@ -104,7 +104,7 @@ export function suggestions({ box, list, ask, changed, send }) {
         key(event) {
             if (list.hidden || event.isComposing) return false;
             const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-            const takes = (event.key === 'Enter' && !event.shiftKey) || event.key === 'Tab';
+            const takes = (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey) || event.key === 'Tab';
             if (event.key === 'Escape') {
                 closed = word.start;
                 hide();

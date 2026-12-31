@@ -65,7 +65,9 @@ test('sending files: Claude gets their paths, the page their names', async () =>
     assert.match(heard[0], /\/d\/files\/id-1\/a\.png/);
     const seen = [];
     (await runner.watch(id, i => seen.push(i)))();
-    assert.deepEqual(seen[0], { kind: 'you', text: '', files: [{ id: 'id-1', name: 'a.png' }] });
+    const { id: message, ...first } = seen[0];
+    assert.ok(message);
+    assert.deepEqual(first, { kind: 'you', text: '', files: [{ id: 'id-1', name: 'a.png' }] });
     await assert.rejects(runner.send(id, 'x', ['gone']), /no longer/);
     await assert.rejects(runner.send(id, 'x', 'id-1'), /at most/);
     await assert.rejects(runner.send(id, 'x', Array(MAX_FILES + 1).fill('id-1')), /at most/);

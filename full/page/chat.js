@@ -386,7 +386,10 @@ const scroll = $('scroll');
 const at_end = () => scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
 const to_end = () => (scroll.scrollTop = scroll.scrollHeight);
 let low = true;
+const send_now = id => call('/api/send-now', { chat: now.id, message: id }).catch(e => problem(e.message));
 const log = chat_log($('log'), {
+    queued: $('queued'),
+    send_now,
     answer: (id, answer) => call('/api/answer', { chat: now.id, id, ...answer }),
     sent_file,
     on_state: () => low && to_end()
@@ -554,7 +557,9 @@ function show_box() {
     show_earlier();
     $('welcome').hidden = !!now.id;
     $('send').disabled = !!sending || !something;
-    $('stop').hidden = $('key-stop').hidden = !working;
+    $('stop').hidden = $('key-stop').hidden = $('key-now').hidden = !working;
+    $('key-enter').textContent = working ? 'queue' : 'send';
+    $('send').title = working ? 'Queue (Enter), or send now (Ctrl+Enter)' : 'Send (Enter)';
     // One button while Claude works, until there's something to add
     $('send').hidden = working && !something;
 }
@@ -656,20 +661,26 @@ const suggest = suggestions({
 });
 text.addEventListener('keydown', event => {
     if (suggest.key(event)) return;
+    const at_once = event.ctrlKey || event.metaKey;
     // On a phone, Return is a new line
-    if (event.key !== 'Enter' || event.shiftKey || event.isComposing || touch.matches) return;
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing || (touch.matches && !at_once)) return;
     event.preventDefault();
-    $('say').requestSubmit();
+    say(at_once);
 });
 // A click anywhere in the box is meant for the text
 $('box').addEventListener('click', event => event.target === $('box') && text.focus());
 
-$('say').addEventListener('submit', async event => {
-    event.preventDefault();
+/** `at_once`: Claude reads it right away, which ends what it's doing. With nothing typed that's what is queued. */
+async function say(at_once = false) {
     // Another tab may be picked while files are on their way
     const tab = now;
     const words = tab.text;
-    if (tab.sending || (!words.trim() && !tab.files.length)) return;
+    if (tab.sending) return;
+    if (!words.trim() && !tab.files.length) {
+        const waits = at_once && log.next_queued();
+        if (waits) send_now(waits);
+        return;
+    }
     problem();
     // Nor may a late answer open it over the emptied box
     suggest.hide();
@@ -686,7 +697,7 @@ $('say').addEventListener('submit', async event => {
         if ((await Promise.all(with_it.map(f => f.sending ?? true))).includes(false)) return;
         const files = with_it.filter(f => tab.files.includes(f));
         if (!words.trim() && !files.length) return;
-        const sent = await call('/api/send', { chat: tab.id, text: words, files: files.map(f => f.id), projects: ticks(tab) });
+        const sent = await call('/api/send', { chat: tab.id, text: words, files: files.map(f => f.id), projects: ticks(tab), at_once });
         const is_new = tab.id !== sent.chat;
         Object.assign(tab, { id: sent.chat, text: '', files: tab.files.filter(f => !files.includes(f)), sending: false });
         save();
@@ -703,6 +714,10 @@ $('say').addEventListener('submit', async event => {
         tab.sending = false;
         show_box();
     }
+}
+$('say').addEventListener('submit', event => {
+    event.preventDefault();
+    say();
 });
 const stop = () => call('/api/stop', { chat: now.id }).catch(e => problem(e.message));
 $('stop').addEventListener('click', stop);

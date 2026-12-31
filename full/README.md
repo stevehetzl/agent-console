@@ -39,6 +39,12 @@ Either puts its name in the box, and Claude opens it itself.
 until the owner sends it. A chat remembers the tickets its messages name (`owner/name#12` or a link), so a new one that names one of
 them lists the earlier chats, and **All chats** finds them by number.
 
+## A message while Claude works
+
+**Enter** queues it: it waits under the chat, marked as queued, until Claude reads it at its next step. **Ctrl+Enter** (or ⌘+Enter), or **Send now** on
+a queued one, ends what Claude is doing so that it reads everything queued right away. **Stop** does the same to what's queued. Claude Code says
+when it reads each one (`command_lifecycle`). Its own `priority: 'now'` isn't used, as it first waits for a running command to end.
+
 ## What runs
 
 **Running**, beside **All chats**, lists every chat with a session, with an open tab or not: those that wait for the owner first, then those at work, with
