@@ -140,7 +140,7 @@ test('naming a chat that fails, or is stopped by a lock, changes nothing', async
 });
 
 test('the name Claude gives: no tools, no settings, and only a name is taken', async () => {
-    for (const [wrote, title] of [['"Mobile sign-out button."', 'Mobile sign-out button'], ['NONE', null], ['none.', null], ['', null], ['Two\nlines', null], ['I can’t name this chat because it has nothing in it yet', null]])
+    for (const [wrote, title] of [['"Mobile sign-out button."', 'Mobile sign-out button'], ['NONE', null], ['none.', null], ['NONE (just a greeting)', null], ['NONE - no subject yet', null], ['I can’t name this yet', null], ['I’m not sure', null], ['Sorry, no subject', null], ['None values in the parser', 'None values in the parser'], ['I/O errors', 'I/O errors'], ['Rename "New chat"', 'Rename "New chat"'], ['"New chat" or "Chat"', '"New chat" or "Chat"'], ['**Tabs**', 'Tabs'], ['`Tabs`.', 'Tabs'], ['', null], ['Two\nlines', null], ['I can’t name this chat because it has nothing in it yet', null]])
         assert.equal(clean_title(wrote), title, wrote);
     let given;
     const answers = result =>
