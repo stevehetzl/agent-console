@@ -74,7 +74,7 @@ import {
     shown_box
 } from '@/lib/agent-panel.mjs';
 import { shared_chats, shared_frame } from '@/lib/chat-place.mjs';
-import { RUNNING, shared_about } from '@/lib/full-chat.mjs';
+import { RUNNING, about_hash, shared_about } from '@/lib/full-chat.mjs';
 import {
     CHAT_TABS_KEY,
     MIRRORED,
@@ -359,10 +359,16 @@ export function AgentPanel({ bridge, full }: { bridge: string | null; full: stri
     useEffect(
         () =>
             shared_panel.listen((asked: About) => {
-                show(true);
-                setAbout(asked);
+                if (!full) {
+                    show(true);
+                    return setAbout(asked);
+                }
+                const hash = about_hash(asked);
+                if (hash) shared_about.put({ hash, at: 'here' });
+                // In a ticket's Chats the frame is in sight already, and takes it there
+                if (!shared_frame.read().on_page) show(true);
             }),
-        [show]
+        [show, full]
     );
 
     function switch_mode() {
@@ -490,7 +496,7 @@ export function AgentPanel({ bridge, full }: { bridge: string | null; full: stri
                     hidden={onChat}
                     onClick={() => {
                         show(true);
-                        shared_about.put(RUNNING);
+                        shared_about.put({ hash: RUNNING, at: 'here' });
                     }}
                 >
                     <span className="agent-running-dot" aria-hidden="true" />

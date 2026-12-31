@@ -306,9 +306,8 @@ page, apart from work items and judges.
   conversation, in localStorage `chat-working`). With none chosen it offers no tickets, and its
   one line opens the dropdown. A pick inserts `owner/name#123`. Mentioned references and GitHub links with
   a ticket page (on a board, or a board issue's linked PR) link to it (others to GitHub; code
-  untouched). "Chat about this" on a ticket page or a Library document (#348) opens Full chat where that's on
-  (`full/README.md`), else the Chat
-  panel over the page, floating or docked as last used, on a new chat with the reference in its
+  untouched). "Chat about this" on a ticket page or a Library document (#348) opens the Chat
+  panel (with Full chat in it where that's on, `full/README.md`) over the page, floating or docked as last used, on a new chat with the reference in its
   box, focused and not sent, and a ticket's repo chosen. It takes only an untouched empty tab,
   and asked twice it shows the chat already started. It stays a link to `/chat?ticket=` or
   `?doc=`, which Cmd/Ctrl or middle click follows.
@@ -339,7 +338,7 @@ page, apart from work items and judges.
   than import `AGENTS.md`, plus this repo's `bridge/planner-prompt.md` as "Chat". Left, the tree
   (folders collapse and count their documents, each document says how long ago it changed, a
   filter by name; at phone width it opens from a button); right, the chosen one rendered, with
-  its path, last change, a GitHub link and "Chat about this" (a new chat in Full chat, or the Chat panel, with
+  its path, last change, a GitHub link and "Chat about this" (a new chat in the Chat panel, with
   `<repo>/<path>` in the box, #348). The tab and document are in the URL (`?doc=<path>`, and
   `?tab=instructions&repo=<name>&doc=<path>`; old `?doc=` links keep working). Relative links
   between a repo's documents stay in the Library. A refused read says what GitHub answered (401,

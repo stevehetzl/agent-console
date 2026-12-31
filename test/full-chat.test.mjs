@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chat_about_href, chat_doc_href, chat_href } from '../lib/chat-tabs.mjs';
-import { about_hash, about_store, full_src, full_url, names_old_chat, read_counts } from '../lib/full-chat.mjs';
+import { about_hash, about_store, full_src, full_url, is_there, names_old_chat, read_counts } from '../lib/full-chat.mjs';
 
 test('the address: https with no path, or no Full chat', () => {
     assert.equal(full_url(' https://mini.example.ts.net:8444/ '), 'https://mini.example.ts.net:8444');
@@ -40,10 +40,19 @@ test('“Chat about this”: what the frame is told, once', () => {
     const store = about_store();
     let calls = 0;
     const stop = store.subscribe(() => calls++);
-    store.put('ticket=x');
-    assert.equal(store.read(), 'ticket=x');
+    const told_it = { hash: 'ticket=x', at: 'here' };
+    store.put(told_it);
+    assert.equal(store.read(), told_it);
     store.put(null);
     stop();
-    store.put('doc=y');
+    store.put({ hash: 'doc=y', at: 'page' });
     assert.equal(calls, 2);
+});
+
+test('where the frame is told it: a button’s wherever it is, an address’s on the Chat page, a ticket’s in its Chats', () => {
+    const places = ['page', 'ticket', 'panel'];
+    const where = at => places.filter(place => is_there({ hash: 'ticket=x', at }, place));
+    assert.deepEqual(where('here'), places);
+    assert.deepEqual(where('page'), ['page']);
+    assert.deepEqual(where('ticket'), ['ticket']);
 });

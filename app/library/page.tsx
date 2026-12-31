@@ -120,7 +120,7 @@ async function Document({ searchParams }: Pick<Props, 'searchParams'>) {
                         </span>
                     )}
                     <GitHubLink href={doc_github_url(found.path, source.repo)} what="this document" />
-                    {chat && <ChatAboutLink href={chat_doc_href(found.path, source.repo)} full={full_chat} />}
+                    {chat && <ChatAboutLink href={chat_doc_href(found.path, source.repo)} />}
                 </div>
                 <nav className="seg library-view" aria-label="View">
                     <Link href={address} aria-current={raw ? undefined : 'true'}>

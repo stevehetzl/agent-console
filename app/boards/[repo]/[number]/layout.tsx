@@ -131,7 +131,7 @@ async function Ticket({ params, children }: { params: Props['params']; children:
                     </h1>
                     <div className="ticket-actions">
                         <GitHubLink href={github} what={item.kind === 'pr' ? 'this PR' : 'this issue'} />
-                        {(full || bridge) && <ChatAboutLink href={chat_about_href(repo, Number(item.number))} full={full} />}
+                        {(full || bridge) && <ChatAboutLink href={chat_about_href(repo, Number(item.number))} />}
                     </div>
                 </div>
                 <div className="ticket-facts">
