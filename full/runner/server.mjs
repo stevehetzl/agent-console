@@ -13,6 +13,7 @@ import { finder } from './find.mjs';
 import { project_folders } from './folders.mjs';
 import { runner_server } from './http.mjs';
 import { create_runner } from './runner.mjs';
+import { titler } from './title.mjs';
 
 const env_file = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(env_file)) process.loadEnvFile(env_file);
@@ -31,6 +32,11 @@ function tell_owner(what, folder) {
     const program = process.env.FULL_NOTIFY?.trim();
     if (program) execFile(program, [`Full chat: ${WORDS[what]} in ${folder}.`], { timeout: 15_000 }, e => e && console.error(`notify: ${e.message}`));
 }
+const claude = {
+    env,
+    pathToClaudeCodeExecutable: process.env.FULL_CLAUDE || path.join(os.homedir(), '.local/bin/claude'),
+    stderr: text => console.error(text.trimEnd())
+};
 const folders = () => project_folders(cwd);
 const runner = create_runner({
     query,
@@ -44,15 +50,14 @@ const runner = create_runner({
     find_file: files.find,
     folders,
     tell_owner,
+    name_chat: titler({ query, options: claude }),
     options: {
+        ...claude,
         additionalDirectories: [files.root],
-        env,
         permissionMode: 'auto',
         settingSources: ['user', 'project', 'local'],
         systemPrompt: { type: 'preset', preset: 'claude_code' },
-        pathToClaudeCodeExecutable: process.env.FULL_CLAUDE || path.join(os.homedir(), '.local/bin/claude'),
-        extraArgs: { chrome: null },
-        stderr: text => console.error(text.trimEnd())
+        extraArgs: { chrome: null }
     }
 });
 const socket = path.join(data, 'runner.sock');
