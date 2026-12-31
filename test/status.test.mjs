@@ -184,3 +184,18 @@ test('status_view shows an issue and its PR waiting on the owner once (#315)', (
     const failing = status_view(rows, { fetched_at: NOW }, { now: NOW, live });
     assert.equal(failing.needs_you[0].owner_pr_state, 'Checks failing');
 });
+
+test('status_view: agent is queued only in a repo with an agent queue (#462)', () => {
+    const rows = [
+        item({ number: 1, title: 'Here', labels: 'agent' }),
+        item({ number: 62, title: 'There', labels: 'agent', board: 3, board_title: 'agent-pipeline', repo: 'stevehetzl/agent-pipeline' })
+    ];
+    const queues = new Set(['stevehetzl/agent-console']);
+    const s = status_view(rows, { fetched_at: NOW }, { now: NOW, queues });
+    assert.deepEqual(s.todo.map(b => [b.board, b.queued, b.items[0].queued]), [[2, 1, true], [3, 0, false]]);
+    const text = format_status(s);
+    assert.match(text, /agent-console#1 Here \[agent\] {2}\(queued\)/);
+    assert.match(text, /agent-pipeline#62 There \[agent\]$/m);
+    // the projects couldn't be read: as before
+    assert.deepEqual(status_view(rows, { fetched_at: NOW }, { now: NOW }).todo.map(b => b.queued), [1, 1]);
+});

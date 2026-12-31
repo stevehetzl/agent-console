@@ -25,6 +25,7 @@ import { WorkGroup } from '@/components/work-group';
 import { default_open } from '@/lib/work-groups.mjs';
 import { boards_error_kind } from '@/lib/boards-fetch.mjs';
 import {
+    agent_queues,
     board_items,
     type BoardItem,
     type BoardsRead,
@@ -33,7 +34,7 @@ import {
     type LiveRun
 } from '@/lib/data';
 import { parse_db_date } from '@/lib/dates.mjs';
-import { AGENT_LABEL, can_toggle, has_agent_label } from '@/lib/label-toggle.mjs';
+import { AGENT_LABEL, has_agent_label, offers_toggle } from '@/lib/label-toggle.mjs';
 import { session } from '@/lib/session';
 import { give_href } from '@/lib/stuck.mjs';
 import { elapsed, STAGE_BY_AGENT, STAGES } from '@/lib/pipeline-stage.mjs';
@@ -210,7 +211,8 @@ async function boards_view(read: BoardsRead, query: Awaited<Props['searchParams'
     const found = q ? ticket_count(groups) : 0;
     // (#39) The signed-in owner can toggle `agent` on open issues; nobody else sees a toggle
     const can_write = (await session()) !== null;
-    const stage_of = stages(rows, live);
+    const queues = await agent_queues();
+    const stage_of = stages(rows, live, queues);
     const needs_stage_of: StageOf = item => owner_of(item) ?? stage_of(item);
 
     if (!all.all_boards.length) {
@@ -270,7 +272,7 @@ async function boards_view(read: BoardsRead, query: Awaited<Props['searchParams'
                             done={g.key === 'done'}
                             now={now}
                             stage_of={g.key === 'needs_you' ? needs_stage_of : stage_of}
-                            can_write={can_write}
+                            can_toggle={item => can_write && offers_toggle(item, queues)}
                             reason_of={g.key === 'needs_you' ? reason_of(live) : undefined}
                         />
                     ) : (
@@ -392,14 +394,14 @@ function WorkTable({
     done,
     now,
     stage_of,
-    can_write,
+    can_toggle,
     reason_of
 }: {
     rows: BoardItem[];
     done: boolean;
     now: number;
     stage_of: StageOf;
-    can_write: boolean;
+    can_toggle: (item: BoardItem) => boolean;
     reason_of?: (item: BoardItem) => string | null;
 }) {
     return (
@@ -426,7 +428,7 @@ function WorkTable({
                             done={done}
                             now={now}
                             stage={stage_of(item)}
-                            can_write={can_write}
+                            can_toggle={can_toggle(item)}
                             reason={reason_of?.(item) ?? null}
                         />
                     ))}
@@ -441,21 +443,21 @@ function Row({
     done,
     now,
     stage,
-    can_write,
+    can_toggle,
     reason
 }: {
     item: BoardItem;
     done: boolean;
     now: number;
     stage: Stage | null;
-    can_write: boolean;
+    can_toggle: boolean;
     reason: string | null;
 }) {
     const ref = item.repo && item.number ? `${item.repo.split('/')[1]}#${item.number}` : 'draft';
     const page = ticket_path(item);
     // (#39) With the toggle, the `agent` label is the toggle itself
     const toggle =
-        can_write && can_toggle(item) && item.repo ? (
+        can_toggle && item.repo ? (
             <AgentToggle
                 repo={item.repo}
                 number={Number(item.number)}

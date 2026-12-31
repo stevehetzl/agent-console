@@ -2,11 +2,12 @@
 // both read, once a request.
 import 'server-only';
 import { cache } from 'react';
-import { board_copy, projects, type BoardItem, type LivePipeline, type Project } from '@/lib/data';
+import { agent_queues, board_copy, projects, type BoardItem, type LivePipeline, type Project } from '@/lib/data';
 import { stuck_read } from '@/lib/github-live';
 import { agent_of } from '@/lib/pipeline-stage.mjs';
 import { full_url } from '@/lib/full-chat.mjs';
 import { bridge_url } from '@/lib/plan-stream.mjs';
+import { has_agent_queue } from '@/lib/projects.mjs';
 import { request_pr } from '@/lib/request-changes.mjs';
 import { session } from '@/lib/session';
 import { read_stuck, stuck_target, type StuckRead } from '@/lib/stuck.mjs';
@@ -56,7 +57,8 @@ const stuck_github = cache(async (repo: string, issue: number | null, pr: number
         if (!who) return await stuck_read(repo, issue, pr);
         const { project } = await read_sections(repo, false);
         const ci_workflows = [agent_of(project?.ci_workflow || 'ci')];
-        return (await read_stuck({ token: who.token, repo, issue, pr, actions: true, ci_workflows })) as StuckRead;
+        const has_queue = has_agent_queue(await agent_queues(), repo);
+        return (await read_stuck({ token: who.token, repo, issue, pr, actions: true, ci_workflows, has_queue })) as StuckRead;
     } catch {
         return null;
     }

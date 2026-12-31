@@ -7,7 +7,7 @@
 // InvokeDB; the toggle shows the change at once from this answer, and the copy catches up on its
 // next refresh. `agent` is only added after GitHub says the issue isn't labelled `you` (#420).
 // The rules are lib/label-toggle.mjs.
-import { board_copy_rows } from '@/lib/data';
+import { agent_queues, board_copy_rows } from '@/lib/data';
 import { add_refusal, check_toggle, label_error, label_request } from '@/lib/label-toggle.mjs';
 import { session, sign_in_config } from '@/lib/session';
 
@@ -24,7 +24,8 @@ export async function toggle_agent_label(repo: string, number: number, add: bool
             return { ok: false, error: 'Couldn’t read the boards just now; nothing changed.' };
         }
     }
-    const checked = check_toggle({ session: who, owner, rows, repo, number, add });
+    const queues = who ? await agent_queues() : null;
+    const checked = check_toggle({ session: who, owner, rows, repo, number, add, queues });
     if (!checked.ok) return { ok: false, error: checked.error };
     if (!who) return { ok: false, error: 'Sign in as the owner to change labels.' };
     // Never `agent` beside `you`, where it would do nothing

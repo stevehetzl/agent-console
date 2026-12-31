@@ -21,6 +21,9 @@ Covers the `agent` toggle (`lib/label-toggle.mjs`, `app/work-actions.ts`), Reque
 - **`agent` is never added beside `you`**: the queue skips `you`. There "+ agent" is a link to the ticket's panel, and the action reads GitHub first and
   refuses (`add_refusal`, #420).
 
+- **In a repo without an agent queue** (#462, [work.md](work.md)) nothing adds `agent`: no "+ agent" (`offers_toggle`; "agent ×" stays, to take it off),
+  no "Assign Agent" on its draft cards ("Create all and Assign Agent" files those without it), and the actions and "Give it to an agent" refuse.
+
 ## Request changes (#227)
 
 - In this order: remove `review-ok` and add `review-changes` (first, so auto-merge can't merge meanwhile), post the text as the owner's comment, dispatch

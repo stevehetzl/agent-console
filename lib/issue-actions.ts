@@ -3,7 +3,7 @@
 // The Server Action behind the Agent panel's Create (#45). It checks the session itself (never
 // the header or the browser), takes the repo only if it's on one of the boards (InvokeDB's
 // copy), and files the issue with the owner's token, which never leaves the server.
-import { board_repo_rows } from '@/lib/data';
+import { agent_queues, board_repo_rows } from '@/lib/data';
 import { board_repos, check_draft, file_issue } from '@/lib/issue-create.mjs';
 import { session } from '@/lib/session';
 
@@ -28,7 +28,7 @@ export async function create_issue(draft: DraftToCreate): Promise<CreateResult> 
     } catch {
         return { ok: false, error: 'Couldn’t read the boards to check the repo. Try again.' };
     }
-    const checked = check_draft(draft, { session: who, repos });
+    const checked = check_draft(draft, { session: who, repos, queues: await agent_queues() });
     if (!checked.ok || !checked.issue) return { ok: false, error: checked.error || 'Not allowed.' };
     return (await file_issue({ issue: checked.issue, session: who })) as CreateResult;
 }

@@ -8,6 +8,8 @@
 // `#draft-N` (the Nth draft here) becomes the real `owner/name#number` once that one exists. A
 // draft waits only for those on its "Blocked by" or "After" lines; any other mention of one not
 // created yet becomes its title in quotes (`fill_refs`, lib/issue-create.mjs).
+// Assign Agent is offered only where the draft's repo has an agent queue (#462, `queues`): Create
+// all and Assign Agent files the other drafts without `agent`.
 // A long body is folded to its first lines behind "More…" (#350, `DraftBody`, its rules
 // lib/draft-fold.mjs), so a card never scrolls inside the conversation until it's opened.
 // A created draft stays shown as created in this browser after a reload (#130): each create is
@@ -22,6 +24,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { create_issue, type CreateResult } from '@/lib/issue-actions';
 import { fill_refs, to_create } from '@/lib/issue-create.mjs';
+import { has_agent_queue } from '@/lib/projects.mjs';
 import { fold_state, scroll_to_keep } from '@/lib/draft-fold.mjs';
 import {
     CREATED_KEY,
@@ -81,10 +84,13 @@ function remember_created(conversation: string | null, draft: Draft, created: Cr
 export function DraftBatch({
     bridge,
     drafts,
+    queues,
     conversationId
 }: {
     bridge: string;
     drafts: Draft[];
+    /** The repos with an agent queue; null when unknown (every repo then counts as having one) */
+    queues: Set<string> | null;
     conversationId: string | null;
 }) {
     const [cards, setCards] = useState<Card[]>(() => {
@@ -103,6 +109,7 @@ export function DraftBatch({
     const [busy, setBusy] = useState<number | null>(null);
     // Whether the run in progress adds `agent`, so only the clicked button says "Creating…"
     const [busyAgent, setBusyAgent] = useState(false);
+    const can_assign = (i: number) => has_agent_queue(queues, drafts[i].repo);
 
     const set = (i: number, patch: Partial<Card>) =>
         setCards(all => all.map((c, j) => (j === i ? { ...c, ...patch } : c)));
@@ -128,7 +135,7 @@ export function DraftBatch({
                         title: c.title,
                         body,
                         labels: drafts[i].labels,
-                        agent: all_agent
+                        agent: all_agent && can_assign(i)
                     });
                 } catch {
                     result = { ok: false, error: 'Couldn’t reach the console. Try again.' };
@@ -161,6 +168,7 @@ export function DraftBatch({
                     draft={d}
                     card={cards[i]}
                     busy={busy === i}
+                    assign={can_assign(i)}
                     locked={busy !== null}
                     multi={drafts.length > 1}
                     onChange={patch => set(i, patch)}
@@ -177,13 +185,15 @@ export function DraftBatch({
                     >
                         Create all
                     </button>
-                    <button
-                        type="button"
-                        onClick={() => run(pending, true)}
-                        disabled={busy !== null || !pending.length}
-                    >
-                        Create all and Assign Agent
-                    </button>
+                    {drafts.some((_, i) => can_assign(i)) && (
+                        <button
+                            type="button"
+                            onClick={() => run(pending, true)}
+                            disabled={busy !== null || !pending.some(can_assign)}
+                        >
+                            Create all and Assign Agent
+                        </button>
+                    )}
                     <span className="muted">
                         {done ? `${done} of ${drafts.length} created` : `${pending.length} of ${drafts.length} checked`}
                     </span>
@@ -198,6 +208,7 @@ function DraftCard({
     draft,
     card,
     busy,
+    assign,
     busyAgent,
     locked,
     multi,
@@ -208,6 +219,8 @@ function DraftCard({
     draft: Draft;
     card: Card;
     busy: boolean;
+    /** Whether "Create and Assign Agent" is offered */
+    assign: boolean;
     busyAgent: boolean;
     locked: boolean;
     multi: boolean;
@@ -281,9 +294,11 @@ function DraftCard({
                         <button type="button" onClick={() => onCreate(false)} disabled={locked || !draft.repo}>
                             {busy && !busyAgent ? 'Creating…' : 'Create'}
                         </button>
-                        <button type="button" onClick={() => onCreate(true)} disabled={locked || !draft.repo}>
-                            {busy && busyAgent ? 'Creating…' : 'Create and Assign Agent'}
-                        </button>
+                        {assign && (
+                            <button type="button" onClick={() => onCreate(true)} disabled={locked || !draft.repo}>
+                                {busy && busyAgent ? 'Creating…' : 'Create and Assign Agent'}
+                            </button>
+                        )}
                     </>
                 )}
             </div>
