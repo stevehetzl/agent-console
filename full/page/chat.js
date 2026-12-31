@@ -1,4 +1,5 @@
 // The page in the console's frame. The browser keeps the unlock's token, for every tab, until it ends.
+import { context_meter } from '/context.js';
 import { $, button, icon, make } from '/dom.js';
 import { chat_log } from '/log.js';
 import { projects_row } from '/projects.js';
@@ -406,9 +407,15 @@ function show_working() {
     show_box();
     show_latest();
 }
-/** How full Claude's context is, as at the bottom of the terminal. */
+/** How full Claude's context is, as a meter: the number shows on hover, focus or a tap (style.css). */
 function show_context(percent) {
-    $('context').textContent = percent === null ? '' : `${percent}% context`;
+    const meter = context_meter(percent);
+    $('context').hidden = !meter;
+    if (!meter) return;
+    $('context').dataset.level = meter.level;
+    $('context').setAttribute('aria-valuenow', meter.fill);
+    $('context').setAttribute('aria-valuetext', meter.words);
+    $('context-fill').style.width = `${meter.fill}%`;
 }
 function clear() {
     log.clear();
