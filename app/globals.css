@@ -4028,12 +4028,18 @@ a.pager-link:hover {
     border-bottom: 1px solid var(--border);
     font-size: var(--px12);
 }
+/* Two lines: the path and when it changed, then its size and links */
 .library-doc-meta {
+    min-width: 0;
+}
+.library-doc-meta > div {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     gap: var(--px6) var(--px14);
-    min-width: 0;
+}
+.library-doc-meta > div + div {
+    margin-top: var(--px6);
 }
 /* In Comfortable, Preview / Raw goes under the path when both don't fit a line (#385) */
 :where(:root:not([data-size='compact'])) .library-doc-head {

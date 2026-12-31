@@ -6,17 +6,16 @@ import { ChatAboutLink } from '@/components/chat-about-link';
 import { CopyButton } from '@/components/copy-button';
 import { GitHubLink } from '@/components/github-link';
 import { HashScroll } from '@/components/hash-scroll';
+import { LocalTime } from '@/components/local-time';
 import { Markdown } from '@/components/markdown';
 import { chat_doc_href } from '@/lib/chat-tabs.mjs';
 import { projects } from '@/lib/data';
-import { when } from '@/lib/format';
 import { full_url } from '@/lib/full-chat.mjs';
 import { highlight_code } from '@/lib/highlight.mjs';
 import {
     CHAT_NAME,
     CHAT_PATH,
     LIBRARY_REPO,
-    ago,
     allowed_docs,
     doc_github_url,
     doc_href,
@@ -113,16 +112,20 @@ async function Document({ searchParams }: Pick<Props, 'searchParams'>) {
         <article className="card library-doc">
             <header className="library-doc-head">
                 <div className="library-doc-meta">
-                    {source.chat && found.path === CHAT_PATH && <strong>{CHAT_NAME}</strong>}
-                    <code className="library-path">{view.tab === 'instructions' ? full : found.path}</code>
-                    {changed && (
-                        <span className="muted">
-                            Changed <time dateTime={changed}>{when(changed)} UTC</time> ({ago(changed)})
-                        </span>
-                    )}
-                    <span className="muted">{doc_size(read.text)}</span>
-                    <GitHubLink href={doc_github_url(found.path, source.repo)} what="this document" />
-                    {chat && <ChatAboutLink href={chat_doc_href(found.path, source.repo)} />}
+                    <div>
+                        {source.chat && found.path === CHAT_PATH && <strong>{CHAT_NAME}</strong>}
+                        <code className="library-path">{view.tab === 'instructions' ? full : found.path}</code>
+                        {changed && (
+                            <span className="muted">
+                                Changed <LocalTime at={changed} />
+                            </span>
+                        )}
+                    </div>
+                    <div>
+                        <span className="muted">{doc_size(read.text)}</span>
+                        <GitHubLink href={doc_github_url(found.path, source.repo)} what="this document" />
+                        {chat && <ChatAboutLink href={chat_doc_href(found.path, source.repo)} />}
+                    </div>
                 </div>
                 <nav className="seg library-view" aria-label="View">
                     <Link href={address} aria-current={raw ? undefined : 'true'}>
