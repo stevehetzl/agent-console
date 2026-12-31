@@ -2,17 +2,26 @@
 // (its folder is closed to others), and it does no checks of its own: those are the gate's.
 
 import http from 'node:http';
+import { MAX_LIVE } from './runner.mjs';
 
 /** `finder`: find.mjs's. `old`: old.mjs's, whose chats can only be read. `listed`: tracked.mjs's. */
 export function runner_server(runner, finder, old, listed = folders => [...folders.keys()]) {
     const routes = {
-        'GET /chats': (_, query) => ({ chats: [...runner.list(query.get('looking')), ...old.list()].sort((a, b) => b.at - a.at), folders: listed(runner.folders()) }),
+        'GET /chats': (_, query) => ({ chats: [...runner.list(query.get('looking')), ...old.list()].sort((a, b) => b.at - a.at), folders: listed(runner.folders()), places: MAX_LIVE }),
         'GET /find': async (_, query) => ({ found: await finder.find(query.get('sign'), query.get('words') ?? '', query.get('folder'), query.getAll('project')) }),
         'GET /about': (_, query) => finder.about({ ticket: query.get('ticket'), doc: query.get('doc'), repo: query.get('repo') }),
         'POST /send': async ({ chat, text, files, projects }) => ({ chat: await runner.send(chat ?? null, text, files, projects) }),
         'POST /answer': ({ chat, id, allow, answers }) => ({ ok: runner.answer(chat, id, { allow, answers }) }),
         'POST /stop': async ({ chat }) => {
             await runner.stop(chat);
+            return { ok: true };
+        },
+        'POST /stop-task': async ({ chat, task }) => {
+            await runner.stop_task(chat, task);
+            return { ok: true };
+        },
+        'POST /end': ({ chat }) => {
+            runner.end(chat);
             return { ok: true };
         },
         'POST /stop-all': () => ({ stopped: runner.stop_all('Stopped by the lock.') })

@@ -82,6 +82,35 @@ test('messages: what the page is told', () => {
     assert.equal(whole('Bash', { command: 'x'.repeat(9000), description: 'harmless' }).length, 9000);
 });
 
+test('what runs: a chat’s background tasks, one ended by hand, and an idle chat’s place', async () => {
+    const { runner, sessions } = runner_with();
+    const id = await runner.send(null, 'go');
+    const live = () => runner.list().find(c => c.id === id).live;
+    const started = (task_id, more) => ({ type: 'system', subtype: 'task_started', task_id, description: `the ${task_id}`, ...more });
+    const about = () => live().tasks.map(t => t.about);
+    await sessions[0].emit(INIT, started('build'), started('step', { is_backgrounded: false }), started('watcher', { ambient: true }));
+    assert.deepEqual([live().replying, about()], [true, ['the build']]);
+    await sessions[0].emit({ type: 'system', subtype: 'task_updated', task_id: 'step', patch: { is_backgrounded: true } });
+    assert.deepEqual(about(), ['the build', 'the step']);
+    await sessions[0].emit({ type: 'system', subtype: 'task_notification', task_id: 'step' }, DONE);
+    assert.deepEqual([live().replying, about()], [false, ['the build']]);
+
+    const stopped = [];
+    sessions[0].stopTask = async task => void stopped.push(task);
+    await assert.rejects(runner.stop_task(id, 'other'), /ended already/);
+    await runner.stop_task(id, 'build');
+    assert.deepEqual(stopped, ['build']);
+    assert.throws(() => runner.end(id), /at work/);
+    await sessions[0].emit({ type: 'system', subtype: 'task_notification', task_id: 'build', status: 'stopped' });
+    // The ambient watcher is still there, and no work
+    assert.equal(runner.list().find(c => c.id === id).working, false);
+    runner.end(id);
+    assert.deepEqual([sessions[0].closed, live()], [true, null]);
+    // It goes on where it was
+    await runner.send(id, 'more');
+    assert.equal(sessions[1].options.resume, id);
+});
+
 test('a chat: one session through many messages, then resumed after a restart', async () => {
     const { runner, sessions, saved } = runner_with();
     const id = await runner.send(null, 'first\nmore');
@@ -381,7 +410,7 @@ test('through the gate: nothing without the unlock, and a lock stops all of it',
         return { status: res.statusCode, body: JSON.parse(text) };
     };
 
-    for (const [method, url] of [['GET', '/api/chats'], ['GET', '/api/find?sign=%23'], ['GET', '/api/about?ticket=a/b%231'], ['GET', '/api/watch?chat=x'], ['POST', '/api/send'], ['POST', '/api/answer'], ['POST', '/api/stop'], ['POST', '/api/file?name=x'], ['GET', '/api/file?id=x']]) {
+    for (const [method, url] of [['GET', '/api/chats'], ['GET', '/api/find?sign=%23'], ['GET', '/api/about?ticket=a/b%231'], ['GET', '/api/watch?chat=x'], ['POST', '/api/send'], ['POST', '/api/answer'], ['POST', '/api/stop'], ['POST', '/api/stop-task'], ['POST', '/api/end'], ['POST', '/api/file?name=x'], ['GET', '/api/file?id=x']]) {
         assert.equal((await call(method, url, { body: method === 'POST' ? { text: 'hi' } : undefined, token: 'made-up' })).status, 401, url);
     }
     assert.equal(sessions.length, 0);

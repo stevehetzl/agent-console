@@ -35,7 +35,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     const chats = new Map(load().map(c => [c.id, fresh(c)]));
 
     function fresh({ id, title, named = false, at, started = false, context = null, folder = usual, tickets = [], projects = folder === usual ? [] : [folder] }) {
-        return { projects, id, title, named, naming: null, at, started, context, folder, tickets, items: null, live: null, working: false, tasks: new Set(), waiting: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false };
+        return { projects, id, title, named, naming: null, at, started, context, folder, tickets, items: null, live: null, working: false, since: null, tasks: new Map(), waiting: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false };
     }
     const keep = () => {
         const newest = [...chats.values()].sort((a, b) => b.at - a.at);
@@ -72,6 +72,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     const set_working = (chat, working) => {
         if (chat.working === working) return;
         chat.working = working;
+        chat.since = Date.now();
         for (const watcher of chat.watchers) watcher({ kind: 'state', working });
     };
     /** How full Claude's context is, in percent. The session knows it by itself: asking costs no tokens. */
@@ -188,11 +189,19 @@ export function create_runner({ query, history, load, save, find_file, folders, 
                     chat.started = true;
                     keep();
                 }
-                if (m.type === 'system' && m.subtype === 'task_started') chat.tasks.add(m.task_id);
+                // An ambient one is no work: it neither shows nor keeps the chat's place
+                if (m.type === 'system' && m.subtype === 'task_started' && !m.ambient) {
+                    // One Claude waits for is part of its turn, not in the background
+                    const shown = m.is_backgrounded !== false;
+                    chat.tasks.set(m.task_id, { id: m.task_id, about: String(m.description ?? '').slice(0, 200), at: Date.now(), shown });
+                }
+                if (m.type === 'system' && m.subtype === 'task_updated' && m.patch?.is_backgrounded && chat.tasks.has(m.task_id)) chat.tasks.get(m.task_id).shown = true;
                 if (m.type === 'system' && m.subtype === 'task_notification') chat.tasks.delete(m.task_id);
                 if (m.type === 'assistant' || m.type === 'stream_event' || (m.type === 'system' && m.subtype === 'init')) set_working(chat, true);
                 for (const item of read_message(m)) tell(chat, item);
                 if (m.type === 'result') {
+                    // Past its turn, whatever still counts as work can be seen and stopped
+                    for (const task of chat.tasks.values()) task.shown = true;
                     set_working(chat, false);
                     // One the owner stopped is no news
                     if (!chat.stopping) tell_later(chat, m.subtype !== 'success' || m.is_error ? 'failed' : 'finished');
@@ -217,6 +226,12 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         for (const id of [...chat.waiting.keys()]) settle(chat, id, { behavior: 'deny', message: 'Stopped' }, 'stopped');
         set_working(chat, false);
     }
+    /** What a chat with a session is doing: `replying`, since when, and its background tasks, oldest first. */
+    const live_state = c => ({
+        replying: c.working,
+        since: c.since ?? c.at,
+        tasks: [...c.tasks.values()].filter(t => t.shown).map(({ id, about, at }) => ({ id, about, at }))
+    });
     function close(chat) {
         const me = chat.live;
         gone(chat);
@@ -229,7 +244,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             if (chats.has(looking)) look(chats.get(looking));
             return [...chats.values()]
                 .sort((a, b) => b.at - a.at)
-                .map(c => ({ id: c.id, title: c.title, at: c.at, folder: c.folder, tickets: c.tickets, projects: c.projects, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0 }));
+                .map(c => ({ id: c.id, title: c.title, at: c.at, folder: c.folder, tickets: c.tickets, projects: c.projects, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0, live: c.live ? live_state(c) : null }));
         },
         folders,
         /**
@@ -280,6 +295,18 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             const chat = find(id);
             chat.stopping = chat.working;
             await chat.live?.session.interrupt();
+        },
+        /** Ends one background task. Claude is told, and may say something about it. */
+        async stop_task(id, task) {
+            const chat = find(id);
+            if (!chat.live || !chat.tasks.has(task)) throw new Error('That task has ended already.');
+            await chat.live.session.stopTask(task);
+        },
+        /** Ends an idle chat's session, which gives its place to another. The chat goes on with its next message. */
+        end(id) {
+            const chat = find(id);
+            if (chat.working || chat.tasks.size || chat.waiting.size) throw new Error('That chat is at work.');
+            if (chat.live) close(chat);
         },
         /** Ends every session and its background work, and whatever is about to start one. `why` is told in each chat. */
         stop_all(why) {

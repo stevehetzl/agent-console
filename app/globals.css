@@ -591,6 +591,17 @@ a.account-item {
         white-space: nowrap;
     }
 }
+/* With the count of what runs there too it needs about 490px, so the same, in both sizes */
+@media (max-width: 500px) {
+    .page-top:has(.agent-running) .brand-name {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}
 
 /* Admin (#79): one row per part, its status and what it last did */
 .health-table {
@@ -2772,6 +2783,16 @@ a.pager-link:hover {
 .agent-button[aria-expanded='true'] {
     border-color: var(--accent);
     color: var(--accent);
+}
+/* How many chats run on the mini, beside it */
+.agent-running-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+.agent-running.waiting .agent-running-dot {
+    background: var(--warning-text);
 }
 .agent-icon {
     flex: none;

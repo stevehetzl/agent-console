@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { tokens } from '../full/page/highlight.js';
 import { parse } from '../full/page/markdown.js';
+import { counts, running_rows, still_running } from '../full/page/runs.js';
 import { ago, step, summary } from '../full/page/steps.js';
 
 test('steps in few words', () => {
@@ -29,6 +30,18 @@ test('colours for code never change the code', () => {
     for (const odd of ['"', "'\\", '`', '/*', '/', '#', 'a', '1.']) for (const lang of ['js', 'sh', 'sql']) tokens(odd.repeat(15_000), lang);
     assert.ok(performance.now() - start < 2000);
     assert.equal(parse('```js\nx\n```')[0].lang, 'js');
+});
+
+test('what runs: who waits first, idle last, and what a closed tab leaves', () => {
+    const chat = (id, live, more) => ({ id, title: id, projects: [], working: false, waiting: false, live: live && { replying: false, since: 1, tasks: [], ...live }, ...more });
+    const task = { id: 't', about: 'x', at: 1 };
+    const chats = [chat('idle', {}), chat('tasks', { tasks: [task] }), chat('gone', null), chat('replying', { replying: true, tasks: [task, task] }), chat('asks', { replying: true }, { waiting: true })];
+    assert.deepEqual(running_rows(chats).map(r => [r.id, r.state]), [['asks', 'waiting'], ['replying', 'working'], ['tasks', 'tasks'], ['idle', 'idle']]);
+    assert.deepEqual(counts(chats), { running: 3, waiting: 1 });
+    assert.deepEqual(counts([{ id: 'old', old: true }]), { running: 0, waiting: 0 });
+    assert.equal(still_running(chats[1]), 'Still running in “tasks”: 1 background task.');
+    assert.equal(still_running(chats[3]), 'Still running in “replying”: Claude’s reply and 2 background tasks.');
+    for (const c of [chats[0], chats[2], undefined]) assert.equal(still_running(c), null);
 });
 
 test('how long ago', () => {

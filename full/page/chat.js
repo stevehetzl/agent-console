@@ -2,6 +2,8 @@
 import { $, button, icon, make } from '/dom.js';
 import { chat_log } from '/log.js';
 import { projects_row } from '/projects.js';
+import { running_menu } from '/running.js';
+import { counts, still_running } from '/runs.js';
 import { ago } from '/steps.js';
 import { suggestions } from '/suggest.js';
 import { tickets_in } from '/words.js';
@@ -43,6 +45,7 @@ async function show() {
     if (status && !status.unlocked) localStorage.removeItem(KEY);
     const before = unlocked;
     unlocked = !!status?.unlocked;
+    if (!unlocked) tell_console(null);
     $('locked').hidden = unlocked;
     document.querySelector('header').hidden = document.querySelector('main').hidden = !unlocked;
     $('unlock').hidden = !status || unlocked;
@@ -66,6 +69,8 @@ async function show() {
         $('find').value = '';
         problem();
         menu(false);
+        running.clear();
+        say_left(null);
         chats = null;
         folders = [];
         projects.close();
@@ -184,6 +189,11 @@ async function open_named() {
     if (!named) return;
     const about_it = new URLSearchParams(named);
     named = null;
+    // The console's own button for it
+    if (about_it.has('running')) {
+        menu(false);
+        return running.open(true);
+    }
     // From a ticket's Chats: the newest chat about it, if there is one
     const theirs = about_it.has('chats') && about_it.get('ticket')?.toLowerCase();
     about_it.delete('chats');
@@ -225,6 +235,7 @@ function add_tab() {
 /** Only the tab goes: the chat stays, and so does what Claude is doing in it. */
 function close_tab(tab) {
     const at = tabs.indexOf(tab);
+    const left = still_running(chat_of(tab));
     tabs = tabs.filter(t => t !== tab);
     if (!tabs.length) tabs = [new_tab()];
     if (tab === now) show_tab(tabs[Math.min(at, tabs.length - 1)]);
@@ -232,6 +243,15 @@ function close_tab(tab) {
         save();
         show_tabs();
     }
+    say_left(left);
+}
+let left_until = null;
+/** For a moment: what goes on without its tab. */
+function say_left(words) {
+    clearTimeout(left_until);
+    $('left').textContent = words ?? '';
+    $('left').hidden = !words;
+    if (words) left_until = setTimeout(say_left, 8000);
 }
 const state_of = chat => (chat?.waiting ? 'waiting' : chat?.working ? 'working' : unseen.has(chat?.id) ? 'done' : '');
 const STATES = { waiting: 'waits for you', working: 'working', done: 'finished' };
@@ -264,8 +284,8 @@ function show_tabs() {
 }
 $('add').addEventListener('click', add_tab);
 
-/** Whether the frame shows: the console keeps it, hidden, while another of its pages is open. */
-let in_view = true;
+/** Whether the frame shows: the console loads it hidden, and keeps it so while it isn't wanted. Not until the browser says so. */
+let in_view = false;
 const seen_now = () => in_view && !document.hidden;
 const seen_again = () => unlocked && seen_now() && list();
 new IntersectionObserver(entries => {
@@ -287,6 +307,8 @@ async function list() {
     }
     chats = got.chats;
     folders = got.folders;
+    running.show(chats, got.places, folders[0]);
+    tell_console(counts(chats));
     // One the mini no longer has. Not one that was made since it was asked
     for (const tab of tabs) if (tab.id && asked.has(tab.id) && !chats.some(c => c.id === tab.id)) close_tab(tab);
     // A first look: what Claude is busy with is open already
@@ -297,6 +319,22 @@ async function list() {
     show_tabs();
     show_box();
     show_found();
+}
+
+// What runs, with a tab or not
+
+const running = running_menu({
+    open_chat,
+    opened: () => {
+        menu(false);
+        list();
+    },
+    stop_task: (chat, task) => call('/api/stop-task', { chat, task }).then(list),
+    end: chat => call('/api/end', { chat }).then(list)
+});
+/** The console's button gets two numbers, or null while locked: never a name. Only the consoles may frame this page (its CSP), so nobody else hears it. */
+function tell_console(numbers) {
+    if (parent !== window) parent.postMessage({ full_chat: numbers }, '*');
 }
 
 // All chats
@@ -321,6 +359,7 @@ function show_found() {
 }
 function menu(open) {
     $('chats').hidden = !open;
+    if (open) running.open(false);
     $('past').setAttribute('aria-expanded', String(open));
     if (!open) return;
     $('find').value = '';

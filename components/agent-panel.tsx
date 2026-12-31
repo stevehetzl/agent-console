@@ -33,6 +33,9 @@
 // With Full chat (`full`, full/README.md) the panel holds its frame instead, which moves to the Chat page and
 // back the same way (components/full-chat.tsx). The old chats then show only on /chat?c=… and ?new=1.
 //
+// Beside the button is how many chats run on the mini, with a tab or not: it opens the panel on the frame's own
+// list of them. For that the frame loads with the page, out of sight, in a browser that has had Full chat open.
+//
 // On the Chat page (#225) the button and the panel's frame are hidden, and are as they were when
 // the page is left. Elsewhere the title bar links the shown tab's conversation in Chat.
 import Link from 'next/link';
@@ -50,7 +53,7 @@ import { createPortal } from 'react-dom';
 import { type BridgeStatus } from '@/components/agent-chat';
 import { ChatTabs, make_key, useChatTabs, type Tabs } from '@/components/chat-tabs';
 import { ConversationHistory, useConversationList } from '@/components/conversation-history';
-import { FullFrame } from '@/components/full-chat';
+import { FullFrame, type Counts } from '@/components/full-chat';
 import { RobotIcon } from '@/components/robot-icon';
 import {
     CORNERS,
@@ -71,6 +74,7 @@ import {
     shown_box
 } from '@/lib/agent-panel.mjs';
 import { shared_chats, shared_frame } from '@/lib/chat-place.mjs';
+import { RUNNING, shared_about } from '@/lib/full-chat.mjs';
 import {
     CHAT_TABS_KEY,
     MIRRORED,
@@ -98,6 +102,8 @@ type Mode = 'float' | 'drawer';
 /** What the panel has to fit: the window, and for the drawer's width what's taken beside the page */
 type View = { vw: number; vh: number; taken: number };
 const BOX_KEY = 'agent-panel-box';
+/** Set once Full chat was open in this browser. */
+const FULL_KEY = 'full-chat-used';
 // localStorage keys no longer used: whether the panel was open and which conversation (#177),
 // and the open tabs, now in sessionStorage (#419)
 const STALE_KEYS = ['agent-panel-open', 'agent-conversation', CHAT_TABS_KEY];
@@ -315,6 +321,7 @@ export function AgentPanel({ bridge, full }: { bridge: string | null; full: stri
     const about_taken = useCallback(() => setAbout(null), []);
     // Full chat's frame is also away in a ticket's Chats
     const onChat = section_of(usePathname()) === 'chat' || (!!full && onPage);
+    const [counts, setCounts] = useState<Counts>(null);
     const docked = mode === 'drawer';
     // The floating box on screen; the window is measured when the panel is first opened
     const box = view.vw ? shown_box(chosen, view.vw, view.vh) : null;
@@ -338,6 +345,15 @@ export function AgentPanel({ bridge, full }: { bridge: string | null; full: stri
             setView(measure());
         }
     }, []);
+
+    // A browser that never had Full chat open may not reach the mini, and Chrome would ask about it
+    useEffect(() => {
+        if (!full) return;
+        if (started) return save(FULL_KEY, '1');
+        if (!load(FULL_KEY)) return;
+        const soon = setTimeout(() => setStarted(true));
+        return () => clearTimeout(soon);
+    }, [full, started]);
 
     // Takes the buttons' requests (#348). A panel already open stays where and as it is
     useEffect(
@@ -465,6 +481,22 @@ export function AgentPanel({ bridge, full }: { bridge: string | null; full: stri
 
     return (
         <>
+            {!!counts?.running && (
+                <button
+                    type="button"
+                    className={counts.waiting ? 'agent-button agent-running waiting' : 'agent-button agent-running'}
+                    title={counts.waiting ? `${counts.waiting} waiting for you` : 'Running on the Mac mini'}
+                    aria-label={`${counts.running} running on the Mac mini${counts.waiting ? `, ${counts.waiting} waiting for you` : ''}`}
+                    hidden={onChat}
+                    onClick={() => {
+                        show(true);
+                        shared_about.put(RUNNING);
+                    }}
+                >
+                    <span className="agent-running-dot" aria-hidden="true" />
+                    {counts.running}
+                </button>
+            )}
             <button
                 type="button"
                 className="agent-button"
@@ -568,7 +600,7 @@ export function AgentPanel({ bridge, full }: { bridge: string | null; full: stri
                 host &&
                 createPortal(
                     full ? (
-                        <FullFrame url={full} />
+                        <FullFrame url={full} onCounts={setCounts} />
                     ) : (
                         bridge && (
                             <SharedChats
