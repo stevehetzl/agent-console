@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
+import { context_meter } from '../full/page/context.js';
 import { tokens } from '../full/page/highlight.js';
 import { parse } from '../full/page/markdown.js';
 import { counts, running_rows, still_running } from '../full/page/runs.js';
@@ -42,6 +43,25 @@ test('what runs: who waits first, idle last, and what a closed tab leaves', () =
     assert.equal(still_running(chats[1]), 'Still running in “tasks”: 1 background task.');
     assert.equal(still_running(chats[3]), 'Still running in “replying”: Claude’s reply and 2 background tasks.');
     for (const c of [chats[0], chats[2], undefined]) assert.equal(still_running(c), null);
+});
+
+test('how full the context is: the fill stays in the track, the words keep the number', () => {
+    const drawn = [0, 1, 46, 79, 80, 94, 95, 100, 120].map(percent => {
+        const { fill, level, words } = context_meter(percent);
+        return [fill, level, words];
+    });
+    assert.deepEqual(drawn, [
+        [0, '', '0% context'],
+        [1, '', '1% context'],
+        [46, '', '46% context'],
+        [79, '', '79% context'],
+        [80, 'warn', '80% context'],
+        [94, 'warn', '94% context'],
+        [95, 'bad', '95% context'],
+        [100, 'bad', '100% context'],
+        [100, 'bad', '120% context']
+    ]);
+    assert.equal(context_meter(null), null);
 });
 
 test('how long ago', () => {
