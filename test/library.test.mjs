@@ -12,6 +12,7 @@ import {
     doc_github_url,
     doc_href,
     doc_ref,
+    doc_size,
     docs_of_tree,
     filter_tree,
     find_doc,
@@ -536,4 +537,22 @@ test('instructions_side: a repo that can’t be read says so and hides no other'
     ]);
     const all = await instructions_side(library_sources([]), readers({ [LIBRARY_REPO]: 403 }));
     assert.deepEqual(all.failures, [`workspace: ${github_failure(403)}`]);
+});
+
+test('a document’s size is its UTF-8 bytes in KB and its length in characters (#449)', () => {
+    assert.equal(doc_size('# Short\n'), '0.0 KB · 8 characters');
+    assert.equal(doc_size(''), '0.0 KB · 0 characters');
+    assert.equal(doc_size('a'), '0.0 KB · 1 character');
+    assert.equal(doc_size('a'.repeat(1536)), '1.5 KB · 1,536 characters');
+    // One decimal under 10 KB only, by the number as rounded
+    assert.equal(doc_size('a'.repeat(10_188)), '9.9 KB · 10,188 characters');
+    assert.equal(doc_size('a'.repeat(10_220)), '10 KB · 10,220 characters');
+    assert.equal(doc_size('a'.repeat(132_016)), '129 KB · 132,016 characters');
+    assert.equal(doc_size('a'.repeat(2_048_000)), '2,000 KB · 2,048,000 characters');
+});
+
+test('a non-ASCII character takes more bytes than one (#449)', () => {
+    // é is 2 bytes and € is 3, each one character
+    assert.equal(doc_size('é'.repeat(1024)), '2.0 KB · 1,024 characters');
+    assert.equal(doc_size('€'.repeat(1024)), '3.0 KB · 1,024 characters');
 });
