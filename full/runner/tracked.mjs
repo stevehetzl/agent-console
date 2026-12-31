@@ -3,18 +3,25 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
-import { InvokeDB } from '../../lib/invokedb.mjs';
-import { active_projects, is_sandbox_project } from '../../lib/projects.mjs';
-import { TABLE } from '../../lib/schema.mjs';
 import { repo_of } from './find.mjs';
 
 const FRESH_MS = 5 * 60_000;
+// As lib/projects.mjs has it. Not imported: nothing outside full/ runs here, as only full/ waits for the owner
+const SANDBOX = { project: 'replay', repo: 'stevehetzl/pipeline-sandbox' };
 
 /** Reads the console's projects with the key in `file`. It isn't put in the environment, which Claude's comes from. */
 export const read_projects = file => async () => {
     const { INVOKEDB_API_KEY: key, INVOKEDB_BASE: base } = existsSync(file) ? parseEnv(readFileSync(file, 'utf8')) : {};
     // Without a key all are listed, as when it can't be read
-    return key ? new InvokeDB({ key, base }).query_all(TABLE.projects) : null;
+    if (!key) return null;
+    const res = await fetch(`${base || 'https://api.invokedb.com'}/api/v1/query?table=projects`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ limit: 100 }),
+        signal: AbortSignal.timeout(20_000)
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()).data;
 };
 
 /**
@@ -30,8 +37,10 @@ export function tracked({ read, now = Date.now }) {
         read()
             .then(rows => {
                 if (!rows) return;
-                const found = active_projects(rows).filter(p => !is_sandbox_project(p));
-                if (found.length) repos = found.map(p => p.repo.toLowerCase());
+                // A row without `active` counts as active
+                const found = rows.filter(p => p.repo && Number(p.active ?? 1) !== 0 && p.project !== SANDBOX.project).map(p => p.repo.trim().toLowerCase());
+                const shown = [...new Set(found)].filter(repo => repo !== SANDBOX.repo);
+                if (shown.length) repos = shown;
             })
             .catch(e => console.error(`projects: ${e.message}`));
     }

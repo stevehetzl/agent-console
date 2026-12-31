@@ -123,7 +123,7 @@ export function finder({ folders, run = run_it, now = Date.now }) {
             const name = path.posix.basename(at);
             return name.startsWith(wanted) ? 0 : name.includes(wanted) ? 1 : at.includes(wanted) ? 2 : null;
         };
-        const where = other ? [other] : [...new Set([folder, ...projects])];
+        const where = other ? [other] : [...new Set([names[0], folder, ...projects])];
         const found = (await Promise.all(where.map(async name => (await files(name)).map(file => ({ name, file, score: score(file) })))))
             .flat()
             .filter(f => f.score !== null)
@@ -136,7 +136,7 @@ export function finder({ folders, run = run_it, now = Date.now }) {
     return {
         /**
          * What fits the words after a `#` or an `@`, in a chat that runs in `folder`: from the `projects` ticked for
-         * it, or with none the tickets of all. Its own folder's files always count.
+         * it, or with none the tickets of all. The files of the usual folder and its own always count.
          */
         async find(sign, words, folder, projects = []) {
             projects.forEach(folder_path);

@@ -97,7 +97,7 @@ test('tickets that changed long ago: by their number or words, asked for once', 
 
 test('files: the chat’s project, or another one by name', async () => {
     const { find } = projects();
-    assert.deepEqual(await puts(find.find('@', 'login', 'app')), ['lib/login.mjs', 'lib/x/login-form.tsx']);
+    assert.deepEqual(await puts(find.find('@', 'login', 'app')), ['lib/login.mjs', '../workspace/plans/login.md', 'lib/x/login-form.tsx']);
     assert.deepEqual(await puts(find.find('@', '', 'workspace')), ['README.md', '"plans/a b.md"', 'plans/login.md']);
     assert.deepEqual(await find.find('@', 'ap', 'workspace'), [{ put: '@app/', label: 'app/', about: 'project', more: true }]);
     assert.deepEqual(await puts(find.find('@', 'app/form', 'workspace')), ['../app/lib/x/login-form.tsx']);

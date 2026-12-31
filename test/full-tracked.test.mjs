@@ -14,7 +14,7 @@ test('the page lists the projects Evals shows, and all until it knows them', asy
         mkdirSync(path.join(where, '.git'), { recursive: true });
         writeFileSync(path.join(where, '.git/config'), `[remote "origin"]\n\turl = https://github.com/Me/${name}.git\n`);
     }
-    const row = (project, more) => ({ project, repo: `me/${project}`, agent_workflows: 'implement', ...more });
+    const row = (project, more) => ({ project, repo: `me/${project}`, ...more });
     let rows = [row('mine'), row('app'), row('gone'), row('game', { active: 0 }), row('replay', { repo: 'me/workspace' })];
     let clock = 0;
     let calls = 0;

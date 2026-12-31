@@ -32,7 +32,7 @@ dropped on a terminal. They're removed after 30 days, as Claude Code removes its
 `AGENTS.md`. A chat always runs in the usual folder (`FULL_CWD`), so it has that one's notes whatever is ticked: the list shows it ticked, and it can't be unticked. Under it are the projects Evals shows, read from InvokeDB every five minutes with the key in the console's `.env.local` (`FULL_PROJECTS`: another such file; without a key, every repo next to the usual folder). The other repos are only left off the list: `@name/` and **Chat about this** still reach them. A new tab starts with the same ones.
 
 `#` in the box finds a ticket or PR of the ticked projects, or with none ticked of any a chat can run in, with the Mac's own `gh` (kept for a minute): by number or
-words, the chat's project first. `@` finds a file git knows of in the chat's own folder and the ticked projects, and `@project/` one in that project. The list shows each as `project/path`.
+words, the chat's project first. `@` finds a file git knows of in the usual folder, the chat's own if it began in another, and the ticked projects, and `@project/` one in that project. The list shows each as `project/path`.
 Either puts its name in the box, and Claude opens it itself.
 
 **Chat about this**, on a ticket's page or in the Library, opens a new chat with it in the box and its project ticked. A ticket's **Chats** opens the newest chat about it instead, if there is one. Nothing is sent

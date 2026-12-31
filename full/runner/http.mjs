@@ -42,6 +42,7 @@ export function runner_server(runner, finder, old, listed = folders => [...folde
         let write = item => early.push(item);
         const past = old.items(chat);
         past?.forEach(item => write(item));
+        if (past) write({ kind: 'state', working: false });
         const stop = past ? () => {} : await runner.watch(chat, item => write(item));
         write = item => res.write(JSON.stringify(item) + '\n');
         res.writeHead(200, { 'content-type': 'application/x-ndjson' });

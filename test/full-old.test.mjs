@@ -30,10 +30,12 @@ function folder_with(files) {
 }
 
 test('an old chat is listed with its tickets, and reads back whole', () => {
-    const folder = folder_with({ [`${ID}.json`]: CHAT, 'half.json': '{"id":', 'odd.json': [], 'none.json': 'null', 'x.json.tmp': CHAT });
+    const folder = folder_with({ [`${ID}.json`]: CHAT, 'half.json': '{"id":', 'odd.json': [], 'none.json': 'null', 'turns.json': { ...CHAT, id: 'b', turns: [null, { role: 'you', text: 5 }, { role: 'claude', text: null, tools: [null], drafts: [null], error: 7 }], created_tickets: [1] }, 'x.json.tmp': CHAT });
     const old = old_chats(folder);
+    // A damaged one never takes the others with it
     const [chat, ...more] = old.list();
-    assert.equal(more.length, 0);
+    assert.deepEqual(more.map(c => [c.id, c.tickets]), [['b', []]]);
+    assert.deepEqual(old.items('b'), [{ kind: 'you', text: '5' }, { kind: 'note', failed: true, text: '7' }]);
     assert.deepEqual(chat, { id: ID, title: 'Fix the login', at: Date.parse(CHAT.updated_at), folder: null, tickets: ['me/app#7', 'me/app#9'], projects: [], working: false, waiting: false, old: true });
     assert.deepEqual(old.items(ID), [
         { kind: 'you', text: 'Look at Me/app#7' },
@@ -49,7 +51,7 @@ test('an old chat is listed with its tickets, and reads back whole', () => {
     ]);
     for (const none of ['', '../x', 'nope', null]) assert.equal(old.items(none), null);
     // Nothing was written, and one that goes on is read again
-    assert.equal(readdirSync(folder).length, 5);
+    assert.equal(readdirSync(folder).length, 6);
     const file = path.join(folder, `${ID}.json`);
     assert.equal(readFileSync(file, 'utf8'), JSON.stringify(CHAT));
     writeFileSync(file, JSON.stringify({ ...CHAT, title: 'Later' }));
@@ -73,7 +75,10 @@ test('the runner lists them among its own by time, and shows one without startin
     for await (const part of await get('/chats')) text += part;
     assert.deepEqual(JSON.parse(text).chats.map(c => c.id), ['new', ID, 'older']);
     const res = await get(`/watch?chat=${ID}`);
-    const [first] = await res.take(1).toArray();
-    assert.deepEqual(JSON.parse(String(first).split('\n')[0]), { kind: 'you', text: 'Look at Me/app#7' });
-    res.destroy();
+    let said = '';
+    // It stays open, as a chat does; the last says that nothing is running
+    for await (const part of res) if ((said += part).includes('"state"')) break;
+    const items = said.trim().split('\n').map(line => JSON.parse(line));
+    assert.deepEqual(items[0], { kind: 'you', text: 'Look at Me/app#7' });
+    assert.deepEqual(items.at(-1), { kind: 'state', working: false });
 });
