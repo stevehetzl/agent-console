@@ -13,6 +13,9 @@
     --good: #0b6e19;
     --warn: #8a5800;
     --bad: #b42324;
+    --meter-low: #2f9e44;
+    --meter-mid: #e0b000;
+    --meter-high: #e8650a;
     --syn-keyword: #8a2da5;
     --syn-string: #17661f;
     --syn-number: #8a5000;
@@ -35,6 +38,9 @@
     --good: #5cc962;
     --warn: #e3ac36;
     --bad: #f07c7d;
+    --meter-low: #5cc962;
+    --meter-mid: #f2d43d;
+    --meter-high: #f58a3c;
     --syn-keyword: #d6a1f0;
     --syn-string: #7fd188;
     --syn-number: #e3b36a;
@@ -58,6 +64,9 @@
         --good: #5cc962;
         --warn: #e3ac36;
         --bad: #f07c7d;
+        --meter-low: #5cc962;
+        --meter-mid: #f2d43d;
+        --meter-high: #f58a3c;
         --syn-keyword: #d6a1f0;
         --syn-string: #7fd188;
         --syn-number: #e3b36a;
@@ -1016,34 +1025,35 @@ body.dropping #box {
     line-height: 1.4;
     color: var(--ink-2);
 }
-/* A small pill, level with the hints. Its number shows on hover, focus or a tap */
+/* A small bar with an outline, level with the hints: green, then yellow, then orange (context.js). Its number shows on hover, focus or a tap */
 #context {
     position: relative;
     flex: none;
     align-self: flex-start;
-    width: 1.5rem;
+    width: 4.5rem;
     height: 0.6rem;
     /* In the middle of the hints' line */
     margin-top: calc(0.7em - 0.3rem);
-    border-radius: 0.3rem;
-    background: var(--axis);
+    padding: 1px;
+    border: 1px solid var(--ink-2);
+    border-radius: 3px;
 }
 #context-fill {
     display: block;
-    /* A round dot at the least */
-    min-width: 0.6rem;
+    /* A sliver at the least */
+    min-width: 2px;
     max-width: 100%;
     height: 100%;
-    border-radius: inherit;
-    background: var(--accent);
+    border-radius: 1px;
+    background: var(--meter-low);
 }
-#context[data-level='warn'] #context-fill {
-    background: var(--warn);
+#context[data-level='mid'] #context-fill {
+    background: var(--meter-mid);
 }
-#context[data-level='bad'] #context-fill {
-    background: var(--bad);
+#context[data-level='high'] #context-fill {
+    background: var(--meter-high);
 }
-/* More to hover or tap than the pill itself */
+/* More to hover or tap than the bar itself */
 #context::before {
     content: '';
     position: absolute;
