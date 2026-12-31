@@ -32,7 +32,7 @@ const WORDS = { finished: 'Claude finished', asks: 'Claude needs an answer', fai
 /** Never the words of the chat: they'd go through Telegram. */
 function tell_owner(what, where) {
     const program = process.env.FULL_NOTIFY?.trim();
-    if (program) execFile(program, [`Full chat: ${WORDS[what]} in ${where}.`], { timeout: 15_000 }, e => e && console.error(`notify: ${e.message}`));
+    if (program) execFile(program, [`Console: ${WORDS[what]} in ${where}.`], { timeout: 15_000 }, e => e && console.error(`notify: ${e.message}`));
 }
 const claude = {
     env,
