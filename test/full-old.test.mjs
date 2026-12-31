@@ -64,6 +64,7 @@ test('an old chat is listed with its tickets, and reads back whole', () => {
 test('the runner lists them among its own by time, and shows one without starting Claude', async t => {
     const socket = path.join(mkdtempSync(path.join(tmpdir(), 'full-old-')), 's');
     const runner = {
+        picked: () => null,
         list: () => [{ id: 'new', at: Date.parse('2026-12-03') }, { id: 'older', at: Date.parse('2026-12-01') }],
         folders: () => new Map([['usual', '/dev/usual']]),
         watch: async () => assert.fail('not one of its own')

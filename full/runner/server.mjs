@@ -12,6 +12,7 @@ import { data_folder } from '../lib.mjs';
 import { finder } from './find.mjs';
 import { project_folders } from './folders.mjs';
 import { runner_server } from './http.mjs';
+import { model_list } from './models.mjs';
 import { old_chats } from './old.mjs';
 import { create_runner } from './runner.mjs';
 import { titler } from './title.mjs';
@@ -27,6 +28,7 @@ chmodSync(data, 0o700);
 // Claude starts as it would in a new terminal: nothing from a session that started pm2, no API key, none of the gate's settings
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC|FULL_)/.test(k)));
 const chats = path.join(data, 'chats.json');
+const pick = path.join(data, 'model.json');
 const files = file_store(data);
 const WORDS = { finished: 'Claude finished', asks: 'Claude needs an answer', failed: 'Claude stopped with an error' };
 /** Never the words of the chat: they'd go through Telegram. */
@@ -39,16 +41,24 @@ const claude = {
     pathToClaudeCodeExecutable: process.env.FULL_CLAUDE || path.join(os.homedir(), '.local/bin/claude'),
     stderr: text => console.error(text.trimEnd())
 };
+/** Whole or not at all, and for the owner alone. */
+const write = (file, value) => {
+    writeFileSync(`${file}.new`, JSON.stringify(value, null, 4), { mode: 0o600 });
+    renameSync(`${file}.new`, file);
+};
+const settingSources = ['user', 'project', 'local'];
+const model_lists = model_list({ query, options: { ...claude, cwd, settingSources } });
 const folders = () => project_folders(cwd);
 const runner = create_runner({
     query,
     // Looked for in every folder's sessions
     history: id => getSessionMessages(id),
     load: () => (existsSync(chats) ? JSON.parse(readFileSync(chats, 'utf8')) : []),
-    save: list => {
-        writeFileSync(`${chats}.new`, JSON.stringify(list, null, 4), { mode: 0o600 });
-        renameSync(`${chats}.new`, chats);
-    },
+    save: list => write(chats, list),
+    models: model_lists.list,
+    effort_of: model_lists.effort_of,
+    ...(existsSync(pick) ? { pick: JSON.parse(readFileSync(pick, 'utf8')) } : {}),
+    save_pick: value => write(pick, value),
     find_file: files.find,
     folders,
     tell_owner,
@@ -57,7 +67,7 @@ const runner = create_runner({
         ...claude,
         additionalDirectories: [files.root],
         permissionMode: 'auto',
-        settingSources: ['user', 'project', 'local'],
+        settingSources,
         systemPrompt: { type: 'preset', preset: 'claude_code' },
         extraArgs: { chrome: null }
     }

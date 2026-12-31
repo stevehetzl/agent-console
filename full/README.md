@@ -45,6 +45,12 @@ them lists the earlier chats, and **All chats** finds them by number.
 a queued one, ends what Claude is doing so that it reads everything queued right away. **Stop** does the same to what's queued. Claude Code says
 when it reads each one (`command_lifecycle`). Its own `priority: 'now'` isn't used, as it first waits for a running command to end.
 
+## The model and effort
+
+The button under the box says which model the chat has, and sets it and its effort: from Claude's next step on, also in the middle of a chat. `/model` and `/effort` open it too.
+A new chat starts with what was picked last, in any chat (`~/.console-full/model.json`). **Default** is the model in Claude Code's own settings, which this never writes. The
+models are those Claude Code lists (`runner/models.mjs`), without the ones that have no auto mode, as every chat runs in it.
+
 ## What runs
 
 **Running**, beside **All chats**, lists every chat with a session, with an open tab or not: those that wait for the owner first, then those at work, with
@@ -95,7 +101,7 @@ The gate also tells of a new passkey, and of a changed line in its log. An unloc
 - **Only the owner's Tailscale login on a listed device** reaches it at all. A program on the mini itself can
   fake both, by connecting to the port directly; the passkey is what stops it.
 - **The log** (`log.jsonl`) has every start, unlock, refusal, new passkey, lock, by hand or by time, and that a message,
-  file, answer or stop was sent, never its words or name: what Claude did is in Claude Code's own transcripts (the same
+  file, answer or stop was sent, or a model picked, never its words or name: what Claude did is in Claude Code's own transcripts (the same
   request turned away again within ten minutes is logged once). Each line holds the hash
   of the one before, so a changed line shows, and the gate says so when it starts. Someone who can write the
   whole file can still make a new one: a copy off the mini is to come.

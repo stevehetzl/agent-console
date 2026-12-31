@@ -7,7 +7,9 @@ import { MAX_LIVE } from './runner.mjs';
 /** `finder`: find.mjs's. `old`: old.mjs's, whose chats can only be read. `listed`: tracked.mjs's. */
 export function runner_server(runner, finder, old, listed = folders => [...folders.keys()]) {
     const routes = {
-        'GET /chats': (_, query) => ({ chats: [...runner.list(query.get('looking')), ...old.list()].sort((a, b) => b.at - a.at), folders: listed(runner.folders()), places: MAX_LIVE }),
+        'GET /chats': (_, query) => ({ chats: [...runner.list(query.get('looking')), ...old.list()].sort((a, b) => b.at - a.at), folders: listed(runner.folders()), places: MAX_LIVE, pick: runner.picked() }),
+        'GET /models': () => runner.models(),
+        'POST /model': async ({ chat, model, effort }) => ({ pick: await runner.pick_model(chat ?? null, model ?? null, effort ?? null) }),
         'GET /find': async (_, query) => ({ found: await finder.find(query.get('sign'), query.get('words') ?? '', query.get('folder'), query.getAll('project')) }),
         'GET /about': (_, query) => finder.about({ ticket: query.get('ticket'), doc: query.get('doc'), repo: query.get('repo') }),
         'POST /send': async ({ chat, text, files, projects, at_once }) => ({ chat: await runner.send(chat ?? null, text, files, projects, at_once === true) }),

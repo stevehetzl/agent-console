@@ -25,3 +25,27 @@ export function button(words, props = {}, ...children) {
     else e.textContent = words;
     return e;
 }
+
+/** A `menu` that `opener` opens and closes, both in `root`. It closes by itself once the owner is elsewhere. `opened()`: it shows now. */
+export function popover(root, opener, menu, opened) {
+    function open(is) {
+        menu.hidden = !is;
+        opener.setAttribute('aria-expanded', String(is));
+        if (is) opened();
+    }
+    opener.addEventListener('click', () => open(menu.hidden));
+    document.addEventListener('pointerdown', event => !root.contains(event.target) && open(false));
+    root.addEventListener('focusout', event => event.relatedTarget && !root.contains(event.relatedTarget) && open(false));
+    // Taken first, wherever the focus is: Esc would also stop Claude
+    document.addEventListener(
+        'keydown',
+        event => {
+            if (event.key !== 'Escape' || menu.hidden) return;
+            event.stopPropagation();
+            open(false);
+            opener.focus();
+        },
+        true
+    );
+    return { open };
+}

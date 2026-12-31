@@ -20,9 +20,10 @@ const NAMED_FROM = { first: 2, last: 6, characters: 1500 };
 /**
  * `find_file(id)`: where an attached file is. `folders()`: where a chat may run, a Map of names to paths, the usual one first. `query`: the Agent SDK's. `history(id)`: a session's past messages. `load`/`save`: the list of chats.
  * `name_chat(said, signal)`: a name for a chat where that was said, or null when it isn't clear yet.
+ * `models()` and `effort_of(model)`: models.mjs's. `pick`: the last `{ model, effort }` picked, which a new chat starts with, kept with `save_pick`. Null in either is Claude Code's own setting.
  * `tell_owner(what, where)`: Claude `finished`, `asks` or `failed` in a chat nobody has looked at since.
  */
-export function create_runner({ query, history, load, save, find_file, folders, name_chat = async () => null, tell_owner = () => {}, unseen_ms = UNSEEN_MS, options = {} }) {
+export function create_runner({ query, history, load, save, find_file, folders, name_chat = async () => null, tell_owner = () => {}, unseen_ms = UNSEEN_MS, models = async () => ({ models: [], usual: null }), effort_of = async () => null, pick = { model: null, effort: null }, save_pick = () => {}, options = {} }) {
     /** Goes up each time everything is stopped. */
     let stops = 0;
     let naming = new AbortController();
@@ -34,13 +35,13 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     const [usual] = folders().keys();
     const chats = new Map(load().map(c => [c.id, fresh(c)]));
 
-    function fresh({ id, title, named = false, at, started = false, context = null, folder = usual, tickets = [], projects = folder === usual ? [] : [folder] }) {
-        return { projects, id, title, named, naming: null, at, started, context, folder, tickets, items: null, live: null, working: false, since: null, tasks: new Map(), waiting: new Map(), queued: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false };
+    function fresh({ id, title, named = false, at, started = false, context = null, model = null, effort = null, folder = usual, tickets = [], projects = folder === usual ? [] : [folder] }) {
+        return { projects, id, title, named, naming: null, at, started, context, model, effort, folder, tickets, items: null, live: null, working: false, since: null, tasks: new Map(), waiting: new Map(), queued: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false };
     }
     const keep = () => {
         const newest = [...chats.values()].sort((a, b) => b.at - a.at);
         for (const c of newest.slice(MAX_CHATS)) if (!c.live && !c.watchers.size) chats.delete(c.id);
-        save(newest.slice(0, MAX_CHATS).map(({ id, title, named, at, started, context, folder, tickets, projects }) => ({ id, title, named, at, started, context, folder, tickets, projects })));
+        save(newest.slice(0, MAX_CHATS).map(({ id, title, named, at, started, context, model, effort, folder, tickets, projects }) => ({ id, title, named, at, started, context, model, effort, folder, tickets, projects })));
     };
     const find = id => {
         const chat = chats.get(id);
@@ -144,7 +145,9 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             else signal?.addEventListener('abort', gone, { once: true });
         });
 
-    function start(chat) {
+    /** `usual_model`: what Claude Code's settings say, for a chat with no model picked. Left out, a resumed session would keep the one it had. */
+    function start(chat, usual_model) {
+        const model = chat.model ?? usual_model;
         const cwd = folder_path(chat.folder);
         const live = [...chats.values()].filter(c => c.live);
         if (live.length >= MAX_LIVE) {
@@ -167,6 +170,8 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             options: {
                 ...options,
                 cwd,
+                ...(model ? { model } : {}),
+                ...(chat.effort ? { effort: chat.effort } : {}),
                 ...(chat.started ? { resume: chat.id } : { sessionId: chat.id }),
                 includePartialMessages: true,
                 canUseTool: ask(chat)
@@ -256,15 +261,55 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         me.end();
     }
 
+    async function set_model(chat, model, effort) {
+        const { models: all, usual: own } = await models();
+        const chosen = model === null ? own : all.find(m => m.id === model);
+        if (!chosen) throw new Error('no such model');
+        if (effort !== null && !chosen.efforts.includes(effort)) throw new Error('that model has no such effort');
+        if (chat) {
+            const set_effort = effort ?? chosen.effort ?? (await effort_of(chosen.id));
+            const session = chat.live?.session;
+            // One that isn't running gets them when it starts. To the SDK none is the account's model and the model's effort, not the settings': both by name
+            await session?.setModel(chosen.id);
+            chat.model = model;
+            await session?.applyFlagSettings({ effortLevel: set_effort });
+            chat.effort = effort;
+            keep();
+        }
+        pick = { model, effort };
+        save_pick(pick);
+        return pick;
+    }
+    /** For what's picked before anything was said: takes its turn as a chat's does. */
+    const no_chat = {};
+    /** Every pick on its way, in any chat: a new one starts with the last. Never fails. */
+    let all_picks = Promise.resolve();
+
     return {
         /** `looking`: the chat the owner has before them now, if any. */
         list(looking) {
             if (chats.has(looking)) look(chats.get(looking));
             return [...chats.values()]
                 .sort((a, b) => b.at - a.at)
-                .map(c => ({ id: c.id, title: c.title, at: c.at, folder: c.folder, tickets: c.tickets, projects: c.projects, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0, live: c.live ? live_state(c) : null }));
+                .map(c => ({ id: c.id, title: c.title, at: c.at, folder: c.folder, tickets: c.tickets, projects: c.projects, model: c.model, effort: c.effort, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0, live: c.live ? live_state(c) : null }));
         },
         folders,
+        models,
+        /** What a new chat starts with. */
+        picked: () => pick,
+        /**
+         * Sets a chat's model and effort, from Claude's next step on, and what new chats start with. Without `id` only the latter.
+         * Null in either is Claude Code's own setting, which this never writes.
+         */
+        async pick_model(id, model = null, effort = null) {
+            const chat = id ? find(id) : null;
+            // One after the other, so that the last one picked holds
+            const turn = chat ?? no_chat;
+            const done = Promise.resolve(turn.picking).then(() => set_model(chat, model, effort));
+            turn.picking = done.catch(() => {});
+            all_picks = Promise.all([all_picks, turn.picking]);
+            return done;
+        },
         /**
          * Says something in a chat, or in a new one when `id` is null, which runs in the usual folder.
          * `files`: ids of attached ones. `projects`: those ticked, which Claude is told when they changed.
@@ -278,11 +323,15 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             const paths = files.map(f => find_file(f));
             const attached = paths.map(as_file);
             const title = (text.trim() || attached.map(f => f.name).join(', ')).split('\n')[0].slice(0, 80);
-            const chat = id ? find(id) : fresh({ id: randomUUID(), title, at: Date.now() });
             const before = stops;
+            // What was picked just before holds for this message
+            await (id ? find(id).picking : all_picks);
+            const chat = id ? find(id) : fresh({ id: randomUUID(), title, at: Date.now(), ...pick });
             await fill(chat);
+            // Its message goes out either way
+            const own = !chat.live && chat.started && !chat.model ? await models().catch(() => null) : null;
             if (stops !== before) throw new Error('Stopped before it was sent.');
-            if (!chat.live) start(chat);
+            if (!chat.live) start(chat, own?.usual?.id);
             chats.set(chat.id, chat);
             chat.at = Date.now();
             // A command has to come first in its message: they're told with the next one
