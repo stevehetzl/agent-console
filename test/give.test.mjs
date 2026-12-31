@@ -336,6 +336,7 @@ test('add_refusal: no agent beside you, by what GitHub says now', async () => {
         });
     assert.equal(await ask(200, { labels: [{ name: 'bug' }] }), null);
     assert.match(await ask(200, { labels: [{ name: 'you' }] }), /labelled you/);
+    assert.match(await ask(200, { labels: [{ name: 'in-session' }] }), /labelled in-session/);
     assert.match(await ask(403, {}), /no write access/);
     assert.match(await ask(200, {}), /Couldn’t check/);
     assert.match(await ask(0), /Couldn’t check/);
@@ -348,4 +349,12 @@ test('a repo without an agent queue: giving is refused, whatever workflow files 
     assert.equal(out.ok, false);
     assert.deepEqual(gh.writes, []);
     assert.equal((await read(gh)).give.reason, null);
+});
+
+test('an issue a chat session is on: giving is refused (#468)', async () => {
+    const gh = github({ issue: issue_data(['you', 'in-session']) });
+    assert.match((await read(gh)).give.reason, /labelled in-session/);
+    const out = await give(gh);
+    assert.equal(out.ok, false);
+    assert.deepEqual(gh.writes, []);
 });

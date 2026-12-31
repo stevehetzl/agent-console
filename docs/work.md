@@ -47,7 +47,7 @@ Covers `lib/boards.mjs`, `boards-fetch`, `boards-sync`, `live-copy`, `pipeline-s
 ## Pipeline stages (#50, `lib/pipeline-stage.mjs`, the one place)
 
 - Every open row has one stage, in this order: an agent run in progress that names it; a label that waits on the owner, on it or its open PR; the open PR's
-  CI and review labels; its PR merged; `agent` → Queued; else Not started. Closed rows have none. The `pipeline_stage` comment has the details.
+  CI and review labels; `in-session` → In session (#468); its PR merged; `agent` → Queued; else Not started. Closed rows have none. The `pipeline_stage` comment has the details.
 - **Queued only where a queue can start it (#462):** a repo has one when it's an active project that runs `implement` (`queue_repos`, `lib/projects.mjs`),
   not when it has an `agent-queue.yml`: agent-pipeline's is the reusable one. Elsewhere `agent` shows Not started, "no agents in this repo". Projects
   that can't be read → every repo counts as having one. A new project's row can take a few minutes to count (`projects()` is cached).

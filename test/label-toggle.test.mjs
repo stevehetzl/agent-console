@@ -128,3 +128,9 @@ test('a repo without an agent queue: agent can come off, never go on (#462)', ()
     assert.equal(ask(true, here).ok, true);
     assert.equal(ask(true, null).ok, true);
 });
+
+test('an issue a chat session is on: agent can come off, isn’t offered (#468)', () => {
+    const here = new Set([issue.repo]);
+    assert.equal(offers_toggle({ ...issue, labels: 'bug, in-session' }, here), false);
+    assert.equal(offers_toggle({ ...issue, labels: 'agent, in-session' }, here), true);
+});
