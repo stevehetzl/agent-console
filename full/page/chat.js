@@ -323,7 +323,8 @@ function show_tabs() {
     // Only when something changed: a button must not move from under the pointer
     if (shown_tabs === (shown_tabs = JSON.stringify(rows))) return;
     const focused = $('tabs').contains(document.activeElement);
-    const [at, seen] = [tab_row.scrollLeft, current_shows()];
+    // As it was last drawn: the running count may have just made the row narrower
+    const [at, seen] = [tab_row.scrollLeft, in_sight];
     $('tabs').replaceChildren(
         ...rows.map(({ title, state, current }, i) => {
             const tab = tabs[i];
