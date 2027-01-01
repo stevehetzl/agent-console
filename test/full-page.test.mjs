@@ -7,7 +7,7 @@ import { parse } from '../full/page/markdown.js';
 import { effort_choices, pick_words, with_model } from '../full/page/model-words.js';
 import { counts, running_rows, still_running } from '../full/page/runs.js';
 import { ago, step, summary } from '../full/page/steps.js';
-import { chats_about, with_ticket } from '../full/page/words.js';
+import { chats_about, theirs_to_open, with_ticket } from '../full/page/words.js';
 
 test('steps in few words', () => {
     assert.equal(summary(['Read', 'Bash', 'Read', 'Read']), 'Read 3 files, ran 1 command');
@@ -108,4 +108,15 @@ test('a ticket’s Chats: only the chats about it, and a new one always names it
     assert.equal(with_ticket('not me/app#123', 'Me/app#12'), 'Me/app#12 not me/app#123');
     assert.equal(with_ticket('/review', 'Me/app#12'), '/review Me/app#12');
     assert.equal(with_ticket('', 'Me/app#12'), 'Me/app#12');
+});
+
+test('a ticket’s Chats: which open by themselves', () => {
+    const chat = (id, more) => ({ id, tickets: ['me/app#12'], ...more });
+    const chats = [chat('old', { old: true }), { id: 'other', tickets: [] }, ...['1', '2', '3', '4', '5', '6'].map(id => chat(id))];
+    // The same few at each first look, open already or not
+    assert.deepEqual(theirs_to_open(chats, 'me/app#12', null), ['1', '2', '3', '4']);
+    assert.deepEqual(theirs_to_open(chats, 'me/app#12', chats), []);
+    // New, or about the ticket only since
+    const now = [chat('7'), ...chats.map(c => (c.id === 'other' ? chat('other') : c))];
+    assert.deepEqual(theirs_to_open(now, 'me/app#12', chats), ['7', 'other']);
 });

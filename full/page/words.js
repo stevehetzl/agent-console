@@ -36,3 +36,14 @@ export function with_ticket(text, name) {
     if (tickets_in(text).includes(name.toLowerCase())) return text;
     return (text.startsWith('/') ? `${text.trimEnd()} ${name}` : `${name} ${text}`).trim();
 }
+
+/** Of a ticket's chats, how many open by themselves. The rest are under the clock. */
+const MAX_OPEN = 4;
+/**
+ * The ids of `ticket`'s chats to have as tabs, newest first: on a first look (`before` null) the newest few, later only those
+ * that weren't about it `before`. Some may be open already: they count, or each reload would open older ones.
+ */
+export function theirs_to_open(chats, ticket, before) {
+    const had = new Set(chats_about(before ?? [], ticket).map(c => c.id));
+    return chats_about(chats, ticket).filter(c => !c.old && !had.has(c.id)).slice(0, MAX_OPEN).map(c => c.id);
+}
