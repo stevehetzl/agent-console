@@ -13,6 +13,8 @@ takes the stronger `--axis` border). A new page uses the tokens and shared class
 - **Badges and buttons are outlined**, the word and its border in the colour, no fill: green good, amber warning, red critical, accent running, grey muted.
 - `--accent` is for the current item, focus, links and primary buttons. Keyboard focus is a 2px `--accent` outline on everything that takes it.
 - Charts keep the `--series-*` colours, a checked palette from the dataviz reference: only their text, grid and frame follow the look.
+- **A dropdown is a plain `<select>`** (#500): `globals.css` gives it the caret, and its open list the console's look with `appearance: base-select`. A browser
+  without that opens its own list. A frame cuts the list off at its edge, so `.settings-frame` reaches below its card.
 - Text runs wide: keep tables in `.table-wrap`, and let rows of links wrap.
 
 ## Themes and sizes (#384, #385, `lib/appearance.mjs`)
