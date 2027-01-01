@@ -1820,8 +1820,12 @@ a.ticket-link {
     padding-top: var(--px12);
     border-top: 1px solid var(--border);
 }
-/* (#283) The section list beside the open section; at phone width a row above it. Settings'
-   panes (#384) are laid out by the same */
+/* (#283) The section list beside the open section, or a row above it where the page is narrower
+   than 900px (#494), whether the window, the sidebar or the drawer narrowed it. Settings' panes
+   (#384) are laid out by the same */
+.ticket-box {
+    container: ticket / inline-size;
+}
 .ticket-body {
     display: grid;
     grid-template-columns: var(--px140) minmax(0, 1fr);
@@ -1853,7 +1857,7 @@ a.ticket-link {
 .ticket-nav a:focus-visible {
     outline-offset: -3px;
 }
-@media (max-width: 700px) {
+@container ticket (max-width: 900px) {
     .ticket-body {
         grid-template-columns: minmax(0, 1fr);
         gap: var(--px12);
@@ -1871,6 +1875,15 @@ a.ticket-link {
 }
 .ticket-section h2 {
     margin-top: 0;
+}
+/* (#494) The list right above already says it. The section keeps its name for screen readers */
+@container ticket (max-width: 900px) {
+    .ticket-body .section-title {
+        display: none;
+    }
+    .ticket-body .section-title + * {
+        margin-top: 0;
+    }
 }
 .ticket-live {
     list-style: none;
@@ -2106,10 +2119,15 @@ details[open] > summary.changes-head::before {
 .ticket-chats .chat-slot {
     height: clamp(var(--px360), 100dvh - var(--px320), var(--px720));
 }
-/* A phone's header card and section row take more of the window */
+@container ticket (max-width: 900px) {
+    .ticket-chats {
+        padding-top: 0;
+    }
+}
+/* A phone's header card takes more of the window */
 @media (max-width: 700px) {
     .ticket-chats .chat-slot {
-        height: clamp(var(--px360), 100dvh - var(--px400), var(--px720));
+        height: clamp(var(--px360), 100dvh - var(--px360), var(--px720));
     }
 }
 .work-labels {
@@ -2895,20 +2913,9 @@ a.pager-link:hover {
     grid-column: 1 / -1;
     grid-row: 2;
 }
-/* A ticket's section list in a row above the section, and its chats box as tall, as on a phone */
-:root[data-drawer-narrow] .ticket-body {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--px12);
-}
-:root[data-drawer-narrow] .ticket-nav {
-    flex-direction: row;
-    overflow-x: auto;
-}
-:root[data-drawer-narrow] .ticket-nav a {
-    padding: var(--px6) var(--px8);
-}
+/* A ticket's chats box as tall as on a phone */
 :root[data-drawer-narrow] .ticket-chats .chat-slot {
-    height: clamp(var(--px360), 100dvh - var(--px400), var(--px720));
+    height: clamp(var(--px360), 100dvh - var(--px360), var(--px720));
 }
 :root[data-drawer-narrow] .library {
     display: block;

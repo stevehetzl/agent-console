@@ -14,17 +14,21 @@ export default function SettingsPage() {
         <>
             <h1>Settings</h1>
             <p className="page-note">Kept in this browser, and applied at once.</p>
-            <div className="ticket-body">
-                <nav className="ticket-nav" aria-label="Settings panes">
-                    <Link href="/settings" aria-current="page">
-                        Appearance
-                    </Link>
-                </nav>
-                <section className="card" aria-labelledby="appearance">
-                    <h2 id="appearance">Appearance</h2>
-                    <ThemeChoice />
-                    <SizeChoice />
-                </section>
+            <div className="ticket-box">
+                <div className="ticket-body">
+                    <nav className="ticket-nav" aria-label="Settings panes">
+                        <Link href="/settings" aria-current="page">
+                            Appearance
+                        </Link>
+                    </nav>
+                    <section className="card" aria-labelledby="appearance">
+                        <h2 id="appearance" className="section-title">
+                            Appearance
+                        </h2>
+                        <ThemeChoice />
+                        <SizeChoice />
+                    </section>
+                </div>
             </div>
         </>
     );

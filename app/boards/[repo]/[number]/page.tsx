@@ -90,7 +90,7 @@ async function Section({ params, tab }: { params: Props['params']; tab: string |
     if (open === 'changes') {
         return (
             <section className="card ticket-section" aria-label="Changes">
-                <h2>Changes</h2>
+                <h2 className="section-title">Changes</h2>
                 <Suspense fallback={<p className="muted">Loading from GitHub…</p>}>
                     <ChangesSection project={project} item={item} />
                 </Suspense>
@@ -123,7 +123,7 @@ async function Section({ params, tab }: { params: Props['params']; tab: string |
                 <Stuck project={project} item={item} copy={copy} github={github} />
             </Suspense>
             <section className="card ticket-section" aria-label="Ticket">
-                <h2>Ticket</h2>
+                <h2 className="section-title">Ticket</h2>
                 <Suspense fallback={<p className="muted">Loading from GitHub…</p>}>
                     <Body repo={repo} number={Number(item.number)} github={github} />
                 </Suspense>
@@ -318,7 +318,7 @@ async function Runs({
 
     return (
         <section className="card ticket-section" aria-label="Runs">
-            <h2>Runs</h2>
+            <h2 className="section-title">Runs</h2>
             {runs.length > 0 && (
                 <p className="sub-inline">
                     {totals.count} {totals.count === 1 ? 'run' : 'runs'}, {money(totals.cost_usd)}{' '}
@@ -412,7 +412,7 @@ async function Judges({ project, item }: { project: Project; item: BoardItem }) 
 
     return (
         <section className="card ticket-section" aria-label="Judges">
-            <h2>
+            <h2 className="section-title">
                 <Term id="judge">Judges</Term>
             </h2>
             {judgments.length ? (
