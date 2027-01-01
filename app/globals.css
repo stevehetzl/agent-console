@@ -2610,6 +2610,53 @@ a.pager-link:hover {
 .agent-running.waiting .agent-running-dot {
     background: var(--warning-text);
 }
+/* What they are, under it. The Mac mini's page inside says how tall it is */
+.agent-running-box {
+    position: relative;
+}
+.agent-running-list {
+    position: absolute;
+    top: calc(100% + var(--px6));
+    right: 0;
+    z-index: 60;
+    width: 540px;
+    max-height: min(450px, 70dvh);
+    overflow-y: auto;
+    background: var(--surface);
+    border: 1px solid var(--axis);
+    border-radius: var(--radius);
+}
+.agent-running-list iframe {
+    display: block;
+    width: 100%;
+    height: 44px;
+    border: 0;
+}
+/* Too narrow to hang from the button: across the page, under the header */
+@media (max-width: 900px) {
+    .page-top:has(.agent-running) {
+        position: relative;
+    }
+    .agent-running-box {
+        position: static;
+    }
+    .agent-running-list {
+        top: calc(100% - var(--px4));
+        right: var(--px12);
+        width: min(540px, 100% - 2 * var(--px12));
+    }
+}
+:root[data-drawer-narrow] .page-top:has(.agent-running) {
+    position: relative;
+}
+:root[data-drawer-narrow] .agent-running-box {
+    position: static;
+}
+:root[data-drawer-narrow] .agent-running-list {
+    top: calc(100% - var(--px4));
+    right: var(--px12);
+    width: min(540px, 100% - 2 * var(--px12));
+}
 .agent-icon {
     flex: none;
 }

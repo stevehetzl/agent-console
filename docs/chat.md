@@ -17,10 +17,11 @@ show the same frame; a ticket's Chats has one of its own (`?ticket=`), with only
 
 ## The frame
 
-- **The gate doesn't trust the console's page.** All the console tells the frame is in its address: the theme, a ticket's Chats' ticket, and after `#` what "Chat about this" named or
-  `running=1`. The Mac checks that and writes the words itself.
+- **The gate doesn't trust the console's page.** All the console tells the frame is in its address: the theme, a ticket's Chats' ticket, and after `#` what "Chat about this" named. The Mac checks that and writes the words itself.
 - **All the frame tells the console is two numbers**, how many chats run and how many wait for the owner, null while locked (`read_counts`, taken only from
   the frame's own window and origin). Never add a name to that.
+- **The list of what runs, under the header's count, is a second, small frame** (the gate's `/running`, #496), as the console may not know a chat's name. It says
+  its height, `open`, `close` or `left` (`read_running`). Which chat was picked goes to the chat's frame through the `sessionStorage` the two share (`full-picked`), taken once that frame is in sight.
 - For those numbers the frame loads hidden on every page, in a browser that has had Full chat open (`full-chat-used`). So its page mustn't take being loaded
   for being seen.
 - It moves with `moveBefore` where the browser has it. Safari loads it again, so its page restores its tabs and unsent text, and is told nothing on the way

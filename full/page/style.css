@@ -389,6 +389,22 @@ header :focus-visible {
     padding: 0 0.5rem;
     font-size: 0.8rem;
 }
+/* The same list by itself, in the console's own dropdown, which has the border and scrolls nothing */
+body.running {
+    margin: 0;
+}
+body.running #running {
+    position: static;
+    width: auto;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    overflow: visible;
+}
+body.running #state {
+    margin: 0;
+    padding: 0.65rem 0.9rem;
+}
 #left {
     margin: 0 0 0.5rem;
 }

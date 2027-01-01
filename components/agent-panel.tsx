@@ -20,8 +20,8 @@
 //
 // "Chat about this" on a ticket's page or in the Library opens it (#348, lib/panel-requests.mjs).
 //
-// Beside the button is how many chats run on the mini, with a tab or not: it opens the panel on the frame's own
-// list of them. For that the frame loads with the page, out of sight, in a browser that has had Full chat open.
+// Beside the button is how many chats run on the mini, with a tab or not, which opens a list of them
+// (components/agent-running.tsx). For that number the frame loads with the page, out of sight, in a browser that has had Full chat open.
 //
 // On the Chat page (#225) the button and the panel are hidden, and are as they were when the page is left.
 import Link from 'next/link';
@@ -36,6 +36,7 @@ import {
     type PointerEvent as ReactPointerEvent
 } from 'react';
 import { createPortal } from 'react-dom';
+import { AgentRunning } from '@/components/agent-running';
 import { FullFrame, type Counts } from '@/components/full-chat';
 import { RobotIcon } from '@/components/robot-icon';
 import {
@@ -57,7 +58,7 @@ import {
     shown_box
 } from '@/lib/agent-panel.mjs';
 import { shared_frame } from '@/lib/chat-place.mjs';
-import { RUNNING, about_hash, shared_about } from '@/lib/full-chat.mjs';
+import { about_hash, shared_about } from '@/lib/full-chat.mjs';
 import { type about_of_href } from '@/lib/chat-links.mjs';
 import { shared_panel } from '@/lib/panel-requests.mjs';
 import { section_of } from '@/lib/sidebar.mjs';
@@ -168,6 +169,8 @@ export function AgentPanel({ full }: { full: string }) {
             setView(measure());
         }
     }, []);
+
+    const picked = useCallback(() => show(true), [show]);
 
     // A browser that never had Full chat open may not reach the mini, and Chrome would ask about it
     useEffect(() => {
@@ -305,22 +308,7 @@ export function AgentPanel({ full }: { full: string }) {
 
     return (
         <>
-            {!!counts?.running && (
-                <button
-                    type="button"
-                    className={counts.waiting ? 'agent-button agent-running waiting' : 'agent-button agent-running'}
-                    title={counts.waiting ? `${counts.waiting} waiting for you` : 'Running on the Mac mini'}
-                    aria-label={`${counts.running} running on the Mac mini${counts.waiting ? `, ${counts.waiting} waiting for you` : ''}`}
-                    hidden={onChat}
-                    onClick={() => {
-                        show(true);
-                        shared_about.put({ hash: RUNNING, at: 'here' });
-                    }}
-                >
-                    <span className="agent-running-dot" aria-hidden="true" />
-                    {counts.running}
-                </button>
-            )}
+            <AgentRunning url={full} counts={counts} hidden={onChat} onPick={picked} />
             <button
                 type="button"
                 className="agent-button"

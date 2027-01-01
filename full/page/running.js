@@ -1,12 +1,13 @@
-// What runs on the mini, with an open tab or not: the header's Running menu.
+// What runs on the mini, with an open tab or not: the header's Running menu, and the same list in the
+// console's own (running-page.js).
 import { $, button, make } from '/dom.js';
 import { counts, running_rows } from '/runs.js';
 import { ago } from '/steps.js';
 
 const WORDS = { waiting: 'waits for you', working: 'working', tasks: 'in the background', idle: 'idle' };
 
-export function running_menu({ open_chat, opened, stop_task, end }) {
-    const [toggle, menu] = [$('running-button'), $('running')];
+/** The list, in `menu`. `lost()`: takes the focus when what had it is gone. */
+export function running_list(menu, { open_chat, stop_task, end, lost }) {
     let look = '';
     let last = null;
     let trouble = '';
@@ -32,7 +33,7 @@ export function running_menu({ open_chat, opened, stop_task, end }) {
         const where = c.projects.join(', ') || (c.folder === usual ? '' : c.folder);
         const open = make(
             'button',
-            { type: 'button', className: 'name', title: c.title, onclick: () => (toggle_menu(false), open_chat(c.id)) },
+            { type: 'button', className: 'name', title: c.title, onclick: () => open_chat(c.id) },
             mark,
             make('span', { className: 'title', textContent: c.title }),
             ...(where ? [make('span', { className: 'where', textContent: where })] : []),
@@ -57,14 +58,9 @@ export function running_menu({ open_chat, opened, stop_task, end }) {
     }
     function draw(chats, places, usual) {
         const rows = running_rows(chats);
-        const { running, waiting } = counts(chats);
         // Only what changed: a button must not move from under the pointer
         const now = JSON.stringify([trouble, places, rows.map(r => [r.id, r.title, r.state, r.projects, ago(r.live.since), r.live.tasks.map(t => [t.id, ago(t.at)])])]);
         if (look === (look = now)) return;
-        $('running-count').textContent = running || '';
-        toggle.classList.toggle('waiting', waiting > 0);
-        toggle.classList.toggle('busy', running > 0);
-        toggle.setAttribute('aria-label', `Running: ${running}${waiting ? `, ${waiting} waiting for you` : ''}`);
         // By what it acts on, never by its place: Enter mustn't end another one
         const focused = menu.contains(document.activeElement) && document.activeElement.dataset.key;
         menu.replaceChildren(
@@ -72,12 +68,35 @@ export function running_menu({ open_chat, opened, stop_task, end }) {
             ...(trouble ? [make('p', { className: 'problem', textContent: trouble })] : []),
             ...(rows.length ? rows.map(r => row(r, usual)) : [make('p', { className: 'note', textContent: 'Nothing is running.' })])
         );
-        if (focused) ([...menu.querySelectorAll('button')].find(b => b.dataset.key === focused) ?? toggle).focus();
+        if (!focused) return;
+        const same = [...menu.querySelectorAll('button')].find(b => b.dataset.key === focused);
+        if (same) same.focus();
+        else lost();
     }
+    return {
+        show(chats, places, usual) {
+            last = [chats, places, usual];
+            draw(...last);
+        },
+        /** What went wrong is said until the list is closed. */
+        forget: () => (trouble = ''),
+        /** Locked: no name stays behind. */
+        clear() {
+            last = null;
+            look = '';
+            trouble = '';
+            menu.replaceChildren();
+        }
+    };
+}
+
+export function running_menu({ open_chat, opened, stop_task, end }) {
+    const [toggle, menu] = [$('running-button'), $('running')];
+    const list = running_list(menu, { open_chat: id => (toggle_menu(false), open_chat(id)), stop_task, end, lost: () => toggle.focus() });
     function toggle_menu(is) {
         menu.hidden = !is;
         toggle.setAttribute('aria-expanded', String(is));
-        if (!is) trouble = '';
+        if (!is) list.forget();
         else opened();
     }
     toggle.addEventListener('click', () => toggle_menu(menu.hidden));
@@ -97,16 +116,18 @@ export function running_menu({ open_chat, opened, stop_task, end }) {
     );
     return {
         show(chats, places, usual) {
-            last = [chats, places, usual];
-            draw(...last);
+            const { running, waiting } = counts(chats);
+            $('running-count').textContent = running || '';
+            toggle.classList.toggle('waiting', waiting > 0);
+            toggle.classList.toggle('busy', running > 0);
+            toggle.setAttribute('aria-label', `Running: ${running}${waiting ? `, ${waiting} waiting for you` : ''}`);
+            list.show(chats, places, usual);
         },
         open: toggle_menu,
         /** Locked: no name stays behind. */
         clear() {
             toggle_menu(false);
-            last = null;
-            look = '';
-            menu.replaceChildren();
+            list.clear();
             $('running-count').textContent = '';
             toggle.classList.remove('waiting', 'busy');
         }
