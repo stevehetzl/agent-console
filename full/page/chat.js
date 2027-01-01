@@ -8,7 +8,7 @@ import { running_menu } from '/running.js';
 import { counts, still_running } from '/runs.js';
 import { ago } from '/steps.js';
 import { suggestions } from '/suggest.js';
-import { tickets_in } from '/words.js';
+import { tickets_in, with_projects } from '/words.js';
 
 const KEY = 'full-token';
 const TABS = 'full-tabs';
@@ -143,11 +143,12 @@ const chat_of = tab => chats?.find(c => c.id === tab.id);
 const ticks = tab => (tab.projects ?? chat_of(tab)?.projects ?? []).filter(name => name !== folders[0]);
 /** Where a chat runs: a new one in the usual folder. */
 const folder_of = tab => chat_of(tab)?.folder ?? folders[0];
-const projects = projects_row(names => {
+const tick = names => {
     now.projects = names;
     save();
     show_projects();
-});
+};
+const projects = projects_row(tick);
 const show_projects = () => {
     const chosen = ticks(now);
     // One whose folder is gone stays, ticked
@@ -695,7 +696,12 @@ text.addEventListener('input', typed);
 const suggest = suggestions({
     box: text,
     list: $('suggest'),
-    ask: (sign, words) => call(`/api/find?${new URLSearchParams([['sign', sign], ['words', words], ['folder', folder_of(now) ?? ''], ...ticks(now).map(name => ['project', name])])}`).then(r => r.found),
+    async ask(sign, words) {
+        const ticked = ticks(now);
+        const { found } = await call(`/api/find?${new URLSearchParams([['sign', sign], ['words', words], ['folder', folder_of(now) ?? ''], ...ticked.map(name => ['project', name])])}`);
+        return sign === '@' ? with_projects(found, words, folders.slice(1).filter(name => !ticked.includes(name))) : found;
+    },
+    add: name => tick([...ticks(now), name]),
     changed: typed,
     // On a phone, Return is a new line
     send: () => !touch.matches && $('say').requestSubmit()
