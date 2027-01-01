@@ -813,6 +813,10 @@ button {
 button {
     background: none;
 }
+select:disabled {
+    color: var(--ink-2);
+    cursor: not-allowed;
+}
 button:hover:not(:disabled) {
     border-color: var(--ink-2);
 }
