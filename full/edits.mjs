@@ -178,8 +178,8 @@ export function edit_store(data, { cwd, secrets = secrets_folder(), wait = WAIT_
     };
 }
 
-/** What Claude is told once it's saved, in the owner's name: which names, never a value. */
-export function saved_words({ file, changed, added }) {
+/** What Claude is told once it's saved, in the owner's name: which names, never a value, and what wasn't written. */
+export function saved_words({ file, changed, added, problem }) {
     const list = (words, names) => (names.length ? [`${words}: ${names.join(', ')}.`] : []);
-    return [`I saved ${file}.`, ...list('Changed', changed), ...list('Added', added)].join(' ');
+    return [`I saved ${file}.`, ...list('Changed', changed), ...list('Added', added), ...(problem ? [problem] : [])].join(' ');
 }

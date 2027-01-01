@@ -220,6 +220,7 @@ test('Claude’s tool makes a card, and is told nothing of the file', async () =
 test('what Claude is told of a save: names, never a value', () => {
     assert.equal(saved_words({ file: 'web/.env', changed: ['A', 'B'], added: ['C'] }), 'I saved web/.env. Changed: A, B. Added: C.');
     assert.equal(saved_words({ file: 'web/a.txt', changed: [], added: [] }), 'I saved web/a.txt.');
+    assert.equal(saved_words({ file: 'web/.env', changed: ['A'], added: [], problem: 'The copy isn’t.' }), 'I saved web/.env. Changed: A. The copy isn’t.');
 });
 
 test('a folder that doesn’t answer isn’t waited for', async () => {

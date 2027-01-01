@@ -547,7 +547,7 @@ const pane = side_pane({
     }
 });
 const images = image_view({ pane, picture, shown: log.images });
-const edits = edit_view({ pane, call });
+const edits = edit_view({ pane, call, tell: words => unlocked && problem(words) });
 let working = false;
 function set_working(is) {
     if (!is) log.end_reply();

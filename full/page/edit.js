@@ -14,8 +14,8 @@ const one_line = e => {
     e.style.height = `${e.scrollHeight + 2}px`;
 };
 
-/** `pane`: pane.js's. `call(url, body)` asks the mini. */
-export function edit_view({ pane, call }) {
+/** `pane`: pane.js's. `call(url, body)` asks the mini. `tell(words)` says something outside the pane. */
+export function edit_view({ pane, call, tell }) {
     /** What was opened and isn't saved, by the card's id. */
     const drafts = new Map();
     let asked = 0;
@@ -70,6 +70,8 @@ export function edit_view({ pane, call }) {
         const save = button('Save', { className: 'main', title: 'Save (⌘S or Ctrl+S)', onclick: () => send() });
         const body = make('div', { className: 'edit', tabIndex: -1 }, said);
         const say = (text, failed = false, ...more) => said.replaceChildren(...(text ? [make('p', { className: failed ? 'problem' : 'note', textContent: text }), ...more] : []));
+        /** Closed or on to another while it saved: how that went still has to be said. */
+        const elsewhere = text => tell(`${edit.file}: ${text}`);
         let busy = false;
         const update = () => (save.disabled = busy || !is_dirty(draft));
 
@@ -82,16 +84,21 @@ export function edit_view({ pane, call }) {
             try {
                 const done = await call('/api/edit', { id: edit.id, chat: draft.chat, version: read.version, ...what });
                 if (done.stale) {
-                    if (mine === asked) say('The file changed on the mini since you opened it, so nothing was saved.', true, again(draft));
+                    const words = 'The file changed on the mini since you opened it, so nothing was saved.';
+                    if (mine === asked) say(words, true, again(draft));
+                    else elsewhere(words);
                     return;
                 }
                 drafts.delete(edit.id);
-                if (mine !== asked) return;
                 const left = [done.problem, done.untold && `Claude wasn’t told: ${done.untold}`, !done.saved && 'It has that value already, so nothing was written.'].filter(Boolean);
-                if (left.length) show_words(edit, `${done.saved ? 'Saved. ' : ''}${left.join(' ')}`, !!done.saved);
+                const words = `${done.saved ? 'Saved. ' : ''}${left.join(' ')}`;
+                if (mine !== asked) {
+                    if (left.length) elsewhere(words);
+                } else if (left.length) show_words(edit, words, !!done.saved);
                 else pane.close(true);
             } catch (e) {
                 if (mine === asked) say(e.message, true);
+                else elsewhere(`Not saved. ${e.message}`);
             } finally {
                 busy = false;
                 update();
