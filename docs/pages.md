@@ -25,7 +25,7 @@ owner and **Evals** for everyone else.
 #275), then the CI and deploy runs on each repo's default branch, so you can see a merged change
 build and go live. Below it, every repo's project board in one table: **Needs you** first (PRs held for the
 owner, each with its state, such as Ready to merge or Changes requested, and issues labelled
-for a person; a held PR and the issue it closes are one row), then In Progress, Todo, Backlog and Done (the last two collapsed until opened). Each row shows its **pipeline stage**
+for a person; a held PR and the issue it closes are one row), then In Progress, Todo, Backlog and Done (the last two collapsed until opened, and Done paged 10 at a time). Each row shows its **pipeline stage**
 (Queued, Implementing, In review, Waiting on owner…), its labels and its PR. It's read from a
 copy of the boards kept in InvokeDB and refreshed every minute, so it loads fast.
 
@@ -107,6 +107,9 @@ plus escaped defects), **Judges** (the LLM judges' scores: pass rates, by week, 
 the failures with their reasoning) and **Replays** (the project's replayed cases, label
 against label).
 
+A project's **Scorecards** tab shows [Switchboard](https://github.com/stevehetzl/switchboard)'s models on its fixed set of support tickets, side by
+side: each part's score, time, tokens and cost.
+
 ## Chat: Claude Code on the Mac mini
 
 For the signed-in owner, the **Chat** button at the top right of every page opens a chat with Claude Code running
@@ -161,8 +164,10 @@ A document reads much as it does on GitHub:
 
 No raw HTML is rendered: a tag shows as text.
 
-A project's **Scorecards** tab shows [Switchboard](https://github.com/stevehetzl/switchboard)'s models on its fixed set of support tickets, side by
-side: each part's score, time, tokens and cost.
+## Admin
+
+For the signed-in owner, **Admin** (`/admin`) shows whether the pinger, the boards copy, the hourly collect and the judges are alive, and
+takes a project down step by step ([New project](setup.md#new-project)).
 
 ## Where the data comes from
 
