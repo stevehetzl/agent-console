@@ -50,58 +50,61 @@
                 <div id="found"></div>
             </div>
         </header>
-        <main hidden>
-            <div id="projects">
-                <button id="projects-button" type="button" aria-expanded="false" aria-controls="projects-menu"></button>
-                <div id="projects-menu" role="group" aria-label="Projects" hidden></div>
-            </div>
-            <div id="scroll">
-                <div id="welcome" hidden>
-                    <p class="title">What should get done?</p>
-                    <p>Describe a change. Claude does the work.</p>
+        <div id="beside" hidden>
+            <main hidden>
+                <div id="projects">
+                    <button id="projects-button" type="button" aria-expanded="false" aria-controls="projects-menu"></button>
+                    <div id="projects-menu" role="group" aria-label="Projects" hidden></div>
                 </div>
-                <div id="log" aria-live="polite"></div>
-                <p id="working" hidden>Working</p>
-                <div id="queued" aria-live="polite"></div>
-            </div>
-            <form id="say">
-                <button id="latest" type="button" hidden></button>
-                <p id="problem" class="problem" role="alert" hidden></p>
-                <p id="left" class="note" role="status" hidden></p>
-                <p id="earlier" hidden></p>
-                <p id="old" hidden>This is from the old chat, so it can only be read.</p>
-                <div id="box">
-                    <div id="suggest" role="listbox" aria-label="Suggestions" hidden></div>
-                    <div id="attached" hidden></div>
-                    <textarea id="text" rows="2" aria-label="Message" placeholder="Describe what you want done… (paste or drop a file to attach)" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest"></textarea>
-                    <button id="attach" type="button" title="Attach files" aria-label="Attach files">
-                        <svg class="icon" aria-hidden="true"><use href="#i-clip" /></svg>
-                    </button>
-                    <input id="pick" type="file" multiple hidden />
-                    <button id="stop" type="button" title="Stop (Esc)" aria-label="Stop" hidden>
-                        <svg class="icon" aria-hidden="true"><use href="#i-stop" /></svg>
-                    </button>
-                    <button id="send" type="submit" title="Send (Enter)" aria-label="Send">
-                        <svg class="icon" aria-hidden="true"><use href="#i-send" /></svg>
-                    </button>
-                </div>
-                <div id="under">
-                    <span id="context" role="meter" tabindex="0" aria-label="How full Claude’s context is" aria-valuemin="0" aria-valuemax="100" hidden><span id="context-fill"></span></span>
-                    <div id="model">
-                        <button id="model-button" type="button" aria-expanded="false" aria-controls="model-menu"></button>
-                        <div id="model-menu" role="group" aria-label="Model and effort" hidden></div>
+                <div id="scroll">
+                    <div id="welcome" hidden>
+                        <p class="title">What should get done?</p>
+                        <p>Describe a change. Claude does the work.</p>
                     </div>
-                    <span id="keys">
-                        <span><kbd>Enter</kbd> <span id="key-enter">send</span></span>
-                        <span id="key-now" hidden><kbd>Ctrl</kbd>+<kbd>Enter</kbd> send now</span>
-                        <span id="key-stop" hidden><kbd>Esc</kbd> stop</span>
-                        <span><kbd>Shift</kbd>+<kbd>Enter</kbd> new line</span>
-                        <span><kbd>/</kbd> commands</span>
-                        <span><kbd>#</kbd> tickets</span>
-                        <span><kbd>@</kbd> projects, files</span>
-                    </span>
+                    <div id="log" aria-live="polite"></div>
+                    <p id="working" hidden>Working</p>
+                    <div id="queued" aria-live="polite"></div>
                 </div>
-            </form>
-        </main>
+                <form id="say">
+                    <button id="latest" type="button" hidden></button>
+                    <p id="problem" class="problem" role="alert" hidden></p>
+                    <p id="left" class="note" role="status" hidden></p>
+                    <p id="earlier" hidden></p>
+                    <p id="old" hidden>This is from the old chat, so it can only be read.</p>
+                    <div id="box">
+                        <div id="suggest" role="listbox" aria-label="Suggestions" hidden></div>
+                        <div id="attached" hidden></div>
+                        <textarea id="text" rows="2" aria-label="Message" placeholder="Describe what you want done… (paste or drop a file to attach)" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggest"></textarea>
+                        <button id="attach" type="button" title="Attach files" aria-label="Attach files">
+                            <svg class="icon" aria-hidden="true"><use href="#i-clip" /></svg>
+                        </button>
+                        <input id="pick" type="file" multiple hidden />
+                        <button id="stop" type="button" title="Stop (Esc)" aria-label="Stop" hidden>
+                            <svg class="icon" aria-hidden="true"><use href="#i-stop" /></svg>
+                        </button>
+                        <button id="send" type="submit" title="Send (Enter)" aria-label="Send">
+                            <svg class="icon" aria-hidden="true"><use href="#i-send" /></svg>
+                        </button>
+                    </div>
+                    <div id="under">
+                        <span id="context" role="meter" tabindex="0" aria-label="How full Claude’s context is" aria-valuemin="0" aria-valuemax="100" hidden><span id="context-fill"></span></span>
+                        <div id="model">
+                            <button id="model-button" type="button" aria-expanded="false" aria-controls="model-menu"></button>
+                            <div id="model-menu" role="group" aria-label="Model and effort" hidden></div>
+                        </div>
+                        <span id="keys">
+                            <span><kbd>Enter</kbd> <span id="key-enter">send</span></span>
+                            <span id="key-now" hidden><kbd>Ctrl</kbd>+<kbd>Enter</kbd> send now</span>
+                            <span id="key-stop" hidden><kbd>Esc</kbd> stop</span>
+                            <span><kbd>Shift</kbd>+<kbd>Enter</kbd> new line</span>
+                            <span><kbd>/</kbd> commands</span>
+                            <span><kbd>#</kbd> tickets</span>
+                            <span><kbd>@</kbd> projects, files</span>
+                        </span>
+                    </div>
+                </form>
+            </main>
+            <aside id="pane" aria-label="Image" hidden></aside>
+        </div>
     </body>
 </html>

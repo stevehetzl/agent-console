@@ -36,7 +36,7 @@ const PAGES = {
     '/chat.js': ['page/chat.js', 'text/javascript; charset=utf-8', false],
     '/theme.js': ['page/theme.js', 'text/javascript; charset=utf-8', false],
     ...Object.fromEntries(
-        ['context', 'dom', 'highlight', 'log', 'markdown', 'model', 'model-words', 'projects', 'running', 'running-page', 'runs', 'settings', 'steps', 'suggest', 'words'].map(n => [`/${n}.js`, [`page/${n}.js`, 'text/javascript; charset=utf-8', false]])
+        ['context', 'dom', 'highlight', 'log', 'markdown', 'model', 'model-words', 'pane', 'projects', 'running', 'running-page', 'runs', 'settings', 'steps', 'suggest', 'words'].map(n => [`/${n}.js`, [`page/${n}.js`, 'text/javascript; charset=utf-8', false]])
     ),
     '/unlock.js': ['page/unlock.js', 'text/javascript; charset=utf-8', false],
     '/style.css': ['page/style.css', 'text/css; charset=utf-8', false]

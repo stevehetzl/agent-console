@@ -6,7 +6,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, wri
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getSessionMessages, query } from '@anthropic-ai/claude-agent-sdk';
+import { createSdkMcpServer, getSessionMessages, query, tool } from '@anthropic-ai/claude-agent-sdk';
+import { z } from 'zod';
 import { file_store } from '../files.mjs';
 import { data_folder } from '../lib.mjs';
 import { finder } from './find.mjs';
@@ -15,6 +16,7 @@ import { runner_server } from './http.mjs';
 import { model_list } from './models.mjs';
 import { old_chats } from './old.mjs';
 import { create_runner } from './runner.mjs';
+import { ABOUT, MAX_CAPTION, MAX_SHOWN, SERVER, SHOW, TOOL, show_images } from './show.mjs';
 import { titler } from './title.mjs';
 import { read_repos, tracked } from './tracked.mjs';
 
@@ -47,6 +49,26 @@ const write = (file, value) => {
     writeFileSync(`${file}.new`, JSON.stringify(value, null, 4), { mode: 0o600 });
     renameSync(`${file}.new`, file);
 };
+const shown_images = z
+    .array(z.object({ path: z.string().describe('The whole path of the file'), caption: z.string().max(MAX_CAPTION).describe('What it is, in a few words') }))
+    .min(1)
+    .max(MAX_SHOWN);
+const say = (text, isError = false) => ({ content: [{ type: 'text', text }], isError });
+/** Claude's way to show the owner an image (show.mjs). */
+const show_server = () =>
+    createSdkMcpServer({
+        name: SERVER,
+        alwaysLoad: true,
+        tools: [
+            tool(TOOL, ABOUT, { images: shown_images }, async ({ images }) => {
+                try {
+                    return say(show_images(images, files.save));
+                } catch (e) {
+                    return say(`Nothing was shown: ${e.message}`, true);
+                }
+            })
+        ]
+    });
 const settingSources = ['user', 'project', 'local'];
 const model_lists = model_list({ query, options: { ...claude, cwd, settingSources } });
 const folders = () => project_folders(cwd);
@@ -66,8 +88,11 @@ const runner = create_runner({
     folders,
     tell_owner,
     name_chat: titler({ query, options: claude }),
+    servers: () => ({ [SERVER]: show_server() }),
     options: {
         ...claude,
+        // It only copies an image into the chat's own files
+        allowedTools: [SHOW],
         additionalDirectories: [files.root],
         permissionMode: 'auto',
         settingSources,

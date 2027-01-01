@@ -3,6 +3,7 @@ import { context_meter } from '/context.js';
 import { $, button, icon, make } from '/dom.js';
 import { chat_log } from '/log.js';
 import { model_menu } from '/model.js';
+import { image_pane } from '/pane.js';
 import { projects_row } from '/projects.js';
 import { running_menu } from '/running.js';
 import { counts, still_running } from '/runs.js';
@@ -54,6 +55,7 @@ async function show() {
     unlocked = !!status?.unlocked;
     if (!unlocked) tell_console(null);
     $('locked').hidden = unlocked;
+    $('beside').hidden = !unlocked;
     document.querySelector('header').hidden = document.querySelector('main').hidden = !unlocked;
     $('unlock').hidden = !status || unlocked;
     $('lock-other').hidden = !status?.open_on || unlocked;
@@ -69,6 +71,7 @@ async function show() {
         // Locked: what was said must not stay on the screen, nor what was about to be
         leave();
         clear();
+        pane.close();
         for (const tab of tabs) Object.assign(tab, { text: '', files: [], projects: null });
         // Nor in what a ticket's Chats that was left had kept
         for (const key of Object.keys(sessionStorage)) if (key.startsWith('full-tabs:')) sessionStorage.removeItem(key);
@@ -211,6 +214,7 @@ const model = model_menu({
 });
 function show_tab(tab) {
     suggest.hide();
+    pane.close();
     now = tab;
     unseen.delete(tab.id);
     save();
@@ -469,8 +473,12 @@ const log = chat_log($('log'), {
     send_now,
     answer: (id, answer) => call('/api/answer', { chat: now.id, id, ...answer }),
     sent_file,
+    picture,
+    open_image: file => pane.open(file),
+    on_images: () => pane.update(),
     on_state: () => low && to_end()
 });
+const pane = image_pane({ picture, shown: log.images, closed: () => touch.matches || text.focus() });
 let working = false;
 function set_working(is) {
     if (!is) log.end_reply();

@@ -26,6 +26,13 @@ Paste, drop or pick them: any kind, up to 50 MB each and 20 a message. The gate 
 `~/.console-full/files/<id>/` under a plain name, and Claude is told the path and opens it itself, as when one is
 dropped on a terminal. They're removed after 30 days, as Claude Code removes its chats.
 
+## Images Claude shows
+
+Claude has one tool of our own, `show_images` (`runner/show.mjs`): up to 12 images from this Mac, each with a caption, as a card in the chat. A click opens one in a pane beside the chat, or
+over it on a narrow screen: larger, smaller, and on to every other image shown in that chat. It runs without asking, as all it does is copy an image into the folder above, where it's kept
+as long. What's shown is that copy, so a later change to the file doesn't change it. Only a PNG, JPEG, GIF or WebP up to 20 MB, by its bytes and not its name. The page is given the copy's id, never a path, and takes a card
+only from this tool, as another's output could look the same.
+
 ## Tickets and project files
 
 **Projects**, ticked in the row under the tabs, are what `#` and `@` search, and Claude is told of them with the next message, and of its
@@ -113,7 +120,7 @@ The gate also tells of a new passkey, and of a changed line in its log. An unloc
   request turned away again within ten minutes is logged once). Each line holds the hash
   of the one before, so a changed line shows, and the gate says so when it starts. Someone who can write the
   whole file can still make a new one: a copy off the mini is to come.
-- **The gate has no dependencies** (the runner has one, the Agent SDK, at a fixed version), and the mini never updates it by itself. A PR that touches `full/` waits for the owner.
+- **The gate has no dependencies** (the runner has two, the Agent SDK and the zod it needs, at fixed versions), and the mini never updates it by itself. A PR that touches `full/` waits for the owner.
 
 ## Set it up on the mini
 

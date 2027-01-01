@@ -1,6 +1,7 @@
 // What the page is told of Claude's messages (full/README.md). Pure, tested in test/full-runner.test.mjs.
 
 import { read_files } from '../files.mjs';
+import { SHOW, read_shown } from './show.mjs';
 
 const MAX_OUT = 1500;
 const cut = (text, max) => (text.length > max ? text.slice(0, max) + '…' : text);
@@ -15,6 +16,8 @@ export function about(input = {}) {
     );
     return cut(first ? input[first].split('\n')[0] : JSON.stringify(input), 200);
 }
+
+const captions = input => cut((Array.isArray(input?.images) ? input.images : []).map(i => i?.caption).filter(Boolean).join(', '), 200);
 
 /** Everything a tool would do, for the owner to approve: nothing is cut. */
 export const whole = (name, input = {}) => (name === 'Bash' ? String(input.command ?? '') : JSON.stringify(input, null, 2));
@@ -38,7 +41,7 @@ export function read_message(m, { past = false } = {}) {
             if (c.type === 'text' && c.text.trim()) return [{ kind: 'text', text: c.text }];
             // A question has a card of its own
             if (c.type === 'tool_use' && (past || c.name !== 'AskUserQuestion')) {
-                return [{ kind: 'tool', id: c.id, name: c.name, about: about(c.input) }];
+                return [{ kind: 'tool', id: c.id, name: c.name, about: c.name === SHOW ? captions(c.input) : about(c.input) }];
             }
             return [];
         });
@@ -47,7 +50,12 @@ export function read_message(m, { past = false } = {}) {
         const content = m.message?.content;
         const results = (Array.isArray(content) ? content : [])
             .filter(c => c.type === 'tool_result')
-            .map(c => ({ kind: 'tool_done', id: c.tool_use_id, failed: !!c.is_error, out: cut(text_of(c.content), MAX_OUT) }));
+            .flatMap(c => {
+                const out = text_of(c.content);
+                const images = c.is_error ? null : read_shown(out);
+                const done = { kind: 'tool_done', id: c.tool_use_id, failed: !!c.is_error, out: cut(out, MAX_OUT) };
+                return images ? [done, { kind: 'shown', id: c.tool_use_id, images }] : [done];
+            });
         if (results.length || !past) return results;
         const { text, files } = read_files(without_projects(text_of(content).trim()));
         if (files.length) return [{ kind: 'you', text, files }];
