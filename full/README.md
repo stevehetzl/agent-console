@@ -2,7 +2,7 @@
 
 A chat that can do what Claude Code does in a terminal on the owner's Mac mini. That needs more protection
 than the console, so it has a service and a page of its own.
-The console's Chat page, its Chat panel and a ticket's Chats show it in one frame, which moves between them.
+The console's Chat page and its Chat panel show it in one frame, which moves between them. A ticket's Chats shows it in another, with only that ticket's chats.
 
 ```
 console page ── frame ──▶ tailscale serve :8444 ──▶ 127.0.0.1:8790 gate ── runner.sock ──▶ runner ──▶ Claude Code
@@ -35,9 +35,12 @@ dropped on a terminal. They're removed after 30 days, as Claude Code removes its
 words, the chat's project first. `@` finds a file git knows of in the usual folder, the chat's own if it began in another, and the ticked projects, and `@project/` one in that project. The list shows each as `project/path`.
 Either puts its name in the box, and Claude opens it itself. `@` also finds the projects not ticked yet, listed first: picking one ticks it and takes the `@…` out of the box.
 
-**Chat about this**, on a ticket's page or in the Library, opens a new chat with it in the box and its project ticked. A ticket's **Chats** opens the newest chat about it instead, if there is one. Nothing is sent
+**Chat about this**, on a ticket's page or in the Library, opens a new chat with it in the box and its project ticked. Nothing is sent
 until the owner sends it. A chat remembers the tickets its messages name (`owner/name#12` or a link), so a new one that names one of
 them lists the earlier chats, and **All chats** finds them by number.
+
+A ticket's **Chats** has only the chats that name it: it starts on the newest, the clock lists them all, and a new one has the ticket in its box. If the
+owner takes the name out, the page puts it back in the first message, so the chat stays linked. Its tabs are its own.
 
 ## A message while Claude works
 
@@ -84,8 +87,8 @@ The gate also tells of a new passkey, and of a changed line in its log. An unloc
 
 - **The console's page isn't trusted.** The gate serves its own page from its own address, and the console
   only frames it, so the browser keeps the console from reading it or typing in it. The page listens to
-  no message from the console, and no other site may frame it. All it tells the console is two numbers, how many chats run and how many of them wait, and nothing while locked. All the console says is in the frame's address: `?theme=dark` or `light`, and after the `#`
-  what **Chat about this** or a ticket's **Chats** named, or that **Running** should open. The mini takes that only when it's a ticket's number in one of the projects here, or a file one of them has, and
+  no message from the console, and no other site may frame it. All it tells the console is two numbers, how many chats run and how many of them wait, and nothing while locked. All the console says is in the frame's address: `?theme=dark` or `light`, the ticket whose **Chats** it is (`&ticket=`), and after the `#`
+  what **Chat about this** named, or that **Running** should open. The mini takes that only when it's a ticket's number in one of the projects here, or a file one of them has, and
   writes the words for the box itself. So a hacked console could open another of the owner's chats, put another of the owner's tickets in the box, or
   cover the frame to draw a click onto a button; it can't write what Claude is asked.
 - **Unlocking takes a passkey** with the person verified (Touch ID, Face ID), in a window of its own that

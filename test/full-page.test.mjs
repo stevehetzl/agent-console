@@ -7,6 +7,7 @@ import { parse } from '../full/page/markdown.js';
 import { effort_choices, pick_words, with_model } from '../full/page/model-words.js';
 import { counts, running_rows, still_running } from '../full/page/runs.js';
 import { ago, step, summary } from '../full/page/steps.js';
+import { chats_about, theirs_to_open, with_ticket } from '../full/page/words.js';
 
 test('steps in few words', () => {
     assert.equal(summary(['Read', 'Bash', 'Read', 'Read']), 'Read 3 files, ran 1 command');
@@ -95,4 +96,27 @@ test('the model picker: its words, a model’s own efforts, and what another mod
     assert.deepEqual(effort_choices(list, 'small').map(e => e.words), ['Default', 'Low']);
     assert.deepEqual(with_model(list, { model: 'big', effort: 'low' }, 'small'), { model: 'small', effort: 'low' });
     assert.deepEqual(with_model(list, { model: 'big', effort: 'xhigh' }, 'small'), { model: 'small', effort: null });
+});
+
+test('a ticket’s Chats: only the chats about it, and a new one always names it', () => {
+    const chats = [{ id: 'a', tickets: ['me/app#12'] }, { id: 'b', tickets: [] }, { id: 'c', tickets: ['me/app#1', 'me/app#12'] }, { id: 'd', tickets: ['me/app#123'] }];
+    assert.deepEqual(chats_about(chats, 'me/app#12').map(c => c.id), ['a', 'c']);
+    assert.equal(chats_about(chats, null), chats);
+    assert.equal(with_ticket('Me/app#12 why?', 'Me/app#12'), 'Me/app#12 why?');
+    assert.equal(with_ticket('see https://github.com/me/app/issues/12', 'Me/app#12'), 'see https://github.com/me/app/issues/12');
+    assert.equal(with_ticket('why?', 'Me/app#12'), 'Me/app#12 why?');
+    assert.equal(with_ticket('not me/app#123', 'Me/app#12'), 'Me/app#12 not me/app#123');
+    assert.equal(with_ticket('/review', 'Me/app#12'), '/review Me/app#12');
+    assert.equal(with_ticket('', 'Me/app#12'), 'Me/app#12');
+});
+
+test('a ticket’s Chats: which open by themselves', () => {
+    const chat = (id, more) => ({ id, tickets: ['me/app#12'], ...more });
+    const chats = [chat('old', { old: true }), { id: 'other', tickets: [] }, ...['1', '2', '3', '4', '5', '6'].map(id => chat(id))];
+    // The same few at each first look, open already or not
+    assert.deepEqual(theirs_to_open(chats, 'me/app#12', null), ['1', '2', '3', '4']);
+    assert.deepEqual(theirs_to_open(chats, 'me/app#12', chats), []);
+    // New, or about the ticket only since
+    const now = [chat('7'), ...chats.map(c => (c.id === 'other' ? chat('other') : c))];
+    assert.deepEqual(theirs_to_open(now, 'me/app#12', chats), ['7', 'other']);
 });

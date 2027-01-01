@@ -4,7 +4,8 @@
 // can't read it or type in it, and tells it only the theme, what "Chat about this" named and to show what runs.
 // All the frame says back is how many chats run and how many wait. There is
 // one frame, the Chat panel's (components/agent-panel.tsx), and it moves into the Chat page while that
-// shows, or a ticket's Chats (lib/chat-place.mjs), so all have the same tabs, the same chat and the same unsent text.
+// shows (lib/chat-place.mjs), so both have the same tabs, the same chat and the same unsent text. A ticket's
+// Chats has a frame of its own, with only the chats about that ticket, so the panel works beside it.
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { DEFAULT_THEME, THEME_ATTR } from '@/lib/appearance.mjs';
@@ -18,6 +19,9 @@ function subscribe(fn: () => void) {
     return () => watcher.disconnect();
 }
 const theme = () => document.documentElement.getAttribute(THEME_ATTR) ?? DEFAULT_THEME;
+
+// Chrome asks before a public page may reach the tailnet, and a frame only by this
+const ALLOW = 'local-network-access; clipboard-write';
 
 export type Counts = ReturnType<typeof read_counts>;
 
@@ -44,8 +48,7 @@ export function FullFrame({ url, onCounts }: { url: string; onCounts: (counts: C
     // where that is to show (`is_there`)
     useEffect(() => {
         if (!about || !loaded || !shown) return;
-        const place = !onPage ? 'panel' : frame.current?.closest('.chat-page') ? 'page' : 'ticket';
-        if (!is_there(about, place)) return;
+        if (!is_there(about, onPage ? 'page' : 'panel')) return;
         frame.current?.contentWindow?.location.replace(`${full_src(url, shown)}#${about.hash}`);
         shared_about.put(null);
     }, [about, onPage, moves, loaded, shown, url]);
@@ -58,8 +61,7 @@ export function FullFrame({ url, onCounts }: { url: string; onCounts: (counts: C
                 title="Claude on the Mac mini"
                 src={full_src(url, shown)}
                 onLoad={() => setDone(shared_frame.read().loads)}
-                // Chrome asks before a public page may reach the tailnet, and a frame only by this
-                allow="local-network-access; clipboard-write"
+                allow={ALLOW}
             />
         )
     );
@@ -80,24 +82,17 @@ export function FullChat() {
     );
 }
 
-/** A ticket's Chats section: the same frame, on the newest chat about `ticket` (`owner/name#12`) or a new one. */
-export function FullTicketChats({ ticket }: { ticket: string }) {
-    const slot = useRef<HTMLDivElement | null>(null);
-    useLayoutEffect(() => {
-        if (!slot.current) return;
-        const about = { hash: new URLSearchParams({ ticket, chats: '1' }).toString(), at: 'ticket' as const };
-        shared_about.put(about);
-        const leave = shared_frame.visit(slot.current);
-        return () => {
-            // Left before the frame was told: the Chat page mustn't open it later
-            if (shared_about.read() === about) shared_about.put(null);
-            leave();
-        };
-    }, [ticket]);
+/** A ticket's Chats section: a frame of its own, with only the chats about `ticket` (`owner/name#12`). */
+export function FullTicketChats({ url, ticket }: { url: string; ticket: string }) {
+    const shown = useSyncExternalStore(subscribe, theme, () => null);
     return (
         <section className="ticket-section ticket-chats" aria-label="Chats">
             <h2>Chats</h2>
-            <div className="chat-slot" ref={slot} />
+            <div className="chat-slot">
+                {shown && (
+                    <iframe className="full-chat" title={`Chats about ${ticket}`} src={full_src(url, shown, ticket)} allow={ALLOW} />
+                )}
+            </div>
         </section>
     );
 }

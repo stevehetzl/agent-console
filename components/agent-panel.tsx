@@ -8,7 +8,7 @@
 // 560px and narrower it's a fixed sheet along the bottom, with no corner handles and no drag.
 //
 // It holds Full chat's frame (full/README.md, components/full-chat.tsx), rendered here once, in an element of
-// its own that shows in the panel's body, or in the slot of the Chat page or a ticket's Chats while that is
+// its own that shows in the panel's body, or in the slot of the Chat page while that is
 // showing (lib/chat-place.mjs). Moving it remounts nothing. Every page load starts with the panel closed (#177),
 // and closing it only hides it.
 //
@@ -148,7 +148,6 @@ export function AgentPanel({ full }: { full: string }) {
     const [mode, setMode] = useState<Mode | null>(null);
     const [wanted, setWanted] = useState<number | null>(null);
     const [view, setView] = useState<View>({ vw: 0, vh: 0, taken: 0 });
-    // Full chat's frame is also away in a ticket's Chats
     const onChat = section_of(usePathname()) === 'chat' || onPage;
     const [counts, setCounts] = useState<Counts>(null);
     const docked = mode === 'drawer';
@@ -184,7 +183,7 @@ export function AgentPanel({ full }: { full: string }) {
             shared_panel.listen((asked: About) => {
                 const hash = about_hash(asked);
                 if (hash) shared_about.put({ hash, at: 'here' });
-                // In a ticket's Chats the frame is in sight already, and takes it there
+                // On the Chat page the frame is in sight already
                 if (!shared_frame.read().on_page) show(true);
             }),
         [show]

@@ -74,8 +74,8 @@ export async function read_stuck_ticket(item: BoardItem, copy: { rows: BoardItem
     return { issue, pr, read: await stuck_github(item.repo as string, issue, pr) };
 }
 
-/** The signed-in owner (or null), and whether they have Full chat, for "Chat about this" (#226) and the ticket's Chats (#229). */
+/** The signed-in owner (or null), and Full chat's address for them (or null), for "Chat about this" (#226) and the ticket's Chats (#229). */
 export async function viewer() {
     const who = await session();
-    return { who, full: !!who && !!full_url(process.env.FULL_CHAT_URL) };
+    return { who, full: who ? full_url(process.env.FULL_CHAT_URL) : null };
 }

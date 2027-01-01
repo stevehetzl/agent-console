@@ -121,7 +121,7 @@ async function Ticket({ params, children }: { params: Props['params']; children:
         ) : null;
     const shown = toggle ? badges.filter(b => b.name !== AGENT_LABEL) : badges;
 
-    const { sections } = await read_sections(repo, full);
+    const { sections } = await read_sections(repo, !!full);
 
     return (
         <>
