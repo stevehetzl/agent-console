@@ -51,6 +51,9 @@ export function popover(root, opener, menu, opened) {
 }
 
 const cut_off = e => [e, ...e.querySelectorAll('*')].some(x => x.scrollWidth > x.clientWidth && getComputedStyle(x).overflowX !== 'visible');
+const letters = s => s.replace(/[^\p{L}\p{N}]+/gu, '') || s.trim();
+/** Whether `words` can be read in full in `e`, whatever stands next to them or between them (a ▾, a colon). */
+const reads = (e, words) => [e, ...e.querySelectorAll('*')].some(x => letters(x.textContent).includes(letters(words)) && !cut_off(x));
 
 /** Shows each `title` at once, in the page's look, as the browser's own comes late (#519). The title is off its element while the mouse is on it, so that only one shows. */
 export function tooltips() {
@@ -85,7 +88,7 @@ export function tooltips() {
         watch.takeRecords();
         if (words !== done) done = null;
         // Nothing to add to words that can be read in full
-        if (!words || words === done || (on.textContent.trim() === words && !cut_off(on))) return hide();
+        if (!words || words === done || reads(on, words)) return hide();
         tip.textContent = words;
         tip.hidden = false;
         const at = on.getBoundingClientRect();
@@ -126,8 +129,9 @@ export function tooltips() {
     for (const what of ['pointerdown', 'keydown', 'scroll', 'wheel'])
         document.addEventListener(
             what,
-            () => {
-                if (!on) return;
+            event => {
+                // The chat scrolls by itself while Claude writes: only a scroll that moves the element counts
+                if (!on || (what === 'scroll' && !event.target.contains(on))) return;
                 done = words;
                 hide();
             },
