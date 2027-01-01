@@ -221,6 +221,13 @@ summary:focus-visible,
     outline-offset: 2px;
 }
 
+/* What opens and closes on a click: clicking it again and again highlights no text (#498). Not a
+   glossary term, which is part of the sentence around it */
+summary,
+button[aria-expanded]:not(.term) {
+    user-select: none;
+}
+
 .num {
     font-variant-numeric: tabular-nums;
 }

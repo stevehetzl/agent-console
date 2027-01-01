@@ -115,6 +115,12 @@ button {
     cursor: pointer;
     white-space: nowrap;
 }
+/* What opens and closes on a click: clicking it again and again highlights no text (#498) */
+summary,
+button[aria-expanded] {
+    -webkit-user-select: none;
+    user-select: none;
+}
 button:hover:not(:disabled) {
     background: var(--hover);
 }
