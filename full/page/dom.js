@@ -51,9 +51,14 @@ export function popover(root, opener, menu, opened) {
 }
 
 const cut_off = e => [e, ...e.querySelectorAll('*')].some(x => x.scrollWidth > x.clientWidth && getComputedStyle(x).overflowX !== 'visible');
+/** Whether both its ends can be seen: not scrolled out of its row, nor under what lies over it (the tabs' arrows). */
+function ends_show(e) {
+    const { left, right, top, height } = e.getBoundingClientRect();
+    return [left + 2, right - 2].every(x => e.contains(document.elementFromPoint(x, top + height / 2)));
+}
 const letters = s => s.replace(/[^\p{L}\p{N}]+/gu, '') || s.trim();
 /** Whether `words` can be read in full in `e`, whatever stands next to them or between them (a ▾, a colon). */
-const reads = (e, words) => [e, ...e.querySelectorAll('*')].some(x => letters(x.textContent).includes(letters(words)) && !cut_off(x));
+const reads = (e, words) => [e, ...e.querySelectorAll('*')].some(x => letters(x.textContent).includes(letters(words)) && !cut_off(x) && ends_show(x));
 
 /** Shows each `title` at once, in the page's look, as the browser's own comes late (#519). The title is off its element while the mouse is on it, so that only one shows. */
 export function tooltips() {
