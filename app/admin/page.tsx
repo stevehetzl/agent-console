@@ -20,9 +20,9 @@ const CONSOLE_REPO = 'stevehetzl/agent-console';
 type Status = keyof typeof STATUS_BADGES;
 
 /**
- * Admin (#79), for the owner only: the health of the parts that keep the console running, each
- * judged by what it leaves behind (lib/admin-health.mjs), and the projects, each with its
- * teardown page (#373).
+ * Admin (#79): the health of the parts that keep the console running, each judged by what it
+ * leaves behind (lib/admin-health.mjs), for everyone since #504, but for an error's own text; and
+ * for the owner only the projects, each with its teardown page (#373).
  */
 export default function AdminPage() {
     return (
@@ -30,8 +30,7 @@ export default function AdminPage() {
             <h1>Admin</h1>
             <p className="page-note">
                 Whether each part that keeps the console running is alive (the Mac mini’s
-                pinger, the copy of the boards, the hourly collect and the judges), and the
-                projects.
+                pinger, the copy of the boards, the hourly collect and the judges).
             </p>
             <Suspense fallback={<p className="empty">Checking…</p>}>
                 <Health />
@@ -46,7 +45,7 @@ export default function AdminPage() {
 /** The active projects, each but a protected one with a link to tear it down (#373). */
 async function Projects() {
     await connection();
-    // Signed out, `Health` says so; there's no list
+    // Signed out, there's only `Health`
     if (!(await session())) return null;
     const list = await project_rows()
         .then(rows => active_projects(rows))
@@ -116,10 +115,7 @@ function Unread({ what }: { what: string }) {
 
 async function Health() {
     await connection();
-    const who = await session();
-    if (!who) {
-        return <div className="card empty">Only the owner can see this page. Sign in first.</div>;
-    }
+    const owner = !!(await session());
     const [sync, judged, collect] = await Promise.allSettled([
         board_sync_row(),
         judge_costs(),
@@ -167,12 +163,16 @@ async function Health() {
                             <>
                                 Read from GitHub <Ago at={copy.at} now={now} />,{' '}
                                 <span className="num">{copy.rows}</span> rows.
-                                {copy.error && (
-                                    <>
-                                        {' '}
-                                        Last error: <code className="health-error">{copy.error}</code>
-                                    </>
-                                )}
+                                {/* The error's text can name what a visitor shouldn't see */}
+                                {copy.error &&
+                                    (owner ? (
+                                        <>
+                                            {' '}
+                                            Last error: <code className="health-error">{copy.error}</code>
+                                        </>
+                                    ) : (
+                                        ' The last refresh failed.'
+                                    ))}
                             </>
                         ) : (
                             <Unread what="board_sync from InvokeDB" />

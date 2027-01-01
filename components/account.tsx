@@ -8,7 +8,7 @@ import { session, sign_in_config } from '@/lib/session';
 /**
  * The header's right side (#38, #71): "Sign in" for everyone; for the owner, the Chat button
  * (#63, when Full chat's address is set) and the login as a menu holding Sign out (Admin is
- * in the nav, `components/nav-admin.tsx`, #112). Nothing at all when sign-in isn't set up. Only the login is rendered, never the token. The browser talks
+ * in the nav, #112). Nothing at all when sign-in isn't set up. Only the login is rendered, never the token. The browser talks
  * to the Mac mini; this server never does.
  */
 export function Account() {

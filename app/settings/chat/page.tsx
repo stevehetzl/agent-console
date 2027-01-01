@@ -29,7 +29,9 @@ export default function ChatSettingsPage() {
 
 async function Owner() {
     await connection();
-    if (!(await session())) return <p className="empty">Only the owner can see this. Sign in first.</p>;
+    if (!(await session())) {
+        return <p className="empty">How many chats can run at once on the Mac mini. Only the owner can see or change it.</p>;
+    }
     const url = full_url(process.env.FULL_CHAT_URL);
     return url ? <FullSettings url={url} /> : <p className="empty">Full chat’s address isn’t set, so there’s nothing to set here.</p>;
 }

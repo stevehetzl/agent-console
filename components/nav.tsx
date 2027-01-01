@@ -2,26 +2,25 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Fragment, Suspense, useEffect, type ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { RobotIcon } from '@/components/robot-icon';
-import { SECTIONS, owner_cookie, section_of } from '@/lib/sidebar.mjs';
+import { SECTIONS, section_of } from '@/lib/sidebar.mjs';
 
 /**
  * The sidebar's sections (#49, #223), in `SECTIONS`' order: Chat (#225), Evals (every project
  * and each one's pages, under /evals), Work (/boards, every board, #30, and a
  * ticket's page below it), Runs (/runs, every project's agent runs, #233), Library (#228), Docs
- * (/about), Settings (#384) and Admin (#112). Chat, Library and
- * Admin are the signed-in owner's: each one's place is filled by its `owner` slot (from
- * `components/nav-admin.tsx`, server slots, so this never learns who is signed in). The current
- * section (`section_of`) gets `aria-current="page"`. A project's own pages have their tabs in its
- * header (app/evals/[project]/layout.tsx).
+ * (/about), Settings (#384) and Admin (#112). Everyone sees them all (#504); the `locked` ones
+ * end in `lock`, a server slot (`components/nav-lock.tsx`), so this never learns who is signed
+ * in. The current section (`section_of`) gets `aria-current="page"`. A project's own pages have
+ * their tabs in its header (app/evals/[project]/layout.tsx).
  */
-export function Nav({ owner }: { owner: Record<string, ReactNode> }) {
+export function Nav({ lock }: { lock: ReactNode }) {
     return (
         <nav className="nav" aria-label="Sections">
-            {SECTIONS.map(s =>
-                s.owner ? <Fragment key={s.key}>{owner[s.key]}</Fragment> : <SectionRow key={s.key} section={s} />
-            )}
+            {SECTIONS.map(s => (
+                <SectionRow key={s.key} section={s} lock={s.locked ? lock : null} />
+            ))}
         </nav>
     );
 }
@@ -29,40 +28,20 @@ export function Nav({ owner }: { owner: Record<string, ReactNode> }) {
 type Section = { key: string; label: string; href: string };
 
 /** A section's row, marked when current; `Suspense` shows it unmarked until the path is known. */
-function SectionRow({ section }: { section: Section }) {
+function SectionRow({ section, lock }: { section: Section; lock: ReactNode }) {
     return (
-        <Suspense fallback={<SectionLink section={section} current={false} />}>
-            <CurrentRow section={section} />
+        <Suspense fallback={<SectionLink section={section} current={false} lock={null} />}>
+            <CurrentRow section={section} lock={lock} />
         </Suspense>
     );
 }
 
-function CurrentRow({ section }: { section: Section }) {
-    return <SectionLink section={section} current={section_of(usePathname()) === section.key} />;
-}
-
-/**
- * An owner-only row (Chat, Library or Admin), rendered only for the owner. It keeps the browser's
- * layout hint (lib/sidebar.mjs) set, so the next load has room for it from the start.
- */
-export function OwnerLink({ section, hint_seconds }: { section: string; hint_seconds: number }) {
-    useEffect(() => {
-        document.cookie = owner_cookie(true, hint_seconds);
-    }, [hint_seconds]);
-    const found = SECTIONS.find(s => s.key === section);
-    return found ? <SectionRow section={found} /> : null;
-}
-
-/** For anyone else: drops a left-over hint, so no room is kept for links they won't get. */
-export function ForgetOwner() {
-    useEffect(() => {
-        document.cookie = owner_cookie(false);
-    }, []);
-    return null;
+function CurrentRow({ section, lock }: { section: Section; lock: ReactNode }) {
+    return <SectionLink section={section} current={section_of(usePathname()) === section.key} lock={lock} />;
 }
 
 /** One section's row: its icon and label; collapsed, the label is hidden but still names it. */
-function SectionLink({ section, current }: { section: Section; current: boolean }) {
+function SectionLink({ section, current, lock }: { section: Section; current: boolean; lock: ReactNode }) {
     return (
         <Link
             href={section.href}
@@ -72,6 +51,7 @@ function SectionLink({ section, current }: { section: Section; current: boolean 
         >
             <SectionIcon section={section.key} />
             <span className="side-label">{section.label}</span>
+            {lock}
         </Link>
     );
 }

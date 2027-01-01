@@ -77,7 +77,7 @@ export default function AboutPage() {
                         or System, which follows the device.
                     </dd>
                     <dt>
-                        <Link href="/admin">Admin</Link> (owner only)
+                        <Link href="/admin">Admin</Link>
                     </dt>
                     <dd>
                         Whether what keeps the console running is alive: the Mac mini’s pinger, the
@@ -151,12 +151,12 @@ export default function AboutPage() {
             <section className="card">
                 <h2>Signing in</h2>
                 <p>
-                    Everything but Chat, Library, Admin and a ticket’s chats can be read without
+                    Everything but Chat, the Library and a ticket’s chats can be read without
                     an account. Signing in with GitHub is for the owner only; anyone else is turned
                     away and keeps the read-only view. It adds:
                 </p>
                 <ul>
-                    <li>The Chat button and page, the Library and Admin.</li>
+                    <li>The Chat button and page, the Library, and the projects on Admin.</li>
                     <li>
                         On Work and on an issue’s ticket page, adding or removing the{' '}
                         <code>agent</code> label while it’s open (“+ agent” or “agent ×”), which

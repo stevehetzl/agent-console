@@ -1,48 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    OWNER_ATTR,
-    OWNER_COOKIE,
+    HOME,
     SECTIONS,
     SIDEBAR_ATTR,
     SIDEBAR_KEY,
-    home_path,
-    owner_cookie,
     parse_collapsed,
     save_collapsed,
     section_of,
     sidebar_script
 } from '../lib/sidebar.mjs';
-import {
-    MIN_SECRET_LENGTH,
-    SESSION_SECONDS,
-    auth_config,
-    open_session,
-    seal_session
-} from '../lib/auth.mjs';
 
-// What `session()` reads: the session cookie, opened with the sign-in settings
-const config = auth_config({
-    GITHUB_CLIENT_ID: 'id',
-    GITHUB_CLIENT_SECRET: 'made-up',
-    AUTH_SECRET: 'x'.repeat(MIN_SECRET_LENGTH)
-});
-const NOW = Date.UTC(2026, 11, 26);
-const sealed = () => seal_session({ login: config.owner, token: 'made-up' }, config.secret, NOW);
-
-test('home_path: the signed-in owner gets Chat', async () => {
-    assert.equal(home_path(await open_session(await sealed(), config, NOW)), '/chat');
-});
-
-test('home_path: a visitor gets Evals, as does everyone without sign-in set up', async () => {
-    assert.equal(home_path(await open_session(undefined, config, NOW)), '/evals');
-    assert.equal(home_path(await open_session('v1.made.up', config, NOW)), '/evals');
-    assert.equal(home_path(await open_session(await sealed(), null, NOW)), '/evals');
-});
-
-test('home_path: an expired session gets Evals', async () => {
-    const later = NOW + SESSION_SECONDS * 1000;
-    assert.equal(home_path(await open_session(await sealed(), config, later)), '/evals');
+test('HOME is Chat, the first section', () => {
+    assert.equal(HOME, '/chat');
+    assert.equal(HOME, SECTIONS[0].href);
 });
 
 test('section_of: each section and the pages under it', () => {
@@ -72,14 +43,23 @@ test('section_of: a query or hash is ignored; a lookalike or unknown path is non
     assert.equal(section_of(undefined), null);
 });
 
-test('SECTIONS for the owner: Chat, Evals, Work, Runs, Library, Docs, Settings, Admin', () => {
+test('SECTIONS: every one in order, with a lock on Chat and Library, and Docs keeps /about', () => {
     assert.deepEqual(
-        SECTIONS.map(s => s.label),
-        ['Chat', 'Evals', 'Work', 'Runs', 'Library', 'Docs', 'Settings', 'Admin']
+        SECTIONS.map(s => [s.label, s.href]),
+        [
+            ['Chat', '/chat'],
+            ['Evals', '/evals'],
+            ['Work', '/boards'],
+            ['Runs', '/runs'],
+            ['Library', '/library'],
+            ['Docs', '/about'],
+            ['Settings', '/settings'],
+            ['Admin', '/admin']
+        ]
     );
     assert.deepEqual(
-        SECTIONS.filter(s => s.owner).map(s => s.key),
-        ['chat', 'library', 'admin']
+        SECTIONS.filter(s => s.locked).map(s => s.key),
+        ['chat', 'library']
     );
 });
 
@@ -87,49 +67,6 @@ test('section_of: /runs is Runs, a project’s own Runs tab stays Evals', () => 
     assert.equal(section_of('/runs'), 'runs');
     assert.equal(section_of('/runs?status=failed'), 'runs');
     assert.equal(section_of('/evals/invokedb/runs'), 'evals');
-});
-
-test('SECTIONS for everyone else: Evals, Work, Runs, Docs, Settings, and Docs keeps /about', () => {
-    assert.deepEqual(
-        SECTIONS.filter(s => !s.owner).map(s => [s.label, s.href]),
-        [
-            ['Evals', '/evals'],
-            ['Work', '/boards'],
-            ['Runs', '/runs'],
-            ['Docs', '/about'],
-            ['Settings', '/settings']
-        ]
-    );
-});
-
-test('owner_cookie: sets the hint for a while, or clears it', () => {
-    assert.equal(owner_cookie(true, 60), `${OWNER_COOKIE}=1; Path=/; Max-Age=60; SameSite=Lax; Secure`);
-    assert.equal(owner_cookie(false), `${OWNER_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax; Secure`);
-    assert.match(owner_cookie(false, 60), /Max-Age=0/);
-});
-
-test('sidebar_script marks the owner’s hint, and only that exact cookie', () => {
-    const run = cookie => {
-        const attrs = {};
-        const fn = new Function('localStorage', 'document', sidebar_script());
-        fn(
-            // Storage that refuses doesn't stop the hint
-            {
-                getItem: () => {
-                    throw new Error('no');
-                }
-            },
-            { cookie, documentElement: { setAttribute: (k, v) => (attrs[k] = v) } }
-        );
-        return OWNER_ATTR in attrs;
-    };
-    assert.equal(run(`${OWNER_COOKIE}=1`), true);
-    assert.equal(run(`a=b; ${OWNER_COOKIE}=1; c=d`), true);
-    assert.equal(run(''), false);
-    assert.equal(run(`${OWNER_COOKIE}=`), false);
-    assert.equal(run(`${OWNER_COOKIE}=10`), false);
-    assert.equal(run(`x-${OWNER_COOKIE}=1`), false);
-    assert.equal(run(undefined), false);
 });
 
 test('parse_collapsed: only "1" is collapsed', () => {

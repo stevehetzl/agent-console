@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Account } from '@/components/account';
 import { Nav } from '@/components/nav';
-import { owner_slots } from '@/components/nav-admin';
+import { NavLock } from '@/components/nav-lock';
 import { Shell } from '@/components/sidebar';
 import { ThemeSync } from '@/components/theme';
 import { DEFAULT_THEME, size_script, theme_script } from '@/lib/appearance.mjs';
@@ -16,8 +16,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
     return (
-        // The inline scripts mark <html> before hydration (collapsed, #223; the owner's hint,
-        // #240; a saved theme, #384, and size, #385), hence the warning's off
+        // The inline scripts mark <html> before hydration (collapsed, #223; a saved
+        // theme, #384, and size, #385), hence the warning's off
         <html lang="en" data-theme={DEFAULT_THEME} suppressHydrationWarning>
             <head>
                 <script dangerouslySetInnerHTML={{ __html: sidebar_script() }} />
@@ -26,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
             </head>
             <body>
                 <ThemeSync />
-                <Shell nav={<Nav owner={owner_slots()} />} account={<Account />}>
+                <Shell nav={<Nav lock={<NavLock />} />} account={<Account />}>
                     {children}
                 </Shell>
             </body>

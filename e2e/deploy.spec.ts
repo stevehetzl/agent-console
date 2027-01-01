@@ -39,17 +39,39 @@ test.describe('after a deploy', () => {
         await expect(page.locator('.chart-span').first()).not.toBeEmpty();
     });
 
-    test('signed out, the console opens on Evals, marked current in the sidebar', async ({ page }) => {
+    test('signed out, the console opens on Chat, with every section in the sidebar', async ({ page }) => {
         const res = await page.goto('/');
         expect(res?.ok()).toBe(true);
-        await expect(page).toHaveURL(/\/evals$/);
+        await expect(page).toHaveURL(/\/chat$/);
         // #223: the sections are the sidebar's; at phone width they sit behind the menu button
         const first = page.locator('nav.nav a').first();
-        await expect(first).toHaveText('Evals');
+        await expect(first).toHaveText('Chat');
         await expect(first).toHaveAttribute('aria-current', 'page');
-        // #240, #267: signed out, the sidebar is Evals, Work, Runs (#233), Docs, Settings (#384),
-        // with no Chat
-        await expect(page.locator('nav.nav a')).toHaveText(['Evals', 'Work', 'Runs', 'Docs', 'Settings']);
+        // #504: all of them, with a lock on Chat and Library
+        await expect(page.locator('nav.nav a')).toHaveText([
+            'Chat',
+            'Evals',
+            'Work',
+            'Runs',
+            'Library',
+            'Docs',
+            'Settings',
+            'Admin'
+        ]);
+        await expect(page.locator('nav.nav .side-lock')).toHaveCount(2);
+        // What a visitor gets: a message box that is off, and no frame
+        await expect(page.locator('.chat-visitor-box')).toBeDisabled();
+        await expect(page.locator('iframe.full-chat')).toHaveCount(0);
+    });
+
+    test('signed out, Library says what it is and Admin shows only the health', async ({ page }) => {
+        await page.goto('/library');
+        await expect(page.locator('.library-main .card')).toContainText('only the owner can open the Library');
+        await expect(page.locator('.library-side')).toHaveCount(0);
+        await page.goto('/admin');
+        await expect(page.locator('.health-table tbody tr')).toHaveCount(4);
+        await expect(page.locator('#projects-title')).toHaveCount(0);
+        await expect(page.locator('a[href*="/teardown"]')).toHaveCount(0);
     });
 
     test("the project's overview shows its runs", async ({ page }) => {

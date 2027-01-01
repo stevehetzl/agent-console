@@ -110,13 +110,11 @@ page, apart from work items and judges.
 - Server side only talks to InvokeDB (API key in env, never in the browser).
 - Nav (#49, ordered since #240, Chat first since #267): Chat · Evals (`/evals`) ·
   Work (`/boards`) · Runs (`/runs`, #233) · Library · Docs (`/about`) · Settings
-  (`/settings`, #384) · Admin, with Chat, Library and Admin for the owner only, so anyone else
-  sees Evals · Work · Runs · Docs · Settings (a new section goes between Work and Docs,
-  Settings stays right below Docs, and Admin is last). Home (`/`, `app/route.ts`, and the brand) goes by
-  `session()`: the owner to `/chat`, everyone else to `/evals`, a temporary redirect that is
-  never stored. So nothing moves as the page loads, each owner link streams into its own place, held
-  meanwhile by a blank row only where the browser has the `sidebar-owner` hint cookie (set at
-  sign in, cleared at sign out, never trusted). Since #223 a left sidebar (`components/sidebar.tsx`, its rules
+  (`/settings`, #384) · Admin, for everyone since #504, with a lock on Chat and Library for
+  anyone but the owner: there they get a page that says what it is, and on Admin the health
+  without the projects (a new section goes between Work and Docs, Settings stays right below
+  Docs, and Admin is last). Home (`/`, `app/route.ts`, and the brand) is `/chat`, a temporary
+  redirect that is never stored. Since #223 a left sidebar (`components/sidebar.tsx`, its rules
   `lib/sidebar.mjs`): the brand, each section with an icon and its label, the current one
   (`section_of`: a page under a section marks it) filled with an accent icon and
   `aria-current="page"`, and a collapse button at its foot that shrinks it to icons (named, with
