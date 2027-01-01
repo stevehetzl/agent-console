@@ -85,6 +85,20 @@ body {
     background: var(--page);
     color: var(--ink);
 }
+/* What an element's title says, at once (dom.js). Looks as the console's own, on its closed sidebar */
+#tip {
+    position: fixed;
+    z-index: 10;
+    width: max-content;
+    max-width: min(30rem, calc(100vw - 12px));
+    padding: 0.25rem 0.5rem;
+    border-radius: 3px;
+    background: var(--ink);
+    color: var(--page);
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+}
 code,
 pre {
     font-family: inherit;
