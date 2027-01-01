@@ -68,6 +68,21 @@ export function FullFrame({ url, onCounts }: { url: string; onCounts: (counts: C
     );
 }
 
+/** Settings' Chat pane: a page of the gate's own in a frame, as the console can't set anything on the mini. */
+export function FullSettings({ url }: { url: string }) {
+    const shown = useSyncExternalStore(subscribe, theme, () => null);
+    return (
+        shown && (
+            <iframe
+                className="settings-frame"
+                title="Chat settings on the Mac mini"
+                src={full_src(url, shown, undefined, 'settings')}
+                allow="local-network-access"
+            />
+        )
+    );
+}
+
 /** The list of what runs, for the dropdown of the header's count (components/agent-running.tsx). */
 export function FullRunning({ url, onSaid }: { url: string; onSaid: (said: 'open' | 'close' | 'left') => void }) {
     const shown = useSyncExternalStore(subscribe, theme, () => null);

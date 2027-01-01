@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Chat settings</title>
+        <link rel="stylesheet" href="/style.css" />
+        <script src="/theme.js"></script>
+        <script type="module" src="/settings.js"></script>
+    </head>
+    <body class="settings">
+        <p id="state" role="status">Loading…</p>
+        <main id="set" hidden>
+            <label for="places">Chats at once</label>
+            <select id="places" aria-describedby="about"></select>
+            <p id="about">How many chats can work on the Mac mini at the same time. Each uses memory, and all share your Claude limits.</p>
+            <p id="problem" class="problem" role="alert" hidden></p>
+        </main>
+    </body>
+</html>

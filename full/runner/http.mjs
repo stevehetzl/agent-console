@@ -2,12 +2,13 @@
 // (its folder is closed to others), and it does no checks of its own: those are the gate's.
 
 import http from 'node:http';
-import { MAX_LIVE } from './runner.mjs';
 
 /** `finder`: find.mjs's. `old`: old.mjs's, whose chats can only be read. `listed`: tracked.mjs's. */
 export function runner_server(runner, finder, old, listed = folders => [...folders.keys()]) {
     const routes = {
-        'GET /chats': (_, query) => ({ chats: [...runner.list(query.get('looking')), ...old.list()].sort((a, b) => b.at - a.at), folders: listed(runner.folders()), places: MAX_LIVE, pick: runner.picked() }),
+        'GET /chats': (_, query) => ({ chats: [...runner.list(query.get('looking')), ...old.list()].sort((a, b) => b.at - a.at), folders: listed(runner.folders()), places: runner.places().places, pick: runner.picked() }),
+        'GET /places': () => runner.places(),
+        'POST /places': ({ places }) => runner.set_places(places),
         'GET /models': () => runner.models(),
         'POST /model': async ({ chat, model, effort }) => ({ pick: await runner.pick_model(chat ?? null, model ?? null, effort ?? null) }),
         'GET /find': async (_, query) => ({ found: await finder.find(query.get('sign'), query.get('words') ?? '', query.get('folder'), query.getAll('project')) }),

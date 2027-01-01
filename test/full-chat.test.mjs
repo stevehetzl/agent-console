@@ -12,6 +12,8 @@ test('the address: https with no path, or no Full chat', () => {
     assert.equal(full_src('https://mini:8444', 'system'), 'https://mini:8444/');
     assert.equal(full_src('https://mini:8444', 'dark', undefined, 'running'), 'https://mini:8444/running?theme=dark');
     assert.equal(full_src('https://mini:8444', 'system', undefined, 'running'), 'https://mini:8444/running');
+    assert.equal(full_src('https://mini:8444', 'dark', undefined, 'settings'), 'https://mini:8444/settings?theme=dark');
+    assert.equal(full_src('https://mini:8444', 'system', undefined, 'settings'), 'https://mini:8444/settings');
     assert.equal(full_src('https://mini:8444', 'dark', 'o/r#12'), 'https://mini:8444/?theme=dark&ticket=o%2Fr%2312');
     assert.equal(full_src('https://mini:8444', 'system', 'o/r#12'), 'https://mini:8444/?ticket=o%2Fr%2312');
 });

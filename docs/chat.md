@@ -24,6 +24,8 @@ show the same frame; a ticket's Chats has one of its own (`?ticket=`), with only
   its height, `open`, `close` or `left` (`read_running`). Which chat was picked goes to the chat's frame through the `sessionStorage` the two share (`full-picked`), taken once that frame is in sight.
 - For those numbers the frame loads hidden on every page, in a browser that has had Full chat open (`full-chat-used`). So its page mustn't take being loaded
   for being seen.
+- **Settings' Chat pane is a second, small frame** (the gate's `/settings`), with how many chats run at once. What the mini keeps is set on a page of the gate's like that one,
+  never by the console's own page.
 - It moves with `moveBefore` where the browser has it. Safari loads it again, so its page restores its tabs and unsent text, and is told nothing on the way
   (`is_there`).
 - **Default in the model picker is what Claude Code's settings say**, and the Agent SDK has no word for it: `setModel(undefined)` is the account's model, `effortLevel: null` the

@@ -80,10 +80,14 @@ test('the page: every script is served, and every icon and id it names is there'
         for (const [, i] of code.matchAll(/\bicon\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="i-${i}"`), i);
         if (name === 'chat.js') for (const [, id] of code.matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
     }
-    const list = readFileSync(at('page/running.html'), 'utf8');
-    for (const [, id] of readFileSync(at('page/running-page.js'), 'utf8').matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(list.includes(`id="${id}"`), id);
+    const own = { running: 'running-page', settings: 'settings' };
+    const pages = Object.entries(own).map(([page, script]) => {
+        const e = readFileSync(at(`page/${page}.html`), 'utf8');
+        for (const [, id] of readFileSync(at(`page/${script}.js`), 'utf8').matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(e.includes(`id="${id}"`), id);
+        return e;
+    });
     // The CSP refuses them
-    for (const page of [html, list]) assert.ok(!/ style="| on\w+="|<style/.test(page));
+    for (const page of [html, ...pages]) assert.ok(!/ style="| on\w+="|<style/.test(page));
 });
 
 test('the model picker: its words, a model’s own efforts, and what another model keeps', () => {

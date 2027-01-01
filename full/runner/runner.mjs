@@ -6,10 +6,15 @@ import { MAX_FILES, as_file, with_files } from '../files.mjs';
 import { tickets_in } from '../page/words.js';
 import { read_message, whole, with_projects } from './messages.mjs';
 
-/** Claude processes kept at once: each takes some hundreds of MB. */
-export const MAX_LIVE = 4;
+/** Claude processes kept at once, until the owner sets another number. Each takes about 200 MB, and what it runs (tests, builds) far more. */
+export const USUAL_PLACES = 4;
+/** The most that can be set. */
+export const MOST_PLACES = 12;
+const is_places = n => Number.isInteger(n) && n >= 1 && n <= MOST_PLACES;
 /** How long the owner has to look at a chat by themselves before they're told of it. */
 const UNSEEN_MS = 60_000;
+/** How long Claude has to start telling of a background task that ended, before its chat counts as idle. */
+const REPORT_MS = 15_000;
 const MAX_ITEMS = 2000;
 const MAX_CHATS = 200;
 /** Tickets remembered of a chat. */
@@ -21,9 +26,11 @@ const NAMED_FROM = { first: 2, last: 6, characters: 1500 };
  * `find_file(id)`: where an attached file is. `folders()`: where a chat may run, a Map of names to paths, the usual one first. `query`: the Agent SDK's. `history(id)`: a session's past messages. `load`/`save`: the list of chats.
  * `name_chat(said, signal)`: a name for a chat where that was said, or null when it isn't clear yet.
  * `models()` and `effort_of(model)`: models.mjs's. `pick`: the last `{ model, effort }` picked, which a new chat starts with, kept with `save_pick`. Null in either is Claude Code's own setting.
+ * `places`: how many sessions at once, as last set, kept with `save_places`.
  * `tell_owner(what, where)`: Claude `finished`, `asks` or `failed` in a chat nobody has looked at since.
  */
-export function create_runner({ query, history, load, save, find_file, folders, name_chat = async () => null, tell_owner = () => {}, unseen_ms = UNSEEN_MS, models = async () => ({ models: [], usual: null }), effort_of = async () => null, pick = { model: null, effort: null }, save_pick = () => {}, options = {} }) {
+export function create_runner({ query, history, load, save, find_file, folders, name_chat = async () => null, tell_owner = () => {}, unseen_ms = UNSEEN_MS, report_ms = REPORT_MS, models = async () => ({ models: [], usual: null }), effort_of = async () => null, pick = { model: null, effort: null }, save_pick = () => {}, places = USUAL_PLACES, save_places = () => {}, options = {} }) {
+    if (!is_places(places)) places = USUAL_PLACES;
     /** Goes up each time everything is stopped. */
     let stops = 0;
     let naming = new AbortController();
@@ -36,7 +43,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     const chats = new Map(load().map(c => [c.id, fresh(c)]));
 
     function fresh({ id, title, named = false, at, started = false, context = null, model = null, effort = null, folder = usual, tickets = [], projects = folder === usual ? [] : [folder] }) {
-        return { projects, id, title, named, naming: null, at, started, context, model, effort, folder, tickets, items: null, live: null, working: false, since: null, tasks: new Map(), waiting: new Map(), queued: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false };
+        return { projects, id, title, named, naming: null, at, started, context, model, effort, folder, tickets, items: null, live: null, working: false, since: null, tasks: new Map(), waiting: new Map(), queued: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false, reporting: null };
     }
     const keep = () => {
         const newest = [...chats.values()].sort((a, b) => b.at - a.at);
@@ -145,16 +152,32 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             else signal?.addEventListener('abort', gone, { once: true });
         });
 
+    const live_chats = () => [...chats.values()].filter(c => c.live);
+    /** Ends idle sessions, the oldest first, until at most `most` are left. False when more than that are at work. */
+    function make_room(most) {
+        const live = live_chats();
+        // One with a message queued, or a background task that just ended, is about to work
+        const idle = live.filter(c => !c.working && !c.tasks.size && !c.waiting.size && !c.queued.size && !c.reporting).sort((a, b) => a.at - b.at);
+        const over = Math.max(0, live.length - most);
+        for (const chat of idle.slice(0, over)) close(chat);
+        return idle.length >= over;
+    }
+
+    /** A background task ended: Claude mostly says something about it next. If not, the chat is idle after all. */
+    function await_report(chat) {
+        const mine = (chat.reporting = {});
+        setTimeout(() => {
+            if (chat.reporting !== mine) return;
+            chat.reporting = null;
+            make_room(places);
+        }, report_ms).unref();
+    }
+
     /** `usual_model`: what Claude Code's settings say, for a chat with no model picked. Left out, a resumed session would keep the one it had. */
     function start(chat, usual_model) {
         const model = chat.model ?? usual_model;
         const cwd = folder_path(chat.folder);
-        const live = [...chats.values()].filter(c => c.live);
-        if (live.length >= MAX_LIVE) {
-            const spare = live.filter(c => !c.working && !c.tasks.size && !c.waiting.size).sort((a, b) => a.at - b.at)[0];
-            if (!spare) throw new Error(`${MAX_LIVE} chats are at work already. Stop one first.`);
-            close(spare);
-        }
+        if (!make_room(places - 1)) throw new Error(`${live_chats().length} chats are at work already, and the limit is ${places}. Stop one first, or raise it in Settings.`);
         const queue = [];
         let wake = () => {};
         let ended = false;
@@ -209,7 +232,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
                     chat.tasks.set(m.task_id, { id: m.task_id, about: String(m.description ?? '').slice(0, 200), at: Date.now(), shown });
                 }
                 if (m.type === 'system' && m.subtype === 'task_updated' && m.patch?.is_backgrounded && chat.tasks.has(m.task_id)) chat.tasks.get(m.task_id).shown = true;
-                if (m.type === 'system' && m.subtype === 'task_notification') chat.tasks.delete(m.task_id);
+                if (m.type === 'system' && m.subtype === 'task_notification' && chat.tasks.delete(m.task_id)) await_report(chat);
                 if (m.type === 'assistant' || m.type === 'stream_event' || (m.type === 'system' && m.subtype === 'init')) set_working(chat, true);
                 if (m.type === 'command_lifecycle' && m.state === 'started' && unqueue(chat, m.command_uuid)) set_working(chat, true);
                 if (m.type === 'command_lifecycle' && m.state === 'cancelled') unqueue(chat, m.command_uuid, { unread: true });
@@ -217,6 +240,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
                 const ended = chat.stopping && m.type === 'result' && m.subtype !== 'success';
                 for (const item of ended ? [{ kind: 'note', text: 'Stopped.' }] : read_message(m)) tell(chat, item);
                 if (m.type === 'result') {
+                    chat.reporting = null;
                     // Past its turn, whatever still counts as work can be seen and stopped
                     for (const task of chat.tasks.values()) task.shown = true;
                     set_working(chat, false);
@@ -225,7 +249,9 @@ export function create_runner({ query, history, load, save, find_file, folders, 
                     chat.stopping = false;
                     name(chat);
                 }
-                if (m.type === 'result' || (m.type === 'assistant' && !m.parent_tool_use_id)) measure(chat, me);
+                if (m.type === 'assistant' && !m.parent_tool_use_id) measure(chat, me);
+                // The limit may have been lowered while it was at work
+                if (m.type === 'result') measure(chat, me).finally(() => make_room(places));
             }
         } catch (e) {
             failed = e;
@@ -240,6 +266,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         chat.live = null;
         chat.tasks.clear();
         chat.stopping = false;
+        chat.reporting = null;
         for (const id of [...chat.waiting.keys()]) settle(chat, id, { behavior: 'deny', message: 'Stopped' }, 'stopped');
         for (const id of [...chat.queued.keys()]) unqueue(chat, id, { unread: true });
         set_working(chat, false);
@@ -295,6 +322,16 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         },
         folders,
         models,
+        /** How many sessions may run at once, and the most that can be set. */
+        places: () => ({ places, most: MOST_PLACES }),
+        /** Fewer ends idle sessions over it, never one at work: those give way once they finish. */
+        set_places(value) {
+            if (!is_places(value)) throw new Error(`a number from 1 to ${MOST_PLACES}`);
+            save_places(value);
+            places = value;
+            make_room(places);
+            return { places, most: MOST_PLACES };
+        },
         /** What a new chat starts with. */
         picked: () => pick,
         /**

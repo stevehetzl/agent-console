@@ -31,11 +31,12 @@ const here = name => fileURLToPath(new URL(name, import.meta.url));
 const PAGES = {
     '/': ['page/index.html', 'text/html; charset=utf-8', true],
     '/running': ['page/running.html', 'text/html; charset=utf-8', true],
+    '/settings': ['page/settings.html', 'text/html; charset=utf-8', true],
     '/unlock': ['page/unlock.html', 'text/html; charset=utf-8', false],
     '/chat.js': ['page/chat.js', 'text/javascript; charset=utf-8', false],
     '/theme.js': ['page/theme.js', 'text/javascript; charset=utf-8', false],
     ...Object.fromEntries(
-        ['context', 'dom', 'highlight', 'log', 'markdown', 'model', 'model-words', 'projects', 'running', 'running-page', 'runs', 'steps', 'suggest', 'words'].map(n => [`/${n}.js`, [`page/${n}.js`, 'text/javascript; charset=utf-8', false]])
+        ['context', 'dom', 'highlight', 'log', 'markdown', 'model', 'model-words', 'projects', 'running', 'running-page', 'runs', 'settings', 'steps', 'suggest', 'words'].map(n => [`/${n}.js`, [`page/${n}.js`, 'text/javascript; charset=utf-8', false]])
     ),
     '/unlock.js': ['page/unlock.js', 'text/javascript; charset=utf-8', false],
     '/style.css': ['page/style.css', 'text/css; charset=utf-8', false]
@@ -78,6 +79,12 @@ export function create_gate(s, { notify = () => {} } = {}) {
         'GET /api/chats': ({ query }) => runner('GET', `/chats?looking=${encodeURIComponent(query.get('looking') ?? '')}`),
         'GET /api/find': ({ query }) => runner('GET', `/find?${query}`),
         'GET /api/about': ({ query }) => runner('GET', `/about?${query}`),
+        'GET /api/places': () => runner('GET', '/places'),
+        'POST /api/places': async ({ body, device }) => {
+            const done = await runner('POST', '/places', { places: body.places });
+            log({ event: 'set_places', device, places: done.places });
+            return done;
+        },
         'GET /api/models': () => runner('GET', '/models'),
         'POST /api/model': async ({ body, device }) => {
             const done = await runner('POST', '/model', { chat: body.chat, model: body.model, effort: body.effort });

@@ -10,7 +10,7 @@ console page ── frame ──▶ tailscale serve :8444 ──▶ 127.0.0.1:87
 
 - **The gate** (`gate.mjs`) serves the page, holds the lock and passes messages on. It has no dependencies.
 - **The runner** (`runner/`) keeps the Claude sessions, through the Agent SDK. A session stays running between
-  messages, so background work can report back; at most four at once, and an idle one gives way.
+  messages, so background work can report back; at most so many at once (**Settings**, **Chat**; four until set), and an idle one gives way.
 
 ## What Claude can do
 
@@ -57,12 +57,16 @@ models are those Claude Code lists (`runner/models.mjs`), without the ones that 
 ## What runs
 
 **Running**, beside **All chats**, lists every chat with a session, with an open tab or not: those that wait for the owner first, then those at work, with
-their background tasks, then the idle ones. **Stop** ends one background task; **Close** ends an idle chat's session, which frees one of the four places, and the
+their background tasks, then the idle ones. **Stop** ends one background task; **Close** ends an idle chat's session, which frees its place, and the
 chat goes on with its next message. Closing a tab says what still runs without it. After the runner restarts the list is empty, as the restart ended it all.
 
 The console shows how many there are beside its Chat button, on every page, and a click shows this list under it: a small page of the gate's own (`/running`), in a frame. Picking a chat
 there opens the panel on it: the chat's frame learns which from the browser's storage the two share, never from the console. For the number it loads the chat's frame out of sight, in a browser where Full chat has been open before.
 Claude Code in a terminal isn't in it: the runner didn't start it.
+
+How many run at once is set in the console's **Settings**, under **Chat**: 1 to 12, kept in `~/.console-full/places.json`. It holds right away. A lower number ends idle
+sessions over it, never one at work: that one ends when it's done. A session takes about 200 MB, but the tests and builds it runs take far more, and all of them share the subscription's limits.
+That pane is a frame of the gate's own small page (`/settings`), which needs the unlock too: the console is never told the number and can't set it.
 
 ## The old chat's chats
 
@@ -91,7 +95,7 @@ The gate also tells of a new passkey, and of a changed line in its log. An unloc
   no message from the console, and no other site may frame it. All it tells the console is two numbers, how many chats run and how many of them wait, and nothing while locked. The Running list's page says how tall it is, and that a chat was picked, Esc pressed or the focus gone, never which chat. All the console says is in the frame's address: `?theme=dark` or `light`, the ticket whose **Chats** it is (`&ticket=`), and after the `#`
   what **Chat about this** named. The mini takes that only when it's a ticket's number in one of the projects here, or a file one of them has, and
   writes the words for the box itself. So a hacked console could open another of the owner's chats, put another of the owner's tickets in the box, or
-  cover a frame to draw a click onto a button (on `/running`, **Stop** or **Close**); it can't write what Claude is asked.
+  cover a frame to draw a click onto a button (on `/running`, **Stop** or **Close**; on `/settings`, how many chats run); it can't write what Claude is asked.
 - **Unlocking takes a passkey** with the person verified (Touch ID, Face ID), in a window of its own that
   nothing can frame. The passkey's reply must name this exact address, port included, as other services on
   the same Mac share its domain.
