@@ -25,3 +25,14 @@ const REF = /(?<![\w./#-])([a-z0-9][a-z0-9-]*\/[\w.-]+)#([1-9]\d{0,9})(?![\w#])/
 const LINK = /\bgithub\.com\/([a-z0-9][a-z0-9-]*\/[\w.-]+)\/(?:issues|pull)\/([1-9]\d{0,9})(?!\d)/gi;
 /** The tickets a text names in full (`owner/name#12`) or links to, each once, in lower case. */
 export const tickets_in = text => [...new Set([...text.matchAll(REF), ...text.matchAll(LINK)].map(([, repo, n]) => `${repo}#${n}`.toLowerCase()))];
+
+// In a ticket's Chats (`?ticket=` in the address). `ticket` is in lower case, as `tickets_in` gives it.
+
+/** The chats about `ticket`, in their order; all of them without one. */
+export const chats_about = (chats, ticket) => (ticket ? chats.filter(c => c.tickets.includes(ticket)) : chats);
+
+/** A new chat's first message, with the ticket's name put in if it isn't there: a chat is linked by what its messages name. A command stays first. */
+export function with_ticket(text, name) {
+    if (tickets_in(text).includes(name.toLowerCase())) return text;
+    return (text.startsWith('/') ? `${text.trimEnd()} ${name}` : `${name} ${text}`).trim();
+}

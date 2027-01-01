@@ -213,6 +213,10 @@ header :focus-visible {
 #running-button {
     margin-left: auto;
 }
+/* A ticket's Chats has no Running: the clock stays at the right */
+#running-button[hidden] + #past {
+    margin-left: auto;
+}
 #running-button,
 #past {
     border-left: 1px solid var(--border);
