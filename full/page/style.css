@@ -1417,7 +1417,8 @@ kbd {
 }
 @media (max-width: 40rem) {
     .tab {
-        max-width: 10rem;
+        /* Or what's left between the two arrows, beside the row's three buttons */
+        max-width: min(10rem, 100vw - 13.5rem);
     }
     #scroll {
         padding: 0.25rem 0.75rem;
