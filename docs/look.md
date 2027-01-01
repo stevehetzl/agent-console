@@ -52,6 +52,8 @@ takes the stronger `--axis` border). A new page uses the tokens and shared class
   (#306).
 - **The Chat drawer (#319) narrows the page, and media queries don't see that.** Under 700px of page, `<html data-drawer-narrow>` stacks what wouldn't fit.
   A new layout of several columns needs a rule there, or a container query as Work's tables have.
+- **Beside a drawer that pushes the page, the page's scrollbar is a stand-in** (#511, `components/page-scrollbar.tsx`): the window still scrolls, its own
+  scrollbar hidden. So `innerWidth - clientWidth` is 0 there, and the room taken on the right is `.shell`'s `padding-right`.
 - **A ticket's sections and Settings' panes** sit in `.ticket-box`, a container: under 900px the list is a row above, and `.section-title` (the section's own
   title, which the list already says) is hidden (#494). So the section needs an `aria-label` or `aria-labelledby`.
 - Pages are at most 1440px wide, `.prose` 720px.

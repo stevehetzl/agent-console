@@ -38,6 +38,7 @@ import {
 import { createPortal } from 'react-dom';
 import { AgentRunning } from '@/components/agent-running';
 import { FullFrame, type Counts } from '@/components/full-chat';
+import { PageScrollbar } from '@/components/page-scrollbar';
 import { RobotIcon } from '@/components/robot-icon';
 import {
     CORNERS,
@@ -92,7 +93,9 @@ function save(key: string, value: string) {
 
 function measure(): View {
     const sidebar = document.querySelector<HTMLElement>('.sidebar')?.offsetWidth ?? 0;
-    const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+    // The window's own, or the one that stands in for it beside the drawer (#511)
+    const beside = document.querySelector<HTMLElement>('.page-scrollbar')?.offsetWidth ?? 0;
+    const scrollbar = window.innerWidth - document.documentElement.clientWidth + beside;
     return { vw: window.innerWidth, vh: window.innerHeight, taken: sidebar + scrollbar };
 }
 
@@ -223,6 +226,8 @@ export function AgentPanel({ full }: { full: string }) {
         const seen = new ResizeObserver(fit);
         const sidebar = document.querySelector('.sidebar');
         if (sidebar) seen.observe(sidebar);
+        const content = document.querySelector('.content');
+        if (content) seen.observe(content);
         seen.observe(document.body);
         return () => {
             window.removeEventListener('resize', fit);
@@ -320,6 +325,7 @@ export function AgentPanel({ full }: { full: string }) {
                 <RobotIcon className="agent-icon" />
                 <span className="agent-label">Chat</span>
             </button>
+            {pushing && <PageScrollbar />}
             {started && (
                 <div
                     id="agent-panel"
