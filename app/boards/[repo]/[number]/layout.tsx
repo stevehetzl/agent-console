@@ -168,9 +168,11 @@ async function Ticket({ params, children }: { params: Props['params']; children:
                 )}
             </header>
 
-            <div className="ticket-body">
-                <TicketNav sections={sections} />
-                <div className="ticket-panel">{children}</div>
+            <div className="ticket-box">
+                <div className="ticket-body">
+                    <TicketNav sections={sections} />
+                    <div className="ticket-panel">{children}</div>
+                </div>
             </div>
         </>
     );
