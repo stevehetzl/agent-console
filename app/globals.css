@@ -856,13 +856,14 @@ input[type='radio'] {
     padding: 0;
     font-weight: 700;
 }
-/* Settings' Chat pane: the Mac mini's page can't say how tall it is */
+/* Settings' Chat pane: the Mac mini's page can't say how tall it is. The frame reaches 260px below
+   the card, where only its dropdown's open list shows: a frame cuts off what leaves it */
 .settings-frame {
     display: block;
     /* Wider by the page's own 4px, so its text lines up with the heading */
     width: calc(100% + 8px);
-    height: 180px;
-    margin: 0 -4px;
+    height: 440px;
+    margin: 0 -4px -260px;
     border: 0;
 }
 /* Our own caret, with room around it (the native one sits on the right edge) */
@@ -873,7 +874,49 @@ select {
     background-repeat: no-repeat;
     background-position: right var(--px12) center;
     background-size: var(--px12) var(--px12);
+    max-width: 100%;
     cursor: pointer;
+}
+/* The open list in the console's look (#500). A browser without this opens its own */
+@supports (appearance: base-select) {
+    select,
+    ::picker(select) {
+        appearance: base-select;
+    }
+    select::picker-icon {
+        display: none;
+    }
+    ::picker(select) {
+        max-width: calc(100vw - 2 * var(--px16));
+        margin: var(--px4) 0;
+        padding: var(--px4) 0;
+        color: var(--ink);
+        background: var(--surface);
+        border: 1px solid var(--axis);
+        border-radius: var(--radius);
+    }
+    option {
+        min-height: 0;
+        padding: var(--px6) var(--px12);
+        white-space: normal;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+    }
+    option:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: -2px;
+    }
+    option::checkmark {
+        display: none;
+    }
+    option:hover,
+    option:focus {
+        background: var(--hover);
+    }
+    option:checked {
+        color: var(--accent);
+        font-weight: 700;
+    }
 }
 button {
     cursor: pointer;
