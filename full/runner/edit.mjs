@@ -1,8 +1,6 @@
 // Claude's way to have the owner edit a file in the chat (full/README.md): its tool makes a card, and the gate does the rest. Nothing of the
 // file goes through here. Without the Agent SDK, which server.mjs adds. Tested in test/full-edit.test.mjs.
 
-import { execFile } from 'node:child_process';
-import path from 'node:path';
 import { is_name } from '../env-file.mjs';
 import { SERVER } from './show.mjs';
 
@@ -20,16 +18,11 @@ export const ABOUT =
 
 const LEAD = 'The owner has a card for it. They haven’t saved yet: a message says when they do.\n';
 
-const git = (cwd, args) => new Promise(done => execFile('git', ['-C', cwd, ...args], { timeout: 10_000 }, e => done(e ? (e.code ?? 'failed') : 0)));
-/** Whether git leaves a file out, so that a value in it can't be committed. */
-export const is_ignored = async where => (await git(path.dirname(where), ['check-ignore', '-q', where])) === 0;
-
 /** Makes the card, and returns what Claude is told, which `read_edit` reads. `edits`: edits.mjs's. */
-export async function ask_for_edit({ path: where, names = [], line, note = '' }, edits, ignored = is_ignored) {
+export async function ask_for_edit({ path: where, names = [], line, note = '' }, edits) {
     if (names.length > MAX_NAMES || !names.every(is_name)) throw new Error(`at most ${MAX_NAMES} names, each as in NAME=value`);
-    const { id, file, env, copy } = await edits.add(where);
+    const { id, file, env } = await edits.add(where);
     if (names.length && !env) throw new Error('names are for a .env file: give a line');
-    if (env && copy && !(await ignored(copy))) throw new Error('git doesn’t ignore that file, so a value in it could be committed: see to that first');
     return LEAD + JSON.stringify({ id, file, names: [...new Set(names)], line: env ? null : (line ?? null), note: note.trim().slice(0, MAX_NOTE) });
 }
 

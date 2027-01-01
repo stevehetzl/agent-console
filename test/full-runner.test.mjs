@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -609,7 +610,8 @@ test('through the gate: nothing without the unlock, and a lock stops all of it',
     const finder = { find: async (...asked) => [asked], about: async named => named };
     const back = runner_server(runner, finder, old_chats(path.join(data, 'none')));
     await new Promise(done => back.listen(path.join(data, 'runner.sock'), done));
-    for (const name of ['usual/.git', 'web/.git']) mkdirSync(path.join(data, 'dev', name), { recursive: true });
+    for (const name of ['usual', 'web']) execFileSync('git', ['init', '-q', path.join(data, 'dev', name)]);
+    writeFileSync(path.join(data, 'dev/web/.gitignore'), '.env\n');
     const env = path.join(data, 'dev/web/.env');
     writeFileSync(env, 'KEY=secret-old\n');
     const places = { cwd: path.join(data, 'dev/usual'), secrets: path.join(data, 'none') };

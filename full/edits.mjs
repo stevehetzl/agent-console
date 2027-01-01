@@ -2,6 +2,7 @@
 // saves it, with the unlock, so no value passes the runner. Where a file's original is in the secrets folder, both are written.
 // Tested in test/full-edit.test.mjs. No error here may hold any of a file.
 
+import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -42,6 +43,17 @@ function below(root, where) {
     return rest && !path.isAbsolute(rest) && rest.split(path.sep)[0] !== '..' ? rest.split(path.sep) : null;
 }
 
+/** Whether git leaves a file out, so that a value in it can't be committed. False for a tracked one, and when git doesn't say. */
+const is_ignored = where =>
+    new Promise(done => execFile('git', ['-C', path.dirname(where), 'check-ignore', '-q', where], { timeout: 10_000 }, e => done(!e)));
+
+/** What nobody edits here, by a real path below its project. Asked of both files: either may be a link. */
+function refuse(parts, is_secret) {
+    if (parts.includes('.git')) throw new Error('Not a file of git’s own.');
+    if (is_secret && parts[0] === 'home') throw new Error('Not a file of the home folder.');
+    if (parts.some(p => /(^|[^a-z])prod(uction)?([^a-z]|$)/i.test(p))) throw new Error('Not a production file: the owner edits those by hand.');
+}
+
 /** `cwd`: the usual folder, whose neighbours are the projects. `secrets`: where the originals are, a folder for each project. */
 export function edit_store(data, { cwd, secrets = secrets_folder(), wait = WAIT_MS }) {
     const root = path.join(data, 'edits');
@@ -59,17 +71,21 @@ export function edit_store(data, { cwd, secrets = secrets_folder(), wait = WAIT_
         const [project, ...rest] = parts;
         const is_project = project_folders(cwd).has(project);
         if (local && !is_project) throw new Error('Only a file in one of the projects, not in a worktree or another folder.');
-        if (rest.includes('.git')) throw new Error('Not a file of git’s own.');
-        if (secret && rest[0] === 'home') throw new Error('Not a file of the home folder.');
-        if (parts.some(p => /(^|[^a-z])prod(uction)?([^a-z]|$)/i.test(p))) throw new Error('Not a production file: the owner edits those by hand.');
-
-        const called = Object.keys(CALLED).find(k => CALLED[k] === project) ?? project;
+        const called = secret ? secret[0] : Object.keys(CALLED).find(k => CALLED[k] === project) ?? project;
         const original = secret ? found : kept && (await real(path.join(kept, called, ...rest)));
-        if (original && !below(kept, original)) throw new Error('Its original is a link to somewhere else.');
+        if (original) {
+            const at = below(path.join(kept, called), original);
+            if (!at) throw new Error('Its original is a link to somewhere else.');
+            refuse(at, true);
+        }
         let copy = local ? found : is_project ? await real(path.join(projects, project, ...rest)) : null;
         // An old link to the original
         if (copy === original) copy = null;
-        if (copy && !below(path.join(projects, project), copy)) throw new Error('Its copy in the project is a link to somewhere else.');
+        if (copy) {
+            const at = below(path.join(projects, project), copy);
+            if (!at) throw new Error('Its copy in the project is a link to somewhere else.');
+            refuse(at, false);
+        }
         return { file: parts.join('/'), name: rest.at(-1), original, copy };
     }
 
@@ -84,10 +100,13 @@ export function edit_store(data, { cwd, secrets = secrets_folder(), wait = WAIT_
     }
     async function look(where) {
         const at = await resolve(where);
+        const env = is_env(at.name);
+        // At each step: what git ignores may have changed since the card was made
+        if (env && at.copy && !(await is_ignored(at.copy))) throw new Error('Git doesn’t ignore that file, so a value in it could be committed. See to that first.');
         const loaded = await Promise.all([at.original, at.copy].filter(Boolean).map(load));
         const version = createHash('sha256').update(JSON.stringify(loaded.map(f => [f.where, f.text]))).digest('hex');
         // The original first: it's the one that counts
-        return { ...at, env: is_env(at.name), all: loaded, version };
+        return { ...at, env, all: loaded, version };
     }
     const open = id => {
         const file = path.join(root, `${ID.test(id) ? id : 'none'}.json`);
@@ -111,10 +130,10 @@ export function edit_store(data, { cwd, secrets = secrets_folder(), wait = WAIT_
     return {
         /** A card's file, looked at now and again each time it's opened: its id, and its name for the owner. */
         async add(where) {
-            const { file, name, env, copy } = await in_time(look(where), wait);
+            const { file, name, env } = await in_time(look(where), wait);
             const id = randomUUID();
             writeFileSync(path.join(root, `${id}.json`), JSON.stringify({ where }), { mode: 0o600 });
-            return { id, file, name, env, copy };
+            return { id, file, name, env };
         },
         /** What the page shows. Of a `.env` file only the names: a value is asked for by `value`. */
         async read(id) {

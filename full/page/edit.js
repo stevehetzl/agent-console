@@ -20,18 +20,21 @@ export function edit_view({ pane, call, tell }) {
     const drafts = new Map();
     let asked = 0;
 
-    const is_changed = row => (row.known === null ? row.value.trim() !== '' : row.value !== row.known);
+    /** `cleared`: emptied before the file was opened again, so the empty box is meant. */
+    const is_changed = row => (row.known === null ? row.value.trim() !== '' || row.cleared : row.value !== row.known);
     const is_dirty = draft => (draft.read.kind === 'env' ? draft.rows.some(is_changed) : draft.text !== draft.was);
 
     function new_draft(edit, chat, read, old) {
         const draft = { edit, chat, read };
         if (read.kind === 'text') return Object.assign(draft, { text: read.text.replace(/\r\n/g, '\n'), was: read.text.replace(/\r\n/g, '\n') });
         const there = new Map(read.names.map(n => [n.name, n]));
+        const was = old?.rows.filter(is_changed) ?? [];
         const row = name => {
-            const typed = old?.rows.find(r => r.name === name);
-            return { name, is_new: !there.has(name), empty: !there.get(name) || there.get(name).empty, known: null, value: typed && is_changed(typed) ? typed.value : '' };
+            const typed = was.find(r => r.name === name);
+            const empty = !there.get(name) || there.get(name).empty;
+            return { name, is_new: !there.has(name), empty, known: null, value: typed?.value ?? '', cleared: !!typed && !typed.value.trim() && !empty };
         };
-        draft.rows = [...new Set([...edit.names, ...there.keys()])].map(row);
+        draft.rows = [...new Set([...edit.names, ...there.keys(), ...was.filter(r => r.value.trim()).map(r => r.name)])].map(row);
         return draft;
     }
 
@@ -158,7 +161,7 @@ export function edit_view({ pane, call, tell }) {
         const label = make('label', { htmlFor: input.id, textContent: row.name });
         const side = button('Show', { title: '' });
         function draw() {
-            input.placeholder = row.known !== null ? 'Empty' : row.is_new ? 'New: not in the file yet' : row.empty ? 'Empty' : 'Hidden. Type to replace it';
+            input.placeholder = row.cleared ? 'Will be emptied' : row.known !== null ? 'Empty' : row.is_new ? 'New: not in the file yet' : row.empty ? 'Empty' : 'Hidden. Type to replace it';
             const changed = is_changed(row);
             side.textContent = changed ? 'Undo' : row.known === null ? 'Show' : 'Hide';
             side.setAttribute('aria-label', `${side.textContent} ${row.name}`);
@@ -170,7 +173,7 @@ export function edit_view({ pane, call, tell }) {
         side.addEventListener('click', async () => {
             if (is_changed(row) || row.known !== null) {
                 // Undone or hidden: as it was when the file opened
-                Object.assign(row, { known: null, value: '' });
+                Object.assign(row, { known: null, value: '', cleared: false });
                 input.value = '';
                 input.focus();
                 return draw();

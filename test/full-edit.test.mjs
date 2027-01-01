@@ -78,7 +78,7 @@ function place() {
         execFileSync('git', ['init', '-q', path.join(at, 'dev', name)]);
     }
     put('dev/web-12/.git', 'gitdir: x');
-    put('dev/web/.gitignore', '.env*\n');
+    for (const name of ['web', 'invoke-db']) put(`dev/${name}/.gitignore`, '.env*\n');
     const data = path.join(at, 'data');
     const store = edit_store(data, { cwd: path.join(at, 'dev/usual'), secrets: path.join(at, 'secret') });
     const read = name => readFileSync(path.join(at, name), 'utf8');
@@ -122,6 +122,36 @@ test('the card’s file is looked at again each time', async () => {
     for (const odd of ['', '../x', undefined, '00000000-0000-0000-0000-000000000000']) await assert.rejects(async () => store.read(odd), /too old/);
     store.sweep(Date.now() + 31 * 24 * 60 * 60_000);
     assert.deepEqual(readdirSync(path.join(at, 'data/edits')), []);
+});
+
+test('a refused file isn’t reached through a link from the other one', async () => {
+    const { at, put, read, store } = place();
+    const link = (from, to) => {
+        rmSync(path.join(at, from), { force: true });
+        symlinkSync(path.join(at, to), path.join(at, from));
+    };
+    const original = put('secret/web/.env', 'A=1');
+    for (const target of ['dev/web/.env.production', 'dev/web/deploy/prod.env', 'dev/web/.git/x']) {
+        put(target, 'A=old');
+        link('dev/web/.env', target);
+        await assert.rejects(store.add(original), /^Error: Not a/, target);
+        assert.equal(read(target), 'A=old');
+    }
+    const local = put('dev/invoke-db/.env', 'A=1');
+    for (const target of ['secret/invokedb/deploy/prod.env', 'secret/invokedb/home/.ssh/key', 'secret/web/.env']) {
+        put(target, 'A=old');
+        link('secret/invokedb/.env', target);
+        await assert.rejects(store.add(local), Error, target);
+    }
+});
+
+test('a .env file git no longer ignores isn’t opened or saved', async () => {
+    const { put, read, store } = place();
+    const { id } = await store.add(put('dev/web/.env', 'A=1\n'));
+    const { version } = await store.read(id);
+    put('dev/web/.gitignore', '');
+    for (const step of [() => store.read(id), () => store.value(id, 'A', version), () => store.save(id, { version, changes: { A: 's3cret' } })]) await assert.rejects(step, /Git doesn’t ignore/);
+    assert.equal(read('dev/web/.env'), 'A=1\n');
 });
 
 test('a .env file: names first, a value when asked, and a save in both places with their modes', async () => {
@@ -205,7 +235,7 @@ test('Claude’s tool makes a card, and is told nothing of the file', async () =
     assert.equal((await store.read(id)).file, 'web/.env.local');
     await assert.rejects(ask_for_edit({ path: where, names: ['not a name'] }, store), /NAME=value/);
     await assert.rejects(ask_for_edit({ path: put('dev/web/a.txt', 'x'), names: ['A'] }, store), /give a line/);
-    await assert.rejects(ask_for_edit({ path: put('dev/usual/.env', 'A=1') }, store), /git doesn’t ignore/);
+    await assert.rejects(ask_for_edit({ path: put('dev/usual/.env', 'A=1') }, store), /Git doesn’t ignore/);
 
     const call = { type: 'assistant', message: { content: [{ type: 'tool_use', id: 't', name: EDIT, input: { path: where, note: 'x' } }] } };
     assert.deepEqual(read_message(call), [{ kind: 'tool', id: 't', name: EDIT, about: where }]);
