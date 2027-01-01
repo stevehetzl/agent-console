@@ -72,6 +72,7 @@ test.describe('after a deploy', () => {
         await expect(page.locator('.health-table tbody tr')).toHaveCount(4);
         await expect(page.locator('[aria-labelledby="projects-title"] tbody tr').first()).toBeVisible();
         await expect(page.locator('a[href*="/teardown"]')).toHaveCount(0);
+        expect(await page.content()).not.toContain('pipeline-sandbox');
         await page.goto('/settings');
         await page.locator('.ticket-nav a', { hasText: 'Chat' }).click();
         await expect(page.locator('#places')).toBeDisabled();

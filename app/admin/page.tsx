@@ -8,7 +8,7 @@ import { admin_health, COLLECT_WORKFLOW, STATUS_BADGES } from '@/lib/admin-healt
 import { board_sync_row, judge_costs, project_rows } from '@/lib/data';
 import { money } from '@/lib/format';
 import { collect_runs } from '@/lib/github-live';
-import { active_projects } from '@/lib/projects.mjs';
+import { active_projects, is_sandbox_project } from '@/lib/projects.mjs';
 import { session } from '@/lib/session';
 import { is_protected, teardown_path } from '@/lib/teardown.mjs';
 
@@ -51,7 +51,8 @@ async function Projects() {
     await connection();
     const owner = !!(await session());
     const list = await project_rows()
-        .then(rows => active_projects(rows))
+        // The replay sandbox's repo is private: no visitor sees its name
+        .then(rows => active_projects(rows).filter(p => owner || !is_sandbox_project(p)))
         .catch(() => null);
     return (
         <section className="card" aria-labelledby="projects-title">
