@@ -102,7 +102,7 @@ export function FullTicketChats({ url, ticket }: { url: string; ticket: string }
     const shown = useSyncExternalStore(subscribe, theme, () => null);
     return (
         <section className="ticket-section ticket-chats" aria-label="Chats">
-            <h2>Chats</h2>
+            <h2 className="section-title">Chats</h2>
             <div className="chat-slot">
                 {shown && (
                     <iframe className="full-chat" title={`Chats about ${ticket}`} src={full_src(url, shown, ticket)} allow={ALLOW} />

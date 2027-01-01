@@ -202,7 +202,7 @@ page, apart from work items and judges.
   both below) read-only. A header card
   across the page (title, repo, labels, pipeline stage, linked PR, GitHub link, and for the
   owner "Chat about this" and Request changes), then a list of sections beside the open one
-  (#283; at phone width a row above it): the **Ticket** (the default: its body as Markdown,
+  (#283; a row above it where the page is under 900px, #494): the **Ticket** (the default: its body as Markdown,
   read from GitHub and cached a minute, only from a public repo); the **Changes** of its
   linked PR (#232, rules in `lib/changes.mjs`); the **Runs** naming it or its PRs, oldest
   first, each linking its trace, with the count and total cost (and any run in progress from

@@ -46,7 +46,7 @@ it.
 A row's title opens its **ticket page** (`/boards/<repo>/<number>`): the issue's (or PR's)
 description, what the agent changed, every agent run on it with its trace, count and total cost,
 and the judges' scores of its PR, in one place. Under a header with its stage, labels and PR, a
-list on the left (a row on a phone) switches between **Ticket**, **Changes**, **Runs**,
+list on the left (a row above, where the page is narrow) switches between **Ticket**, **Changes**, **Runs**,
 **Judges** and, for the signed-in owner, **Chats**, one at a time; the section is in the address
 (`?tab=runs`), so a reload, Back or a shared link keeps it. A repo that isn't a project here has
 no Runs or Judges. On an open issue the signed-in owner can hand it to the agents, or take it

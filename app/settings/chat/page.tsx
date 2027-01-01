@@ -16,7 +16,9 @@ export default function ChatSettingsPage() {
     return (
         <SettingsPanes open="chat" note="Kept on the Mac mini, for every device, and applied at once.">
             <section className="card" aria-labelledby="chat">
-                <h2 id="chat">Chat</h2>
+                <h2 id="chat" className="section-title">
+                    Chat
+                </h2>
                 <Suspense fallback={<p className="empty">Loading…</p>}>
                     <Owner />
                 </Suspense>

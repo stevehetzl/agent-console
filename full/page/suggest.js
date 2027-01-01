@@ -1,9 +1,9 @@
-// The menu over the message box: tickets after a `#`, files after an `@`.
+// The menu over the message box: tickets after a `#`, projects and files after an `@`.
 import { make } from '/dom.js';
-import { put_in, word_at } from '/words.js';
+import { put_in, take_out, word_at } from '/words.js';
 
-/** `ask(sign, words)`: what the mini finds, `[{ put, label, about, more }]`. `changed()`: the box has new text. `send()`: Enter was meant to send it. */
-export function suggestions({ box, list, ask, changed, send }) {
+/** `ask(sign, words)`: what fits, `[{ put, label, about, more }]`, or `{ project, label, about }` for one to `add(project)`. `changed()`: the box has new text. `send()`: Enter was meant to send it. */
+export function suggestions({ box, list, ask, add, changed, send }) {
     let word = null;
     let items = [];
     let picked = 0;
@@ -51,13 +51,14 @@ export function suggestions({ box, list, ask, changed, send }) {
         mark();
     }
     function pick(i) {
-        const { put, more } = items[i];
-        const next = put_in(box.value, word, put, more);
+        const { put, more, project } = items[i];
+        const next = project ? take_out(box.value, word) : put_in(box.value, word, put, more);
         hide();
         box.value = next.text;
         box.focus();
         box.setSelectionRange(next.caret, next.caret);
         changed();
+        if (project) add(project);
         if (more) update();
     }
     async function update() {

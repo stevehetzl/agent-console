@@ -12,7 +12,9 @@ export default function SettingsPage() {
     return (
         <SettingsPanes open="appearance" note="Kept in this browser, and applied at once.">
             <section className="card" aria-labelledby="appearance">
-                <h2 id="appearance">Appearance</h2>
+                <h2 id="appearance" className="section-title">
+                    Appearance
+                </h2>
                 <ThemeChoice />
                 <SizeChoice />
             </section>

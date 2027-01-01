@@ -37,7 +37,7 @@ import { parse_db_date } from '@/lib/dates.mjs';
 import { AGENT_LABEL, has_agent_label, offers_toggle } from '@/lib/label-toggle.mjs';
 import { session } from '@/lib/session';
 import { give_href } from '@/lib/stuck.mjs';
-import { badges_beside, elapsed, STAGE_BY_AGENT, STAGES } from '@/lib/pipeline-stage.mjs';
+import { elapsed, STAGE_BY_AGENT, STAGES } from '@/lib/pipeline-stage.mjs';
 import { ticket_path } from '@/lib/ticket.mjs';
 import { matches_search, search_note, search_text, work_href } from '@/lib/ticket-search.mjs';
 
@@ -464,7 +464,7 @@ function Row({
                 panel={give_href(item)}
             />
         ) : null;
-    const all_badges = badges_beside(label_badges(item) as Badge[], stage);
+    const all_badges = label_badges(item) as Badge[];
     const badges = toggle ? all_badges.filter(b => b.name !== AGENT_LABEL) : all_badges;
     // (#315) The PR an issue's row stands for is open, whatever the issue's row last read
     const pr = pr_of(owner_row(item));
