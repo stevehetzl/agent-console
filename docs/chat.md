@@ -3,8 +3,8 @@
 Covers `components/agent-panel.tsx`, `full-chat`, `chat-about-link`, and `lib/full-chat.mjs`, `agent-panel`, `chat-place`, `chat-links`,
 `panel-requests`. The services on the Mac mini have their own file, read first when you touch them: [full/README.md](../full/README.md).
 
-There is one chat, **Full chat**: a frame from the Mac mini (`FULL_CHAT_URL`) that can do what Claude Code does in a terminal. The panel, `/chat` and a
-ticket's Chats all show that frame. Without the address there's no chat. The read-only chat before it, and its bridge, were removed in #481.
+There is one chat, **Full chat**: a frame from the Mac mini (`FULL_CHAT_URL`) that can do what Claude Code does in a terminal. The panel and `/chat`
+show the same frame; a ticket's Chats has one of its own (`?ticket=`), with only the chats about that ticket, so the panel works beside it (#485). Without the address there's no chat. The read-only chat before it, and its bridge, were removed in #481.
 
 ## Rules
 
@@ -17,7 +17,7 @@ ticket's Chats all show that frame. Without the address there's no chat. The rea
 
 ## The frame
 
-- **The gate doesn't trust the console's page.** All the console tells the frame is in its address: the theme, and after `#` what "Chat about this" named or
+- **The gate doesn't trust the console's page.** All the console tells the frame is in its address: the theme, a ticket's Chats' ticket, and after `#` what "Chat about this" named or
   `running=1`. The Mac checks that and writes the words itself.
 - **All the frame tells the console is two numbers**, how many chats run and how many wait for the owner, null while locked (`read_counts`, taken only from
   the frame's own window and origin). Never add a name to that.

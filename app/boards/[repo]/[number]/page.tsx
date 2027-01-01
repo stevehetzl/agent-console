@@ -84,7 +84,7 @@ async function Section({ params, tab }: { params: Props['params']; tab: string |
     const repo = item.repo;
     const { full } = await viewer();
 
-    const { project, sections } = await read_sections(repo, full);
+    const { project, sections } = await read_sections(repo, !!full);
     const open = ticket_section(tab, sections);
 
     if (open === 'changes') {
@@ -114,7 +114,7 @@ async function Section({ params, tab }: { params: Props['params']; tab: string |
             </Suspense>
         );
     }
-    if (open === 'chats' && full) return <FullTicketChats ticket={`${repo}#${Number(item.number)}`} />;
+    if (open === 'chats' && full) return <FullTicketChats url={full} ticket={`${repo}#${Number(item.number)}`} />;
     const github = item.url || `${repo_url(repo)}/${item.kind === 'pr' ? 'pull' : 'issues'}/${item.number}`;
     return (
         <>

@@ -14,7 +14,7 @@ import { chat_about_href } from '@/lib/chat-links.mjs';
 import { agent_queues, type BoardItem, type LivePipeline } from '@/lib/data';
 import { repo_url } from '@/lib/format';
 import { AGENT_LABEL, has_agent_label, offers_toggle } from '@/lib/label-toggle.mjs';
-import { header_detail } from '@/lib/pipeline-stage.mjs';
+import { badges_beside, header_detail } from '@/lib/pipeline-stage.mjs';
 import {
     read_request_state,
     request_pr,
@@ -102,7 +102,7 @@ async function Ticket({ params, children }: { params: Props['params']; children:
     }
     const queues = await agent_queues();
     const stage = stages(rows, live, queues)(item);
-    const badges = label_badges(item) as Badge[];
+    const badges = badges_beside(label_badges(item) as Badge[], stage);
     const pr = pr_of(item);
     const closing = closing_time(item);
     const github = item.url || `${repo_url(repo)}/${item.kind === 'pr' ? 'pull' : 'issues'}/${item.number}`;
@@ -121,7 +121,7 @@ async function Ticket({ params, children }: { params: Props['params']; children:
         ) : null;
     const shown = toggle ? badges.filter(b => b.name !== AGENT_LABEL) : badges;
 
-    const { sections } = await read_sections(repo, full);
+    const { sections } = await read_sections(repo, !!full);
 
     return (
         <>

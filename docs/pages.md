@@ -183,5 +183,5 @@ takes a project down step by step ([New project](setup.md#new-project)).
   call. A visit refreshes a copy over 15 s old in the background, and a small pinger on the
   Mac mini triggers a refresh every minute, so it's current when nobody is looking.
 - **Full chat** (`full/`) is a page on the Mac mini, locked with a passkey, for a chat that can do what
-  Claude Code does in a terminal. The Chat page, the Chat panel and a ticket's Chats show it in one frame that the console can't read or type in.
+  Claude Code does in a terminal. The Chat page, the Chat panel and a ticket's Chats (only the chats about it) show it in a frame that the console can't read or type in.
 
