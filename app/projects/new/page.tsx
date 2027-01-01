@@ -48,7 +48,12 @@ async function Owner({ searchParams }: Pick<Props, 'searchParams'>) {
     await connection();
     const who = await session();
     if (!who) {
-        return <div className="card empty">Only the owner can see this page. Sign in first.</div>;
+        return (
+            <div className="card empty">
+                The owner names a project here, and a workflow sets it all up while this page shows each step.
+                Only they can start one.
+            </div>
+        );
     }
     const asked = parse_progress(await searchParams);
     if (!asked) return <NewProjectForm />;

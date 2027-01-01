@@ -1,7 +1,7 @@
 # Look, sidebar, Settings, layout and terms
 
 Covers `app/globals.css`, `app/layout.tsx`, `app/route.ts`, `app/settings`, `lib/appearance.mjs`, `sidebar.mjs`, `glossary.ts`, and
-`components/sidebar.tsx`, `nav.tsx`, `nav-admin.tsx`, `theme.tsx`, `term.tsx`.
+`components/sidebar.tsx`, `nav.tsx`, `nav-lock.tsx`, `theme.tsx`, `term.tsx`.
 
 ## Style (#224)
 
@@ -36,15 +36,16 @@ takes the stronger `--axis` border). A new page uses the tokens and shared class
 - **Times are the reader's** (#471): show one through `components/local-time.tsx`, never formatted on the server, which only knows UTC. Charts and tables by day or
   week stay in UTC, and say so: the server groups them once for every reader.
 - **Settings**: its Appearance pane (`/settings`) is public and static: every choice belongs to the browser, with no sign-in, read or server write. A setting of how the
-  console looks goes there. Its Chat pane (`/settings/chat`) is the owner's, and only frames a page of the Mac mini's ([chat.md](chat.md)).
+  console looks goes there. Its Chat pane (`/settings/chat`) frames a page of the Mac mini's for the owner ([chat.md](chat.md)), and shows anyone else
+  the setting turned off.
 
 ## Sidebar and home (#223, #267, `lib/sidebar.mjs`)
 
-- `SECTIONS` is the order. A new section goes between Work and Docs; Settings stays right below Docs, Admin last. Its `owner` entries stream in from their
-  own slots (`nav-admin.tsx`), and a blank row holds the place where the `sidebar-owner` hint is set, so the other links don't move.
-- `/` opens Chat for the signed-in owner and Evals for everyone else, by `session()`, never the hint. The redirect is temporary and `no-store`.
+- `SECTIONS` is the order. A new section goes between Work and Docs; Settings stays right below Docs, Admin last. Everyone sees them all
+  (#504): this is also a portfolio piece. The `locked` ones (Chat, Library) end in a lock for anyone but the owner (`nav-lock.tsx`).
+- **What a visitor gets on an owner's page is fixed text that says what it is**, with no screenshots and no made-up content (owner, 2027-01-01).
+- `/` opens Chat for everyone (owner, 2027-01-01). The redirect is temporary and `no-store`.
   **`next.config.ts` must not redirect a plain `/`**: redirects run before pages. `test/redirects.test.mjs` fails if one takes a section's address (#264).
-- The brand links home with `prefetch={false}`, since where it goes depends on who asks.
 
 ## Layout
 

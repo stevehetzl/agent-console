@@ -8,7 +8,7 @@ import { admin_health, COLLECT_WORKFLOW, STATUS_BADGES } from '@/lib/admin-healt
 import { board_sync_row, judge_costs, project_rows } from '@/lib/data';
 import { money } from '@/lib/format';
 import { collect_runs } from '@/lib/github-live';
-import { active_projects } from '@/lib/projects.mjs';
+import { active_projects, is_sandbox_project } from '@/lib/projects.mjs';
 import { session } from '@/lib/session';
 import { is_protected, teardown_path } from '@/lib/teardown.mjs';
 
@@ -20,9 +20,9 @@ const CONSOLE_REPO = 'stevehetzl/agent-console';
 type Status = keyof typeof STATUS_BADGES;
 
 /**
- * Admin (#79), for the owner only: the health of the parts that keep the console running, each
- * judged by what it leaves behind (lib/admin-health.mjs), and the projects, each with its
- * teardown page (#373).
+ * Admin (#79): the health of the parts that keep the console running, each judged by what it
+ * leaves behind (lib/admin-health.mjs), and the projects. For everyone since #504; an error's own
+ * text and the links to each project's teardown page (#373) are for the owner only.
  */
 export default function AdminPage() {
     return (
@@ -43,13 +43,16 @@ export default function AdminPage() {
     );
 }
 
-/** The active projects, each but a protected one with a link to tear it down (#373). */
+/**
+ * The active projects, which Evals names to everyone too; for the owner, each but a protected one
+ * has a link to tear it down (#373).
+ */
 async function Projects() {
     await connection();
-    // Signed out, `Health` says so; there's no list
-    if (!(await session())) return null;
+    const owner = !!(await session());
     const list = await project_rows()
-        .then(rows => active_projects(rows))
+        // The replay sandbox's repo is private: no visitor sees its name
+        .then(rows => active_projects(rows).filter(p => owner || !is_sandbox_project(p)))
         .catch(() => null);
     return (
         <section className="card" aria-labelledby="projects-title">
@@ -76,6 +79,8 @@ async function Projects() {
                                     <td>
                                         {is_protected(p.repo) ? (
                                             <span className="muted">Protected</span>
+                                        ) : !owner ? (
+                                            <span className="muted">Owner only</span>
                                         ) : (
                                             <Link href={teardown_path(p.project)} prefetch={false}>
                                                 Tear down
@@ -116,10 +121,7 @@ function Unread({ what }: { what: string }) {
 
 async function Health() {
     await connection();
-    const who = await session();
-    if (!who) {
-        return <div className="card empty">Only the owner can see this page. Sign in first.</div>;
-    }
+    const owner = !!(await session());
     const [sync, judged, collect] = await Promise.allSettled([
         board_sync_row(),
         judge_costs(),
@@ -167,12 +169,16 @@ async function Health() {
                             <>
                                 Read from GitHub <Ago at={copy.at} now={now} />,{' '}
                                 <span className="num">{copy.rows}</span> rows.
-                                {copy.error && (
-                                    <>
-                                        {' '}
-                                        Last error: <code className="health-error">{copy.error}</code>
-                                    </>
-                                )}
+                                {/* The error's text can name what a visitor shouldn't see */}
+                                {copy.error &&
+                                    (owner ? (
+                                        <>
+                                            {' '}
+                                            Last error: <code className="health-error">{copy.error}</code>
+                                        </>
+                                    ) : (
+                                        ' The last refresh failed.'
+                                    ))}
                             </>
                         ) : (
                             <Unread what="board_sync from InvokeDB" />

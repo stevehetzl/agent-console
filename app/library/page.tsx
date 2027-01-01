@@ -39,7 +39,8 @@ type Props = PageProps<'/library'>;
  * The Library (#228): one document, rendered or (`&view=raw`, #274) as its text, for the owner
  * only (`/library?doc=<path>`, and for instructions `?tab=instructions&repo=<name>&doc=<path>`,
  * #273; the trees beside it are app/library/layout.tsx). Read-only. Nothing is read before
- * `session()` says the owner is asking; anyone else gets a card.
+ * `session()` says the owner is asking; anyone else gets a card that says what
+ * the Library is (#504), fixed text.
  */
 export default function LibraryPage({ searchParams }: Props) {
     return (
@@ -52,7 +53,19 @@ export default function LibraryPage({ searchParams }: Props) {
 async function Document({ searchParams }: Pick<Props, 'searchParams'>) {
     await connection();
     if (!(await session())) {
-        return <div className="card empty">Only the owner can see this page. Sign in first.</div>;
+        return (
+            <div className="card prose">
+                <p>
+                    The plans, handoffs and instructions behind every project, read from GitHub: what a chat or an
+                    agent reads before it starts, and what it leaves for the next one.
+                </p>
+                <p>
+                    The owner browses them here as a tree of folders, reads each one rendered or raw, and can open
+                    a chat about it.
+                </p>
+                <p className="muted">Some of these notes are private, so only the owner can open the Library.</p>
+            </div>
+        );
     }
     const { doc, repo, tab, view: shown_as } = await searchParams;
     if (doc === undefined) return <div className="card empty">Choose a document to read it here.</div>;

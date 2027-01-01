@@ -87,7 +87,7 @@ export function Shell({ nav, account, children }: { nav: ReactNode; account: Rea
                     if ((e.target as Element).closest('a')) setMenu(false);
                 }}
             >
-                {/* Home goes by the session (app/route.ts, #267), so never a prefetched answer */}
+                {/* Home is only a redirect (app/route.ts, #267): nothing to prefetch */}
                 <Link href="/" prefetch={false} className="brand side-brand" data-tip="agent-console">
                     <BrandMark />
                     <span className="side-label">agent-console</span>

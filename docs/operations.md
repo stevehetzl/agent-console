@@ -10,7 +10,6 @@ each deploy".
   expiry inside. `session()` checks the login again each time. The token never reaches a client component or a log.
 - Its env vars are in Vercel's Production only. Without them there's no Sign in link and the app is read-only.
 - The OAuth App's callback is on `console.stevehetzel.com`: from the old `agent-evals-app.vercel.app` GitHub refuses it.
-- The `sidebar-owner` cookie is a hint for the layout, trusted for nothing.
 
 ## Hosting
 
@@ -41,7 +40,8 @@ each deploy".
 
 ## Admin (#79)
 
-- Owner only, checked by the page; the sidebar link only hides it. The health rows are read-only; the one write is teardown ([projects.md](projects.md)).
+- The health rows and the projects are public and read-only (#504), **but never an error's own text**: it can name what a visitor shouldn't see. Nor the replay sandbox, whose repo is private. The one write,
+  teardown ([projects.md](projects.md)), is the owner's, checked by its page, and so are the links to it.
 - The rules for alive, behind and down are in `lib/admin-health.mjs`.
 
 ## The pinger and Telegram (#213, #235, `lib/notify.mjs`, the one place)

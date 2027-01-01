@@ -4,19 +4,19 @@ The console, page by page. The short version is in the [README](../README.md).
 
 ## Getting around
 
-The sections (Evals, Work, Runs, Docs and Settings; for the owner Chat, Evals, Work, Runs, Library,
-Docs, Settings and Admin) are in a **left sidebar** that stays put while the page scrolls; its
+The sections (Chat, Evals, Work, Runs, Library, Docs, Settings and Admin; Chat and Library with a
+lock for anyone but the owner) are in a **left sidebar** that stays put while the page scrolls; its
 button at the foot collapses it to icons, and this browser remembers that. On a phone a menu
 button at the top opens the same sections. Sign in, the account menu and the Chat button sit at
 the top right of the page.
 
 The console is dark by default; **Settings** (`/settings`, for anyone) makes it light or has it
 follow the device. Its text and spacing are **Comfortable** (body text about 15px) by default,
-or **Compact** (13px) if you choose it there. This browser remembers both. For the
-signed-in owner it also has **Chat**: how many chats can run at once on the Mac mini.
+or **Compact** (13px) if you choose it there. This browser remembers both. It also has
+**Chat**: how many chats can run at once on the Mac mini, which only the signed-in owner can see and change.
 
-The console's home (`/`, and the name at the top of the sidebar) opens **Chat** for the signed-in
-owner and **Evals** for everyone else.
+The console's home (`/`, and the name at the top of the sidebar) opens **Chat**. A visitor gets
+a short introduction there, a message box that is off, and links to Evals, Work and Runs.
 
 ## Work: every board in one view
 
@@ -91,7 +91,7 @@ just ended may be missing for up to an hour.
 
 ## Evals: how the agents are doing
 
-The home page for visitors. **Evals** opens on every project at once, over all time by default (or 7, 30 or 90 days):
+**Evals** opens on every project at once, over all time by default (or 7, 30 or 90 days):
 tiles for runs, cost, success rate, agent PRs merged, median time to signal and escape rate;
 runs and cost per day or week stacked by project; the runs that succeeded and failed, and time
 to signal, over time; then a table with a row per project. Every chart says the dates it covers. Pick a
@@ -123,7 +123,7 @@ the right whose left edge you drag (or move with ← / →) to change its width.
 than 900px the page makes room for it; narrower, it covers the page. **Float** puts the panel
 back where it was, and the mode and width are remembered in this browser.
 
-**Chat** (`/chat`, in the sidebar for the owner) is the same frame full size, and so is a ticket's **Chats**, which opens
+For the owner, **Chat** (`/chat`, in the sidebar) is the same frame full size, and so is a ticket's **Chats**, which opens
 on the newest chat about that ticket. All have the same tabs, the same chat and the same unsent text. Beside the Chat button is how many
 chats are running: a click lists them under it, and picking one opens the panel on it.
 
@@ -150,8 +150,8 @@ bookmarked; relative links between a repo's documents open there too. **Chat abo
 the Chat panel on a new chat with `<repo>/<path>` in the box, not sent, as on a ticket's page.
 When GitHub refuses a
 read, the page says what it answered (a wrong or expired token, a rate limit, a token that can't
-see the repo), and one repo failing doesn't hide the others. Anyone else gets a card: nothing is
-read from GitHub and no name shows.
+see the repo), and one repo failing doesn't hide the others. Anyone else gets a card that says what
+the Library is: nothing is read from GitHub and no name shows.
 
 A document reads much as it does on GitHub:
 
@@ -167,8 +167,8 @@ No raw HTML is rendered: a tag shows as text.
 
 ## Admin
 
-For the signed-in owner, **Admin** (`/admin`) shows whether the pinger, the boards copy, the hourly collect and the judges are alive, and
-takes a project down step by step ([New project](setup.md#new-project)).
+**Admin** (`/admin`) shows everyone whether the pinger, the boards copy, the hourly collect and the judges are alive, and lists the projects.
+For the signed-in owner it also shows an error's own text and takes a project down step by step ([New project](setup.md#new-project)).
 
 ## Where the data comes from
 

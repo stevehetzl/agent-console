@@ -362,14 +362,12 @@ button.hint svg {
     width: var(--px10);
     height: var(--px10);
 }
-/* An owner link's place until the server answers (#240): kept only in the owner's browser
-   (html[data-owner]) and blank, so the links around it don't move */
-.side-link.side-reserve {
-    display: none;
-}
-:root[data-owner] .side-link.side-reserve {
-    display: flex;
-    visibility: hidden;
+/* The lock on a section that is the owner's (#504), at the row's end */
+.side-lock {
+    flex: none;
+    width: var(--px12);
+    height: var(--px12);
+    margin-left: auto;
 }
 .side-collapse {
     margin-top: auto;
@@ -405,7 +403,8 @@ button.hint svg {
         width: var(--px57);
     }
     /* Hidden but still read: the label names the icon */
-    :root[data-sidebar='collapsed'] .sidebar .side-label {
+    :root[data-sidebar='collapsed'] .sidebar .side-label,
+    :root[data-sidebar='collapsed'] .sidebar .side-lock {
         position: absolute;
         width: 1px;
         height: 1px;
@@ -814,6 +813,10 @@ button {
 button {
     background: none;
 }
+select:disabled {
+    color: var(--ink-2);
+    cursor: not-allowed;
+}
 button:hover:not(:disabled) {
     border-color: var(--ink-2);
 }
@@ -851,6 +854,7 @@ input[type='radio'] {
 .setting + .setting {
     margin-top: var(--px16);
 }
+.setting label[for],
 .setting legend {
     margin-bottom: var(--px6);
     padding: 0;
@@ -3093,6 +3097,53 @@ a.pager-link:hover {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
+}
+/* Chat for a visitor (#504): what it is in the middle, the message box that is off at the foot */
+.chat-visitor {
+    display: flex;
+    flex-direction: column;
+    gap: var(--px24);
+    max-width: 720px;
+    min-height: calc(100dvh - var(--px52) - var(--px4) - var(--px48));
+    margin: 0 auto;
+}
+.chat-visitor-intro {
+    margin: auto 0;
+}
+.chat-visitor-icon {
+    width: var(--px40);
+    height: var(--px40);
+    color: var(--accent);
+}
+.chat-visitor-links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--px180)), 1fr));
+    gap: var(--px10);
+    margin-top: var(--px20);
+}
+.chat-visitor-links a {
+    display: flex;
+    flex-direction: column;
+    gap: var(--px4);
+    padding: var(--px12);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--ink);
+}
+.chat-visitor-links a:hover {
+    border-color: var(--ink-2);
+    text-decoration: none;
+}
+.chat-visitor-links span {
+    color: var(--ink-2);
+    font-size: var(--px12);
+}
+.chat-visitor-box {
+    width: 100%;
+    box-sizing: border-box;
+    padding: var(--px12);
+    cursor: not-allowed;
 }
 /* While the panel is dragged or resized over it */
 :root[data-dragging] iframe {
