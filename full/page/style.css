@@ -633,17 +633,19 @@ body.running #state {
 #working {
     margin: 1rem 0;
 }
+/* Its dot and words line up with a step's (.tool summary) */
 #working {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.4rem;
     font-size: 0.875rem;
     color: var(--ink-2);
 }
 #working::before {
     content: '';
-    width: 0.5rem;
-    height: 0.5rem;
+    width: 0.45rem;
+    height: 0.45rem;
+    margin: 0 0.275rem;
     border-radius: 50%;
     background: var(--accent);
     animation: beat 1.2s ease-in-out infinite;
