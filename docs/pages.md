@@ -125,7 +125,8 @@ back where it was, and the mode and width are remembered in this browser.
 
 **Chat** (`/chat`, in the sidebar for the owner) is the same frame full size, and so is a ticket's **Chats**, which opens
 on the newest chat about that ticket. All have the same tabs, the same chat and the same unsent text. Beside the Chat button is how many
-chats are running: a click lists them under it, and picking one opens the panel on it.
+chats are running: a click lists them under it, and picking one opens the panel on it. Images Claude shows, such as
+designs to pick from, are cards in the chat; a click opens one large in a pane beside it.
 
 A ticket's page and a Library document have **Chat about this**, which opens the panel over the page on a new chat that
 names it, not sent. Cmd/Ctrl-click or a middle click opens it on the Chat page instead.

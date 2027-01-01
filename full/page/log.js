@@ -1,13 +1,15 @@
 // One chat's messages, steps and cards on the page.
 import { button, icon, make } from '/dom.js';
 import { code_block, render } from '/markdown.js';
-import { step, summary } from '/steps.js';
+import { SHOW, step, summary } from '/steps.js';
 
-/** `queued`: where messages Claude hasn't read yet wait, under the log; `send_now(id)` has it read one. `answer(id, answer)` sends an approval's or question's answer; `sent_file(file)` shows a file; `on_state(working)`. */
-export function chat_log(log, { queued, send_now, answer, sent_file, on_state }) {
+/** `queued`: where messages Claude hasn't read yet wait, under the log; `send_now(id)` has it read one. `answer(id, answer)` sends an approval's or question's answer; `sent_file(file)` shows a file; `picture(file)` makes an image's element; `open_image(file)` shows one Claude showed in the pane, and `on_images()` says there are more or none; `on_state(working)`. */
+export function chat_log(log, { queued, send_now, answer, sent_file, picture, open_image, on_images, on_state }) {
     const tools = new Map();
     const cards = new Map();
     const unread = new Map();
+    /** Every image Claude showed, in order. */
+    const images = [];
     let draft = null;
     let steps = null;
 
@@ -17,6 +19,7 @@ export function chat_log(log, { queued, send_now, answer, sent_file, on_state })
         unread.clear();
         tools.clear();
         cards.clear();
+        images.length = 0;
         draft = null;
         steps = null;
     }
@@ -82,6 +85,15 @@ export function chat_log(log, { queued, send_now, answer, sent_file, on_state })
         return e;
     }
 
+    function shown_image(file) {
+        const img = picture(file);
+        img.alt = '';
+        const e = button(`Open ${file.caption || file.name}`, { onclick: () => open_image(file) }, img, make('span', { textContent: file.caption || file.name }));
+        // A tall one comes in late, and pushes the end down
+        img.addEventListener('load', on_state);
+        return e;
+    }
+
     const show_item = {
         delta({ text }) {
             if (!draft) draft = { e: put(make('div', { className: 'claude' })), text: '', due: false };
@@ -137,6 +149,13 @@ export function chat_log(log, { queued, send_now, answer, sent_file, on_state })
             one.row.classList.toggle('failed', failed);
             one.row.append(make('pre', { textContent: out || 'No output.' }));
             one.group.update();
+        },
+        shown({ id, images: more }) {
+            // Another tool's output may look the same
+            if (tools.get(id)?.name !== SHOW) return;
+            put(make('div', { className: 'shown' }, ...more.map(shown_image)));
+            images.push(...more);
+            on_images();
         },
         ask({ id, name, title, why, input }) {
             const { verb, what } = step(name);
@@ -209,6 +228,7 @@ export function chat_log(log, { queued, send_now, answer, sent_file, on_state })
 
     return {
         clear,
+        images: () => images,
         add: item => show_item[item.kind]?.(item),
         /** A stopped reply is never finished, nor is a step that was cut off: neither goes on later. */
         end_reply() {

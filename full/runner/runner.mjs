@@ -27,9 +27,10 @@ const NAMED_FROM = { first: 2, last: 6, characters: 1500 };
  * `name_chat(said, signal)`: a name for a chat where that was said, or null when it isn't clear yet.
  * `models()` and `effort_of(model)`: models.mjs's. `pick`: the last `{ model, effort }` picked, which a new chat starts with, kept with `save_pick`. Null in either is Claude Code's own setting.
  * `places`: how many sessions at once, as last set, kept with `save_places`.
+ * `servers()`: MCP servers of our own for one session, made anew for each, as one serves a single session.
  * `tell_owner(what, where)`: Claude `finished`, `asks` or `failed` in a chat nobody has looked at since.
  */
-export function create_runner({ query, history, load, save, find_file, folders, name_chat = async () => null, tell_owner = () => {}, unseen_ms = UNSEEN_MS, report_ms = REPORT_MS, models = async () => ({ models: [], usual: null }), effort_of = async () => null, pick = { model: null, effort: null }, save_pick = () => {}, places = USUAL_PLACES, save_places = () => {}, options = {} }) {
+export function create_runner({ query, history, load, save, find_file, folders, name_chat = async () => null, tell_owner = () => {}, unseen_ms = UNSEEN_MS, report_ms = REPORT_MS, models = async () => ({ models: [], usual: null }), effort_of = async () => null, pick = { model: null, effort: null }, save_pick = () => {}, places = USUAL_PLACES, save_places = () => {}, servers = () => ({}), options = {} }) {
     if (!is_places(places)) places = USUAL_PLACES;
     /** Goes up each time everything is stopped. */
     let stops = 0;
@@ -196,6 +197,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
                 ...(model ? { model } : {}),
                 ...(chat.effort ? { effort: chat.effort } : {}),
                 ...(chat.started ? { resume: chat.id } : { sessionId: chat.id }),
+                mcpServers: servers(),
                 includePartialMessages: true,
                 canUseTool: ask(chat)
             }

@@ -12,8 +12,11 @@ const KINDS = {
     page: n => `read ${many(n, 'web page')}`,
     helper: n => `started ${many(n, 'helper')}`,
     skill: n => `used ${many(n, 'skill')}`,
+    show: () => 'showed images',
     tools: () => 'looked up tools'
 };
+/** The tool Claude shows images with (runner/show.mjs). */
+export const SHOW = 'mcp__console__show_images';
 /** A tool's name: its kind above, and the word for one of them. */
 const TOOLS = {
     Read: ['read', 'Read'],
@@ -29,6 +32,7 @@ const TOOLS = {
     Agent: ['helper', 'Helper'],
     Task: ['helper', 'Helper'],
     Skill: ['skill', 'Skill'],
+    [SHOW]: ['show', 'Showed'],
     ToolSearch: ['tools', 'Looked up tools']
 };
 const FILES = new Set(['read', 'edit', 'write']);
@@ -39,7 +43,7 @@ const server_of = name => {
 
 /** One step: `{ verb, what }`. A file goes by its name; the whole path is in the row's title. */
 export function step(name, about = '') {
-    const server = server_of(name);
+    const server = name !== SHOW && server_of(name);
     if (server) return { verb: server[0], what: `${server[1]}${about && about !== '{}' ? ` ${about}` : ''}` };
     if (!Object.hasOwn(TOOLS, name)) return { verb: name, what: about };
     const [kind, verb] = TOOLS[name];
@@ -50,7 +54,7 @@ export function step(name, about = '') {
 export function summary(names) {
     const counts = new Map();
     for (const name of names) {
-        const server = server_of(name);
+        const server = name !== SHOW && server_of(name);
         const key = server ? `used ${server[0]}` : Object.hasOwn(TOOLS, name) ? TOOLS[name][0] : `used ${name}`;
         counts.set(key, (counts.get(key) ?? 0) + 1);
     }
