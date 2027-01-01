@@ -2733,6 +2733,8 @@ a.pager-link:hover {
     border: 1px solid var(--axis);
     border-radius: var(--radius);
     overflow: hidden;
+    /* The wheel over the panel, its frame too, never goes on to the page behind (#515) */
+    overscroll-behavior: contain;
     max-width: calc(100vw - 32px);
     max-height: calc(100vh - 32px);
 }
