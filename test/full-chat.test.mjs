@@ -16,6 +16,9 @@ test('the address: https with no path, or no Full chat', () => {
     assert.equal(full_src('https://mini:8444', 'system', undefined, 'settings'), 'https://mini:8444/settings');
     assert.equal(full_src('https://mini:8444', 'dark', 'o/r#12'), 'https://mini:8444/?theme=dark&ticket=o%2Fr%2312');
     assert.equal(full_src('https://mini:8444', 'system', 'o/r#12'), 'https://mini:8444/?ticket=o%2Fr%2312');
+    assert.equal(full_src('https://mini:8444', 'dark', undefined, '', 'comfortable'), 'https://mini:8444/?theme=dark');
+    assert.equal(full_src('https://mini:8444', 'dark', undefined, '', 'compact'), 'https://mini:8444/?theme=dark&size=compact');
+    assert.equal(full_src('https://mini:8444', 'system', 'o/r#12', '', 'compact'), 'https://mini:8444/?size=compact&ticket=o%2Fr%2312');
 });
 
 test('what the frame says: two numbers, and nothing else', () => {
