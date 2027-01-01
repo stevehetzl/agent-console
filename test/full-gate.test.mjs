@@ -252,7 +252,7 @@ test('the gate: add a passkey with a code, unlock, look, lock', async t => {
 
     assert.equal((await call('GET', '/', { headers: { 'x-forwarded-for': '1.2.3.4' } })).status, 403);
     assert.equal((await call('POST', '/api/lock', { headers: { origin: 'https://console.stevehetzel.com' } })).status, 403);
-    assert.match((await call('GET', '/')).headers['content-security-policy'], /frame-ancestors https/);
+    for (const url of ['/', '/running']) assert.match((await call('GET', url)).headers['content-security-policy'], /frame-ancestors https/);
     assert.match((await call('GET', '/unlock')).headers['content-security-policy'], /frame-ancestors 'none'/);
     for (const url of ['/nothing', '/../lib.mjs', '/constructor', '/.env']) assert.equal((await call('GET', url)).status, 404);
     assert.equal((await call('POST', '/api/unlock', { body: { junk: 'x'.repeat(20_000) } })).status, 400);

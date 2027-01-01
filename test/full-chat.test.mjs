@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chat_about_href, chat_doc_href } from '../lib/chat-links.mjs';
-import { about_hash, about_store, full_src, full_url, is_there, read_counts } from '../lib/full-chat.mjs';
+import { about_hash, about_store, full_src, full_url, is_there, read_counts, read_running } from '../lib/full-chat.mjs';
 
 test('the address: https with no path, or no Full chat', () => {
     assert.equal(full_url(' https://mini.example.ts.net:8444/ '), 'https://mini.example.ts.net:8444');
@@ -10,6 +10,8 @@ test('the address: https with no path, or no Full chat', () => {
     }
     assert.equal(full_src('https://mini:8444', 'dark'), 'https://mini:8444/?theme=dark');
     assert.equal(full_src('https://mini:8444', 'system'), 'https://mini:8444/');
+    assert.equal(full_src('https://mini:8444', 'dark', undefined, 'running'), 'https://mini:8444/running?theme=dark');
+    assert.equal(full_src('https://mini:8444', 'system', undefined, 'running'), 'https://mini:8444/running');
     assert.equal(full_src('https://mini:8444', 'dark', 'o/r#12'), 'https://mini:8444/?theme=dark&ticket=o%2Fr%2312');
     assert.equal(full_src('https://mini:8444', 'system', 'o/r#12'), 'https://mini:8444/?ticket=o%2Fr%2312');
 });
@@ -19,6 +21,11 @@ test('what the frame says: two numbers, and nothing else', () => {
     for (const bad of [null, 'x', {}, { full_chat: null }, { full_chat: { running: '2', waiting: 0 } }, { full_chat: { running: -1, waiting: 0 } }, { full_chat: { running: 1 } }]) {
         assert.equal(read_counts(bad), null);
     }
+});
+
+test('what the list of what runs says: its height, open or close, and nothing else', () => {
+    for (const good of [120, 'open', 'close', 'left']) assert.equal(read_running({ full_running: good }), good);
+    for (const bad of [null, 'open', {}, { full_running: 'a chat' }, { full_running: 0 }, { full_running: 1.5 }, { full_running: 1e9 }, { full_running: { open: 'x' } }]) assert.equal(read_running(bad), null);
 });
 
 test('“Chat about this”: what the frame is told, once', () => {

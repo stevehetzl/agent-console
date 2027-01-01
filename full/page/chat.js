@@ -15,6 +15,8 @@ const KEY = 'full-token';
 const ticket = new URLSearchParams(location.search).get('ticket')?.toLowerCase() || null;
 // Every frame in the browser's tab shares its storage
 const TABS = ticket ? `full-tabs:${ticket}` : 'full-tabs';
+/** The chat picked in the console's Running list (running-page.js), until this page shows it. */
+const PICKED = 'full-picked';
 const MAX_FILE = 50 * 1024 * 1024;
 const MAX_FILES = 20;
 const text = $('text');
@@ -62,6 +64,7 @@ async function show() {
         list();
         if (!before) model.load();
         open_named();
+        take_picked();
     } else if (status) {
         // Locked: what was said must not stay on the screen, nor what was about to be
         leave();
@@ -69,6 +72,7 @@ async function show() {
         for (const tab of tabs) Object.assign(tab, { text: '', files: [], projects: null });
         // Nor in what a ticket's Chats that was left had kept
         for (const key of Object.keys(sessionStorage)) if (key.startsWith('full-tabs:')) sessionStorage.removeItem(key);
+        sessionStorage.removeItem(PICKED);
         subject = null;
         save();
         text.value = '';
@@ -248,11 +252,6 @@ async function open_named() {
     if (!named) return;
     const about_it = new URLSearchParams(named);
     named = null;
-    // The console's own button for it
-    if (about_it.has('running')) {
-        menu(false);
-        return running.open(true);
-    }
     const asked = `/api/about?${about_it}`;
     try {
         const { text: about, folder } = await call(asked);
@@ -271,6 +270,14 @@ window.addEventListener('hashchange', () => {
     read_address();
     if (unlocked) open_named();
 });
+/** Opens what was picked in the console's Running list, once this frame is in sight. A ticket's Chats leaves it to the panel's. */
+function take_picked() {
+    const id = !ticket && unlocked && seen_now() && sessionStorage.getItem(PICKED);
+    if (!id) return;
+    sessionStorage.removeItem(PICKED);
+    open_chat(id);
+}
+window.addEventListener('storage', event => event.storageArea === sessionStorage && event.key === PICKED && take_picked());
 function add_tab() {
     // With no projects ticked, as /new
     const tab = new_tab();
@@ -332,7 +339,11 @@ $('add').addEventListener('click', add_tab);
 /** Whether the frame shows: the console loads it hidden, and keeps it so while it isn't wanted. Not until the browser says so. */
 let in_view = false;
 const seen_now = () => in_view && !document.hidden;
-const seen_again = () => unlocked && seen_now() && list();
+function seen_again() {
+    if (!unlocked || !seen_now()) return;
+    take_picked();
+    list();
+}
 new IntersectionObserver(entries => {
     in_view = entries.at(-1).isIntersecting;
     seen_again();
