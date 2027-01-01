@@ -13,7 +13,7 @@ import { runner_server } from '../full/runner/http.mjs';
 import { about, read_message, whole } from '../full/runner/messages.mjs';
 import { model_list, read_models } from '../full/runner/models.mjs';
 import { old_chats } from '../full/runner/old.mjs';
-import { MAX_LIVE, create_runner } from '../full/runner/runner.mjs';
+import { MOST_PLACES, USUAL_PLACES, create_runner } from '../full/runner/runner.mjs';
 import { clean_title, titler } from '../full/runner/title.mjs';
 
 const tick = () => new Promise(done => setTimeout(done, 5));
@@ -534,14 +534,38 @@ test('a message still waiting for the chat to be read back is dropped by stop_al
 
 test('a few sessions run at once: an idle one gives way, one with background work does not', async () => {
     const { runner, sessions } = runner_with();
-    for (let i = 0; i < MAX_LIVE; i++) await runner.send(null, `chat ${i}`);
+    for (let i = 0; i < USUAL_PLACES; i++) await runner.send(null, `chat ${i}`);
     await assert.rejects(runner.send(null, 'too many'), /at work/);
-    assert.equal(runner.list().length, MAX_LIVE);
+    assert.equal(runner.list().length, USUAL_PLACES);
     await sessions[0].emit(INIT, { type: 'system', subtype: 'task_started', task_id: 'b' }, DONE);
     await assert.rejects(runner.send(null, 'too many'), /at work/);
     await sessions[1].emit(INIT, DONE);
     await runner.send(null, 'fits');
     assert.deepEqual(sessions.map(s => s.closed), [false, true, false, false, false]);
+});
+
+test('how many run at once can be set: fewer ends the idle ones, never one at work', async () => {
+    const kept = [];
+    const { runner, sessions } = runner_with({ places: 2, save_places: n => kept.push(n) });
+    await runner.send(null, 'one');
+    await runner.send(null, 'two');
+    await assert.rejects(runner.send(null, 'three'), /limit is 2/);
+    assert.deepEqual(runner.set_places(4), { places: 4, most: MOST_PLACES });
+    await runner.send(null, 'three');
+    await runner.send(null, 'four');
+    await sessions[1].emit(INIT, DONE);
+    await sessions[2].emit(INIT, DONE);
+    const closed = () => sessions.map(s => s.closed);
+    runner.set_places(3);
+    assert.deepEqual(closed(), [false, true, false, false]);
+    // Two are at work, more than it allows: they go on, and nothing new starts
+    runner.set_places(1);
+    assert.deepEqual(closed(), [false, true, true, false]);
+    await assert.rejects(runner.send(null, 'five'), /2 chats are at work already, and the limit is 1/);
+    for (const wrong of [0, MOST_PLACES + 1, 2.5, '3', null, undefined]) assert.throws(() => runner.set_places(wrong), /a number from 1/);
+    assert.deepEqual(kept, [4, 3, 1]);
+    // A file that was spoiled by hand doesn't stop the runner
+    assert.equal(runner_with({ places: 'many' }).runner.places().places, USUAL_PLACES);
 });
 
 test('through the gate: nothing without the unlock, and a lock stops all of it', async t => {
@@ -571,7 +595,7 @@ test('through the gate: nothing without the unlock, and a lock stops all of it',
         return { status: res.statusCode, body: JSON.parse(text) };
     };
 
-    for (const [method, url] of [['GET', '/api/chats'], ['GET', '/api/find?sign=%23'], ['GET', '/api/about?ticket=a/b%231'], ['GET', '/api/watch?chat=x'], ['GET', '/api/models'], ['POST', '/api/model'], ['POST', '/api/send'], ['POST', '/api/send-now'], ['POST', '/api/answer'], ['POST', '/api/stop'], ['POST', '/api/stop-task'], ['POST', '/api/end'], ['POST', '/api/file?name=x'], ['GET', '/api/file?id=x']]) {
+    for (const [method, url] of [['GET', '/api/chats'], ['GET', '/api/find?sign=%23'], ['GET', '/api/about?ticket=a/b%231'], ['GET', '/api/watch?chat=x'], ['GET', '/api/models'], ['GET', '/api/places'], ['POST', '/api/places'], ['POST', '/api/model'], ['POST', '/api/send'], ['POST', '/api/send-now'], ['POST', '/api/answer'], ['POST', '/api/stop'], ['POST', '/api/stop-task'], ['POST', '/api/end'], ['POST', '/api/file?name=x'], ['GET', '/api/file?id=x']]) {
         assert.equal((await call(method, url, { body: method === 'POST' ? { text: 'hi' } : undefined, token: 'made-up' })).status, 401, url);
     }
     assert.equal(sessions.length, 0);
@@ -603,6 +627,11 @@ test('through the gate: nothing without the unlock, and a lock stops all of it',
     assert.deepEqual((await call('GET', '/api/find?sign=@&words=&folder=x&project=y&project=z', { token })).body, { found: [['@', '', 'x', ['y', 'z']]] });
     assert.deepEqual((await call('GET', '/api/about?ticket=a%2Fb%231', { token })).body, { ticket: 'a/b#1', doc: null, repo: null });
 
+    assert.equal((await call('POST', '/api/places', { body: { places: 99 }, token })).status, 400);
+    assert.equal((await call('POST', '/api/places', { body: { places: 6 }, token })).body.places, 6);
+    assert.equal((await call('GET', '/api/places', { token })).body.places, 6);
+    assert.equal((await call('GET', '/api/chats', { token })).body.places, 6);
+
     const { body: sent } = await call('POST', '/api/send', { body: { text: 'a secret plan '.repeat(3000) }, token });
     assert.equal((await call('GET', '/api/chats', { token })).body.chats[0].id, sent.chat);
     assert.equal((await call('GET', '/api/watch?chat=nope', { token })).status, 400);
@@ -630,7 +659,7 @@ test('through the gate: nothing without the unlock, and a lock stops all of it',
     assert.equal((await slow_reply).statusCode, 401);
     assert.equal(sessions.length, 1);
     const log = readFileSync(path.join(data, 'log.jsonl'), 'utf8');
-    assert.deepEqual(log.trim().split('\n').map(l => JSON.parse(l).event), ['started', 'unlocked', 'attached', 'sent', 'locked', 'stopped_all']);
+    assert.deepEqual(log.trim().split('\n').map(l => JSON.parse(l).event), ['started', 'unlocked', 'attached', 'set_places', 'sent', 'locked', 'stopped_all']);
     // The log says that something was sent, not what
     assert.ok(!log.includes('secret'));
 });

@@ -12,7 +12,8 @@ the top right of the page.
 
 The console is dark by default; **Settings** (`/settings`, for anyone) makes it light or has it
 follow the device. Its text and spacing are **Comfortable** (body text about 15px) by default,
-or **Compact** (13px) if you choose it there. This browser remembers both.
+or **Compact** (13px) if you choose it there. This browser remembers both. For the
+signed-in owner it also has **Chat**: how many chats can run at once on the Mac mini.
 
 The console's home (`/`, and the name at the top of the sidebar) opens **Chat** for the signed-in
 owner and **Evals** for everyone else.

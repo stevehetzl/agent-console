@@ -164,6 +164,32 @@ body.unlock details {
     margin-top: 2rem;
 }
 
+/* In a card of the console's Settings, whose colour the page has */
+body.settings {
+    margin: 0;
+    /* Room for the focus ring, which the console's frame is wider by */
+    padding: 4px;
+}
+body.settings label {
+    margin: 0 0 0.4rem;
+    font-weight: 700;
+}
+body.settings select {
+    font: inherit;
+    color: inherit;
+    background: var(--page);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0.4rem 0.75rem;
+}
+body.settings p {
+    margin: 0.5rem 0 0;
+    color: var(--ink-2);
+}
+body.settings p.problem {
+    color: var(--bad);
+}
+
 /* The chat: tabs, the chat, the box */
 body.chat {
     display: flex;

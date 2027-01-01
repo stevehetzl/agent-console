@@ -29,6 +29,7 @@ chmodSync(data, 0o700);
 const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC|FULL_)/.test(k)));
 const chats = path.join(data, 'chats.json');
 const pick = path.join(data, 'model.json');
+const places = path.join(data, 'places.json');
 const files = file_store(data);
 const WORDS = { finished: 'Claude finished', asks: 'Claude needs an answer', failed: 'Claude stopped with an error' };
 /** Never the words of the chat: they'd go through Telegram. */
@@ -59,6 +60,8 @@ const runner = create_runner({
     effort_of: model_lists.effort_of,
     ...(existsSync(pick) ? { pick: JSON.parse(readFileSync(pick, 'utf8')) } : {}),
     save_pick: value => write(pick, value),
+    ...(existsSync(places) ? { places: JSON.parse(readFileSync(places, 'utf8')) } : {}),
+    save_places: value => write(places, value),
     find_file: files.find,
     folders,
     tell_owner,

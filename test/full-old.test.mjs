@@ -65,6 +65,7 @@ test('the runner lists them among its own by time, and shows one without startin
     const socket = path.join(mkdtempSync(path.join(tmpdir(), 'full-old-')), 's');
     const runner = {
         picked: () => null,
+        places: () => ({ places: 4, most: 12 }),
         list: () => [{ id: 'new', at: Date.parse('2026-12-03') }, { id: 'older', at: Date.parse('2026-12-01') }],
         folders: () => new Map([['usual', '/dev/usual']]),
         watch: async () => assert.fail('not one of its own')

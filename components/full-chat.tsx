@@ -65,6 +65,21 @@ export function FullFrame({ url, onCounts }: { url: string; onCounts: (counts: C
     );
 }
 
+/** Settings' Chat pane: a page of the gate's own in a frame, as the console can't set anything on the mini. */
+export function FullSettings({ url }: { url: string }) {
+    const shown = useSyncExternalStore(subscribe, theme, () => null);
+    return (
+        shown && (
+            <iframe
+                className="settings-frame"
+                title="Chat settings on the Mac mini"
+                src={full_src(url, shown, 'settings')}
+                allow="local-network-access"
+            />
+        )
+    );
+}
+
 /** The Chat page: the frame's place while it shows. */
 export function FullChat() {
     const slot = useRef<HTMLDivElement | null>(null);

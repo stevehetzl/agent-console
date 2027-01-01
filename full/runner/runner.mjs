@@ -6,8 +6,11 @@ import { MAX_FILES, as_file, with_files } from '../files.mjs';
 import { tickets_in } from '../page/words.js';
 import { read_message, whole, with_projects } from './messages.mjs';
 
-/** Claude processes kept at once: each takes some hundreds of MB. */
-export const MAX_LIVE = 4;
+/** Claude processes kept at once, until the owner sets another number. Each takes about 200 MB, and what it runs (tests, builds) far more. */
+export const USUAL_PLACES = 4;
+/** The most that can be set. */
+export const MOST_PLACES = 12;
+const is_places = n => Number.isInteger(n) && n >= 1 && n <= MOST_PLACES;
 /** How long the owner has to look at a chat by themselves before they're told of it. */
 const UNSEEN_MS = 60_000;
 const MAX_ITEMS = 2000;
@@ -21,9 +24,11 @@ const NAMED_FROM = { first: 2, last: 6, characters: 1500 };
  * `find_file(id)`: where an attached file is. `folders()`: where a chat may run, a Map of names to paths, the usual one first. `query`: the Agent SDK's. `history(id)`: a session's past messages. `load`/`save`: the list of chats.
  * `name_chat(said, signal)`: a name for a chat where that was said, or null when it isn't clear yet.
  * `models()` and `effort_of(model)`: models.mjs's. `pick`: the last `{ model, effort }` picked, which a new chat starts with, kept with `save_pick`. Null in either is Claude Code's own setting.
+ * `places`: how many sessions at once, as last set, kept with `save_places`.
  * `tell_owner(what, where)`: Claude `finished`, `asks` or `failed` in a chat nobody has looked at since.
  */
-export function create_runner({ query, history, load, save, find_file, folders, name_chat = async () => null, tell_owner = () => {}, unseen_ms = UNSEEN_MS, models = async () => ({ models: [], usual: null }), effort_of = async () => null, pick = { model: null, effort: null }, save_pick = () => {}, options = {} }) {
+export function create_runner({ query, history, load, save, find_file, folders, name_chat = async () => null, tell_owner = () => {}, unseen_ms = UNSEEN_MS, models = async () => ({ models: [], usual: null }), effort_of = async () => null, pick = { model: null, effort: null }, save_pick = () => {}, places = USUAL_PLACES, save_places = () => {}, options = {} }) {
+    if (!is_places(places)) places = USUAL_PLACES;
     /** Goes up each time everything is stopped. */
     let stops = 0;
     let naming = new AbortController();
@@ -145,16 +150,21 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             else signal?.addEventListener('abort', gone, { once: true });
         });
 
+    const live_chats = () => [...chats.values()].filter(c => c.live);
+    /** Ends idle sessions, the oldest first, until at most `most` are left. False when more than that are at work. */
+    function make_room(most) {
+        const live = live_chats();
+        const idle = live.filter(c => !c.working && !c.tasks.size && !c.waiting.size).sort((a, b) => a.at - b.at);
+        const over = Math.max(0, live.length - most);
+        for (const chat of idle.slice(0, over)) close(chat);
+        return idle.length >= over;
+    }
+
     /** `usual_model`: what Claude Code's settings say, for a chat with no model picked. Left out, a resumed session would keep the one it had. */
     function start(chat, usual_model) {
         const model = chat.model ?? usual_model;
         const cwd = folder_path(chat.folder);
-        const live = [...chats.values()].filter(c => c.live);
-        if (live.length >= MAX_LIVE) {
-            const spare = live.filter(c => !c.working && !c.tasks.size && !c.waiting.size).sort((a, b) => a.at - b.at)[0];
-            if (!spare) throw new Error(`${MAX_LIVE} chats are at work already. Stop one first.`);
-            close(spare);
-        }
+        if (!make_room(places - 1)) throw new Error(`${live_chats().length} chats are at work already, and the limit is ${places}. Stop one first, or raise it in Settings.`);
         const queue = [];
         let wake = () => {};
         let ended = false;
@@ -295,6 +305,16 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         },
         folders,
         models,
+        /** How many sessions may run at once, and the most that can be set. */
+        places: () => ({ places, most: MOST_PLACES }),
+        /** Fewer ends idle sessions over it, never one at work: those finish first. */
+        set_places(value) {
+            if (!is_places(value)) throw new Error(`a number from 1 to ${MOST_PLACES}`);
+            save_places(value);
+            places = value;
+            make_room(places);
+            return { places, most: MOST_PLACES };
+        },
         /** What a new chat starts with. */
         picked: () => pick,
         /**
