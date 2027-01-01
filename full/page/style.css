@@ -1122,7 +1122,7 @@ body.dropping #box {
     align-self: start;
     padding: 0.35rem 0 0 0.5rem;
     color: var(--accent);
-    font-size: 0.875rem;
+    font-size: 1rem;
     font-weight: 700;
     line-height: 1.45;
 }
@@ -1194,9 +1194,14 @@ body.dropping #box {
     padding: 0.35rem 0.25rem;
     border: 0;
     outline: none;
-    font-size: 0.875rem;
+    font-size: 1rem;
     line-height: 1.45;
     resize: none;
+}
+/* `:where`, so a phone's 16px below still wins */
+:where(:root[data-size='compact']) #text,
+:where(:root[data-size='compact']) #box::before {
+    font-size: 0.875rem;
 }
 #box > button {
     display: grid;

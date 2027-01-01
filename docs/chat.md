@@ -17,7 +17,7 @@ show the same frame; a ticket's Chats has one of its own (`?ticket=`), with only
 
 ## The frame
 
-- **The gate doesn't trust the console's page.** All the console tells the frame is in its address: the theme, a ticket's Chats' ticket, and after `#` what "Chat about this" named. The Mac checks that and writes the words itself.
+- **The gate doesn't trust the console's page.** All the console tells the frame is in its address: the theme, the size when it's Compact (only the message box goes by it), a ticket's Chats' ticket, and after `#` what "Chat about this" named. The Mac checks that and writes the words itself.
 - **All the frame tells the console is two numbers**, how many chats run and how many wait for the owner, null while locked (`read_counts`, taken only from
   the frame's own window and origin). Never add a name to that.
 - **The list of what runs, under the header's count, is a second, small frame** (the gate's `/running`, #496), as the console may not know a chat's name. It says

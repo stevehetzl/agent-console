@@ -99,7 +99,7 @@ The gate also tells of a new passkey, and of a changed line in its log. An unloc
 
 - **The console's page isn't trusted.** The gate serves its own page from its own address, and the console
   only frames it, so the browser keeps the console from reading it or typing in it. The page listens to
-  no message from the console, and no other site may frame it. All it tells the console is two numbers, how many chats run and how many of them wait, and nothing while locked. The Running list's page says how tall it is, and that a chat was picked, Esc pressed or the focus gone, never which chat. All the console says is in the frame's address: `?theme=dark` or `light`, the ticket whose **Chats** it is (`&ticket=`), and after the `#`
+  no message from the console, and no other site may frame it. All it tells the console is two numbers, how many chats run and how many of them wait, and nothing while locked. The Running list's page says how tall it is, and that a chat was picked, Esc pressed or the focus gone, never which chat. All the console says is in the frame's address: `?theme=dark` or `light`, `&size=compact` (only the message box's text goes by it), the ticket whose **Chats** it is (`&ticket=`), and after the `#`
   what **Chat about this** named. The mini takes that only when it's a ticket's number in one of the projects here, or a file one of them has, and
   writes the words for the box itself. So a hacked console could open another of the owner's chats, put another of the owner's tickets in the box, or
   cover a frame to draw a click onto a button (on `/running`, **Stop** or **Close**; on `/settings`, how many chats run); it can't write what Claude is asked.
