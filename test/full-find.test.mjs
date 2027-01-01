@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { put_in, tickets_in, word_at } from '../full/page/words.js';
+import { put_in, take_out, tickets_in, with_projects, word_at } from '../full/page/words.js';
 import { finder } from '../full/runner/find.mjs';
 
 test('a ticket or file being typed: at a word’s start only, up to the caret', () => {
@@ -17,6 +17,28 @@ test('a ticket or file being typed: at a word’s start only, up to the caret', 
     assert.deepEqual(put_in('@re', at('@re'), 'README.md'), { text: 'README.md ', caret: 10 });
     // A project was picked: its file comes next, right after
     assert.deepEqual(put_in('@ot', at('@ot'), '@other/', true), { text: '@other/', caret: 7 });
+});
+
+test('a project picked after an @: its word goes, and only one space stays', () => {
+    const out = (text, caret = text.length) => take_out(text, word_at(text, caret));
+    assert.deepEqual(out('@da'), { text: '', caret: 0 });
+    assert.deepEqual(out('see @da'), { text: 'see ', caret: 4 });
+    assert.deepEqual(out('see @da now', 7), { text: 'see now', caret: 4 });
+    assert.deepEqual(out('@da now', 3), { text: 'now', caret: 0 });
+    assert.deepEqual(out('(@da) x', 4), { text: '( x', caret: 1 });
+    assert.deepEqual(out('a\n@da\nb', 5), { text: 'a\n\nb', caret: 2 });
+});
+
+test('the projects an @ finds: those not ticked, before the files', () => {
+    const file = { put: 'x.md', label: 'workspace/x.md' };
+    const into = name => ({ put: `@${name}/`, label: `${name}/`, about: 'project', more: true });
+    const names = ['my-app', 'app', 'docs'];
+    const add = name => ({ project: name, label: name, about: 'add project' });
+    assert.deepEqual(with_projects([file], '', names), [...names.map(add), file]);
+    // A name that starts with it first; the mini's own row stays only for a project that isn't offered
+    assert.deepEqual(with_projects([into('app'), into('apple'), file], 'AP', names), [add('app'), add('my-app'), into('apple'), file]);
+    assert.deepEqual(with_projects([file], 'app/', names), [file]);
+    assert.deepEqual(with_projects([into('app')], 'app', ['docs']), [into('app')]);
 });
 
 test('the tickets a text names in full or links to', () => {

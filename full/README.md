@@ -33,7 +33,7 @@ dropped on a terminal. They're removed after 30 days, as Claude Code removes its
 
 `#` in the box finds a ticket or PR of the usual folder's repo and the ticked projects, or with none ticked of any a chat can run in, with the Mac's own `gh` (kept for a minute): by number or
 words, the chat's project first. `@` finds a file git knows of in the usual folder, the chat's own if it began in another, and the ticked projects, and `@project/` one in that project. The list shows each as `project/path`.
-Either puts its name in the box, and Claude opens it itself.
+Either puts its name in the box, and Claude opens it itself. `@` also finds the projects not ticked yet, listed first: picking one ticks it and takes the `@…` out of the box.
 
 **Chat about this**, on a ticket's page or in the Library, opens a new chat with it in the box and its project ticked. Nothing is sent
 until the owner sends it. A chat remembers the tickets its messages name (`owner/name#12` or a link), so a new one that names one of
