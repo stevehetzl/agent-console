@@ -31,7 +31,8 @@ export function image_pane({ picture, shown, closed }) {
     const size = () => (img?.naturalWidth ? img.clientWidth / img.naturalWidth : 1);
     function set_zoom(to) {
         if (!img?.naturalWidth) return;
-        zoom = to && Math.min(MOST, Math.max(LEAST, to));
+        // A very wide one fits at less than the least
+        zoom = to && Math.min(MOST, Math.max(Math.min(LEAST, size()), to));
         // What's in the middle stays there
         const [x, y] = [(box.scrollLeft + box.clientWidth / 2) / box.scrollWidth, (box.scrollTop + box.clientHeight / 2) / box.scrollHeight];
         img.style.width = zoom ? `${img.naturalWidth * zoom}px` : '';
@@ -40,15 +41,20 @@ export function image_pane({ picture, shown, closed }) {
         box.scrollTop = y * box.scrollHeight - box.clientHeight / 2;
         show_tools();
     }
+    /** A disabled button loses the focus, and outside the pane Esc stops Claude. */
+    function disable(e, is) {
+        if (is && e === document.activeElement) box.focus();
+        e.disabled = is;
+    }
     const place = () => shown().findIndex(f => f.id === file?.id);
     function show_tools() {
         const at = place();
         const all = shown().length;
         // While the chat is read again it has none for a moment
         count.textContent = at < 0 ? '' : `${at + 1} of ${all}`;
-        before.disabled = at <= 0;
-        after.disabled = at < 0 || at === all - 1;
-        fit.disabled = !zoom;
+        disable(before, at <= 0);
+        disable(after, at < 0 || at === all - 1);
+        disable(fit, !zoom);
     }
     function go(by) {
         const next = shown()[place() + by];
@@ -79,6 +85,9 @@ export function image_pane({ picture, shown, closed }) {
         box.removeAttribute('aria-label');
         if (back) closed();
     }
+    // So a click anywhere in it keeps the focus in it. Safari doesn't focus a button that's clicked
+    pane.tabIndex = -1;
+    pane.addEventListener('click', () => pane.hidden || pane.contains(document.activeElement) || box.focus());
     // Taken first, as Esc also stops Claude: in the pane, or where it covers the chat
     document.addEventListener(
         'keydown',

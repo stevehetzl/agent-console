@@ -561,6 +561,9 @@ body.running #state {
     border-left: 1px solid var(--border);
     background: var(--page);
 }
+#pane:focus {
+    outline: none;
+}
 #pane .bar {
     display: flex;
     flex: none;
@@ -616,7 +619,8 @@ body.running #state {
 @media (max-width: 56rem) {
     #pane {
         position: absolute;
-        z-index: 4;
+        /* Under the header's menus */
+        z-index: 1;
         inset: 0;
         border-left: 0;
     }
