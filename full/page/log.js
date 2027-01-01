@@ -1,10 +1,10 @@
 // One chat's messages, steps and cards on the page.
 import { button, icon, make } from '/dom.js';
 import { code_block, render } from '/markdown.js';
-import { SHOW, step, summary } from '/steps.js';
+import { EDIT, SHOW, step, summary } from '/steps.js';
 
-/** `queued`: where messages Claude hasn't read yet wait, under the log; `send_now(id)` has it read one. `answer(id, answer)` sends an approval's or question's answer; `sent_file(file)` shows a file; `picture(file)` makes an image's element; `open_image(file)` shows one Claude showed in the pane, and `on_images()` says there are more or none; `on_state(working)`. */
-export function chat_log(log, { queued, send_now, answer, sent_file, picture, open_image, on_images, on_state }) {
+/** `queued`: where messages Claude hasn't read yet wait, under the log; `send_now(id)` has it read one. `answer(id, answer)` sends an approval's or question's answer; `sent_file(file)` shows a file; `picture(file)` makes an image's element; `open_image(file)` shows one Claude showed in the pane, `open_edit(edit)` a file Claude asked to have edited, and `on_images()` says there are more or none; `on_state(working)`. */
+export function chat_log(log, { queued, send_now, answer, sent_file, picture, open_image, open_edit, on_images, on_state }) {
     const tools = new Map();
     const cards = new Map();
     const unread = new Map();
@@ -156,6 +156,19 @@ export function chat_log(log, { queued, send_now, answer, sent_file, picture, op
             put(make('div', { className: 'shown' }, ...more.map(shown_image)));
             images.push(...more);
             on_images();
+        },
+        edit({ tool, ...edit }) {
+            if (tools.get(tool)?.name !== EDIT) return;
+            put(
+                make(
+                    'div',
+                    { className: 'to-edit' },
+                    make('p', { className: 'title' }, icon('file'), edit.file),
+                    ...(edit.names.length ? [make('p', { className: 'names', textContent: edit.names.join(', ') })] : []),
+                    make('div', { className: 'claude' }, ...render(edit.note)),
+                    button('Open', { title: `Edit ${edit.file}`, onclick: () => open_edit(edit) })
+                )
+            );
         },
         ask({ id, name, title, why, input }) {
             const { verb, what } = step(name);

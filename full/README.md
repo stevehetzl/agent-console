@@ -33,6 +33,21 @@ over it on a narrow screen: larger, smaller, and on to every other image shown i
 as long. What's shown is that copy, so a later change to the file doesn't change it. Only a PNG, JPEG, GIF or WebP up to 20 MB, by its bytes and not its name. The page is given the copy's id, never a path, and takes a card
 only from this tool, as another's output could look the same.
 
+## A file the owner edits
+
+Where a file needs something only the owner has, such as a key in `.env.local`, Claude's other tool of our own, `ask_for_edit` (`runner/edit.mjs`), makes a card: the file, the names or the line, and
+where to get the value. **Open** shows the file in the same pane. A `.env` file shows as its names, and a value only when asked for (**Show**), or typed over without that; other text files
+(up to 200 KB) as they are. **Save** writes it, and Claude is told in a message of the owner's which names changed, never a value.
+
+- **Which files** (`edits.mjs`): those on a card, in a project next to `FULL_CWD` or in the secrets folder in Dropbox, links followed, looked at again at each step. Never a production file (`prod` as a word
+  in its path), a worktree's or other repo's within a project, one of git's own, or a `.env` file git doesn't ignore.
+- **The original:** where the secrets folder has the same file in the project's folder (`invokedb` is `invoke-db`), the change is written there first and then to the project's copy, so a `secrets:pull` can't undo it. Of a `.env` file only
+  the names that change are written, to each of the two, so what else differs stays; another file that differs isn't opened. No copy is made where the project has none. Saving restarts nothing.
+- **Whole or not at all:** in one step, with the file's mode, and read back before that. Comments, order, quotes and line ends stay (`env-file.mjs`). If the file changed since it was opened nothing is
+  written, and the page says so.
+- **The values** go between the gate and the page alone: not through the runner, nor into the log, the transcript, Telegram or the browser's storage. What's typed and not saved stays in the page's memory
+  when the pane closes or another tab is picked; a lock or a reload drops it. Claude could still read the file itself, as in the terminal.
+
 ## Tickets and project files
 
 **Projects**, ticked in the row under the tabs, are what `#` and `@` search, and Claude is told of them with the next message, and of its
@@ -99,7 +114,7 @@ The gate also tells of a new passkey, and of a changed line in its log. An unloc
 
 - **The console's page isn't trusted.** The gate serves its own page from its own address, and the console
   only frames it, so the browser keeps the console from reading it or typing in it. The page listens to
-  no message from the console, and no other site may frame it. All it tells the console is two numbers, how many chats run and how many of them wait, and nothing while locked. The Running list's page says how tall it is, and that a chat was picked, Esc pressed or the focus gone, never which chat. All the console says is in the frame's address: `?theme=dark` or `light`, `&size=compact` (only the message box's text goes by it), the ticket whose **Chats** it is (`&ticket=`), and after the `#`
+  no message from the console, and no other site may frame it. All it tells the console is two numbers, how many chats run and how many of them wait, and nothing while locked, and whether the pane beside the chat is open, which gives it the window's width: never what it shows. The Running list's page says how tall it is, and that a chat was picked, Esc pressed or the focus gone, never which chat. All the console says is in the frame's address: `?theme=dark` or `light`, `&size=compact` (only the message box's text goes by it), the ticket whose **Chats** it is (`&ticket=`), and after the `#`
   what **Chat about this** named. The mini takes that only when it's a ticket's number in one of the projects here, or a file one of them has, and
   writes the words for the box itself. So a hacked console could open another of the owner's chats, put another of the owner's tickets in the box, or
   cover a frame to draw a click onto a button (on `/running`, **Stop** or **Close**; on `/settings`, how many chats run); it can't write what Claude is asked.
@@ -116,7 +131,7 @@ The gate also tells of a new passkey, and of a changed line in its log. An unloc
 - **Only the owner's Tailscale login on a listed device** reaches it at all. A program on the mini itself can
   fake both, by connecting to the port directly; the passkey is what stops it.
 - **The log** (`log.jsonl`) has every start, unlock, refusal, new passkey, lock, by hand or by time, and that a message,
-  file, answer or stop was sent, or a model picked, never its words or name: what Claude did is in Claude Code's own transcripts (the same
+  file, answer or stop was sent, a file to edit opened or saved, a value shown, or a model picked, never its words or name: what Claude did is in Claude Code's own transcripts (the same
   request turned away again within ten minutes is logged once). Each line holds the hash
   of the one before, so a changed line shows, and the gate says so when it starts. Someone who can write the
   whole file can still make a new one: a copy off the mini is to come.

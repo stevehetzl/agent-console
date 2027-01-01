@@ -1,9 +1,11 @@
 // The page in the console's frame. The browser keeps the unlock's token, for every tab, until it ends.
 import { context_meter } from '/context.js';
 import { $, button, icon, make } from '/dom.js';
+import { edit_view } from '/edit.js';
+import { image_view } from '/images.js';
 import { chat_log } from '/log.js';
 import { model_menu } from '/model.js';
-import { image_pane } from '/pane.js';
+import { side_pane } from '/pane.js';
 import { projects_row } from '/projects.js';
 import { running_menu } from '/running.js';
 import { counts, still_running } from '/runs.js';
@@ -73,6 +75,8 @@ async function show() {
         leave();
         clear();
         pane.close();
+        images.clear();
+        edits.clear();
         for (const tab of tabs) Object.assign(tab, { text: '', files: [], projects: null });
         // Nor in what a ticket's Chats that was left had kept
         for (const key of Object.keys(sessionStorage)) if (key.startsWith('full-tabs:')) sessionStorage.removeItem(key);
@@ -466,6 +470,11 @@ function tell_console(numbers) {
     if (parent !== window) parent.postMessage({ full_chat: numbers }, '*');
 }
 
+/** Whether the pane is open, so that the Chat page gives it room (#503): never what's in it. */
+function tell_console_pane(open) {
+    if (parent !== window) parent.postMessage({ full_pane: open }, '*');
+}
+
 // All chats
 
 const chat_row = c => {
@@ -522,11 +531,24 @@ const log = chat_log($('log'), {
     answer: (id, answer) => call('/api/answer', { chat: now.id, id, ...answer }),
     sent_file,
     picture,
-    open_image: file => pane.open(file),
-    on_images: () => pane.update(),
+    open_image(file) {
+        // One still opening mustn't take its place
+        edits.left();
+        images.open(file);
+    },
+    open_edit: edit => edits.open(edit, now.id),
+    on_images: () => images.update(),
     on_state: () => low && to_end()
 });
-const pane = image_pane({ picture, shown: log.images, closed: () => touch.matches || text.focus() });
+const pane = side_pane({
+    closed: () => touch.matches || text.focus(),
+    changed(open) {
+        if (!open) edits.left();
+        tell_console_pane(open);
+    }
+});
+const images = image_view({ pane, picture, shown: log.images });
+const edits = edit_view({ pane, call, tell: words => unlocked && problem(words) });
 let working = false;
 function set_working(is) {
     if (!is) log.end_reply();

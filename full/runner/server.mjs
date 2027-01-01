@@ -8,8 +8,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createSdkMcpServer, getSessionMessages, query, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
+import { edit_store } from '../edits.mjs';
 import { file_store } from '../files.mjs';
-import { data_folder } from '../lib.mjs';
+import { data_folder, usual_folder } from '../lib.mjs';
+import * as edit from './edit.mjs';
 import { finder } from './find.mjs';
 import { project_folders } from './folders.mjs';
 import { runner_server } from './http.mjs';
@@ -23,7 +25,7 @@ import { read_repos, tracked } from './tracked.mjs';
 const env_file = fileURLToPath(new URL('../.env', import.meta.url));
 if (existsSync(env_file)) process.loadEnvFile(env_file);
 const data = data_folder();
-const cwd = process.env.FULL_CWD || path.join(os.homedir(), 'dev/workspace');
+const cwd = usual_folder();
 mkdirSync(data, { recursive: true, mode: 0o700 });
 chmodSync(data, 0o700);
 
@@ -33,6 +35,7 @@ const chats = path.join(data, 'chats.json');
 const pick = path.join(data, 'model.json');
 const places = path.join(data, 'places.json');
 const files = file_store(data);
+const edits = edit_store(data, { cwd });
 const WORDS = { finished: 'Claude finished', asks: 'Claude needs an answer', failed: 'Claude stopped with an error' };
 /** Never the words of the chat: they'd go through Telegram. */
 function tell_owner(what, where) {
@@ -53,9 +56,15 @@ const shown_images = z
     .array(z.object({ path: z.string().describe('The whole path of the file'), caption: z.string().max(MAX_CAPTION).describe('What it is, in a few words') }))
     .min(1)
     .max(MAX_SHOWN);
+const asked_edit = {
+    path: z.string().describe('The whole path of the file'),
+    names: z.array(z.string()).max(edit.MAX_NAMES).optional().describe('Of a .env file: the names whose values they have to fill in'),
+    line: z.number().int().min(1).optional().describe('Of another text file: the line to go to'),
+    note: z.string().max(edit.MAX_NOTE).describe('What to put there and where they get it, in a sentence or two. Links work')
+};
 const say = (text, isError = false) => ({ content: [{ type: 'text', text }], isError });
-/** Claude's way to show the owner an image (show.mjs). */
-const show_server = () =>
+/** Claude's ways to show the owner an image (show.mjs) and to have them edit a file (edit.mjs). */
+const our_server = () =>
     createSdkMcpServer({
         name: SERVER,
         alwaysLoad: true,
@@ -65,6 +74,13 @@ const show_server = () =>
                     return say(show_images(images, files.save));
                 } catch (e) {
                     return say(`Nothing was shown: ${e.message}`, true);
+                }
+            }),
+            tool(edit.TOOL, edit.ABOUT, asked_edit, async asked => {
+                try {
+                    return say(await edit.ask_for_edit(asked, edits));
+                } catch (e) {
+                    return say(`No card was made: ${e.message}`, true);
                 }
             })
         ]
@@ -88,11 +104,11 @@ const runner = create_runner({
     folders,
     tell_owner,
     name_chat: titler({ query, options: claude }),
-    servers: () => ({ [SERVER]: show_server() }),
+    servers: () => ({ [SERVER]: our_server() }),
     options: {
         ...claude,
-        // It only copies an image into the chat's own files
-        allowedTools: [SHOW],
+        // One only copies an image into the chat's own files, the other only makes a card: the owner opens and saves
+        allowedTools: [SHOW, edit.EDIT],
         additionalDirectories: [files.root],
         permissionMode: 'auto',
         settingSources,
