@@ -1,7 +1,7 @@
 # Sign-in, keys, hosting, E2E, Admin, the pinger and Telegram
 
 Covers `lib/auth.mjs`, `session.ts`, `app/auth`, `lib/admin-health.mjs`, `app/admin`, `lib/notify.mjs`, `scripts/boards-pinger.mjs`, `e2e/`, and
-`.github/workflows/collect.yml` and `e2e.yml`. Setting up the env vars, secrets and pinger: `README.md`, "Configuration (Vercel)", "Day to day" and "After
+`.github/workflows/collect.yml` and `e2e.yml`. Setting up the env vars, secrets and pinger: [setup.md](setup.md), "Configuration (Vercel)", "Day to day" and "After
 each deploy".
 
 ## Sign in (#38)

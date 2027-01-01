@@ -266,7 +266,7 @@ page, apart from work items and judges.
   request id, the page reads that run's jobs and steps every 5 s, and at the end links the repo,
   its board and the live site. No InvokeDB write: the workflow adds the project.
 - **Chat** (`/chat`, #225, owner only; `app/chat/page.tsx`, `components/full-chat.tsx`): Full chat's frame, full size.
-  The Chat panel on every other page, the page and a ticket's **Chats** (#229) share **one frame** (#401): rendered once by
+  The Chat panel on every other page and the page share **one frame** (#401; a ticket's **Chats**, #229, has its own, #485): rendered once by
   the panel into one element, which moves into a slot on the page (`lib/chat-place.mjs`), so the tabs, unsent text and a
   streaming reply are the same everywhere. The page checks `session()`; anyone else gets a card and never the frame's
   address. "Chat about this" on a ticket page or a Library document (#348) opens the panel over the page on a new chat about
@@ -324,4 +324,4 @@ page, apart from work items and judges.
   Console workspace `agent-evals` capped at $5 a month).
 - For sign-in (#38): a GitHub OAuth App (callback
   `https://console.stevehetzel.com/auth/callback`) and `GITHUB_CLIENT_ID`,
-  `GITHUB_CLIENT_SECRET`, `AUTH_SECRET` and `OWNER_LOGIN` in Vercel (README, "Signing in").
+  `GITHUB_CLIENT_SECRET`, `AUTH_SECRET` and `OWNER_LOGIN` in Vercel (`docs/setup.md`, "Signing in").

@@ -162,7 +162,7 @@ jobs:
             issues in stevehetzl/pipeline-sandbox. Its comparison with the baseline is in
             replay-out/report.md: each judge's pass rate, checks, cost, duration and
             turns under both labels, the cases that got worse with links to both sandbox PRs,
-            and the cases a label is missing. Read AGENTS.md and README's "Replaying cases" for
+            and the cases a label is missing. Read AGENTS.md and "Replaying cases" in docs/setup.md for
             what a replay is.
 
             Decide whether agent-pipeline@${{ inputs.ref }} is safe to become `v1`. For each case
