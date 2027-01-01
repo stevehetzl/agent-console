@@ -12,8 +12,8 @@ the top right of the page.
 
 The console is dark by default; **Settings** (`/settings`, for anyone) makes it light or has it
 follow the device. Its text and spacing are **Comfortable** (body text about 15px) by default,
-or **Compact** (13px) if you choose it there. This browser remembers both. For the
-signed-in owner it also has **Chat**: how many chats can run at once on the Mac mini.
+or **Compact** (13px) if you choose it there. This browser remembers both. It also has
+**Chat**: how many chats can run at once on the Mac mini, which only the signed-in owner can see and change.
 
 The console's home (`/`, and the name at the top of the sidebar) opens **Chat**. A visitor gets
 a short introduction there, a message box that is off, and links to Evals, Work and Runs.
@@ -167,8 +167,8 @@ No raw HTML is rendered: a tag shows as text.
 
 ## Admin
 
-**Admin** (`/admin`) shows everyone whether the pinger, the boards copy, the hourly collect and the judges are alive. For the signed-in
-owner it also shows an error's own text, lists the projects and takes one down step by step ([New project](setup.md#new-project)).
+**Admin** (`/admin`) shows everyone whether the pinger, the boards copy, the hourly collect and the judges are alive, and lists the projects.
+For the signed-in owner it also shows an error's own text and takes a project down step by step ([New project](setup.md#new-project)).
 
 ## Where the data comes from
 

@@ -111,8 +111,8 @@ page, apart from work items and judges.
 - Nav (#49, ordered since #240, Chat first since #267): Chat · Evals (`/evals`) ·
   Work (`/boards`) · Runs (`/runs`, #233) · Library · Docs (`/about`) · Settings
   (`/settings`, #384) · Admin, for everyone since #504, with a lock on Chat and Library for
-  anyone but the owner: there they get a page that says what it is, and on Admin the health
-  without the projects (a new section goes between Work and Docs, Settings stays right below
+  anyone but the owner: there they get a page that says what it is, and on Admin no
+  teardown (a new section goes between Work and Docs, Settings stays right below
   Docs, and Admin is last). Home (`/`, `app/route.ts`, and the brand) is `/chat`, a temporary
   redirect that is never stored. Since #223 a left sidebar (`components/sidebar.tsx`, its rules
   `lib/sidebar.mjs`): the brand, each section with an icon and its label, the current one
@@ -266,8 +266,8 @@ page, apart from work items and judges.
 - **Chat** (`/chat`, #225, owner only; `app/chat/page.tsx`, `components/full-chat.tsx`): Full chat's frame, full size.
   The Chat panel on every other page and the page share **one frame** (#401; a ticket's **Chats**, #229, has its own, #485): rendered once by
   the panel into one element, which moves into a slot on the page (`lib/chat-place.mjs`), so the tabs, unsent text and a
-  streaming reply are the same everywhere. The page checks `session()`; anyone else gets a card and never the frame's
-  address. "Chat about this" on a ticket page or a Library document (#348) opens the panel over the page on a new chat about
+  streaming reply are the same everywhere. The page checks `session()`; anyone else gets an introduction, a message
+  box that is off and links to Evals, Work and Runs (#504), never the frame's address. "Chat about this" on a ticket page or a Library document (#348) opens the panel over the page on a new chat about
   it; it stays a link to `/chat?ticket=` or `?doc=`, which Cmd/Ctrl or middle click follows. An earlier, read-only chat that
   drafted issues, with its own service on the Mac mini, was removed in #481.
 - **Full chat** (#426, `full/`, `full/README.md`): a chat as able as Claude Code in a terminal, running as the
@@ -295,7 +295,7 @@ page, apart from work items and judges.
   `session()` before anything, serves only an image in that repo's tree, `private, no-store`,
   `nosniff` and a CSP that lets an SVG run nothing; an image on another site is only a link.
   **Preview / Raw** (`&view=raw`) shows the file's text with a Copy button. No raw HTML.
-- **Admin** (`/admin`, #79, owner only, from the account menu): the health of the pinger, the
+- **Admin** (`/admin`, #79, public since #504, but for an error's own text and the teardown): the health of the pinger, the
   boards copy, the hourly collect and the judges (rules in
   `lib/admin-health.mjs`), all read-only. Below them, the projects, each with a **guided
   teardown** (#373, `/admin/projects/<slug>/teardown`, rules in `lib/teardown.mjs`): the owner

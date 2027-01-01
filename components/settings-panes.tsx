@@ -1,13 +1,10 @@
 import Link from 'next/link';
-import { connection } from 'next/server';
-import { Suspense, type ReactNode } from 'react';
-import { full_url } from '@/lib/full-chat.mjs';
-import { session } from '@/lib/session';
+import type { ReactNode } from 'react';
 
 /**
  * Settings (#384): a list of panes beside the open one, laid out like a ticket page's sections.
- * `note` says where the pane's choices are kept. Chat (#489) is listed for the owner alone; its
- * page checks that itself.
+ * `note` says where the pane's choices are kept. Chat (#489) is listed for everyone (#504);
+ * its page shows a visitor the setting, off.
  */
 export function SettingsPanes({ open, note, children }: { open: 'appearance' | 'chat'; note: string; children: ReactNode }) {
     return (
@@ -20,23 +17,13 @@ export function SettingsPanes({ open, note, children }: { open: 'appearance' | '
                         <Link href="/settings" aria-current={open === 'appearance' ? 'page' : undefined}>
                             Appearance
                         </Link>
-                        <Suspense fallback={null}>
-                            <ChatLink open={open === 'chat'} />
-                        </Suspense>
+                        <Link href="/settings/chat" aria-current={open === 'chat' ? 'page' : undefined}>
+                            Chat
+                        </Link>
                     </nav>
                     {children}
                 </div>
             </div>
         </>
-    );
-}
-
-async function ChatLink({ open }: { open: boolean }) {
-    await connection();
-    if (!full_url(process.env.FULL_CHAT_URL) || !(await session())) return null;
-    return (
-        <Link href="/settings/chat" aria-current={open ? 'page' : undefined}>
-            Chat
-        </Link>
     );
 }

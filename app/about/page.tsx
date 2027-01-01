@@ -156,7 +156,7 @@ export default function AboutPage() {
                     away and keeps the read-only view. It adds:
                 </p>
                 <ul>
-                    <li>The Chat button and page, the Library, and the projects on Admin.</li>
+                    <li>The Chat button and page, the Library, and taking a project down on Admin.</li>
                     <li>
                         On Work and on an issue’s ticket page, adding or removing the{' '}
                         <code>agent</code> label while it’s open (“+ agent” or “agent ×”), which

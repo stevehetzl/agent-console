@@ -21,8 +21,8 @@ type Status = keyof typeof STATUS_BADGES;
 
 /**
  * Admin (#79): the health of the parts that keep the console running, each judged by what it
- * leaves behind (lib/admin-health.mjs), for everyone since #504, but for an error's own text; and
- * for the owner only the projects, each with its teardown page (#373).
+ * leaves behind (lib/admin-health.mjs), and the projects. For everyone since #504; an error's own
+ * text and the links to each project's teardown page (#373) are for the owner only.
  */
 export default function AdminPage() {
     return (
@@ -30,7 +30,8 @@ export default function AdminPage() {
             <h1>Admin</h1>
             <p className="page-note">
                 Whether each part that keeps the console running is alive (the Mac mini’s
-                pinger, the copy of the boards, the hourly collect and the judges).
+                pinger, the copy of the boards, the hourly collect and the judges), and the
+                projects.
             </p>
             <Suspense fallback={<p className="empty">Checking…</p>}>
                 <Health />
@@ -42,11 +43,13 @@ export default function AdminPage() {
     );
 }
 
-/** The active projects, each but a protected one with a link to tear it down (#373). */
+/**
+ * The active projects, which Evals names to everyone too; for the owner, each but a protected one
+ * has a link to tear it down (#373).
+ */
 async function Projects() {
     await connection();
-    // Signed out, there's only `Health`
-    if (!(await session())) return null;
+    const owner = !!(await session());
     const list = await project_rows()
         .then(rows => active_projects(rows))
         .catch(() => null);
@@ -75,6 +78,8 @@ async function Projects() {
                                     <td>
                                         {is_protected(p.repo) ? (
                                             <span className="muted">Protected</span>
+                                        ) : !owner ? (
+                                            <span className="muted">Owner only</span>
                                         ) : (
                                             <Link href={teardown_path(p.project)} prefetch={false}>
                                                 Tear down

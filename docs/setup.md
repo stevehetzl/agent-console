@@ -212,7 +212,7 @@ Keys and tokens stay on the server; nothing secret is `NEXT_PUBLIC_*`.
 **Signing in:** the app is public and read-only. Only `OWNER_LOGIN` can sign in (GitHub OAuth;
 an encrypted, httpOnly session cookie for 7 days), which turns on the Chat panel and page, the `agent`
 toggle on Work and on an issue's ticket page (it labels issues with the owner's token), Request
-changes on a ticket's page, New project, the Library and Admin (with its project teardown).
+changes on a ticket's page, New project, the Library and Admin's project teardown.
 Set up a GitHub OAuth App with the callback `https://console.stevehetzel.com/auth/callback`
 (and a second one with `http://localhost:3000/auth/callback` for local use), and put the four
 sign-in vars in Vercel's Production environment.

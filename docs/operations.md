@@ -40,8 +40,8 @@ each deploy".
 
 ## Admin (#79)
 
-- The health rows are public and read-only (#504), **but never an error's own text**: it can name what a visitor shouldn't see. The projects and the one write,
-  teardown ([projects.md](projects.md)), are the owner's, checked by the page.
+- The health rows and the projects are public and read-only (#504), **but never an error's own text**: it can name what a visitor shouldn't see. The one write,
+  teardown ([projects.md](projects.md)), is the owner's, checked by its page, and so are the links to it.
 - The rules for alive, behind and down are in `lib/admin-health.mjs`.
 
 ## The pinger and Telegram (#213, #235, `lib/notify.mjs`, the one place)

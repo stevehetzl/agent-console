@@ -64,14 +64,17 @@ test.describe('after a deploy', () => {
         await expect(page.locator('iframe.full-chat')).toHaveCount(0);
     });
 
-    test('signed out, Library says what it is and Admin shows only the health', async ({ page }) => {
+    test('signed out, Library says what it is and Admin has no teardown', async ({ page }) => {
         await page.goto('/library');
         await expect(page.locator('.library-main .card')).toContainText('only the owner can open the Library');
         await expect(page.locator('.library-side')).toHaveCount(0);
         await page.goto('/admin');
         await expect(page.locator('.health-table tbody tr')).toHaveCount(4);
-        await expect(page.locator('#projects-title')).toHaveCount(0);
+        await expect(page.locator('[aria-labelledby="projects-title"] tbody tr').first()).toBeVisible();
         await expect(page.locator('a[href*="/teardown"]')).toHaveCount(0);
+        await page.goto('/settings');
+        await page.locator('.ticket-nav a', { hasText: 'Chat' }).click();
+        await expect(page.locator('#places')).toBeDisabled();
     });
 
     test("the project's overview shows its runs", async ({ page }) => {

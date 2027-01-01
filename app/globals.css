@@ -850,6 +850,7 @@ input[type='radio'] {
 .setting + .setting {
     margin-top: var(--px16);
 }
+.setting label[for],
 .setting legend {
     margin-bottom: var(--px6);
     padding: 0;
