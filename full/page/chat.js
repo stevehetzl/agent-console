@@ -8,10 +8,13 @@ import { running_menu } from '/running.js';
 import { counts, still_running } from '/runs.js';
 import { ago } from '/steps.js';
 import { suggestions } from '/suggest.js';
-import { tickets_in } from '/words.js';
+import { chats_about, theirs_to_open, tickets_in, with_ticket } from '/words.js';
 
 const KEY = 'full-token';
-const TABS = 'full-tabs';
+/** In a ticket's Chats, that ticket: only the chats about it show. The frame of the panel and the Chat page has none. */
+const ticket = new URLSearchParams(location.search).get('ticket')?.toLowerCase() || null;
+// Every frame in the browser's tab shares its storage
+const TABS = ticket ? `full-tabs:${ticket}` : 'full-tabs';
 const MAX_FILE = 50 * 1024 * 1024;
 const MAX_FILES = 20;
 const text = $('text');
@@ -64,6 +67,9 @@ async function show() {
         leave();
         clear();
         for (const tab of tabs) Object.assign(tab, { text: '', files: [], projects: null });
+        // Nor in what a ticket's Chats that was left had kept
+        for (const key of Object.keys(sessionStorage)) if (key.startsWith('full-tabs:')) sessionStorage.removeItem(key);
+        subject = null;
         save();
         text.value = '';
         for (const e of ['tabs', 'found', 'attached', 'projects-button', 'projects-menu', 'earlier']) $(e).replaceChildren();
@@ -138,6 +144,30 @@ function save() {
     const keep = tabs.map(({ id, text, files, projects }) => ({ id, text, projects, files: files.filter(f => !f.sending).map(({ id, name }) => ({ id, name })) }));
     sessionStorage.setItem(TABS, JSON.stringify({ tabs: keep, at: tabs.indexOf(now) }));
 }
+/** A new chat nothing was written in yet: in a ticket's Chats its box has the ticket's name. */
+const is_empty = tab => !tab.id && !tab.files.length && !tab.sending && (!tab.text || tab.text.trim().toLowerCase() === ticket);
+/** The ticket's name and project, from the mini: the console isn't trusted. Asked for once. */
+let subject = null;
+const get_subject = () =>
+    (subject ??= call(`/api/about?${new URLSearchParams({ ticket })}`).catch(e => {
+        subject = null;
+        throw e;
+    }));
+/** Puts the ticket in an empty new chat's box. */
+async function name_ticket(tab) {
+    try {
+        const { text: name, folder } = await get_subject();
+        if (!unlocked || !tabs.includes(tab) || !is_empty(tab) || tab.text) return;
+        Object.assign(tab, { text: `${name} `, projects: tab.projects ?? [folder] });
+        save();
+        if (tab !== now) return;
+        text.value = tab.text;
+        grow();
+        show_box();
+    } catch (e) {
+        if (tab === now) problem(e.message);
+    }
+}
 const chat_of = tab => chats?.find(c => c.id === tab.id);
 /** The projects ticked: until the owner changes them, those its chat was told of. The usual folder isn't one: Claude always has it. */
 const ticks = tab => (tab.projects ?? chat_of(tab)?.projects ?? []).filter(name => name !== folders[0]);
@@ -190,13 +220,15 @@ function show_tab(tab) {
     show_tabs();
     watch();
     if (!touch.matches) text.focus();
+    // Once it's known that no chat about it is there to open instead
+    if (ticket && chats && !tab.text && is_empty(tab)) name_ticket(tab);
 }
 function open_chat(id) {
     let tab = tabs.find(t => t.id === id);
     if (!tab) {
         tab = new_tab(id);
         // An empty new chat gives its place
-        const spare = !now.id && !now.text && !now.files.length && !now.sending;
+        const spare = is_empty(now);
         tabs.splice(tabs.indexOf(now) + (spare ? 0 : 1), spare ? 1 : 0, tab);
     }
     menu(false);
@@ -219,20 +251,6 @@ async function open_named() {
     if (about_it.has('running')) {
         menu(false);
         return running.open(true);
-    }
-    // From a ticket's Chats: the newest chat about it, if there is one
-    const theirs = about_it.has('chats') && about_it.get('ticket')?.toLowerCase();
-    about_it.delete('chats');
-    if (theirs) {
-        if (!chats) await list();
-        const newest = chats?.find(c => !c.old && c.tickets.some(t => t.toLowerCase() === theirs));
-        if (newest) return open_chat(newest.id);
-        // None yet: the one being written about it, whatever was added to it since
-        const draft = tabs.find(t => !t.id && tickets_in(t.text).includes(theirs));
-        if (draft) {
-            menu(false);
-            return show_tab(draft);
-        }
     }
     const asked = `/api/about?${about_it}`;
     try {
@@ -326,7 +344,8 @@ async function list() {
     const looking = seen_now() && now.id;
     const got = await call(looking ? `/api/chats?looking=${encodeURIComponent(looking)}` : '/api/chats').catch(() => null);
     if (!got || !unlocked) return;
-    const first = !chats && !kept;
+    const first = !chats && !kept && !ticket;
+    const before = ticket && chats;
     for (const c of got.chats) {
         const was = chats?.find(x => x.id === c.id);
         if (was?.working && !c.working && c.id !== now.id) unseen.add(c.id);
@@ -334,7 +353,8 @@ async function list() {
     chats = got.chats;
     folders = got.folders;
     new_pick = got.pick ?? {};
-    running.show(chats, got.places, folders[0]);
+    // What runs is about every chat: the panel has it
+    if (!ticket) running.show(chats, got.places, folders[0]);
     tell_console(counts(chats));
     // One the mini no longer has. Not one that was made since it was asked
     for (const tab of tabs) if (tab.id && asked.has(tab.id) && !chats.some(c => c.id === tab.id)) close_tab(tab);
@@ -343,9 +363,27 @@ async function list() {
         tabs.push(...chats.filter(c => (c.working || c.waiting) && !tabs.some(t => t.id === c.id)).map(c => new_tab(c.id)));
         save();
     }
+    if (ticket) open_theirs(before);
     show_tabs();
     show_box();
     show_found();
+}
+/** A ticket's Chats: opens the chats about it that weren't there `before` (null: a first look, which starts on the newest). */
+function open_theirs(before) {
+    // One being sent is in the list before its tab knows its id
+    if (before && tabs.some(t => t.sending)) return;
+    const theirs = theirs_to_open(chats, ticket, before);
+    const added = theirs.filter(id => !tabs.some(t => t.id === id)).map(id => new_tab(id));
+    if (before) {
+        tabs.push(...added);
+        if (added.length) save();
+        return;
+    }
+    const stay = !is_empty(now);
+    tabs = [...added, ...tabs.filter(t => !is_empty(t))];
+    if (!tabs.length) tabs = [new_tab()];
+    if (stay) save();
+    else show_tab(tabs.find(t => t.id && t.id === theirs[0]) ?? tabs[0]);
 }
 
 // What runs, with a tab or not
@@ -379,7 +417,7 @@ const chat_row = c => {
 function show_found() {
     if ($('chats').hidden || !chats) return;
     const wanted = $('find').value.trim().toLowerCase();
-    const rows = chats.filter(c => c.title.toLowerCase().includes(wanted) || c.tickets.some(t => t.includes(wanted)));
+    const rows = chats_about(chats, ticket).filter(c => c.title.toLowerCase().includes(wanted) || c.tickets.some(t => t.includes(wanted)));
     // Drawn again only when it would look different: it may be under the pointer
     if (!is_new_look($('found'), JSON.stringify(rows.map(c => [c.id, c.title, c.folder, state_of(c), ago(c.at)])))) return;
     $('found').replaceChildren(...(rows.length ? rows.map(chat_row) : [make('p', { className: 'note', textContent: 'No chats.' })]));
@@ -561,7 +599,7 @@ function sent_file(file) {
 /** Chats there were already about a ticket that a new one's box names. */
 function show_earlier() {
     const about = now.id ? [] : tickets_in(text.value);
-    const rows = about.length ? (chats ?? []).filter(c => c.tickets.some(t => about.includes(t))).slice(0, 3) : [];
+    const rows = about.length ? chats_about(chats ?? [], ticket).filter(c => c.tickets.some(t => about.includes(t))).slice(0, 3) : [];
     if (!is_new_look($('earlier'), JSON.stringify(rows.map(c => [c.id, c.title])))) return;
     $('earlier').hidden = !rows.length;
     $('earlier').replaceChildren(
@@ -744,7 +782,9 @@ async function say(at_once = false) {
         if ((await Promise.all(with_it.map(f => f.sending ?? true))).includes(false)) return;
         const files = with_it.filter(f => tab.files.includes(f));
         if (!words.trim() && !files.length) return;
-        const sent = await call('/api/send', { chat: tab.id, text: words, files: files.map(f => f.id), projects: ticks(tab), at_once });
+        // One started in a ticket's Chats is about it, whatever became of its name in the box
+        const said = ticket && !tab.id && !tickets_in(words).includes(ticket) ? with_ticket(words, (await get_subject()).text) : words;
+        const sent = await call('/api/send', { chat: tab.id, text: said, files: files.map(f => f.id), projects: ticks(tab), at_once });
         const is_new = tab.id !== sent.chat;
         Object.assign(tab, { id: sent.chat, text: '', files: tab.files.filter(f => !files.includes(f)), sending: false });
         save();
@@ -776,6 +816,11 @@ document.addEventListener('keydown', event => {
     } else if (working) stop();
 });
 
+if (ticket) {
+    $('running-button').hidden = true;
+    $('past').title = 'Chats about this ticket';
+    $('past').setAttribute('aria-label', 'Chats about this ticket');
+}
 read_address();
 show();
 setInterval(show, 30_000);
