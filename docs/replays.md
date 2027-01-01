@@ -1,7 +1,7 @@
 # Replays: past issues run again under a candidate pipeline
 
 Covers `lib/replay.mjs`, `scripts/replay.mjs`, `seed-replay.mjs`, `replay-baseline.mjs`, `replay-report.mjs`, `.github/workflows/replay.yml`,
-`app/evals/replay` and a project's Replays tab. How to run one: `README.md`, "Replaying cases".
+`app/evals/replay` and a project's Replays tab. How to run one: [setup.md](setup.md), "Replaying cases".
 
 A replay runs a dataset's cases (past issues, `eval_cases`) in the private `stevehetzl/pipeline-sandbox` under a candidate agent-pipeline commit or model.
 The judges score the PRs, and two **labels** (one replay each) are compared. The owner runs it before a `v1` move that changes behaviour, a model switch or

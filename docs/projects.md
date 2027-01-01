@@ -1,7 +1,7 @@
 # New project, teardown, and a name used again
 
 Covers `.github/workflows/new-project.yml`, `lib/new-project.mjs`, `app/projects/new`, `app/new-project-actions.ts`, `lib/teardown.mjs`,
-`app/admin/projects`, `app/teardown-actions.ts`, `lib/retire.mjs` and `scripts/projects.mjs`. How to use them, and the workflow's secrets: `README.md`, "New
+`app/admin/projects`, `app/teardown-actions.ts`, `lib/retire.mjs` and `scripts/projects.mjs`. How to use them, and the workflow's secrets: [setup.md](setup.md), "New
 project".
 
 ## The New project workflow (#333)

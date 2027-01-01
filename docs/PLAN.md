@@ -324,4 +324,4 @@ page, apart from work items and judges.
   Console workspace `agent-evals` capped at $5 a month).
 - For sign-in (#38): a GitHub OAuth App (callback
   `https://console.stevehetzel.com/auth/callback`) and `GITHUB_CLIENT_ID`,
-  `GITHUB_CLIENT_SECRET`, `AUTH_SECRET` and `OWNER_LOGIN` in Vercel (README, "Signing in").
+  `GITHUB_CLIENT_SECRET`, `AUTH_SECRET` and `OWNER_LOGIN` in Vercel (`docs/setup.md`, "Signing in").
