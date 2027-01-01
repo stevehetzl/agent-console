@@ -76,7 +76,13 @@ export function edit_view({ pane, call, tell }) {
         /** Closed or on to another while it saved: how that went still has to be said. */
         const elsewhere = text => tell(`${edit.file}: ${text}`);
         let busy = false;
-        const update = () => (save.disabled = busy || !is_dirty(draft));
+        const update = () => {
+            const off = busy || !is_dirty(draft);
+            // A disabled button loses the focus, and outside the pane Esc stops Claude
+            if (off && save === document.activeElement) body.focus();
+            save.disabled = off;
+        };
+        const say_stale = words => say(words, true, again(draft));
 
         async function send() {
             if (busy || !is_dirty(draft)) return;
@@ -88,7 +94,7 @@ export function edit_view({ pane, call, tell }) {
                 const done = await call('/api/edit', { id: edit.id, chat: draft.chat, version: read.version, ...what });
                 if (done.stale) {
                     const words = 'The file changed on the mini since you opened it, so nothing was saved.';
-                    if (mine === asked) say(words, true, again(draft));
+                    if (mine === asked) say_stale(words);
                     else elsewhere(words);
                     return;
                 }
@@ -114,7 +120,7 @@ export function edit_view({ pane, call, tell }) {
             });
 
         if (read.kind === 'env') {
-            const row_of = row => env_row(row, { update, send, show_value: () => call('/api/edit-value', { id: edit.id, name: row.name, version: read.version }), say });
+            const row_of = row => env_row(row, { update, send, show_value: () => call('/api/edit-value', { id: edit.id, name: row.name, version: read.version }), say, say_stale });
             const first = draft.rows.filter(r => edit.names.includes(r.name) || (!edit.names.length));
             const others = draft.rows.filter(r => !first.includes(r));
             body.append(...first.map(row_of));
@@ -155,7 +161,7 @@ export function edit_view({ pane, call, tell }) {
     }
 
     /** One name: its value hidden until it's shown, or typed over without that. */
-    function env_row(row, { update, send, show_value, say }) {
+    function env_row(row, { update, send, show_value, say, say_stale }) {
         const input = field({ rows: 1, value: row.value });
         input.id = `edit-${row.name}`;
         const label = make('label', { htmlFor: input.id, textContent: row.name });
@@ -178,11 +184,13 @@ export function edit_view({ pane, call, tell }) {
                 input.focus();
                 return draw();
             }
+            // Before the button loses the focus: outside the pane Esc stops Claude
+            input.focus();
             side.disabled = true;
             try {
                 const { value, stale } = await show_value();
                 if (!input.isConnected || is_changed(row)) return;
-                if (stale) return say('The file changed on the mini since you opened it. Close it and open it again.', true);
+                if (stale) return say_stale('The file changed on the mini since you opened it.');
                 input.value = value;
                 // As the box has it: it ends every line the same way
                 row.known = row.value = input.value;
