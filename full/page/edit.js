@@ -40,9 +40,19 @@ export function edit_view({ pane, call, tell }) {
         return draft;
     }
 
+    /** The pane closed or shows something else: what's on its way isn't shown. What was typed stays, and a value that was only looked at goes. */
+    function left() {
+        asked++;
+        for (const [id, draft] of drafts) {
+            if (!is_dirty(draft)) drafts.delete(id);
+            else for (const row of draft.rows ?? []) if (!is_changed(row)) Object.assign(row, { known: null, value: '' });
+        }
+    }
+
     /** `edit`: a card's. `chat`: whose card it is, which is told once it's saved. */
     async function open(edit, chat) {
-        const mine = ++asked;
+        left();
+        const mine = asked;
         const kept = drafts.get(edit.id);
         if (kept?.saving) {
             waiting = { id: edit.id, at: mine };
@@ -235,14 +245,7 @@ export function edit_view({ pane, call, tell }) {
     addEventListener('beforeunload', event => [...drafts.values()].some(is_dirty) && event.preventDefault());
     return {
         open,
-        /** The pane closed: what's on its way isn't shown. What was typed stays, and a value that was only looked at goes. */
-        left() {
-            asked++;
-            for (const [id, draft] of drafts) {
-                if (!is_dirty(draft)) drafts.delete(id);
-                else for (const row of draft.rows ?? []) if (!is_changed(row)) Object.assign(row, { known: null, value: '' });
-            }
-        },
+        left,
         /** Locked: nothing typed stays. */
         clear() {
             asked++;

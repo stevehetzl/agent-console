@@ -161,7 +161,8 @@ test('a .env file: names first, a value when asked, and a save in both places wi
     put('secret/invokedb/.env', '# mine\nA=1\nB="2"\n');
     const { id } = await store.add(local);
     const opened = await store.read(id);
-    assert.deepEqual(opened.names, [{ name: 'A', empty: false }, { name: 'B', empty: false }]);
+    assert.deepEqual(opened.names, [{ name: 'A', empty: false }, { name: 'B', empty: false }, { name: 'ONLY', empty: false }]);
+    assert.deepEqual(await store.value(id, 'ONLY', opened.version), { value: 'here' });
     assert.deepEqual([opened.kind, opened.file, opened.original, opened.copies, opened.differ], ['env', 'invoke-db/.env', true, 2, ['B', 'ONLY']]);
     assert.deepEqual(await store.value(id, 'B', opened.version), { value: '2' });
     assert.deepEqual(await store.save(id, { version: opened.version, changes: { B: 's3cret', NEW: 'x' } }), { saved: true, file: 'invoke-db/.env', changed: ['B'], added: ['NEW'] });

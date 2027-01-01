@@ -149,14 +149,17 @@ export function edit_store(data, { cwd, secrets = secrets_folder(), wait = WAIT_
             }
             const [main, copy] = all.map(f => read_env(f.text));
             const differ = copy ? [...new Set([...main.keys(), ...copy.keys()])].filter(name => main.get(name) !== copy.get(name)) : [];
-            return { ...about, kind: 'env', names: [...main].map(([name, value]) => ({ name, empty: !value })), differ };
+            // One that only the copy has can be changed too
+            const names = new Map([...main, ...[...(copy ?? [])].filter(([name]) => !main.has(name))]);
+            return { ...about, kind: 'env', names: [...names].map(([name, value]) => ({ name, empty: !value })), differ };
         },
         /** One value, as it was when the page opened the file: `{ value }`, or `{ stale }`. */
         async value(id, name, version) {
             const now = await open(id);
             if (now.version !== version) return { stale: true };
             if (!now.env) throw new Error('That file has no names.');
-            return { value: read_env(now.all[0].text).get(name) ?? '' };
+            const [main, copy] = now.all.map(f => read_env(f.text));
+            return { value: main.get(name) ?? copy?.get(name) ?? '' };
         },
         /**
          * Writes `changes` (names to values, of a `.env` file) or the whole `text`, unless the file changed since (`stale`).
