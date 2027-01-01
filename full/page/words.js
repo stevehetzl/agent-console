@@ -1,12 +1,14 @@
-// What's in the message box: a ticket or file being typed, and the tickets it names. No DOM: the runner
+// What's in the message box: a ticket, file or command being typed, and the tickets it names. No DOM: the runner
 // uses it too. Tested in test/full-find.test.mjs.
 
 /**
- * The `#ticket` or `@file` being typed at the caret: the sign at a word's start, and what follows it. Null
- * inside a word (`a#b`, an email address) and for a heading (`# `).
+ * The `#ticket`, `@file` or `/command` being typed at the caret: the sign at a word's start, and what follows it. Null
+ * inside a word (`a#b`, an email address) and for a heading (`# `). A command only counts as the message's first word. It ends at the
+ * caret, as what follows may be text that was there before, such as the ticket a new chat starts with.
  * @returns {{ sign: string, words: string, start: number, end: number } | null}
  */
 export function word_at(text, caret) {
+    if (/^\/[^\s/]{0,200}$/.test(text.slice(0, caret))) return { sign: '/', words: text.slice(1, caret), start: 0, end: caret };
     const found = /(?:^|[\s([])([#@])([^\s#@]{0,200})$/.exec(text.slice(0, caret));
     if (!found) return null;
     const rest = /^\S*/.exec(text.slice(caret))[0];
@@ -14,9 +16,10 @@ export function word_at(text, caret) {
     return { sign: found[1], words: found[2], start: caret - found[2].length - 1, end: caret + rest.length };
 }
 
-/** The text with `put` in that word's place, and where the caret goes. `more`: the word isn't finished. */
+/** The text with `put` in that word's place, and where the caret goes. `more`: the word isn't finished. What follows the caret goes too only if it's the rest of `put`'s own start. */
 export function put_in(text, { start, end }, put, more = false) {
-    const after = text.slice(end);
+    const rest = /^\S*/.exec(text.slice(end))[0];
+    const after = text.slice(put.startsWith(text.slice(start, end) + rest) ? end + rest.length : end);
     const space = more || /^\s/.test(after) ? '' : ' ';
     return { text: text.slice(0, start) + put + space + after, caret: start + put.length + (more ? 0 : 1) };
 }

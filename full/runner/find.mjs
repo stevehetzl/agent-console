@@ -1,13 +1,15 @@
-// What the page's `#` and `@` find, and what "Chat about this" in the console names (full/README.md).
+// What the page's `#`, `@` and `/` find, and what "Chat about this" in the console names (full/README.md).
 // Only the projects a chat can run in. Tested in test/full-find.test.mjs.
 
 import { execFile } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fitting } from './commands.mjs';
 
 const SHOWN = 8;
 const TICKETS_MS = 60_000;
 const FILES_MS = 15_000;
+const COMMANDS_MS = 60_000;
 
 const run_it = (program, args, cwd) =>
     new Promise((resolve, reject) =>
@@ -35,8 +37,8 @@ const QUERY = `query($open: String!, $done: String!) {
 const NUMBER = /^[1-9]\d{0,8}$/;
 const as_ticket = t => ({ repo: t.repository.nameWithOwner, number: t.number, title: t.title, is_open: !t.closed });
 
-/** `folders()`: as the runner's. `run(program, args, cwd)`: what the program prints. */
-export function finder({ folders, run = run_it, now = Date.now }) {
+/** `folders()`: as the runner's. `run(program, args, cwd)`: what the program prints. `commands(cwd)`: those of Claude Code there, as commands.mjs reads them. */
+export function finder({ folders, commands = async () => [], run = run_it, now = Date.now }) {
     const kept = new Map();
     /** An answer is used again for `ms`; one that failed is asked again. */
     function keep(key, ms, ask) {
@@ -133,16 +135,26 @@ export function finder({ folders, run = run_it, now = Date.now }) {
         const others = words && slash < 0 ? names.filter(n => n.toLowerCase().startsWith(wanted)).slice(0, 3) : [];
         return [...others.map(n => ({ put: `@${n}/`, label: `${n}/`, about: 'project', more: true })), ...found].slice(0, SHOWN);
     }
+    async function find_commands(words, folder) {
+        const where = folder_path(folder);
+        const all = await keep(`commands ${folder}`, COMMANDS_MS, async () => commands(where)).catch(e => {
+            console.error(`commands: ${e.message}`);
+            throw new Error('Claude Code didn’t say which commands there are.');
+        });
+        // All of them: the list is also there to look through
+        return fitting(all, words);
+    }
 
     return {
         /**
-         * What fits the words after a `#` or an `@`, in a chat that runs in `folder`: from the `projects` ticked for
+         * What fits the words after a `#`, an `@` or a `/`, in a chat that runs in `folder`: from the `projects` ticked for
          * it, or with none the tickets of all. The files of the usual folder and its own always count.
          */
         async find(sign, words, folder, projects = []) {
             projects.forEach(folder_path);
             if (sign === '#') return find_tickets(words, folder, projects);
             if (sign === '@') return find_files(words, folder, projects);
+            if (sign === '/') return find_commands(words, folder);
             throw new Error('nothing to find');
         },
         /**

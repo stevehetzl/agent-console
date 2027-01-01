@@ -16,13 +16,11 @@ export function read_models(rows, usual_id, own = {}) {
 }
 
 /**
- * `query`: the Agent SDK's. `options`: how to start Claude, with the settings and folder of a chat. Both answers take a session, but nothing is
- * said in it, so they cost no tokens.
+ * `ask(read, more)`: what `read` gets from a session of its own, started with `more` options. Nothing is said in it, so it costs no tokens.
+ * `query`: the Agent SDK's. `options`: how to start Claude, with the settings and folder of a chat.
  */
-export function model_list({ query, options = {}, fresh_ms = FRESH_MS, max_ms = MAX_MS }) {
-    let asked = null;
-    let at = 0;
-    async function ask(read, more = {}) {
+export function asker({ query, options = {}, max_ms = MAX_MS }) {
+    return async function ask(read, more = {}) {
         const abortController = new AbortController();
         const session = query({
             prompt: (async function* () {
@@ -39,7 +37,14 @@ export function model_list({ query, options = {}, fresh_ms = FRESH_MS, max_ms = 
             session.close();
             abortController.abort();
         }
-    }
+    };
+}
+
+/** As `asker`. */
+export function model_list({ query, options, fresh_ms = FRESH_MS, max_ms }) {
+    let asked = null;
+    let at = 0;
+    const ask = asker({ query, options, max_ms });
     /** The effort the settings give the session's model. Not in the SDK's types: without it, Default is the model's own effort. */
     const effort_now = async session => (await session.getSettings?.())?.applied?.effort ?? null;
     async function read_all(session) {

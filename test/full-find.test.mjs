@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { put_in, take_out, tickets_in, with_projects, word_at } from '../full/page/words.js';
+import { fitting, read_commands } from '../full/runner/commands.mjs';
 import { finder } from '../full/runner/find.mjs';
 
 test('a ticket or file being typed: at a word’s start only, up to the caret', () => {
@@ -17,6 +18,45 @@ test('a ticket or file being typed: at a word’s start only, up to the caret', 
     assert.deepEqual(put_in('@re', at('@re'), 'README.md'), { text: 'README.md ', caret: 10 });
     // A project was picked: its file comes next, right after
     assert.deepEqual(put_in('@ot', at('@ot'), '@other/', true), { text: '@other/', caret: 7 });
+});
+
+test('a command being typed: only as the message’s first word', () => {
+    assert.deepEqual(word_at('/', 1), { sign: '/', words: '', start: 0, end: 1 });
+    assert.deepEqual(word_at('/code-review 12', 3), { sign: '/', words: 'co', start: 0, end: 3 });
+    for (const [text, caret] of [['/clear ', 7], [' /clear', 7], ['see /clear', 10], ['/Users/me', 9], ['/x', 0]]) assert.equal(word_at(text, caret), null, text);
+    // Typed before what the page put in the box: that stays
+    for (const filled of ['o/r#12 ', 'README.md ', '"my notes.md" ', 'fix the bug']) {
+        const at = word_at(`/co${filled}`, 3);
+        assert.deepEqual(at, { sign: '/', words: 'co', start: 0, end: 3 }, filled);
+        assert.equal(put_in(`/co${filled}`, at, '/code-review').text, `/code-review ${filled}`);
+    }
+    // The caret moved back into a command: its own end isn't left over
+    assert.equal(put_in('/code-rev 12', word_at('/code-rev 12', 3), '/code-review').text, '/code-review 12');
+    // What comes after a command still finds tickets
+    assert.equal(word_at('/code-review #12', 16).sign, '#');
+    assert.deepEqual(put_in('/co', word_at('/co', 3), '/code-review'), { text: '/code-review ', caret: 13 });
+});
+
+test('the commands a / finds', async () => {
+    const row = (name, more = {}) => ({ name, description: `${name} it\nmore`, argumentHint: '', ...more });
+    const rows = [row('review', { aliases: ['check'], menuDescription: 'Short' }), row('color'), row('__inner'), row('old', { description: '(removed) Ask' }), row('big-view'), row('clear', { aliases: ['new'] })];
+    const all = read_commands(rows);
+    assert.deepEqual(all.map(c => [c.name, c.about]), [['clear', 'Start a new chat'], ['review', 'Short'], ['big-view', 'big-view it']]);
+    const names = words => fitting(all, words).map(c => c.label);
+    assert.deepEqual(names(''), ['/clear', '/review', '/big-view']);
+    // A part's start goes before the middle of one
+    assert.deepEqual(names('VIEW'), ['/big-view', '/review']);
+    assert.deepEqual(names('nothing'), []);
+    assert.deepEqual(fitting(all, 'new'), [{ put: '/clear', label: '/clear', about: 'Start a new chat', whole: true }]);
+
+    const asked = [];
+    const { find } = finder({ folders: () => new Map([['app', '/dev/app']]), commands: async where => (asked.push(where), all) });
+    assert.equal((await find('/', 'rev', 'app'))[0].put, '/review');
+    await find('/', 'r', 'app');
+    assert.deepEqual(asked, ['/dev/app']);
+    await assert.rejects(find('/', '', 'elsewhere'), /no such project/);
+    const broken = finder({ folders: () => new Map([['app', '/dev/app']]), commands: async () => Promise.reject(new Error('x')) });
+    await assert.rejects(broken.find('/', '', 'app'), /didn’t say/);
 });
 
 test('a project picked after an @: its word goes, and only one space stays', () => {
