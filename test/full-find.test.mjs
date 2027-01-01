@@ -23,7 +23,13 @@ test('a ticket or file being typed: at a word’s start only, up to the caret', 
 test('a command being typed: only as the message’s first word', () => {
     assert.deepEqual(word_at('/', 1), { sign: '/', words: '', start: 0, end: 1 });
     assert.deepEqual(word_at('/code-review 12', 3), { sign: '/', words: 'co', start: 0, end: 12 });
-    for (const [text, caret] of [['/clear ', 7], [' /clear', 7], ['see /clear', 10], ['/Users/me', 9], ['/Users/me', 4], ['/x', 0]]) assert.equal(word_at(text, caret), null, text);
+    for (const [text, caret] of [['/clear ', 7], [' /clear', 7], ['see /clear', 10], ['/Users/me', 9], ['/x', 0]]) assert.equal(word_at(text, caret), null, text);
+    // Typed before what the page put in the box: that stays
+    for (const filled of ['o/r#12 ', 'README.md ', '"my notes.md" ']) {
+        const at = word_at(`/co${filled}`, 3);
+        assert.deepEqual(at, { sign: '/', words: 'co', start: 0, end: 3 }, filled);
+        assert.equal(put_in(`/co${filled}`, at, '/code-review').text, `/code-review ${filled}`);
+    }
     // What comes after a command still finds tickets
     assert.equal(word_at('/code-review #12', 16).sign, '#');
     assert.deepEqual(put_in('/co', word_at('/co', 3), '/code-review'), { text: '/code-review ', caret: 13 });

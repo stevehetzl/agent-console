@@ -836,7 +836,7 @@ async function say(at_once = false) {
     // Nor may a late answer open it over the emptied box
     suggest.hide();
     // As in the terminal: a new chat, with no projects ticked
-    if (/^\/(clear|new)\s*$/.test(words)) {
+    if (/^\/(clear|new|reset)\s*$/.test(words)) {
         Object.assign(tab, { projects: null, id: null, text: '' });
         return show_tab(tab);
     }

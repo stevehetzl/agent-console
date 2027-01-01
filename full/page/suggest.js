@@ -51,6 +51,8 @@ export function suggestions({ box, list, ask, add, changed, send }) {
         box.setAttribute('aria-expanded', 'true');
         mark();
     }
+    /** Enter sends it as it is: typed in full, with nothing stuck to its end. */
+    const is_whole = i => items[i].whole && !/^\S/.test(box.value.slice(word.end));
     function pick(i) {
         const { put, more, project } = items[i];
         const next = project ? take_out(box.value, word) : put_in(box.value, word, put, more);
@@ -84,7 +86,7 @@ export function suggestions({ box, list, ask, add, changed, send }) {
                 hide();
                 return sends && send();
             }
-            if (pick_when_here === 'Enter' && items[0].whole) {
+            if (pick_when_here === 'Enter' && is_whole(0)) {
                 hide();
                 return send();
             }
@@ -118,7 +120,7 @@ export function suggestions({ box, list, ask, add, changed, send }) {
             else if (by) {
                 picked = (picked + by + items.length) % items.length;
                 mark();
-            } else if (fresh && event.key === 'Enter' && items[picked].whole) {
+            } else if (fresh && event.key === 'Enter' && is_whole(picked)) {
                 hide();
                 return false;
             } else if (fresh) pick(picked);

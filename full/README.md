@@ -52,7 +52,7 @@ owner takes the name out, the page puts it back in the first message, so the cha
 ## Commands
 
 `/` at the start of a message lists the commands and skills Claude Code has in the chat's folder (`runner/commands.mjs`, kept for a minute), found by any part of their
-name. Picking one puts it in the box, for what comes after it; one typed in full is sent with **Enter**. `/clear`, `/new`, `/model` and `/effort` are the page's own.
+name. Picking one puts it in the box, for what comes after it; one typed in full is sent with **Enter**. `/clear` (also `/new` and `/reset`), `/model` and `/effort` are the page's own.
 Left out: the few that only change a terminal's looks. Prompts of MCP servers aren't listed, as none is started for it, but can be typed.
 
 ## A message while Claude works
