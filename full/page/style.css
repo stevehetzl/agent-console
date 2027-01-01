@@ -1203,6 +1203,19 @@ body.dropping #box {
     flex: none;
     color: var(--ink-2);
 }
+/* A command's name is short and what it does is long */
+#suggest[data-sign='/'] .label {
+    flex: none;
+    max-width: 60%;
+    margin-right: 0;
+}
+#suggest[data-sign='/'] .about {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 #earlier {
     display: flex;
     flex-wrap: wrap;

@@ -10,10 +10,11 @@ import { createSdkMcpServer, getSessionMessages, query, tool } from '@anthropic-
 import { z } from 'zod';
 import { file_store } from '../files.mjs';
 import { data_folder } from '../lib.mjs';
+import { read_commands } from './commands.mjs';
 import { finder } from './find.mjs';
 import { project_folders } from './folders.mjs';
 import { runner_server } from './http.mjs';
-import { model_list } from './models.mjs';
+import { asker, model_list } from './models.mjs';
 import { old_chats } from './old.mjs';
 import { create_runner } from './runner.mjs';
 import { ABOUT, MAX_CAPTION, MAX_SHOWN, SERVER, SHOW, TOOL, show_images } from './show.mjs';
@@ -70,7 +71,10 @@ const show_server = () =>
         ]
     });
 const settingSources = ['user', 'project', 'local'];
-const model_lists = model_list({ query, options: { ...claude, cwd, settingSources } });
+const quiet = { query, options: { ...claude, cwd, settingSources } };
+const model_lists = model_list(quiet);
+const ask = asker(quiet);
+const commands = where => ask(async session => read_commands(await session.supportedCommands()), { cwd: where });
 const folders = () => project_folders(cwd);
 const runner = create_runner({
     query,
@@ -104,7 +108,7 @@ const socket = path.join(data, 'runner.sock');
 rmSync(socket, { force: true });
 const old = old_chats(process.env.FULL_OLD_CHATS || path.join(os.homedir(), '.console-bridge/conversations'));
 const listed = tracked({ read: read_repos(process.env.FULL_PROJECTS || fileURLToPath(new URL('../../.env.local', import.meta.url))) });
-runner_server(runner, finder({ folders }), old, listed).listen(socket, () => {
+runner_server(runner, finder({ folders, commands }), old, listed).listen(socket, () => {
     chmodSync(socket, 0o600);
     console.log(`runner on ${socket}, in ${cwd} and the repos next to it`);
 });

@@ -1,12 +1,14 @@
-// What's in the message box: a ticket or file being typed, and the tickets it names. No DOM: the runner
+// What's in the message box: a ticket, file or command being typed, and the tickets it names. No DOM: the runner
 // uses it too. Tested in test/full-find.test.mjs.
 
 /**
- * The `#ticket` or `@file` being typed at the caret: the sign at a word's start, and what follows it. Null
- * inside a word (`a#b`, an email address) and for a heading (`# `).
+ * The `#ticket`, `@file` or `/command` being typed at the caret: the sign at a word's start, and what follows it. Null
+ * inside a word (`a#b`, an email address) and for a heading (`# `). A command only counts as the message's first word, and a path isn't one.
  * @returns {{ sign: string, words: string, start: number, end: number } | null}
  */
 export function word_at(text, caret) {
+    const command = /^\/[^\s/]{0,200}$/.test(text.slice(0, caret)) && /^\S*/.exec(text)[0];
+    if (command) return command.includes('/', 1) ? null : { sign: '/', words: text.slice(1, caret), start: 0, end: command.length };
     const found = /(?:^|[\s([])([#@])([^\s#@]{0,200})$/.exec(text.slice(0, caret));
     if (!found) return null;
     const rest = /^\S*/.exec(text.slice(caret))[0];

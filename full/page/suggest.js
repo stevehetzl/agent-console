@@ -1,8 +1,8 @@
-// The menu over the message box: tickets after a `#`, projects and files after an `@`.
+// The menu over the message box: tickets after a `#`, projects and files after an `@`, commands after a `/`.
 import { make } from '/dom.js';
 import { put_in, take_out, word_at } from '/words.js';
 
-/** `ask(sign, words)`: what fits, `[{ put, label, about, more }]`, or `{ project, label, about }` for one to `add(project)`. `changed()`: the box has new text. `send()`: Enter was meant to send it. */
+/** `ask(sign, words)`: what fits, `[{ put, label, about, more, whole }]` (`whole`: typed in full, so Enter sends it), or `{ project, label, about }` for one to `add(project)`. `changed()`: the box has new text. `send()`: Enter was meant to send it. */
 export function suggestions({ box, list, ask, add, changed, send }) {
     let word = null;
     let items = [];
@@ -37,6 +37,7 @@ export function suggestions({ box, list, ask, add, changed, send }) {
     }
     function draw() {
         picked = 0;
+        list.dataset.sign = word.sign;
         list.replaceChildren(
             ...items.map(({ label, about }, i) => {
                 const row = make('div', { id: `suggest-${i}`, className: 'suggest-row' }, make('span', { className: 'label', textContent: label }));
@@ -83,6 +84,10 @@ export function suggestions({ box, list, ask, add, changed, send }) {
                 hide();
                 return sends && send();
             }
+            if (pick_when_here === 'Enter' && items[0].whole) {
+                hide();
+                return send();
+            }
             draw();
             if (pick_when_here) pick(0);
         } catch (e) {
@@ -113,6 +118,9 @@ export function suggestions({ box, list, ask, add, changed, send }) {
             else if (by) {
                 picked = (picked + by + items.length) % items.length;
                 mark();
+            } else if (fresh && event.key === 'Enter' && items[picked].whole) {
+                hide();
+                return false;
             } else if (fresh) pick(picked);
             else pick_when_here = event.key;
             event.preventDefault();

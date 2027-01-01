@@ -49,6 +49,12 @@ them lists the earlier chats, and **All chats** finds them by number.
 A ticket's **Chats** has only the chats that name it: it starts on the newest, the clock lists them all, and a new one has the ticket in its box. If the
 owner takes the name out, the page puts it back in the first message, so the chat stays linked. Its tabs are its own.
 
+## Commands
+
+`/` at the start of a message lists the commands and skills Claude Code has in the chat's folder (`runner/commands.mjs`, kept for a minute), found by any part of their
+name. Picking one puts it in the box, for what comes after it; one typed in full is sent with **Enter**. `/clear`, `/new`, `/model` and `/effort` are the page's own.
+Left out: the few that only change a terminal's looks. Prompts of MCP servers aren't listed, as none is started for it, but can be typed.
+
 ## A message while Claude works
 
 **Enter** queues it: it waits under the chat, marked as queued, until Claude reads it at its next step. **Ctrl+Enter** (or ⌘+Enter), or **Send now** on
