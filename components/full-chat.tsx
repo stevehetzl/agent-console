@@ -1,8 +1,9 @@
 'use client';
 
 // Full chat (full/README.md): the gate's own page, from the owner's Mac mini, in a frame. The console
-// can't read it or type in it, and tells it only the theme, what "Chat about this" named and to show what runs.
-// All the frame says back is how many chats run and how many wait. There is
+// can't read it or type in it, and tells it only the theme and what "Chat about this" named.
+// All the frame says back is how many chats run and how many wait; the list of what runs (FullRunning) is a
+// small frame of its own, which says how tall it is and that a chat was picked, not which. There is
 // one frame, the Chat panel's (components/agent-panel.tsx), and it moves into the Chat page while that
 // shows (lib/chat-place.mjs), so both have the same tabs, the same chat and the same unsent text. A ticket's
 // Chats has a frame of its own, with only the chats about that ticket, so the panel works beside it.
@@ -10,7 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { DEFAULT_THEME, THEME_ATTR } from '@/lib/appearance.mjs';
 import { shared_frame } from '@/lib/chat-place.mjs';
-import { full_src, is_there, read_counts, shared_about } from '@/lib/full-chat.mjs';
+import { full_src, is_there, read_counts, read_running, shared_about } from '@/lib/full-chat.mjs';
 
 /** The theme changes on Settings, in another tab too (ThemeSync). */
 function subscribe(fn: () => void) {
@@ -82,6 +83,36 @@ export function FullSettings({ url }: { url: string }) {
     );
 }
 
+/** The list of what runs, for the dropdown of the header's count (components/agent-running.tsx). */
+export function FullRunning({ url, onSaid }: { url: string; onSaid: (said: 'open' | 'close' | 'left') => void }) {
+    const shown = useSyncExternalStore(subscribe, theme, () => null);
+    const frame = useRef<HTMLIFrameElement>(null);
+    const [height, setHeight] = useState<number>();
+
+    useEffect(() => {
+        const heard = (e: MessageEvent) => {
+            if (e.origin !== url || e.source !== frame.current?.contentWindow) return;
+            const said = read_running(e.data);
+            if (typeof said === 'number') setHeight(said);
+            else if (said) onSaid(said);
+        };
+        window.addEventListener('message', heard);
+        return () => window.removeEventListener('message', heard);
+    }, [url, onSaid]);
+
+    return (
+        shown && (
+            <iframe
+                ref={frame}
+                title="Running on the Mac mini"
+                src={full_src(url, shown, undefined, 'running')}
+                allow="local-network-access"
+                style={{ height }}
+            />
+        )
+    );
+}
+
 /** The Chat page: the frame's place while it shows. */
 export function FullChat() {
     const slot = useRef<HTMLDivElement | null>(null);
@@ -102,7 +133,7 @@ export function FullTicketChats({ url, ticket }: { url: string; ticket: string }
     const shown = useSyncExternalStore(subscribe, theme, () => null);
     return (
         <section className="ticket-section ticket-chats" aria-label="Chats">
-            <h2>Chats</h2>
+            <h2 className="section-title">Chats</h2>
             <div className="chat-slot">
                 {shown && (
                     <iframe className="full-chat" title={`Chats about ${ticket}`} src={full_src(url, shown, ticket)} allow={ALLOW} />

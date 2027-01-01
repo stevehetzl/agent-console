@@ -33,7 +33,7 @@ dropped on a terminal. They're removed after 30 days, as Claude Code removes its
 
 `#` in the box finds a ticket or PR of the usual folder's repo and the ticked projects, or with none ticked of any a chat can run in, with the Mac's own `gh` (kept for a minute): by number or
 words, the chat's project first. `@` finds a file git knows of in the usual folder, the chat's own if it began in another, and the ticked projects, and `@project/` one in that project. The list shows each as `project/path`.
-Either puts its name in the box, and Claude opens it itself.
+Either puts its name in the box, and Claude opens it itself. `@` also finds the projects not ticked yet, listed first: picking one ticks it and takes the `@…` out of the box.
 
 **Chat about this**, on a ticket's page or in the Library, opens a new chat with it in the box and its project ticked. Nothing is sent
 until the owner sends it. A chat remembers the tickets its messages name (`owner/name#12` or a link), so a new one that names one of
@@ -60,7 +60,8 @@ models are those Claude Code lists (`runner/models.mjs`), without the ones that 
 their background tasks, then the idle ones. **Stop** ends one background task; **Close** ends an idle chat's session, which frees its place, and the
 chat goes on with its next message. Closing a tab says what still runs without it. After the runner restarts the list is empty, as the restart ended it all.
 
-The console shows how many there are beside its Chat button, on every page, which opens this list. For that it loads the frame out of sight, in a browser where Full chat has been open before.
+The console shows how many there are beside its Chat button, on every page, and a click shows this list under it: a small page of the gate's own (`/running`), in a frame. Picking a chat
+there opens the panel on it: the chat's frame learns which from the browser's storage the two share, never from the console. For the number it loads the chat's frame out of sight, in a browser where Full chat has been open before.
 Claude Code in a terminal isn't in it: the runner didn't start it.
 
 How many run at once is set in the console's **Settings**, under **Chat**: 1 to 12, kept in `~/.console-full/places.json`. It holds right away. A lower number ends idle
@@ -91,10 +92,10 @@ The gate also tells of a new passkey, and of a changed line in its log. An unloc
 
 - **The console's page isn't trusted.** The gate serves its own page from its own address, and the console
   only frames it, so the browser keeps the console from reading it or typing in it. The page listens to
-  no message from the console, and no other site may frame it. All it tells the console is two numbers, how many chats run and how many of them wait, and nothing while locked. All the console says is in the frame's address: `?theme=dark` or `light`, the ticket whose **Chats** it is (`&ticket=`), and after the `#`
-  what **Chat about this** named, or that **Running** should open. The mini takes that only when it's a ticket's number in one of the projects here, or a file one of them has, and
+  no message from the console, and no other site may frame it. All it tells the console is two numbers, how many chats run and how many of them wait, and nothing while locked. The Running list's page says how tall it is, and that a chat was picked, Esc pressed or the focus gone, never which chat. All the console says is in the frame's address: `?theme=dark` or `light`, the ticket whose **Chats** it is (`&ticket=`), and after the `#`
+  what **Chat about this** named. The mini takes that only when it's a ticket's number in one of the projects here, or a file one of them has, and
   writes the words for the box itself. So a hacked console could open another of the owner's chats, put another of the owner's tickets in the box, or
-  cover the frame to draw a click onto a button (on `/settings`, one that changes how many chats run); it can't write what Claude is asked.
+  cover a frame to draw a click onto a button (on `/running`, **Stop** or **Close**; on `/settings`, how many chats run); it can't write what Claude is asked.
 - **Unlocking takes a passkey** with the person verified (Touch ID, Face ID), in a window of its own that
   nothing can frame. The passkey's reply must name this exact address, port included, as other services on
   the same Mac share its domain.

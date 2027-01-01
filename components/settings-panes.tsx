@@ -14,16 +14,18 @@ export function SettingsPanes({ open, note, children }: { open: 'appearance' | '
         <>
             <h1>Settings</h1>
             <p className="page-note">{note}</p>
-            <div className="ticket-body">
-                <nav className="ticket-nav" aria-label="Settings panes">
-                    <Link href="/settings" aria-current={open === 'appearance' ? 'page' : undefined}>
-                        Appearance
-                    </Link>
-                    <Suspense fallback={null}>
-                        <ChatLink open={open === 'chat'} />
-                    </Suspense>
-                </nav>
-                {children}
+            <div className="ticket-box">
+                <div className="ticket-body">
+                    <nav className="ticket-nav" aria-label="Settings panes">
+                        <Link href="/settings" aria-current={open === 'appearance' ? 'page' : undefined}>
+                            Appearance
+                        </Link>
+                        <Suspense fallback={null}>
+                            <ChatLink open={open === 'chat'} />
+                        </Suspense>
+                    </nav>
+                    {children}
+                </div>
             </div>
         </>
     );

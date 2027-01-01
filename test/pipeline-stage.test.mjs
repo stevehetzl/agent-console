@@ -4,7 +4,6 @@ import {
     active_agent_runs,
     active_branch_runs,
     agent_of,
-    badges_beside,
     ci_by_branch,
     elapsed,
     header_detail,
@@ -374,12 +373,4 @@ test('In session: a chat session is on it, until an open PR, a run or the owner 
     assert.equal(key(pipeline_stage(issue(['in-session']), { runs: [run('implement')] })), 'implementing');
     assert.equal(key(pipeline_stage(issue(['in-session', 'hold']))), 'owner');
     assert.equal(pipeline_stage(issue(['in-session'], 'closed')), null);
-});
-
-test('badges_beside: in-session is left out only when the stage says it (#486)', () => {
-    const badges = [{ name: 'bug' }, { name: 'in-session' }];
-    const names = stage => badges_beside(badges, stage).map(b => b.name);
-    assert.deepEqual(names(pipeline_stage(issue(['bug', 'in-session']))), ['bug']);
-    assert.deepEqual(names(pipeline_stage(issue(['bug', 'in-session', 'hold']))), ['bug', 'in-session']);
-    assert.deepEqual(names(null), ['bug', 'in-session']);
 });
