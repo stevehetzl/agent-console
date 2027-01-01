@@ -1,6 +1,6 @@
 // The page in the console's frame. The browser keeps the unlock's token, for every tab, until it ends.
 import { context_meter } from '/context.js';
-import { $, button, icon, make } from '/dom.js';
+import { $, button, icon, make, tooltips } from '/dom.js';
 import { chat_log } from '/log.js';
 import { model_menu } from '/model.js';
 import { image_pane } from '/pane.js';
@@ -893,6 +893,7 @@ if (ticket) {
     $('past').title = 'Chats about this ticket';
     $('past').setAttribute('aria-label', 'Chats about this ticket');
 }
+tooltips();
 read_address();
 show();
 setInterval(show, 30_000);
