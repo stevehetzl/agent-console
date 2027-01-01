@@ -231,6 +231,8 @@ function show_tab(tab) {
     show_box();
     grow();
     show_tabs();
+    // Also when it was open already, and the row was scrolled away from it
+    to_current();
     watch();
     if (!touch.matches) text.focus();
     // Once it's known that no chat about it is there to open instead
@@ -329,6 +331,8 @@ function show_tabs() {
     // Only when something changed: a button must not move from under the pointer
     if (shown_tabs === (shown_tabs = JSON.stringify(rows))) return;
     const focused = $('tabs').contains(document.activeElement);
+    // As it was last drawn: the running count may have just made the row narrower
+    const [at, seen] = [tab_row.scrollLeft, in_sight];
     $('tabs').replaceChildren(
         ...rows.map(({ title, state, current }, i) => {
             const tab = tabs[i];
@@ -338,10 +342,53 @@ function show_tabs() {
             return make('div', { className: current ? 'tab current' : 'tab' }, name, close);
         })
     );
-    const current = $('tabs').querySelector('.current');
-    current.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    if (focused) current.querySelector('.name').focus();
+    // A new mark or title leaves the row where the owner scrolled it. The titles that came may push out a tab that showed
+    tab_row.scrollLeft = at;
+    if (focused) tab_row.querySelector('.current .name').focus({ preventScroll: true });
+    if (seen) to_current();
+    look_at_row();
 }
+const tab_row = $('tabs');
+/** Whether the open chat's tab showed when the row was last scrolled or drawn. */
+let in_sight = true;
+function current_shows() {
+    const [row, tab] = [tab_row, tab_row.querySelector('.current')].map(e => e?.getBoundingClientRect());
+    return !!tab && tab.left >= row.left - 1 && tab.right <= row.right + 1;
+}
+function to_current() {
+    tab_row.querySelector('.current')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    look_at_row();
+}
+function look_at_row() {
+    in_sight = current_shows();
+    $('tabs-back').hidden = tab_row.scrollLeft < 2;
+    $('tabs-on').hidden = tab_row.scrollLeft + tab_row.clientWidth > tab_row.scrollWidth - 2;
+}
+/** Most of a row on, so that one tab stays to go by. */
+function more_tabs(way) {
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    tab_row.scrollBy({ left: way * Math.max(tab_row.clientWidth - 120, 80), behavior });
+}
+$('tabs-back').addEventListener('click', () => more_tabs(-1));
+$('tabs-on').addEventListener('click', () => more_tabs(1));
+tab_row.addEventListener('scroll', look_at_row);
+// A mouse's wheel only goes up and down. A trackpad's sideways swipe stays the browser's. Over the arrows too
+$('tab-row').addEventListener(
+    'wheel',
+    event => {
+        if (event.ctrlKey || event.shiftKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX) || tab_row.scrollWidth <= tab_row.clientWidth) return;
+        event.preventDefault();
+        tab_row.scrollLeft += event.deltaY * (event.deltaMode ? 30 : 1);
+    },
+    { passive: false }
+);
+// Also when the page shows after it was hidden, where nothing scrolls. The running count resizes the row too: that leaves it where the owner scrolled it
+let was_hidden = true;
+new ResizeObserver(() => {
+    if (was_hidden || in_sight) to_current();
+    else look_at_row();
+    was_hidden = !tab_row.clientWidth;
+}).observe(tab_row);
 $('add').addEventListener('click', add_tab);
 
 /** Whether the frame shows: the console loads it hidden, and keeps it so while it isn't wanted. Not until the browser says so. */

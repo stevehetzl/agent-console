@@ -327,11 +327,45 @@ header :focus-visible {
 #running-count:empty {
     display: none;
 }
+#tab-row {
+    position: relative;
+    display: flex;
+    min-width: 0;
+}
 #tabs {
     display: flex;
     min-width: 0;
     overflow-x: auto;
+    /* A tab scrolled to isn't left under an arrow */
+    scroll-padding-inline: 2rem;
     scrollbar-width: none;
+}
+/* Over the tabs, so that one coming or going moves nothing */
+#tabs-back,
+#tabs-on {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--page);
+    color: var(--ink-2);
+}
+#tabs-back {
+    left: 0;
+    border-right: 1px solid var(--border);
+}
+#tabs-back .icon {
+    transform: scaleX(-1);
+}
+#tabs-on {
+    right: 0;
+    border-left: 1px solid var(--border);
 }
 .tab {
     display: flex;
@@ -1595,7 +1629,8 @@ kbd {
 }
 @media (max-width: 40rem) {
     .tab {
-        max-width: 10rem;
+        /* Or what's left between the two arrows, beside the row's three buttons */
+        max-width: min(10rem, 100vw - 13.5rem);
     }
     #scroll {
         padding: 0.25rem 0.75rem;
