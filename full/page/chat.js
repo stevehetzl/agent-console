@@ -9,6 +9,7 @@ import { running_menu } from '/running.js';
 import { counts, still_running } from '/runs.js';
 import { ago } from '/steps.js';
 import { suggestions } from '/suggest.js';
+import { tooltips } from '/dom.js';
 import { chats_about, theirs_to_open, tickets_in, with_projects, with_ticket } from '/words.js';
 
 const KEY = 'full-token';
@@ -893,6 +894,7 @@ if (ticket) {
     $('past').title = 'Chats about this ticket';
     $('past').setAttribute('aria-label', 'Chats about this ticket');
 }
+tooltips();
 read_address();
 show();
 setInterval(show, 30_000);

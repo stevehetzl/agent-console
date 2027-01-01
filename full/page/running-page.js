@@ -1,5 +1,5 @@
 // The list of what runs by itself, in a small frame of its own: what the count in the console's header opens.
-import { $ } from '/dom.js';
+import { $, tooltips } from '/dom.js';
 import { running_list } from '/running.js';
 
 const KEY = 'full-token';
@@ -52,4 +52,5 @@ new ResizeObserver(() => tell_console(Math.ceil(document.body.getBoundingClientR
 window.addEventListener('storage', event => event.storageArea === localStorage && (event.key === KEY || event.key === null) && show());
 document.addEventListener('visibilitychange', () => !document.hidden && show());
 setInterval(() => !document.hidden && show(), 5000);
+tooltips();
 show();

@@ -49,3 +49,98 @@ export function popover(root, opener, menu, opened) {
     );
     return { open };
 }
+
+const cut_off = e => [e, ...e.querySelectorAll('*')].some(x => x.scrollWidth > x.clientWidth && getComputedStyle(x).overflowX !== 'visible');
+/** Whether both its ends can be seen: not scrolled out of its row, nor under what lies over it (the tabs' arrows). */
+function ends_show(e) {
+    const { left, right, top, height } = e.getBoundingClientRect();
+    return [left + 2, right - 2].every(x => e.contains(document.elementFromPoint(x, top + height / 2)));
+}
+const letters = s => s.replace(/[^\p{L}\p{N}]+/gu, '') || s.trim();
+/** Whether `words` can be read in full in `e`, whatever stands next to them or between them (a ▾, a colon). */
+const reads = (e, words) => [e, ...e.querySelectorAll('*')].some(x => letters(x.textContent).includes(letters(words)) && !cut_off(x) && ends_show(x));
+
+/** Shows each `title` at once, in the page's look, as the browser's own comes late (#519). The title is off its element while the mouse is on it, so that only one shows. */
+export function tooltips() {
+    const GAP = 6;
+    const tip = make('div', { id: 'tip', hidden: true });
+    tip.setAttribute('aria-hidden', 'true');
+    document.body.append(tip);
+    let on = null;
+    let words = '';
+    let x = 0;
+    /** The words clicked away: they stay away until the mouse is on something else, also when the click draws their element anew. */
+    let done = null;
+    /** Where the mouse last was. An element drawn anew under it is reported as if the mouse came to it. */
+    let spot = '';
+    const spot_of = event => `${event.clientX} ${event.clientY}`;
+
+    function hide() {
+        tip.hidden = true;
+        tip.textContent = '';
+    }
+    function leave() {
+        hide();
+        watch.disconnect();
+        // Unless the page has set another since
+        if (on && !on.hasAttribute('title')) on.title = words;
+        on = null;
+    }
+    function show() {
+        words = on.title;
+        on.removeAttribute('title');
+        // What set the title is known by now: taking it off isn't a change to follow
+        watch.takeRecords();
+        if (words !== done) done = null;
+        // Nothing to add to words that can be read in full
+        if (!words || words === done || reads(on, words)) return hide();
+        tip.textContent = words;
+        tip.hidden = false;
+        const at = on.getBoundingClientRect();
+        const { width, height } = tip.getBoundingClientRect();
+        // Under the middle of a button, but under the mouse on a wide row
+        const middle = at.width > 240 ? x : at.left + at.width / 2;
+        const below = at.bottom + GAP;
+        const top = below + height > innerHeight - GAP ? Math.max(GAP, at.top - GAP - height) : below;
+        tip.style.left = `${Math.max(GAP, Math.min(middle - width / 2, document.documentElement.clientWidth - width - GAP))}px`;
+        tip.style.top = `${top}px`;
+    }
+    const watch = new MutationObserver(() => {
+        // Gone or hidden under the mouse, by a lock for one: its words go too
+        if (!on.isConnected || !on.getClientRects().length) leave();
+        else if (on.hasAttribute('title')) show();
+    });
+
+    document.addEventListener('pointerover', event => {
+        if (event.pointerType !== 'mouse') return;
+        const e = event.target.closest('[title]');
+        // Still on it: its own title is off, so the nearest one may be further out
+        if (on?.contains(event.target) && (!e || e.contains(on))) return;
+        leave();
+        if (!e) {
+            if (spot_of(event) !== spot) done = null;
+            return;
+        }
+        on = e;
+        x = event.clientX;
+        watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['title', 'hidden'] });
+        show();
+    });
+    document.addEventListener('pointermove', event => (spot = spot_of(event)), { passive: true });
+    document.documentElement.addEventListener('pointerleave', () => {
+        leave();
+        done = null;
+    });
+    for (const what of ['pointerdown', 'keydown', 'scroll', 'wheel'])
+        document.addEventListener(
+            what,
+            event => {
+                // The chat scrolls by itself while Claude writes: only a scroll that moves the element counts
+                if (!on || (what === 'scroll' && !event.target.contains(on))) return;
+                done = words;
+                hide();
+            },
+            { capture: true, passive: true }
+        );
+    window.addEventListener('blur', hide);
+}
