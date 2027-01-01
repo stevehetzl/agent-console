@@ -1,6 +1,6 @@
 // The page in the console's frame. The browser keeps the unlock's token, for every tab, until it ends.
 import { context_meter } from '/context.js';
-import { $, button, icon, make, tooltips } from '/dom.js';
+import { $, button, icon, make } from '/dom.js';
 import { chat_log } from '/log.js';
 import { model_menu } from '/model.js';
 import { image_pane } from '/pane.js';
@@ -9,6 +9,7 @@ import { running_menu } from '/running.js';
 import { counts, still_running } from '/runs.js';
 import { ago } from '/steps.js';
 import { suggestions } from '/suggest.js';
+import { tooltips } from '/dom.js';
 import { chats_about, theirs_to_open, tickets_in, with_projects, with_ticket } from '/words.js';
 
 const KEY = 'full-token';
