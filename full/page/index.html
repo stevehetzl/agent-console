@@ -33,7 +33,15 @@
         </section>
 
         <header hidden>
-            <nav id="tabs" aria-label="Open chats"></nav>
+            <div id="tab-row">
+                <button id="tabs-back" type="button" title="Earlier tabs" aria-label="Earlier tabs" hidden>
+                    <svg class="icon" aria-hidden="true"><use href="#i-chevron" /></svg>
+                </button>
+                <nav id="tabs" aria-label="Open chats"></nav>
+                <button id="tabs-on" type="button" title="More tabs" aria-label="More tabs" hidden>
+                    <svg class="icon" aria-hidden="true"><use href="#i-chevron" /></svg>
+                </button>
+            </div>
             <button id="add" type="button" title="New chat" aria-label="New chat">
                 <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>
             </button>

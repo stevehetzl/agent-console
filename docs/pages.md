@@ -122,6 +122,7 @@ The panel floats, and a button in its title bar docks it to the side: a full-hei
 the right whose left edge you drag (or move with ← / →) to change its width. On a window wider
 than 900px the page makes room for it; narrower, it covers the page. **Float** puts the panel
 back where it was, and the mode and width are remembered in this browser.
+When the tabs don’t all fit, the mouse wheel or the arrows at the ends of the row reach the rest.
 
 For the owner, **Chat** (`/chat`, in the sidebar) is the same frame full size, and so is a ticket's **Chats**, which opens
 on the newest chat about that ticket. All have the same tabs, the same chat and the same unsent text. Beside the Chat button is how many
