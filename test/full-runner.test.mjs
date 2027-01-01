@@ -576,6 +576,28 @@ test('how many run at once can be set: fewer ends the idle ones, never one at wo
     assert.equal(runner_with({ places: 'many' }).runner.places().places, USUAL_PLACES);
 });
 
+test('a lower limit waits for Claude to tell of a background task that ended', async () => {
+    const { runner, sessions } = runner_with({ places: 3, report_ms: 60 });
+    const task = task_id => ({ type: 'system', subtype: 'task_started', task_id });
+    const ended = task_id => ({ type: 'system', subtype: 'task_notification', task_id });
+    for (const name of ['a', 'b', 'c']) await runner.send(null, name);
+    await sessions[0].emit(INIT, task('build'), DONE);
+    await sessions[1].emit(INIT, task('quiet'), DONE);
+    runner.set_places(1);
+    const closed = () => sessions.map(s => s.closed);
+    await sessions[0].emit(ended('build'));
+    await sessions[1].emit(ended('quiet'));
+    // Nor does another chat that finishes take its place
+    runner.set_places(1);
+    assert.deepEqual(closed(), [false, false, false]);
+    await sessions[0].emit(says('The build passed.'));
+    // Nothing was said of this one: idle after all. The one that tells goes on, and gives way when done
+    await new Promise(done => setTimeout(done, 90));
+    assert.deepEqual(closed(), [false, true, false]);
+    await sessions[0].emit(DONE);
+    assert.deepEqual(closed(), [true, true, false]);
+});
+
 test('through the gate: nothing without the unlock, and a lock stops all of it', async t => {
     const S = settings({ FULL_OWNER: 'o@example.com', FULL_ORIGIN: 'https://mini.test:8444', FULL_DEVICES: 'laptop=100.1.1.1,phone=100.1.1.2' });
     const data = mkdtempSync(path.join(tmpdir(), 'full-run-'));
