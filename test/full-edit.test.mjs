@@ -97,6 +97,7 @@ test('only a file in a project or its secrets folder, links followed', async () 
         path.join(at, 'dev/web/.env.link'),
         put('dev/web-12/.env', 'A=1'),
         put('dev/web/.git/hooks/x', 'x'),
+        (put('dev/web/.claude/worktrees/y/.git', 'gitdir: x'), put('dev/web/.claude/worktrees/y/.env', 'A=1')),
         put('dev/web/deploy/prod.env', 'A=1'),
         put('dev/web/.env.production', 'A=1'),
         put('secret/invokedb/deploy/prod-2026.11.26.env', 'A=1'),

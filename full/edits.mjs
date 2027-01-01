@@ -84,6 +84,9 @@ export function edit_store(data, { cwd, secrets = secrets_folder(), wait = WAIT_
         if (copy) {
             const at = below(path.join(projects, project), copy);
             if (!at) throw new Error('Its copy in the project is a link to somewhere else.');
+            // What's saved there would go with the worktree
+            const within = at.slice(0, -1).some((_, i) => existsSync(path.join(projects, project, ...at.slice(0, i + 1), '.git')));
+            if (within) throw new Error('Not a file of a worktree, or of another repo within the project.');
             refuse(at, false);
         }
         return { file: parts.join('/'), name: rest.at(-1), original, copy };

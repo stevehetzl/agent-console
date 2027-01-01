@@ -19,6 +19,8 @@ export function edit_view({ pane, call, tell }) {
     /** What was opened and isn't saved, by the card's id. */
     const drafts = new Map();
     let asked = 0;
+    /** A card opened while its save still ran: `{ id, at }`. */
+    let waiting = null;
 
     /** `cleared`: emptied before the file was opened again, so the empty box is meant. */
     const is_changed = row => (row.known === null ? row.value.trim() !== '' || row.cleared : row.value !== row.known);
@@ -42,6 +44,10 @@ export function edit_view({ pane, call, tell }) {
     async function open(edit, chat) {
         const mine = ++asked;
         const kept = drafts.get(edit.id);
+        if (kept?.saving) {
+            waiting = { id: edit.id, at: mine };
+            return show_words(edit, 'Saving…');
+        }
         if (kept && is_dirty(kept)) return show(kept, 'This isn’t saved yet: what you typed is still here.');
         show_words(edit, 'Opening…');
         await load(edit, chat, mine);
@@ -65,7 +71,8 @@ export function edit_view({ pane, call, tell }) {
         body.focus();
     }
 
-    function show(draft, words) {
+    /** `how`: `failed`, or `stale` for a file that changed, when the words are about that. */
+    function show(draft, words, how) {
         const { edit, read } = draft;
         const mine = asked;
         const said = make('div', { className: 'said-of-it' });
@@ -75,43 +82,50 @@ export function edit_view({ pane, call, tell }) {
         const say = (text, failed = false, ...more) => said.replaceChildren(...(text ? [make('p', { className: failed ? 'problem' : 'note', textContent: text }), ...more] : []));
         /** Closed or on to another while it saved: how that went still has to be said. */
         const elsewhere = text => tell(`${edit.file}: ${text}`);
-        let busy = false;
         const update = () => {
-            const off = busy || !is_dirty(draft);
+            const off = !!draft.saving || !is_dirty(draft);
             // A disabled button loses the focus, and outside the pane Esc stops Claude
             if (off && save === document.activeElement) body.focus();
             save.disabled = off;
+            // What's typed while it saves would be lost
+            for (const e of body.querySelectorAll('textarea')) e.readOnly = !!draft.saving;
         };
         const say_stale = words => say(words, true, again(draft));
 
         async function send() {
-            if (busy || !is_dirty(draft)) return;
-            busy = true;
+            if (draft.saving || !is_dirty(draft)) return;
+            draft.saving = true;
             update();
             say('Saving…');
             const what = read.kind === 'env' ? { changes: Object.fromEntries(draft.rows.filter(is_changed).map(r => [r.name, r.value])) } : { text: draft.text };
+            let done = null;
+            let failed = null;
             try {
-                const done = await call('/api/edit', { id: edit.id, chat: draft.chat, version: read.version, ...what });
-                if (done.stale) {
-                    const words = 'The file changed on the mini since you opened it, so nothing was saved.';
-                    if (mine === asked) say_stale(words);
-                    else elsewhere(words);
-                    return;
-                }
-                drafts.delete(edit.id);
-                const left = [done.problem, done.untold && `Claude wasn’t told: ${done.untold}`, !done.saved && 'It has that value already, so nothing was written.'].filter(Boolean);
-                const words = `${done.saved ? 'Saved. ' : ''}${left.join(' ')}`;
-                if (mine !== asked) {
-                    if (left.length) elsewhere(words);
-                } else if (left.length) show_words(edit, words, !!done.saved);
-                else pane.close(true);
+                done = await call('/api/edit', { id: edit.id, chat: draft.chat, version: read.version, ...what });
+                if (done.stale) failed = 'The file changed on the mini since you opened it, so nothing was saved.';
             } catch (e) {
-                if (mine === asked) say(e.message, true);
-                else elsewhere(`Not saved. ${e.message}`);
-            } finally {
-                busy = false;
-                update();
+                failed = `Not saved. ${e.message}`;
             }
+            draft.saving = false;
+            const here = mine === asked;
+            // Closed meanwhile and opened again, which waits for this
+            const waits = waiting?.id === edit.id && waiting.at === asked;
+            if (failed) {
+                if (here) {
+                    update();
+                    if (done) say_stale(failed);
+                    else say(failed, true);
+                } else if (waits) show(draft, failed, done ? 'stale' : 'failed');
+                else elsewhere(failed);
+                return;
+            }
+            drafts.delete(edit.id);
+            const left = [done.problem, done.untold && `Claude wasn’t told: ${done.untold}`, !done.saved && 'It has that value already, so nothing was written.'].filter(Boolean);
+            const words = `${done.saved ? 'Saved. ' : ''}${left.join(' ')}`;
+            if (!here && !waits) {
+                if (left.length) elsewhere(words);
+            } else if (left.length) show_words(edit, words, !!done.saved);
+            else pane.close(true);
         }
         const again = old =>
             button(read.kind === 'env' ? 'Open it again, with what you typed' : 'Open it again, without your changes', {
@@ -145,7 +159,8 @@ export function edit_view({ pane, call, tell }) {
             return true;
         };
         pane.show({ label: 'Edit a file', title: edit.file, body, tools: make('div', { className: 'bar tools' }, make('span', { className: 'where', textContent: where }), save), key });
-        say(words);
+        if (how === 'stale') say_stale(words);
+        else say(words, !!how);
         update();
         body.querySelectorAll('textarea:not(.whole)').forEach(one_line);
         const start = body.querySelector('textarea');
@@ -177,6 +192,7 @@ export function edit_view({ pane, call, tell }) {
             update();
         }
         side.addEventListener('click', async () => {
+            if (input.readOnly) return;
             if (is_changed(row) || row.known !== null) {
                 // Undone or hidden: as it was when the file opened
                 Object.assign(row, { known: null, value: '', cleared: false });
@@ -222,7 +238,10 @@ export function edit_view({ pane, call, tell }) {
         /** The pane closed: what's on its way isn't shown. What was typed stays, and a value that was only looked at goes. */
         left() {
             asked++;
-            for (const [id, draft] of drafts) if (!is_dirty(draft)) drafts.delete(id);
+            for (const [id, draft] of drafts) {
+                if (!is_dirty(draft)) drafts.delete(id);
+                else for (const row of draft.rows ?? []) if (!is_changed(row)) Object.assign(row, { known: null, value: '' });
+            }
         },
         /** Locked: nothing typed stays. */
         clear() {

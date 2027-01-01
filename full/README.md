@@ -40,7 +40,7 @@ where to get the value. **Open** shows the file in the same pane. A `.env` file 
 (up to 200 KB) as they are. **Save** writes it, and Claude is told in a message of the owner's which names changed, never a value.
 
 - **Which files** (`edits.mjs`): those on a card, in a project next to `FULL_CWD` or in the secrets folder in Dropbox, links followed, looked at again at each step. Never a production file (`prod` as a word
-  in its path), a worktree's, one of git's own, or a `.env` file git doesn't ignore.
+  in its path), a worktree's or other repo's within a project, one of git's own, or a `.env` file git doesn't ignore.
 - **The original:** where the secrets folder has the same file in the project's folder (`invokedb` is `invoke-db`), the change is written there first and then to the project's copy, so a `secrets:pull` can't undo it. Of a `.env` file only
   the names that change are written, to each of the two, so what else differs stays; another file that differs isn't opened. No copy is made where the project has none. Saving restarts nothing.
 - **Whole or not at all:** in one step, with the file's mode, and read back before that. Comments, order, quotes and line ends stay (`env-file.mjs`). If the file changed since it was opened nothing is
