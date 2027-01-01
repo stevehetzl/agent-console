@@ -5,7 +5,7 @@ below): read an area's file before you change **or review** that area. Its rules
 
 agent-console is the console for the Claude agents that run on [agent-pipeline](https://github.com/stevehetzl/agent-pipeline): the work on every
 board, their runs, traces, judges and time to signal, and a chat with Claude Code. It's Next.js 16 on Vercel (https://console.stevehetzel.com), with its data
-in **InvokeDB** (the owner's own product, `stevehetzl/invoke-db`). `README.md` says what each page does; `docs/PLAN.md` has the design.
+in **InvokeDB** (the owner's own product, `stevehetzl/invoke-db`). `docs/pages.md` says what each page does, `docs/setup.md` how to set it up and run it; `docs/PLAN.md` has the design.
 
 ## Commands
 
@@ -104,7 +104,8 @@ Each file opens with what it covers. A page or `lib` file not listed: search `do
 ## Keeping this current
 
 Add here only what would trip up the next agent whatever it works on. An area's detail goes in that area's docs file, and only what the code doesn't show: rules,
-reasons, limits, traps. When you add, look for something to take out. What a page does for its user goes in `README.md`;
+reasons, limits, traps. When you add, look for something to take out. What a page does for its user goes in `docs/pages.md`, and
+setup and commands in `docs/setup.md`; `README.md` stays a short introduction;
 a change to the design (tables, data sources, judges, pages) in `docs/PLAN.md`.
 
 <!-- BEGIN:nextjs-agent-rules -->
