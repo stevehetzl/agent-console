@@ -412,16 +412,26 @@ async function Judges({ project, item }: { project: Project; item: BoardItem }) 
 
     return (
         <section className="card ticket-section" aria-label="Judges">
-            <h2 className="section-title">
-                <Term id="judge">Judges</Term>
-            </h2>
+            <h2 className="section-title">Judges</h2>
             {judgments.length ? (
-                <Judgments list={judgments} repo={repo} />
+                <>
+                    {/* Here, not in the title, which is hidden under the list (#494) */}
+                    <p className="sub-inline">
+                        How the <Term id="judge">judges</Term> scored it.
+                    </p>
+                    <Judgments list={judgments} repo={repo} />
+                </>
             ) : (
                 <p className="muted">
-                    {prs.length
-                        ? 'Not judged yet: the judges score a PR once it’s merged or closed.'
-                        : 'No PR yet, so nothing to judge.'}
+                    {prs.length ? (
+                        <>
+                            Not judged yet: the <Term id="judge">judges</Term> score a PR once it’s merged or closed.
+                        </>
+                    ) : (
+                        <>
+                            No PR yet, so nothing for the <Term id="judge">judges</Term> to score.
+                        </>
+                    )}
                 </p>
             )}
         </section>
