@@ -562,6 +562,14 @@ test('how many run at once can be set: fewer ends the idle ones, never one at wo
     runner.set_places(1);
     assert.deepEqual(closed(), [false, true, true, false]);
     await assert.rejects(runner.send(null, 'five'), /2 chats are at work already, and the limit is 1/);
+    // Once one is done it gives way, but not with a message queued
+    const [first, , , fourth] = ['one', 'two', 'three', 'four'].map(title => runner.list().find(c => c.title === title).id);
+    await runner.send(first, 'and then');
+    await sessions[0].emit(INIT, DONE);
+    assert.deepEqual(closed(), [false, true, true, false]);
+    await sessions[3].emit(INIT, DONE);
+    assert.deepEqual(closed(), [false, true, true, true]);
+    await assert.rejects(runner.send(fourth, 'again'), /limit is 1/);
     for (const wrong of [0, MOST_PLACES + 1, 2.5, '3', null, undefined]) assert.throws(() => runner.set_places(wrong), /a number from 1/);
     assert.deepEqual(kept, [4, 3, 1]);
     // A file that was spoiled by hand doesn't stop the runner

@@ -10,6 +10,8 @@ test('the address: https with no path, or no Full chat', () => {
     }
     assert.equal(full_src('https://mini:8444', 'dark'), 'https://mini:8444/?theme=dark');
     assert.equal(full_src('https://mini:8444', 'system'), 'https://mini:8444/');
+    assert.equal(full_src('https://mini:8444', 'dark', 'settings'), 'https://mini:8444/settings?theme=dark');
+    assert.equal(full_src('https://mini:8444', 'system', 'settings'), 'https://mini:8444/settings');
 });
 
 test('what the frame says: two numbers, and nothing else', () => {

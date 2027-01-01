@@ -61,7 +61,7 @@ The console shows how many there are beside its Chat button, on every page, whic
 Claude Code in a terminal isn't in it: the runner didn't start it.
 
 How many run at once is set in the console's **Settings**, under **Chat**: 1 to 12, kept in `~/.console-full/places.json`. It holds right away. A lower number ends idle
-sessions over it, never one at work. A session takes about 200 MB, but the tests and builds it runs take far more, and all of them share the subscription's limits.
+sessions over it, never one at work: that one ends when it's done. A session takes about 200 MB, but the tests and builds it runs take far more, and all of them share the subscription's limits.
 That pane is a frame of the gate's own small page (`/settings`), which needs the unlock too: the console is never told the number and can't set it.
 
 ## The old chat's chats

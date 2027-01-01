@@ -154,7 +154,8 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     /** Ends idle sessions, the oldest first, until at most `most` are left. False when more than that are at work. */
     function make_room(most) {
         const live = live_chats();
-        const idle = live.filter(c => !c.working && !c.tasks.size && !c.waiting.size).sort((a, b) => a.at - b.at);
+        // One with a message queued is about to work
+        const idle = live.filter(c => !c.working && !c.tasks.size && !c.waiting.size && !c.queued.size).sort((a, b) => a.at - b.at);
         const over = Math.max(0, live.length - most);
         for (const chat of idle.slice(0, over)) close(chat);
         return idle.length >= over;
@@ -235,7 +236,10 @@ export function create_runner({ query, history, load, save, find_file, folders, 
                     chat.stopping = false;
                     name(chat);
                 }
-                if (m.type === 'result' || (m.type === 'assistant' && !m.parent_tool_use_id)) measure(chat, me);
+                if (m.type === 'assistant' && !m.parent_tool_use_id) measure(chat, me);
+                // The limit may have been lowered while it was at work
+                if (m.type === 'result') measure(chat, me).finally(() => make_room(places));
+                if (m.type === 'system' && m.subtype === 'task_notification') make_room(places);
             }
         } catch (e) {
             failed = e;
@@ -307,7 +311,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         models,
         /** How many sessions may run at once, and the most that can be set. */
         places: () => ({ places, most: MOST_PLACES }),
-        /** Fewer ends idle sessions over it, never one at work: those finish first. */
+        /** Fewer ends idle sessions over it, never one at work: those give way once they finish. */
         set_places(value) {
             if (!is_places(value)) throw new Error(`a number from 1 to ${MOST_PLACES}`);
             save_places(value);
