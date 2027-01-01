@@ -552,7 +552,7 @@ body.running #state {
     min-width: 0;
     min-height: 0;
 }
-/* An image Claude showed, beside the chat (pane.js) */
+/* An image Claude showed or a file to edit, beside the chat (pane.js) */
 #pane {
     display: flex;
     flex: 1.4;
@@ -615,6 +615,77 @@ body.running #state {
 #pane .image.zoomed img {
     max-width: none;
 }
+/* On a wide screen the pane has the room that's left: the chat stays easy to read, and as wide as it is in the page's column */
+.with-pane main {
+    max-width: 39rem;
+}
+/* A file to edit (edit.js) */
+#pane .edit {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 0.5rem 1rem 1rem;
+    border-top: 1px solid var(--border);
+}
+#pane .edit:focus {
+    outline: none;
+}
+#pane .edit .value {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 0.5rem;
+    align-items: start;
+    max-width: 50rem;
+    margin: 0.75rem 0;
+}
+#pane .edit label {
+    grid-column: 1 / -1;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+#pane .edit textarea {
+    display: block;
+    width: 100%;
+    max-height: 20rem;
+    resize: none;
+    overflow-wrap: anywhere;
+}
+#pane .edit textarea.changed {
+    border-color: var(--accent);
+}
+#pane .edit summary {
+    margin-top: 1rem;
+    cursor: pointer;
+    color: var(--ink-2);
+}
+#pane .edit.of-text {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+}
+#pane .of-text .said-of-it {
+    padding: 0 1rem;
+}
+#pane .edit textarea.whole {
+    flex: 1;
+    max-height: none;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    padding: 1rem;
+    overflow-wrap: normal;
+    background: var(--sunk);
+}
+#pane .edit textarea.whole:focus-visible {
+    outline-offset: -2px;
+}
+#pane .where {
+    flex: 1;
+    padding-left: 0.5rem;
+}
+#pane .tools button.main {
+    border: 1px solid var(--accent);
+}
 /* Too narrow for both: it covers the chat, and closing it is the way back */
 @media (max-width: 56rem) {
     #pane {
@@ -625,6 +696,7 @@ body.running #state {
         border-left: 0;
     }
     .with-pane main {
+        max-width: none;
         visibility: hidden;
     }
 }
@@ -1492,6 +1564,28 @@ kbd {
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 0.875rem;
+}
+/* A file Claude asked to have edited: Open shows it in the pane */
+.to-edit {
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    padding: 0.75rem 1rem 1rem;
+}
+.to-edit p {
+    margin: 0 0 0.5rem;
+    overflow-wrap: anywhere;
+}
+.to-edit .title {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    font-weight: 600;
+}
+.to-edit .names {
+    color: var(--ink-2);
+}
+.to-edit button {
+    margin-top: 0.25rem;
 }
 /* No room beside the model */
 @media (max-width: 30rem) {

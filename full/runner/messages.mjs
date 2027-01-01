@@ -1,6 +1,7 @@
 // What the page is told of Claude's messages (full/README.md). Pure, tested in test/full-runner.test.mjs.
 
 import { read_files } from '../files.mjs';
+import { EDIT, read_edit } from './edit.mjs';
 import { SHOW, read_shown } from './show.mjs';
 
 const MAX_OUT = 1500;
@@ -18,6 +19,9 @@ export function about(input = {}) {
 }
 
 const captions = input => cut((Array.isArray(input?.images) ? input.images : []).map(i => i?.caption).filter(Boolean).join(', '), 200);
+
+/** What the step of a tool says of its input. */
+const about_tool = (name, input) => (name === SHOW ? captions(input) : name === EDIT ? String(input?.path ?? '') : about(input));
 
 /** Everything a tool would do, for the owner to approve: nothing is cut. */
 export const whole = (name, input = {}) => (name === 'Bash' ? String(input.command ?? '') : JSON.stringify(input, null, 2));
@@ -41,7 +45,7 @@ export function read_message(m, { past = false } = {}) {
             if (c.type === 'text' && c.text.trim()) return [{ kind: 'text', text: c.text }];
             // A question has a card of its own
             if (c.type === 'tool_use' && (past || c.name !== 'AskUserQuestion')) {
-                return [{ kind: 'tool', id: c.id, name: c.name, about: c.name === SHOW ? captions(c.input) : about(c.input) }];
+                return [{ kind: 'tool', id: c.id, name: c.name, about: about_tool(c.name, c.input) }];
             }
             return [];
         });
@@ -53,7 +57,9 @@ export function read_message(m, { past = false } = {}) {
             .flatMap(c => {
                 const out = text_of(c.content);
                 const images = c.is_error ? null : read_shown(out);
+                const edit = c.is_error ? null : read_edit(out);
                 const done = { kind: 'tool_done', id: c.tool_use_id, failed: !!c.is_error, out: cut(out, MAX_OUT) };
+                if (edit) return [done, { kind: 'edit', tool: c.tool_use_id, ...edit }];
                 return images ? [done, { kind: 'shown', id: c.tool_use_id, images }] : [done];
             });
         if (results.length || !past) return results;

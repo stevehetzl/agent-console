@@ -5,6 +5,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { edit_store } from '../full/edits.mjs';
 import { create_gate } from '../full/gate.mjs';
 import { settings } from '../full/lib.mjs';
 import { inline, parse } from '../full/page/markdown.js';
@@ -608,7 +609,11 @@ test('through the gate: nothing without the unlock, and a lock stops all of it',
     const finder = { find: async (...asked) => [asked], about: async named => named };
     const back = runner_server(runner, finder, old_chats(path.join(data, 'none')));
     await new Promise(done => back.listen(path.join(data, 'runner.sock'), done));
-    const gate = create_gate({ ...S, data });
+    for (const name of ['usual/.git', 'web/.git']) mkdirSync(path.join(data, 'dev', name), { recursive: true });
+    const env = path.join(data, 'dev/web/.env');
+    writeFileSync(env, 'KEY=secret-old\n');
+    const places = { cwd: path.join(data, 'dev/usual'), secrets: path.join(data, 'none') };
+    const gate = create_gate({ ...S, data, ...places });
     await new Promise(done => gate.listen(0, '127.0.0.1', done));
     t.after(() => (gate.close(), back.close(), back.closeAllConnections()));
 
@@ -625,7 +630,7 @@ test('through the gate: nothing without the unlock, and a lock stops all of it',
         return { status: res.statusCode, body: JSON.parse(text) };
     };
 
-    for (const [method, url] of [['GET', '/api/chats'], ['GET', '/api/find?sign=%23'], ['GET', '/api/about?ticket=a/b%231'], ['GET', '/api/watch?chat=x'], ['GET', '/api/models'], ['GET', '/api/places'], ['POST', '/api/places'], ['POST', '/api/model'], ['POST', '/api/send'], ['POST', '/api/send-now'], ['POST', '/api/answer'], ['POST', '/api/stop'], ['POST', '/api/stop-task'], ['POST', '/api/end'], ['POST', '/api/file?name=x'], ['GET', '/api/file?id=x']]) {
+    for (const [method, url] of [['GET', '/api/chats'], ['GET', '/api/find?sign=%23'], ['GET', '/api/about?ticket=a/b%231'], ['GET', '/api/watch?chat=x'], ['GET', '/api/models'], ['GET', '/api/places'], ['POST', '/api/places'], ['POST', '/api/model'], ['POST', '/api/send'], ['POST', '/api/send-now'], ['POST', '/api/answer'], ['POST', '/api/stop'], ['POST', '/api/stop-task'], ['POST', '/api/end'], ['POST', '/api/file?name=x'], ['GET', '/api/file?id=x'], ['GET', '/api/edit?id=x'], ['POST', '/api/edit-value'], ['POST', '/api/edit']]) {
         assert.equal((await call(method, url, { body: method === 'POST' ? { text: 'hi' } : undefined, token: 'made-up' })).status, 401, url);
     }
     assert.equal(sessions.length, 0);
@@ -673,6 +678,20 @@ test('through the gate: nothing without the unlock, and a lock stops all of it',
     await sessions[0].emit(INIT, says('hello'));
     while (!got.includes('hello')) await tick();
 
+    // A file the owner edits: Claude is told the name, never the value
+    const card = await edit_store(data, places).add(env);
+    const { body: opened } = await call('GET', `/api/edit?id=${card.id}`, { token });
+    assert.ok(opened.names[0].name === 'KEY' && !JSON.stringify(opened).includes('secret'));
+    const named = { id: card.id, version: opened.version };
+    assert.deepEqual((await call('POST', '/api/edit-value', { body: { ...named, name: 'KEY' }, token })).body, { value: 'secret-old' });
+    const save = body => call('POST', '/api/edit', { body: { ...named, chat: sent.chat, ...body }, token });
+    const { body: saved } = await save({ changes: { KEY: 'secret-new' } });
+    assert.deepEqual([saved.saved, saved.changed, saved.untold], [true, ['KEY'], null]);
+    assert.equal(readFileSync(env, 'utf8'), 'KEY=secret-new\n');
+    assert.deepEqual((await save({ changes: { KEY: 'x' } })).body, { stale: true });
+    while (!got.includes('I saved web/.env. Changed: KEY.')) await tick();
+    assert.ok(!got.includes('secret-'));
+
     // One whose body is still coming in when it's locked
     const headers = { host: S.host, 'tailscale-user-login': S.owner, 'x-forwarded-for': '100.1.1.1', origin: S.origin, authorization: `Bearer ${token}` };
     const slow = http.request({ port: gate.address().port, method: 'POST', path: '/api/send', headers });
@@ -689,7 +708,7 @@ test('through the gate: nothing without the unlock, and a lock stops all of it',
     assert.equal((await slow_reply).statusCode, 401);
     assert.equal(sessions.length, 1);
     const log = readFileSync(path.join(data, 'log.jsonl'), 'utf8');
-    assert.deepEqual(log.trim().split('\n').map(l => JSON.parse(l).event), ['started', 'unlocked', 'attached', 'set_places', 'sent', 'locked', 'stopped_all']);
+    assert.deepEqual(log.trim().split('\n').map(l => JSON.parse(l).event), ['started', 'unlocked', 'attached', 'set_places', 'sent', 'opened_edit', 'showed_value', 'saved_edit', 'locked', 'stopped_all']);
     // The log says that something was sent, not what
     assert.ok(!log.includes('secret'));
 });

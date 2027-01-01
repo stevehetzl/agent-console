@@ -13,10 +13,13 @@ const KINDS = {
     helper: n => `started ${many(n, 'helper')}`,
     skill: n => `used ${many(n, 'skill')}`,
     show: () => 'showed images',
+    ask_edit: n => `asked for ${many(n, 'edit')}`,
     tools: () => 'looked up tools'
 };
 /** The tool Claude shows images with (runner/show.mjs). */
 export const SHOW = 'mcp__console__show_images';
+/** The tool Claude asks the owner to edit a file with (runner/edit.mjs). */
+export const EDIT = 'mcp__console__ask_for_edit';
 /** A tool's name: its kind above, and the word for one of them. */
 const TOOLS = {
     Read: ['read', 'Read'],
@@ -33,17 +36,19 @@ const TOOLS = {
     Task: ['helper', 'Helper'],
     Skill: ['skill', 'Skill'],
     [SHOW]: ['show', 'Showed'],
+    [EDIT]: ['ask_edit', 'Asked you to edit'],
     ToolSearch: ['tools', 'Looked up tools']
 };
-const FILES = new Set(['read', 'edit', 'write']);
+const FILES = new Set(['read', 'edit', 'write', 'ask_edit']);
 const server_of = name => {
+    if (name === SHOW || name === EDIT) return null;
     const m = /^mcp__(.+?)__(.+)$/.exec(name);
     return m && [m[1] === 'claude-in-chrome' ? 'Chrome' : m[1].replace(/^(claude_ai|plugin)_/, '').replace(/_/g, ' '), m[2].replace(/_/g, ' ')];
 };
 
 /** One step: `{ verb, what }`. A file goes by its name; the whole path is in the row's title. */
 export function step(name, about = '') {
-    const server = name !== SHOW && server_of(name);
+    const server = server_of(name);
     if (server) return { verb: server[0], what: `${server[1]}${about && about !== '{}' ? ` ${about}` : ''}` };
     if (!Object.hasOwn(TOOLS, name)) return { verb: name, what: about };
     const [kind, verb] = TOOLS[name];
@@ -54,7 +59,7 @@ export function step(name, about = '') {
 export function summary(names) {
     const counts = new Map();
     for (const name of names) {
-        const server = name !== SHOW && server_of(name);
+        const server = server_of(name);
         const key = server ? `used ${server[0]}` : Object.hasOwn(TOOLS, name) ? TOOLS[name][0] : `used ${name}`;
         counts.set(key, (counts.get(key) ?? 0) + 1);
     }

@@ -3091,6 +3091,15 @@ a.pager-link:hover {
 .chat-head h1 {
     margin: 0;
 }
+/* With the chat's side pane open (#503) the page's column goes on to the window's right edge. Its left edge stays
+   where centring had put it, so the chat doesn't move */
+@media (min-width: 1440px) {
+    :root[data-chat-pane] main {
+        max-width: none;
+        margin: 0;
+        padding-left: calc(var(--px24) + max(0px, (100% - 1440px) / 2));
+    }
+}
 .full-chat {
     flex: 1;
     min-height: 0;

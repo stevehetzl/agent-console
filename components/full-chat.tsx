@@ -2,7 +2,7 @@
 
 // Full chat (full/README.md): the gate's own page, from the owner's Mac mini, in a frame. The console
 // can't read it or type in it, and tells it only the theme, the size and what "Chat about this" named.
-// All the frame says back is how many chats run and how many wait; the list of what runs (FullRunning) is a
+// All the frame says back is how many chats run, how many wait and whether its side pane is open; the list of what runs (FullRunning) is a
 // small frame of its own, which says how tall it is and that a chat was picked, not which. There is
 // one frame, the Chat panel's (components/agent-panel.tsx), and it moves into the Chat page while that
 // shows (lib/chat-place.mjs), so both have the same tabs, the same chat and the same unsent text. A ticket's
@@ -11,7 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { DEFAULT_SIZE, DEFAULT_THEME, SIZE_ATTR, THEME_ATTR } from '@/lib/appearance.mjs';
 import { shared_frame } from '@/lib/chat-place.mjs';
-import { full_src, is_there, read_counts, read_running, shared_about } from '@/lib/full-chat.mjs';
+import { full_src, is_there, read_counts, read_pane, read_running, shared_about } from '@/lib/full-chat.mjs';
 
 /** The theme and the size change on Settings, in another tab too (ThemeSync). */
 function subscribe(fn: () => void) {
@@ -38,14 +38,27 @@ export function FullFrame({ url, onCounts }: { url: string; onCounts: (counts: C
     // Which of the frame's loads is done: after some moves it loads again
     const [done, setDone] = useState(-1);
     const loaded = done === loads;
+    const [pane, setPane] = useState(false);
 
     useEffect(() => {
         const heard = (e: MessageEvent) => {
-            if (e.origin === url && e.source === frame.current?.contentWindow) onCounts(read_counts(e.data));
+            if (e.origin !== url || e.source !== frame.current?.contentWindow) return;
+            const open = read_pane(e.data);
+            if (open === null) onCounts(read_counts(e.data));
+            else setPane(open);
         };
         window.addEventListener('message', heard);
         return () => window.removeEventListener('message', heard);
     }, [url, onCounts]);
+
+    // On the Chat page an open pane gets the window's whole width (app/globals.css). Only a style changes, so the
+    // frame isn't loaded again
+    useLayoutEffect(() => {
+        if (!pane || !onPage) return;
+        const root = document.documentElement;
+        root.toggleAttribute('data-chat-pane', true);
+        return () => root.removeAttribute('data-chat-pane');
+    }, [pane, onPage]);
 
     // Only what's after the `#` changes, so the frame isn't loaded again, and `replace` adds no step to
     // Back. Its page takes it out of its address, so the same ticket can be named twice. Only once it's
@@ -64,7 +77,11 @@ export function FullFrame({ url, onCounts }: { url: string; onCounts: (counts: C
                 className="full-chat"
                 title="Claude on the Mac mini"
                 src={src}
-                onLoad={() => setDone(shared_frame.read().loads)}
+                onLoad={() => {
+                    setDone(shared_frame.read().loads);
+                    // A new page starts with it closed
+                    setPane(false);
+                }}
                 allow={ALLOW}
             />
         )

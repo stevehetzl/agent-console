@@ -24,6 +24,9 @@ const list = v =>
 export const data_folder = (env = process.env) =>
     path.resolve(String(env.FULL_DATA || '').trim() || path.join(os.homedir(), '.console-full'));
 
+/** Where every chat runs. The repos next to it are the projects. */
+export const usual_folder = (env = process.env) => env.FULL_CWD || path.join(os.homedir(), 'dev/workspace');
+
 /** The gate's settings, or an error that says what's missing: it never starts half configured. */
 export function settings(env = process.env) {
     const need = name => {
@@ -47,6 +50,7 @@ export function settings(env = process.env) {
         consoles: env.FULL_CONSOLES ? list(env.FULL_CONSOLES) : ['https://console.stevehetzel.com'],
         port: Number(env.FULL_PORT) || 8790,
         data: data_folder(env),
+        cwd: usual_folder(env),
         notify: String(env.FULL_NOTIFY || '').trim() || null
     };
 }

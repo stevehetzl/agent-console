@@ -6,6 +6,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { edit_store, saved_words } from './edits.mjs';
 import { MAX_FILE, file_store } from './files.mjs';
 import {
     broken_line,
@@ -36,7 +37,7 @@ const PAGES = {
     '/chat.js': ['page/chat.js', 'text/javascript; charset=utf-8', false],
     '/theme.js': ['page/theme.js', 'text/javascript; charset=utf-8', false],
     ...Object.fromEntries(
-        ['context', 'dom', 'highlight', 'log', 'markdown', 'model', 'model-words', 'pane', 'projects', 'running', 'running-page', 'runs', 'settings', 'steps', 'suggest', 'words'].map(n => [`/${n}.js`, [`page/${n}.js`, 'text/javascript; charset=utf-8', false]])
+        ['context', 'dom', 'edit', 'highlight', 'images', 'log', 'markdown', 'model', 'model-words', 'pane', 'projects', 'running', 'running-page', 'runs', 'settings', 'steps', 'suggest', 'words'].map(n => [`/${n}.js`, [`page/${n}.js`, 'text/javascript; charset=utf-8', false]])
     ),
     '/unlock.js': ['page/unlock.js', 'text/javascript; charset=utf-8', false],
     '/style.css': ['page/style.css', 'text/css; charset=utf-8', false]
@@ -64,10 +65,12 @@ export function create_gate(s, { notify = () => {} } = {}) {
     const open = challenges();
     const unlock = unlock_state(device => log({ event: 'timed_out', device }));
     const files = file_store(s.data);
-    files.sweep();
+    const edits = edit_store(s.data, { cwd: s.cwd, ...(s.secrets ? { secrets: s.secrets } : {}) });
+    const sweep_all = () => (files.sweep(), edits.sweep());
+    sweep_all();
     // An unlock that runs out is logged then, not when someone next looks
     const clock = setInterval(() => unlock.open_on(), 60_000).unref();
-    const sweep = setInterval(() => files.sweep(), 24 * 60 * 60_000).unref();
+    const sweep = setInterval(sweep_all, 24 * 60 * 60_000).unref();
     const turned_away = refusal_log();
 
     const runner = (method, route, body) => call_runner(path.join(s.data, 'runner.sock'), method, route, body);
@@ -107,6 +110,24 @@ export function create_gate(s, { notify = () => {} } = {}) {
             return file;
         },
         'GET /api/file': async ({ query }) => readFileSync(files.find(query.get('id'))),
+        // A file Claude asked the owner to edit. Its values go between here and the page alone: the runner never sees them
+        'GET /api/edit': async ({ query, device }) => {
+            const read = await edits.read(query.get('id'));
+            log({ event: 'opened_edit', device, edit: query.get('id') });
+            return read;
+        },
+        'POST /api/edit-value': async ({ body, device }) => {
+            log({ event: 'showed_value', device, edit: body.id });
+            return edits.value(body.id, body.name, body.version);
+        },
+        'POST /api/edit': async ({ body, device }) => {
+            const done = await edits.save(body.id, body);
+            if (!done.saved) return done;
+            log({ event: 'saved_edit', device, edit: body.id });
+            // It's saved either way
+            const untold = await runner('POST', '/send', { chat: body.chat, text: saved_words(done) }).then(() => null, e => e.message);
+            return { ...done, untold };
+        },
         'POST /api/answer': async ({ body, device }) => {
             const { chat, id, allow, answers } = body;
             const done = await runner('POST', '/answer', { chat, id, allow: allow === true, answers });
