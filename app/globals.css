@@ -2988,8 +2988,37 @@ a.pager-link:hover {
 /* Above 900px the page moves over for an open drawer, which sets --drawer-w */
 @media (min-width: 901px) {
     .shell {
-        padding-right: var(--drawer-w, 0px);
+        padding-right: calc(var(--drawer-w, 0px) + var(--page-bar-w, 0px));
     }
+}
+/* The page's scrollbar at the drawer's left edge, in place of the window's own
+   (components/page-scrollbar.tsx, #511). As wide as the scrollbar itself. A drawer that covers the page leaves the window's */
+.page-scrollbar {
+    display: none;
+}
+@media (min-width: 901px) {
+    .page-scrollbar {
+        display: block;
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        right: var(--drawer-w, 0px);
+        z-index: 40;
+        width: max-content;
+        overflow: hidden;
+    }
+}
+/* A box with no width gives nothing to scroll: a pixel, which the margin takes back */
+.page-scrollbar > div {
+    width: 1px;
+    margin-right: -1px;
+}
+:root[data-page-bar] {
+    scrollbar-width: none;
+}
+/* Safari before 18.2 */
+:root[data-page-bar]::-webkit-scrollbar {
+    display: none;
 }
 /* A page pushed narrower than 700px: the media queries only see the window, so the columns
    that wouldn't fit stack by this attribute instead, set by the drawer */
