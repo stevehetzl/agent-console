@@ -5,7 +5,7 @@ import { context_meter } from '../full/page/context.js';
 import { tokens } from '../full/page/highlight.js';
 import { parse } from '../full/page/markdown.js';
 import { effort_choices, pick_words, with_model } from '../full/page/model-words.js';
-import { counts, running_rows, still_running } from '../full/page/runs.js';
+import { counts, leaving, running_rows, still_running } from '../full/page/runs.js';
 import { ago, step, summary } from '../full/page/steps.js';
 import { chats_about, theirs_to_open, with_ticket } from '../full/page/words.js';
 
@@ -45,6 +45,11 @@ test('what runs: who waits first, idle last, and what a closed tab leaves', () =
     assert.equal(still_running(chats[1]), 'Still running in “tasks”: 1 background task.');
     assert.equal(still_running(chats[3]), 'Still running in “replying”: Claude’s reply and 2 background tasks.');
     for (const c of [chats[0], chats[2], undefined]) assert.equal(still_running(c), null);
+    // After /close: never one at work, one without a session, or one opened again
+    const closed = new Set(['idle', 'tasks', 'gone', 'replying', 'asks', 'not-listed-yet']);
+    assert.deepEqual(leaving(chats, closed, ['tasks']), { idle: ['idle'], wait: ['replying', 'asks', 'not-listed-yet'] });
+    assert.deepEqual(leaving(chats, closed, ['idle', 'not-listed-yet']), { idle: [], wait: ['tasks', 'replying', 'asks'] });
+    assert.deepEqual(leaving(chats, new Set(), []), { idle: [], wait: [] });
 });
 
 test('how full the context is: the fill stays in the track, the words keep the number', () => {

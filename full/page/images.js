@@ -1,4 +1,4 @@
-// In the pane: one image Claude showed, large, and the way to the others.
+// In the pane: one image Claude showed, or one attached to a message, large, and the way to the others.
 import { button, icon, make } from '/dom.js';
 
 const STEP = 1.25;
@@ -9,6 +9,8 @@ export function image_view({ pane, picture, shown }) {
     let file = null;
     let img = null;
     let view = null;
+    /** The images it's one of. */
+    let among = shown;
     /** How large, of its own size. Null: as wide as the pane, and no larger than it is. */
     let zoom = null;
 
@@ -40,10 +42,10 @@ export function image_view({ pane, picture, shown }) {
         if (is && e === document.activeElement) box.focus();
         e.disabled = is;
     }
-    const place = () => shown().findIndex(f => f.id === file?.id);
+    const place = () => among().findIndex(f => f.id === file?.id);
     function show_tools() {
         const at = place();
-        const all = shown().length;
+        const all = among().length;
         // While the chat is read again it has none for a moment
         count.textContent = at < 0 ? '' : `${at + 1} of ${all}`;
         disable(before, at <= 0);
@@ -51,7 +53,7 @@ export function image_view({ pane, picture, shown }) {
         disable(fit, !zoom);
     }
     function go(by) {
-        const next = shown()[place() + by];
+        const next = among()[place() + by];
         if (place() >= 0 && next) open(next);
     }
     function key(event) {
@@ -76,7 +78,9 @@ export function image_view({ pane, picture, shown }) {
         show_tools();
     }
     return {
-        open(next) {
+        /** `others()`: the images it's one of, when that's not those Claude showed. */
+        open(next, others = shown) {
+            among = others;
             open(next);
             box.focus();
         },
@@ -85,6 +89,7 @@ export function image_view({ pane, picture, shown }) {
         /** Locked: nothing of it stays. */
         clear() {
             file = img = view = null;
+            among = shown;
             box.replaceChildren();
             box.removeAttribute('aria-label');
         }
