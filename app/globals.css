@@ -608,7 +608,7 @@ a.account-item {
 .health-table td {
     text-align: left;
     vertical-align: top;
-    padding: var(--px8) var(--px10) var(--px8) 0;
+    padding: var(--px8) var(--px10);
     border-bottom: 1px solid var(--border);
 }
 .health-table tbody tr:last-child th,
@@ -638,7 +638,7 @@ a.account-item {
         display: grid;
         grid-template-columns: 1fr auto;
         border-bottom: 1px solid var(--border);
-        padding: var(--px8) 0;
+        padding: var(--px8) var(--px10);
     }
     .health-table tbody tr:last-child {
         border-bottom: 0;
