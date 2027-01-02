@@ -327,7 +327,7 @@ function mark(state) {
 function show_tabs() {
     const rows = tabs.map(tab => {
         const chat = chats?.find(c => c.id === tab.id);
-        return { title: tab.id ? (chat?.title ?? '…') : 'New chat', state: state_of(chat), current: tab === now };
+        return { title: tab.id ? (chat?.title ?? '…') : 'New chat', about: chat?.about, state: state_of(chat), current: tab === now };
     });
     // Only when something changed: a button must not move from under the pointer
     if (shown_tabs === (shown_tabs = JSON.stringify(rows))) return;
@@ -335,9 +335,9 @@ function show_tabs() {
     // As it was last drawn: the running count may have just made the row narrower
     const [at, seen] = [tab_row.scrollLeft, in_sight];
     $('tabs').replaceChildren(
-        ...rows.map(({ title, state, current }, i) => {
+        ...rows.map(({ title, about, state, current }, i) => {
             const tab = tabs[i];
-            const name = make('button', { type: 'button', className: 'name', title, onclick: () => show_tab(tab) }, ...(state ? [mark(state)] : []), make('span', { textContent: title }));
+            const name = make('button', { type: 'button', className: 'name', title: about ? `${title} - ${about}` : title, onclick: () => show_tab(tab) }, ...(state ? [mark(state)] : []), make('span', { textContent: title }));
             if (current) name.setAttribute('aria-current', 'page');
             const close = button(`Close ${title}`, { className: 'close', title: 'Close the tab. The chat stays.', onclick: () => close_tab(tab) }, icon('close'));
             return make('div', { className: current ? 'tab current' : 'tab' }, name, close);
