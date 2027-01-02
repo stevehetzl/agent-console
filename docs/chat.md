@@ -29,7 +29,7 @@ show the same frame; a ticket's Chats has one of its own (`?ticket=`), with only
   for being seen.
 - **Settings' Chat pane is a second, small frame** (the gate's `/settings`), with how many chats run at once. What the mini keeps is set on a page of the gate's like that one,
   never by the console's own page.
-- It moves with `moveBefore` where the browser has it. Safari loads it again, so its page restores its tabs and unsent text, and is told nothing on the way
+- It moves with `moveBefore` where the browser has it. Safari loads it again, so its page takes its tabs and unsent text from the mini again, and is told nothing on the way
   (`is_there`).
 - **Default in the model picker is what Claude Code's settings say**, and the Agent SDK has no word for it: `setModel(undefined)` is the account's model, `effortLevel: null` the
   model's effort, and a resumed session keeps the model it had. So the runner always names both (`models.mjs`).

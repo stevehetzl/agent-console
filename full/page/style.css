@@ -532,6 +532,12 @@ header :focus-visible {
     padding-left: 2rem;
     font-size: 0.8rem;
 }
+#running .lock {
+    margin-top: 0.25rem;
+    border-top: 1px solid var(--axis);
+    padding: 0.4rem 0.6rem 0.15rem 0.9rem;
+    color: var(--ink-2);
+}
 #running .line > button:not(.name) {
     flex: none;
     padding: 0 0.5rem;
