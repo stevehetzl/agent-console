@@ -21,10 +21,15 @@ import {
     try_code,
     unlock_state
 } from './lib.mjs';
+import { tab_store } from './tabs.mjs';
 
 const MAX_BODY = 16 * 1024;
 /** Once unlocked: room for a long paste. */
 const MAX_CHAT_BODY = 512 * 1024;
+/** Every open tab, with what isn't sent yet. */
+const MAX_TABS_BODY = 8 * 1024 * 1024;
+/** How often a page that watches is told something, so that it knows the line is alive. */
+const BEAT_MS = 15_000;
 /** How often an open chat is checked against the unlock. */
 const RECHECK_MS = 5000;
 const here = name => fileURLToPath(new URL(name, import.meta.url));
@@ -37,7 +42,7 @@ const PAGES = {
     '/chat.js': ['page/chat.js', 'text/javascript; charset=utf-8', false],
     '/theme.js': ['page/theme.js', 'text/javascript; charset=utf-8', false],
     ...Object.fromEntries(
-        ['context', 'dom', 'edit', 'highlight', 'images', 'log', 'markdown', 'model', 'model-words', 'pane', 'projects', 'running', 'running-page', 'runs', 'settings', 'steps', 'suggest', 'words'].map(n => [`/${n}.js`, [`page/${n}.js`, 'text/javascript; charset=utf-8', false]])
+        ['context', 'dom', 'edit', 'highlight', 'images', 'log', 'markdown', 'model', 'model-words', 'pane', 'projects', 'running', 'running-page', 'runs', 'settings', 'steps', 'suggest', 'tabs', 'words'].map(n => [`/${n}.js`, [`page/${n}.js`, 'text/javascript; charset=utf-8', false]])
     ),
     '/unlock.js': ['page/unlock.js', 'text/javascript; charset=utf-8', false],
     '/style.css': ['page/style.css', 'text/css; charset=utf-8', false]
@@ -66,7 +71,15 @@ export function create_gate(s, { notify = () => {} } = {}) {
     const unlock = unlock_state(device => log({ event: 'timed_out', device }));
     const files = file_store(s.data);
     const edits = edit_store(s.data, { cwd: s.cwd, ...(s.secrets ? { secrets: s.secrets } : {}) });
-    const sweep_all = () => (files.sweep(), edits.sweep());
+    const has_file = id => {
+        try {
+            return !!files.find(id);
+        } catch {
+            return false;
+        }
+    };
+    const tabs = tab_store({ kept: read('tabs.json', null), save: value => save('tabs.json', value), has_file });
+    const sweep_all = () => (files.sweep(), edits.sweep(), tabs.sweep());
     sweep_all();
     // An unlock that runs out is logged then, not when someone next looks
     const clock = setInterval(() => unlock.open_on(), 60_000).unref();
@@ -80,6 +93,8 @@ export function create_gate(s, { notify = () => {} } = {}) {
     /** What needs the unlock: passed on to the runner. */
     const chat_routes = {
         'GET /api/chats': ({ query }) => runner('GET', `/chats?looking=${encodeURIComponent(query.get('looking') ?? '')}`),
+        // The open tabs, for every device. Not in the log: it would have a line for every few words typed
+        'POST /api/tabs': async ({ body }) => tabs.change(body),
         'GET /api/find': ({ query }) => runner('GET', `/find?${query}`),
         'GET /api/about': ({ query }) => runner('GET', `/about?${query}`),
         'GET /api/places': () => runner('GET', '/places'),
@@ -168,6 +183,26 @@ export function create_gate(s, { notify = () => {} } = {}) {
         });
     }
 
+    /** The open tabs now and at every change, one JSON a line, for as long as this unlock lasts. */
+    function watch_tabs(res, { token, device }) {
+        const write = state => res.write(JSON.stringify(state) + '\n');
+        const end = () => {
+            clearInterval(recheck);
+            clearInterval(beat);
+            watching.delete(end);
+            stop();
+            res.destroy();
+        };
+        const recheck = setInterval(() => unlock.check(token, device) || end(), RECHECK_MS);
+        const beat = setInterval(() => res.write('\n'), BEAT_MS);
+        // Never to one whose unlock ended since it was last checked
+        const stop = tabs.watch(state => (unlock.check(token, device) ? write(state) : end()));
+        watching.add(end);
+        res.on('close', end);
+        res.writeHead(200, { ...page_headers(s, false), 'content-type': 'application/x-ndjson' });
+        write(tabs.state());
+    }
+
     const routes = {
         'GET /api/status': ({ token, device }) => {
             const now = unlock.check(token, device);
@@ -252,12 +287,13 @@ export function create_gate(s, { notify = () => {} } = {}) {
             if (page) return send(200, readFileSync(here(page[0])), { 'content-type': page[1], ...page_headers(s, page[2]) });
             const name = `${req.method} ${pathname}`;
             const chat_route = Object.hasOwn(chat_routes, name) && chat_routes[name];
-            if (chat_route || name === 'GET /api/watch') {
+            if (chat_route || name === 'GET /api/watch' || name === 'GET /api/tabs') {
                 const token = token_of(req);
                 const device = device_of(req.headers, s);
                 if (!unlock.check(token, device)) return send(401, { error: 'locked' });
+                if (name === 'GET /api/tabs') return watch_tabs(res, { token, device });
                 if (!chat_route) return watch(req, res, { token, device, chat: searchParams.get('chat') ?? '' });
-                const body = req.method === 'POST' ? await (name === 'POST /api/file' ? read_bytes(req, MAX_FILE) : read_body(req, MAX_CHAT_BODY)) : {};
+                const body = req.method === 'POST' ? await (name === 'POST /api/file' ? read_bytes(req, MAX_FILE) : read_body(req, name === 'POST /api/tabs' ? MAX_TABS_BODY : MAX_CHAT_BODY)) : {};
                 // Again: it may have been locked while the body came in
                 if (!unlock.check(token, device)) return send(401, { error: 'locked' });
                 const work = chat_route({ body, device, query: searchParams });

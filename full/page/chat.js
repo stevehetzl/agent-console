@@ -12,13 +12,17 @@ import { counts, still_running } from '/runs.js';
 import { ago } from '/steps.js';
 import { suggestions } from '/suggest.js';
 import { tooltips } from '/dom.js';
+import { plain, tab_sync } from '/tabs.js';
 import { chats_about, theirs_to_open, tickets_in, with_projects, with_ticket } from '/words.js';
 
 const KEY = 'full-token';
 /** In a ticket's Chats, that ticket: only the chats about it show. The frame of the panel and the Chat page has none. */
 const ticket = new URLSearchParams(location.search).get('ticket')?.toLowerCase() || null;
+// A ticket's tabs are this browser's alone. Without a ticket: where the tabs were before the mini kept them (#528), taken over once.
 // Every frame in the browser's tab shares its storage
 const TABS = ticket ? `full-tabs:${ticket}` : 'full-tabs';
+/** The key of the tab in front: each device has its own, and a new window starts on the last one. */
+const FRONT = 'full-front';
 /** The chat picked in the console's Running list (running-page.js), until this page shows it. */
 const PICKED = 'full-picked';
 const MAX_FILE = 50 * 1024 * 1024;
@@ -38,7 +42,7 @@ async function call(url, body) {
     if (!res) throw new Error('The Mac mini isn’t answering.');
     const value = await res.json();
     if (res.status === 401) show();
-    if (!res.ok) throw new Error(value.error);
+    if (!res.ok) throw Object.assign(new Error(value.error), { status: res.status });
     return value;
 }
 function problem(words) {
@@ -61,9 +65,10 @@ async function show() {
     $('beside').hidden = !unlocked;
     document.querySelector('header').hidden = document.querySelector('main').hidden = !unlocked;
     $('unlock').hidden = !status || unlocked;
-    $('lock-other').hidden = !status?.open_on || unlocked;
-    $('state').textContent = !status ? 'The Mac mini isn’t answering.' : status.open_on ? `Unlocked on ${status.open_on}, not here.` : 'Locked';
+    $('lock-other').hidden = !status?.open_on?.length || unlocked;
+    $('state').textContent = !status ? 'The Mac mini isn’t answering.' : status.open_on?.length ? `Unlocked on ${status.open_on.join(' and ')}, not here.` : 'Locked';
     if (unlocked) {
+        if (!ticket) sync.start();
         if (!before) show_tab(now);
         else if (!watching) watch();
         list();
@@ -77,7 +82,14 @@ async function show() {
         pane.close();
         images.clear();
         edits.clear();
-        for (const tab of tabs) Object.assign(tab, { text: '', files: [], projects: null });
+        if (ticket) for (const tab of tabs) Object.assign(tab, { text: '', files: [], projects: null });
+        else {
+            // The mini has them, for the next unlock
+            sync.stop();
+            synced = false;
+            tabs = [(now = new_tab())];
+            sessionStorage.removeItem(TABS);
+        }
         // Nor in what a ticket's Chats that was left had kept
         for (const key of Object.keys(sessionStorage)) if (key.startsWith('full-tabs:')) sessionStorage.removeItem(key);
         sessionStorage.removeItem(PICKED);
@@ -132,9 +144,9 @@ window.addEventListener('storage', event => (event.key === KEY || event.key === 
 
 // The tabs: each a chat, or a new one (no id yet), with what's in its box and the projects ticked for it (null: none yet)
 
-const new_tab = (id = null, projects = null) => ({ id, text: '', files: [], projects });
+const new_tab = (id = null, projects = null) => ({ key: crypto.randomUUID(), id, text: '', files: [], projects });
 const kept = JSON.parse(sessionStorage.getItem(TABS) ?? 'null');
-let tabs = kept?.tabs ?? [new_tab()];
+let tabs = kept?.tabs.map(t => ({ ...new_tab(), ...t })) ?? [new_tab()];
 let now = tabs[kept?.at] ?? tabs[0];
 /** The mini's chats, newest first, once it has said. */
 let chats = null;
@@ -151,11 +163,66 @@ function is_new_look(e, look) {
 /** Chats that finished while another was looked at. */
 const unseen = new Set();
 
-/** A reload keeps the tabs and what wasn't sent yet. */
+/** A reload keeps the tabs and what wasn't sent yet: the mini has them, but for a ticket's. */
 function save() {
-    const keep = tabs.map(({ id, text, files, projects }) => ({ id, text, projects, files: files.filter(f => !f.sending).map(({ id, name }) => ({ id, name })) }));
-    sessionStorage.setItem(TABS, JSON.stringify({ tabs: keep, at: tabs.indexOf(now) }));
+    if (ticket) return sessionStorage.setItem(TABS, JSON.stringify({ tabs: tabs.map(plain), at: tabs.indexOf(now) }));
+    // Until the mini has said, the tab in front is only a stand-in
+    if (!synced) return;
+    for (const storage of [sessionStorage, localStorage]) storage.setItem(FRONT, now.key);
+    sync.changed();
 }
+/** Whether the mini has said which tabs are open, since the unlock. */
+let synced = false;
+const sync = tab_sync({
+    send: change => call('/api/tabs', change),
+    async listen(got, signal) {
+        const res = await fetch('/api/tabs', { headers: { authorization: `Bearer ${token()}` }, signal });
+        if (!res.ok) return;
+        const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+        let rest = '';
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) return;
+            const lines = (rest + value).split('\n');
+            rest = lines.pop();
+            for (const line of lines) got(line && JSON.parse(line));
+        }
+    },
+    // What stood in until the mini had said isn't a tab the owner opened
+    mine: () => (synced ? tabs : tabs.filter(t => !is_empty(t))),
+    show: take_tabs,
+    dropped: show,
+    // Not that the mini doesn't answer: the page says so itself
+    problem: e => e.status === 400 && problem(e.message)
+});
+/** The tabs as they are on every device now. The one in front stays, unless it was closed elsewhere. */
+function take_tabs(next, first) {
+    const at = tabs.indexOf(now);
+    tabs = next.length ? next : [new_tab()];
+    if (first) {
+        synced = true;
+        sessionStorage.removeItem(TABS);
+    }
+    if (tabs.includes(now)) {
+        // Sent or cleared elsewhere: it's another chat now
+        if (now.id !== shown_id) show_tab(now, false);
+        else if (now.text !== text.value) {
+            suggest.hide();
+            text.value = now.text;
+            grow();
+        }
+    } else {
+        const front = [sessionStorage, localStorage].map(s => tabs.find(t => t.key === s.getItem(FRONT))).find(Boolean);
+        const same = now.id && tabs.find(t => t.id === now.id);
+        show_tab(same || (first ? (front ?? tabs.at(-1)) : tabs[Math.min(at, tabs.length - 1)]), false);
+    }
+    if (chats && tabs.some(t => t.id && !chat_of(t))) list();
+    show_box();
+    show_tabs();
+    save();
+}
+/** The chat that shows, as its tab may have become another elsewhere. */
+let shown_id = null;
 /** A new chat nothing was written in yet: in a ticket's Chats its box has the ticket's name. */
 const is_empty = tab => !tab.id && !tab.files.length && !tab.sending && (!tab.text || tab.text.trim().toLowerCase() === ticket);
 /** The ticket's name and project, from the mini: the console isn't trusted. Asked for once. */
@@ -217,10 +284,12 @@ const model = model_menu({
         list();
     }
 });
-function show_tab(tab) {
+/** `focus`: not for what another device did. */
+function show_tab(tab, focus = true) {
     suggest.hide();
     pane.close();
     now = tab;
+    shown_id = tab.id;
     unseen.delete(tab.id);
     save();
     leave();
@@ -235,7 +304,7 @@ function show_tab(tab) {
     // Also when it was open already, and the row was scrolled away from it
     to_current();
     watch();
-    if (!touch.matches) text.focus();
+    if (focus && !touch.matches) text.focus();
     // Once it's known that no chat about it is there to open instead
     if (ticket && chats && !tab.text && is_empty(tab)) name_ticket(tab);
 }
@@ -398,13 +467,22 @@ const seen_now = () => in_view && !document.hidden;
 function seen_again() {
     if (!unlocked || !seen_now()) return;
     take_picked();
+    if (!ticket) sync.wake();
     list();
 }
 new IntersectionObserver(entries => {
     in_view = entries.at(-1).isIntersecting;
     seen_again();
 }).observe(document.documentElement);
-document.addEventListener('visibilitychange', seen_again);
+document.addEventListener('visibilitychange', () => {
+    seen_again();
+    if (document.hidden) sync.flush();
+});
+// A reload right after a key: what the mini hasn't got yet still goes
+window.addEventListener('pagehide', () => {
+    const body = unlocked && sync.unsent();
+    if (body) fetch('/api/tabs', { method: 'POST', keepalive: true, headers: { authorization: `Bearer ${token()}` }, body: JSON.stringify(body) }).catch(() => {});
+});
 
 async function list() {
     const asked = new Set(tabs.map(t => t.id));
@@ -412,7 +490,6 @@ async function list() {
     const looking = seen_now() && now.id;
     const got = await call(looking ? `/api/chats?looking=${encodeURIComponent(looking)}` : '/api/chats').catch(() => null);
     if (!got || !unlocked) return;
-    const first = !chats && !kept && !ticket;
     const before = ticket && chats;
     for (const c of got.chats) {
         const was = chats?.find(x => x.id === c.id);
@@ -426,11 +503,6 @@ async function list() {
     tell_console(counts(chats));
     // One the mini no longer has. Not one that was made since it was asked
     for (const tab of tabs) if (tab.id && asked.has(tab.id) && !chats.some(c => c.id === tab.id)) close_tab(tab);
-    // A first look: what Claude is busy with is open already
-    if (first) {
-        tabs.push(...chats.filter(c => (c.working || c.waiting) && !tabs.some(t => t.id === c.id)).map(c => new_tab(c.id)));
-        save();
-    }
     if (ticket) open_theirs(before);
     show_tabs();
     show_box();

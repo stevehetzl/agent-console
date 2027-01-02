@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -143,7 +143,7 @@ test('a new passkey is refused unless verified, for this address and of the righ
     assert.throws(() => read_new_passkey({ ...authenticator().create(taken.issue('add')), id: 'b3RoZXI' }, S, taken), /differ/);
 });
 
-test('the unlock: one device, 12 hours, used or not, and only the newest', () => {
+test('the unlock: one for each device, 12 hours, used or not, and only its newest', () => {
     const u = unlock_state();
     const { token } = u.open('laptop', 0);
     assert.ok(u.check(token, 'laptop', { now: 1 }));
@@ -156,19 +156,30 @@ test('the unlock: one device, 12 hours, used or not, and only the newest', () =>
     assert.equal(u.check(token, 'laptop', { now: UNLOCK_MS }), null);
 
     const old = u.open('laptop', 0).token;
-    const newer = u.open('phone', 0).token;
-    assert.equal(u.check(old, 'laptop', { now: 1 }), null);
+    const newer = u.open('laptop', 0).token;
+    const phone = u.open('phone', 5).token;
+    assert.equal(u.check(old, 'laptop', { now: 6 }), null);
+    assert.ok(u.check(newer, 'laptop', { now: 6 }));
+    assert.ok(u.check(phone, 'phone', { now: 6 }));
+    // Each holds on its own device alone
+    assert.equal(u.check(phone, 'laptop', { now: 6 }), null);
+    assert.equal(u.check(newer, 'laptop', { now: UNLOCK_MS }), null);
+    assert.ok(u.check(phone, 'phone', { now: UNLOCK_MS }));
+    const again = u.open('laptop', 6).token;
+    // A lock ends them all
     assert.equal(u.lock(), true);
-    assert.equal(u.check(newer, 'phone', { now: 1 }), null);
+    assert.equal(u.check(phone, 'phone', { now: 7 }), null);
+    assert.equal(u.check(again, 'laptop', { now: 7 }), null);
+    assert.equal(u.lock(), false);
 });
 
 test('an unlock that runs out says so once, and names its device until then', () => {
     const ended = [];
     const u = unlock_state(device => ended.push(device));
     u.open('laptop', 0);
-    assert.equal(u.open_on(UNLOCK_MS - 1), 'laptop');
-    assert.equal(u.open_on(UNLOCK_MS), null);
-    assert.equal(u.open_on(UNLOCK_MS + 1), null);
+    assert.equal(u.open_on(UNLOCK_MS - 1).join(), 'laptop');
+    assert.equal(u.open_on(UNLOCK_MS).length, 0);
+    assert.equal(u.open_on(UNLOCK_MS + 1).length, 0);
     assert.deepEqual(ended, ['laptop']);
 });
 
@@ -276,10 +287,42 @@ test('the gate: add a passkey with a code, unlock, look, lock', async t => {
     assert.equal((await look('100.1.1.1')).body.unlocked, true);
     assert.equal((await look('100.1.1.2')).body.unlocked, false);
     // The other device sees that it's open, so that it can lock it
-    assert.equal((await look('100.1.1.2')).body.open_on, 'laptop');
+    assert.deepEqual((await look('100.1.1.2')).body.open_on, ['laptop']);
+
+    // A second device's unlock leaves the first, and both have the same tabs
+    const more = await call('POST', '/api/unlock/options');
+    const { body: phone } = await call('POST', '/api/unlock', { body: key.get(more.body.challenge), headers: { 'x-forwarded-for': '100.1.1.2' } });
+    assert.equal((await look('100.1.1.1')).body.unlocked, true);
+    const on_laptop = { authorization: `Bearer ${unlocked.token}` };
+    const on_phone = { authorization: `Bearer ${phone.token}`, 'x-forwarded-for': '100.1.1.2' };
+    for (const method of ['GET', 'POST']) for (const headers of [{}, { ...on_phone, 'x-forwarded-for': '100.1.1.1' }]) assert.equal((await call(method, '/api/tabs', { headers, body: method === 'POST' ? {} : undefined })).status, 401);
+    const lines = [];
+    const ended = new Promise((resolve, reject) => {
+        const req = http.request({ port: gate.address().port, path: '/api/tabs', headers: { ...HEADERS, ...on_phone } }, res => {
+            res.on('data', d => lines.push(...String(d).split('\n').filter(Boolean).map(l => JSON.parse(l))));
+            res.on('error', () => {});
+            res.on('close', resolve);
+        });
+        req.on('error', reject);
+        req.end();
+    });
+    const until = async ok => {
+        for (let i = 0; i < 200 && !ok(); i++) await new Promise(done => setTimeout(done, 10));
+        assert.ok(ok());
+    };
+    await until(() => lines.length === 1);
+    const tab = { key: 'key-of-a-tab', id: null, text: 'not sent yet', projects: null, files: [] };
+    assert.equal((await call('POST', '/api/tabs', { headers: on_laptop, body: { put: [tab] } })).status, 200);
+    await until(() => lines.length === 2);
+    assert.deepEqual(lines[1].tabs, [tab]);
+    assert.deepEqual(JSON.parse(readFileSync(path.join(data, 'tabs.json'), 'utf8')).tabs, [tab]);
+    assert.equal(statSync(path.join(data, 'tabs.json')).mode & 0o777, 0o600);
     // From another device too
     await call('POST', '/api/lock', { headers: { 'x-forwarded-for': '100.1.1.2' } });
     assert.equal((await look('100.1.1.1')).body.unlocked, false);
+    // And it ends what the phone was watching
+    await ended;
+    assert.equal((await call('GET', '/api/tabs', { headers: on_phone })).status, 401);
 
     // The new passkey, not the unlock (owner, 2026-12-31): that one is only in the log
     assert.equal(told.length, 1);
@@ -296,9 +339,11 @@ test('the gate: add a passkey with a code, unlock, look, lock', async t => {
         'passkey_refused',
         'passkey_refused',
         'unlocked',
+        'unlocked',
         'locked',
         // No runner in this test, and the log says that nothing answered
         'stopped_all'
     ]);
+    assert.ok(!log.join().includes('not sent yet'));
     assert.ok(!log.join().includes(unlocked.token) && !log.join().includes(code));
 });

@@ -176,37 +176,41 @@ export function check_passkey(body, purpose, passkeys, s, taken, now = Date.now(
 }
 
 /**
- * The unlock: one at a time, for one device, kept only in memory, so a restart locks. Its token is
- * kept as a hash. It ends at a set time, used or not (the owner's call, 2026-12-30: one unlock a day).
+ * The unlocks: one for each device, each with a passkey of its own (owner, 2027-01-02), kept only in memory, so a restart locks.
+ * A token is kept as a hash, and holds on its own device alone. An unlock ends at a set time, used or not (the owner's call,
+ * 2026-12-30: one unlock a day). A lock ends them all.
  */
 export function unlock_state(on_timeout = () => {}) {
-    let now_open = null;
+    const unlocks = new Map();
     const expire = now => {
-        if (!now_open || now_open.until > now) return;
-        const { device } = now_open;
-        now_open = null;
-        on_timeout(device);
+        for (const [device, { until }] of [...unlocks]) {
+            if (until > now) continue;
+            unlocks.delete(device);
+            on_timeout(device);
+        }
     };
     return {
+        /** A device's new unlock takes the place of its last. */
         open(device, now = Date.now()) {
             const token = randomBytes(32).toString('base64url');
-            now_open = { hash: sha256(token), device, until: now + UNLOCK_MS };
-            return { token, until: now_open.until };
+            const until = now + UNLOCK_MS;
+            unlocks.set(device, { hash: sha256(token), until });
+            return { token, until };
         },
         check(token, device, { now = Date.now() } = {}) {
             expire(now);
-            if (!now_open || !token || now_open.device !== device) return null;
-            if (!same(sha256(token), now_open.hash)) return null;
-            return { device, until: now_open.until };
+            const its = unlocks.get(device);
+            if (!its || !token || !same(sha256(token), its.hash)) return null;
+            return { device, until: its.until };
         },
-        /** The device it's unlocked on, or null: any device may see that, and lock it. */
+        /** The devices it's unlocked on: any device may see that, and lock them. */
         open_on(now = Date.now()) {
             expire(now);
-            return now_open?.device ?? null;
+            return [...unlocks.keys()];
         },
         lock() {
-            const was = !!now_open;
-            now_open = null;
+            const was = unlocks.size > 0;
+            unlocks.clear();
             return was;
         }
     };

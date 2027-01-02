@@ -1,0 +1,169 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { changes, merge, tab_sync } from '../full/page/tabs.js';
+import { MAX_TABS, MAX_TEXT, tab_store } from '../full/tabs.mjs';
+
+const tab = (name, more) => ({ key: `key-of-${name}`, id: null, text: '', projects: null, files: [], ...more });
+const names = tabs => tabs.map(t => t.key.slice(7)).join(' ');
+const store = (...tabs) => tab_store({ kept: { rev: 1, tabs }, save() {} });
+
+test('the mini keeps the tabs in their order, and nothing it wasn’t meant to', () => {
+    const saved = [];
+    const s = tab_store({ kept: null, save: v => saved.push(v) });
+    s.change({ put: [tab('a'), tab('b')] });
+    s.change({ put: [{ ...tab('c'), after: 'key-of-a', junk: 1 }, { ...tab('d'), after: null }] });
+    assert.equal(names(s.state().tabs), 'd a c b');
+    assert.ok(!JSON.stringify(s.state()).includes('junk'));
+    s.change({ put: [tab('a', { text: 'hi' })], close: ['key-of-d'] });
+    assert.deepEqual(saved.at(-1), s.state());
+    assert.equal(s.state().tabs[0].text, 'hi');
+    const before = s.state().rev;
+    assert.equal(s.change({ put: [tab('a', { text: 'hi' })] }).rev, before);
+
+    const odd = [{ key: '../x' }, { key: undefined }, { id: 5 }, { text: null }, { text: 'x'.repeat(MAX_TEXT + 1) }, { projects: 'a' }, { files: [{ id: 1, name: 'x' }] }, { files: null }];
+    for (const more of odd) assert.throws(() => s.change({ put: [tab('ok'), tab('e', more)] }), /can’t be kept/);
+    assert.throws(() => s.change({ put: Array.from({ length: MAX_TABS + 1 }, (_, i) => tab(`n${i}`)) }), /At most/);
+    assert.equal(s.state().rev, before);
+});
+
+test('the mini: one tab a chat, and no file that’s gone', () => {
+    const s = tab_store({ kept: { rev: 1, tabs: [tab('a', { id: 'chat', files: [{ id: 'x', name: 'x.png' }, { id: 'y', name: 'y.png' }] })] }, save() {}, has_file: id => id === 'y' });
+    s.change({ put: [tab('b', { id: 'chat' })] });
+    assert.equal(names(s.state().tabs), 'a');
+    s.sweep();
+    assert.deepEqual(s.state().tabs[0].files.map(f => f.id), ['y']);
+});
+
+test('what to tell the mini', () => {
+    const base = [tab('a'), tab('b')];
+    assert.equal(changes([tab('a'), tab('b')], base), null);
+    const sending = { name: 'big.png', sending: Promise.resolve() };
+    assert.equal(changes([tab('a', { files: [sending] }), tab('b')], base), null);
+    const { put, close } = changes([tab('a'), tab('c'), tab('d')], base);
+    assert.deepEqual(put.map(t => [names([t]), t.after]), [['c', 'key-of-a'], ['d', 'key-of-c']]);
+    assert.deepEqual(close, ['key-of-b']);
+});
+
+test('what changed elsewhere shows, and what was done here stays', () => {
+    const base = [tab('a', { text: 'x' }), tab('b'), tab('c'), tab('d')];
+    const sending = { name: 'big.png', sending: Promise.resolve() };
+    // b was typed in, c was closed, n is new
+    const mine = [tab('a', { text: 'x', files: [sending] }), tab('b', { text: 'here' }), tab('n'), tab('d')];
+    const [a] = mine;
+    const next = merge(mine, base, [tab('a', { text: 'there' }), tab('b', { text: 'there' }), tab('c'), tab('e')]);
+    assert.equal(names(next), 'a b n e');
+    assert.equal(next[0], a);
+    assert.equal(a.text, 'there');
+    assert.deepEqual(a.files, [sending]);
+    assert.equal(next[1].text, 'here');
+    // Closed there but typed in here: it stays
+    assert.equal(names(merge([tab('b', { text: 'here' })], [tab('b')], [])), 'b');
+    // Opened on both: the mini's one
+    assert.equal(names(merge([tab('x', { id: 'chat' })], [], [tab('y', { id: 'chat' })])), 'y');
+});
+
+/** A page with its own tabs, on a line to the mini that takes `ms` each way and can be cut. */
+function page(s, { tabs = [], ms = 5, fail = () => false } = {}) {
+    const p = { tabs, shown: 0 };
+    p.sync = tab_sync({
+        wait_ms: 5,
+        retry_ms: 20,
+        mine: () => p.tabs,
+        show: next => ((p.tabs = next), p.shown++),
+        async send(change) {
+            const sent = structuredClone(change);
+            await sleep(ms);
+            if (fail()) throw new Error('down');
+            const reply = structuredClone(s.change(sent));
+            await sleep(ms);
+            return reply;
+        },
+        listen(got, signal) {
+            return new Promise(done => {
+                const later = state => {
+                    const copy = structuredClone(state);
+                    setTimeout(() => got(copy), ms);
+                };
+                later(s.state());
+                const stop = s.watch(later);
+                p.cut = () => (stop(), done());
+                signal.addEventListener('abort', p.cut);
+            });
+        }
+    });
+    p.sync.start();
+    return p;
+}
+const settle = () => sleep(150);
+
+test('two devices end up with the same tabs', async () => {
+    const s = store(tab('a'));
+    const [one, two] = [page(s), page(s, { ms: 12 })];
+    await settle();
+    one.tabs.push(tab('b', { text: 'from one' }));
+    two.tabs.push(tab('c', { text: 'from two' }));
+    one.sync.changed();
+    two.sync.changed();
+    await settle();
+    assert.equal(one.tabs.length, 3);
+    assert.deepEqual(one.tabs, two.tabs);
+    two.tabs = two.tabs.filter(t => t.text !== 'from one');
+    two.sync.changed();
+    await settle();
+    assert.equal(names(one.tabs), 'a c');
+    const shown = one.shown;
+    await settle();
+    assert.equal(one.shown, shown);
+    one.sync.stop();
+    two.sync.stop();
+});
+
+test('typing is never undone by its own echo, or by another tab’s news', async () => {
+    const s = store(tab('a'), tab('b'));
+    const [one, two] = [page(s, { ms: 9 }), page(s, { ms: 3 })];
+    await settle();
+    const [box, other] = [one.tabs[0], two.tabs[1]];
+    let said = '';
+    for (let i = 0; i < 60; i++) {
+        // Also taking a letter back, to what the mini last had
+        said = i % 5 === 4 ? said.slice(0, -1) : said + i;
+        box.text = said;
+        one.sync.changed();
+        other.text += 'z';
+        two.sync.changed();
+        await sleep(3);
+        assert.equal(box.text, said);
+    }
+    await settle();
+    assert.equal(two.tabs[0].text, said);
+    assert.equal(one.tabs[1].text, 'z'.repeat(60));
+    one.sync.stop();
+    two.sync.stop();
+});
+
+test('a line that drops: what was done meanwhile gets there, and a lock leaves nothing on its way', async () => {
+    const s = store(tab('a'));
+    let down = false;
+    const p = page(s, { fail: () => down });
+    await settle();
+    down = true;
+    p.cut();
+    p.tabs[0].text = 'while it was down';
+    p.sync.changed();
+    await sleep(40);
+    assert.equal(s.state().tabs[0].text, '');
+    assert.equal(p.sync.unsent().put.length, 1);
+    down = false;
+    await settle();
+    assert.equal(s.state().tabs[0].text, 'while it was down');
+    assert.equal(p.sync.unsent(), null);
+
+    p.tabs[0].text = 'typed as it locks';
+    p.sync.changed();
+    p.sync.stop();
+    p.tabs = [];
+    await settle();
+    assert.equal(s.state().tabs.length, 1);
+    assert.deepEqual(p.tabs, []);
+});
