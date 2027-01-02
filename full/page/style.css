@@ -792,7 +792,7 @@ body.running #state {
     flex: none;
     padding: 0.4rem 1rem;
     border-bottom: 1px solid var(--border);
-    background: var(--raised);
+    background: var(--sunk);
 }
 #projects-button {
     display: block;
