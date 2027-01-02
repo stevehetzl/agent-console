@@ -21,6 +21,8 @@ const ticket = new URLSearchParams(location.search).get('ticket')?.toLowerCase()
 // A ticket's tabs are this browser's alone. Without a ticket: where the tabs were before the mini kept them (#528), taken over once.
 // Every frame in the browser's tab shares its storage
 const TABS = ticket ? `full-tabs:${ticket}` : 'full-tabs';
+/** The tabs while the mini hasn't confirmed them all: a reload, also with the mini out of reach, goes on from there. */
+const UNSENT = 'full-unsent';
 /** The key of the tab in front: each device has its own, and a new window starts on the last one. */
 const FRONT = 'full-front';
 /** The chat picked in the console's Running list (running-page.js), until this page shows it. */
@@ -68,7 +70,7 @@ async function show() {
     $('lock-other').hidden = !status?.open_on?.length || unlocked;
     $('state').textContent = !status ? 'The Mac mini isn’t answering.' : status.open_on?.length ? `Unlocked on ${status.open_on.join(' and ')}, not here.` : 'Locked';
     if (unlocked) {
-        if (!ticket) sync.start();
+        if (!ticket) sync.start(unsent?.base);
         if (!before) show_tab(now);
         else if (!watching) watch();
         list();
@@ -93,6 +95,8 @@ async function show() {
             synced = false;
             tabs = [(now = new_tab())];
         }
+        unsent = null;
+        sessionStorage.removeItem(UNSENT);
         // Nor in what a ticket's Chats that was left had kept
         for (const key of Object.keys(sessionStorage)) if (key.startsWith('full-tabs:')) sessionStorage.removeItem(key);
         sessionStorage.removeItem(PICKED);
@@ -152,8 +156,11 @@ window.addEventListener('storage', event => (event.key === KEY || event.key === 
 const new_tab = (id = null, projects = null) => ({ key: crypto.randomUUID(), id, text: '', files: [], projects });
 /** Those of this browser. Null once the mini has them. */
 let kept = JSON.parse(sessionStorage.getItem(TABS) ?? 'null');
-let tabs = kept?.tabs.map(t => ({ ...new_tab(), ...t })) ?? [new_tab()];
-let now = tabs[kept?.at] ?? tabs[0];
+/** What the mini hadn't confirmed before this page was loaded. Null once it has said what it has. */
+let unsent = kept || ticket ? null : JSON.parse(sessionStorage.getItem(UNSENT) ?? 'null');
+let tabs = kept?.tabs.map(t => ({ ...new_tab(), ...t })) ?? unsent?.tabs ?? [];
+if (!tabs.length) tabs = [new_tab()];
+let now = tabs[kept?.at] ?? tabs.find(t => t.key === sessionStorage.getItem(FRONT)) ?? tabs[0];
 /** The mini's chats, newest first, once it has said. */
 let chats = null;
 /** The projects a chat can run in, the usual one first. */
@@ -172,6 +179,13 @@ const unseen = new Set();
 /** A reload keeps the tabs and what wasn't sent yet: the mini has them, but for a ticket's. */
 function save() {
     if (ticket) return sessionStorage.setItem(TABS, JSON.stringify({ tabs: tabs.map(plain), at: tabs.indexOf(now) }));
+    const left = sync.unconfirmed();
+    try {
+        if (left) sessionStorage.setItem(UNSENT, JSON.stringify(left));
+        else sessionStorage.removeItem(UNSENT);
+    } catch {
+        // More than the browser keeps: the mini gets it all the same
+    }
     // Until the mini has said, the tab in front is only a stand-in
     if (!synced) return;
     for (const storage of [sessionStorage, localStorage]) storage.setItem(FRONT, now.key);
@@ -195,7 +209,7 @@ const sync = tab_sync({
         }
     },
     // What stood in until the mini had said isn't a tab the owner opened
-    mine: () => (synced ? tabs : tabs.filter(t => !is_empty(t))),
+    mine: () => (synced || unsent ? tabs : tabs.filter(t => !is_empty(t))),
     show: take_tabs,
     dropped: show,
     // Not that the mini doesn't answer: the page says so itself
@@ -207,7 +221,7 @@ function take_tabs(next, first) {
     tabs = next.length ? next : [new_tab()];
     if (first) {
         synced = true;
-        kept = null;
+        kept = unsent = null;
         sessionStorage.removeItem(TABS);
     }
     if (tabs.includes(now)) {

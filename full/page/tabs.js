@@ -120,6 +120,8 @@ export function merge(mine, base, theirs) {
 export function tab_sync({ send, listen, mine, show, dropped = () => {}, problem = () => {}, wait_ms = WAIT_MS, retry_ms = RETRY_MS }) {
     /** What the mini has, as far as is known here. Null: not heard yet. */
     let base = null;
+    /** What it had before this page was loaded again, until it's heard. */
+    let before = null;
     let rev = -1;
     /** While a change is on its way: what came meanwhile may be from before it. */
     let sending = null;
@@ -132,7 +134,7 @@ export function tab_sync({ send, listen, mine, show, dropped = () => {}, problem
         // The same one again still counts: it may be the mini's no to a second tab for a chat
         if (state.rev < rev) return;
         const first = !base;
-        const next = merge(mine(), base ?? [], state.tabs);
+        const next = merge(mine(), base ?? before ?? [], state.tabs);
         rev = state.rev;
         base = state.tabs.map(plain);
         show(next, first);
@@ -186,8 +188,10 @@ export function tab_sync({ send, listen, mine, show, dropped = () => {}, problem
         }, retry_ms);
     }
     return {
-        start() {
+        /** `had`: what `unconfirmed` gave as `base` before a reload, when the page's tabs are its `tabs`. */
+        start(had = null) {
             if (line) return;
+            before = had;
             line = {};
             connect();
         },
@@ -195,13 +199,19 @@ export function tab_sync({ send, listen, mine, show, dropped = () => {}, problem
         stop() {
             line?.call.abort();
             clearTimeout(timer);
-            line = base = sending = held = timer = null;
+            line = base = before = sending = held = timer = null;
             rev = -1;
         },
         changed: () => later(),
         flush,
         /** What the mini hasn't said it got, for a page that's about to go, which ends what's on its way. Told twice, it counts once. */
         unsent: () => base && changes(mine(), base),
+        /** The page's tabs and what the mini had of them, to go on from after a reload, or null when it has them all. */
+        unconfirmed() {
+            const had = base ?? before ?? [];
+            const now = mine();
+            return changes(now, had) || now.some(is_too_long) ? { base: had, tabs: now.map(plain) } : null;
+        },
         /** The page shows again: a phone that slept may hold a dead line. */
         wake() {
             if (!line || Date.now() - heard < QUIET_MS) return;

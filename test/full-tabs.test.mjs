@@ -104,7 +104,7 @@ test('what two devices did to one text or its files: both count', () => {
 });
 
 /** A page, stopped with its test also when that fails: its line would keep the run from ending. With its own tabs, on a line to the mini that takes `ms` each way and can be cut. */
-function page(t, s, { tabs = [], ms = 5, fail = () => false, lose = () => false } = {}) {
+function page(t, s, { tabs = [], ms = 5, fail = () => false, lose = () => false, had } = {}) {
     const p = { tabs, shown: 0 };
     p.sync = tab_sync({
         wait_ms: 5,
@@ -133,7 +133,7 @@ function page(t, s, { tabs = [], ms = 5, fail = () => false, lose = () => false 
             });
         }
     });
-    p.sync.start();
+    p.sync.start(had);
     t.after(() => p.sync.stop());
     return p;
 }
@@ -271,6 +271,24 @@ test('a page that goes while a change is on its way: told again, in any order, i
         await settle(s);
         assert.deepEqual(s.state().tabs.map(x => x.text), ['so far, so good', 'new']);
     }
+});
+
+test('loaded again with the mini out of reach: what it hadn’t confirmed is merged, not put over', async t => {
+    const s = store(tab('a', { text: 'so' }), tab('b'), tab('c'));
+    const old = page(t, s, { fail: () => true });
+    await settle(s);
+    assert.equal(old.sync.unconfirmed(), null);
+    old.tabs[0].text = 'so far';
+    old.tabs = [...old.tabs.slice(0, 2), tab('n', { text: 'new' })];
+    old.sync.changed();
+    const { base, tabs } = JSON.parse(JSON.stringify(old.sync.unconfirmed()));
+    old.sync.stop();
+    s.change({ put: [tab('b', { text: 'from elsewhere', changed: ['text'] }), tab('a', { text: 'And so', changed: ['text'], had: { text: 'so', files: [] } })] });
+    const p = page(t, s, { tabs, had: base });
+    await settle(s);
+    assert.deepEqual(s.state().tabs.map(x => x.text), ['And so far', 'from elsewhere', 'new']);
+    assert.deepEqual(p.tabs, s.state().tabs);
+    assert.equal(p.sync.unconfirmed(), null);
 });
 
 test('a new tab whose reply got lost keeps what another device wrote in it', async t => {
