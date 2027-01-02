@@ -63,7 +63,7 @@ const reads = (e, words) => [e, ...e.querySelectorAll('*')].some(x => letters(x.
 /** Shows each `title` in the page's look, and at once, as the browser's own comes late (#519). Only a tab's waits a moment, not to flash as the mouse passes over the row (#539). The title is off its element while the mouse is on it, so that only one shows. */
 export function tooltips() {
     const GAP = 6;
-    const TAB_WAIT_MS = 300;
+    const TAB_WAIT_MS = 600;
     const tip = make('div', { id: 'tip', hidden: true });
     tip.setAttribute('aria-hidden', 'true');
     document.body.append(tip);
