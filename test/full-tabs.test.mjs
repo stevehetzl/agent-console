@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { changes, merge, tab_sync } from '../full/page/tabs.js';
+import { both_files, both_texts, changes, merge, tab_sync } from '../full/page/tabs.js';
 import { MAX_TABS, MAX_TEXT, tab_store } from '../full/tabs.mjs';
 
 const tab = (name, more) => ({ key: `key-of-${name}`, id: null, text: '', projects: null, files: [], ...more });
@@ -65,7 +65,7 @@ test('what changed elsewhere shows, and what was done here stays', () => {
     assert.equal(next[0], a);
     assert.equal(a.text, 'there');
     assert.deepEqual(a.files, [sending]);
-    assert.equal(next[1].text, 'here');
+    assert.equal(next[1].text, 'there\nhere');
     // Closed there but typed in here: it stays
     assert.equal(names(merge([tab('b', { text: 'here' })], [tab('b')], [])), 'b');
     // Opened on both: the mini's one, with what was written in the other
@@ -74,8 +74,28 @@ test('what changed elsewhere shows, and what was done here stays', () => {
     // Closed there while a file or a message was on its way from here
     for (const more of [{ files: [sending] }, { sending: true }]) assert.equal(names(merge([tab('b', more)], [tab('b')], [])), 'b');
     // The part changed here stays, the part changed there comes
-    const [half] = merge([tab('b', { text: 'here' })], [tab('b')], [tab('b', { id: 'chat', text: 'there' })]);
+    const [half] = merge([tab('b', { text: 'here' })], [tab('b')], [tab('b', { id: 'chat' })]);
     assert.deepEqual([half.id, half.text], ['chat', 'here']);
+    // The one that's sending stays, with what was written in the other
+    const own = tab('o', { id: 'chat', text: 'words', sending: true });
+    assert.deepEqual([merge([own], [tab('o', { id: 'chat' })], [tab('p', { id: 'chat', text: 'theirs' })])[0] === own, own.text], [true, 'words\ntheirs']);
+});
+
+test('what two devices did to one text or its files: both count', () => {
+    const cases = [
+        ['', 'mine', 'theirs', 'theirs\nmine'],
+        ['a', 'abc', 'ab', 'abc'],
+        ['one two three', 'ONE two three', 'one two THREE', 'ONE two THREE'],
+        ['hello', '', 'hello there', ' there'],
+        ['hello', 'hello', 'changed', 'changed'],
+        ['hello', 'mine', 'hello', 'mine'],
+        ['abc', 'aXc', 'aYc', 'aY\nXc'],
+        ['aaa', 'aaaa', 'aa', 'aaa']
+    ];
+    for (const [was, mine, theirs, want] of cases) assert.equal(both_texts(was, mine, theirs), want, want);
+    const f = id => ({ id, name: id });
+    const going = { name: 'x', sending: true };
+    assert.deepEqual(both_files([f('a'), f('b')], [f('b'), f('c'), going], [f('a'), f('b'), f('d')]), [f('b'), f('d'), f('c'), going]);
 });
 
 /** A page with its own tabs, on a line to the mini that takes `ms` each way and can be cut. */
@@ -155,6 +175,34 @@ test('typing is never undone by its own echo, or by another tab’s news', async
     assert.equal(one.tabs[1].text, 'z'.repeat(60));
     one.sync.stop();
     two.sync.stop();
+});
+
+test('offline for hours, or both typing at once: nothing written is lost', async () => {
+    const s = store(tab('a'));
+    let down = true;
+    const [phone, mac] = [page(s, { fail: () => down }), page(s, { ms: 8 })];
+    await settle();
+    phone.cut();
+    phone.tabs[0].text = 'on the train';
+    phone.sync.changed();
+    mac.tabs[0].text = 'a long prompt';
+    mac.sync.changed();
+    await settle();
+    down = false;
+    await settle();
+    assert.equal(s.state().tabs[0].text, 'a long prompt\non the train');
+    for (let i = 0; i < 30; i++) {
+        phone.tabs[0].text += 'p';
+        mac.tabs[0].text = 'm' + mac.tabs[0].text;
+        phone.sync.changed();
+        mac.sync.changed();
+        await sleep(4);
+    }
+    await settle();
+    assert.equal(s.state().tabs[0].text, `${'m'.repeat(30)}a long prompt\non the train${'p'.repeat(30)}`);
+    assert.deepEqual(phone.tabs, mac.tabs);
+    phone.sync.stop();
+    mac.sync.stop();
 });
 
 test('a line that drops: what was done meanwhile gets there, and a lock leaves nothing on its way', async () => {

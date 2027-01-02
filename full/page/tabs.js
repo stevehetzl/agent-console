@@ -17,12 +17,44 @@ export const both = (stays, goes) => ({
     files: [...stays.files, ...goes.files.filter(f => !f.id || !stays.files.some(x => x.id === f.id))].slice(0, 20)
 });
 
+/** What was changed in `was`: `put` took the place of what's between `from` and `to`. */
+function edit(was, is) {
+    const most = Math.min(was.length, is.length);
+    let from = 0;
+    while (from < most && was[from] === is[from]) from++;
+    let end = 0;
+    while (end < most - from && was.at(-1 - end) === is.at(-1 - end)) end++;
+    return { from, to: was.length - end, put: is.slice(from, is.length - end) };
+}
+/** A text that two devices changed since it was `was`, with what each did. In the same place: one after the other. */
+export function both_texts(was, mine, theirs) {
+    if (mine === theirs || theirs === was) return mine;
+    if (mine === was) return theirs;
+    const [a, b] = [edit(was, mine), edit(was, theirs)];
+    const same_place = a.from === b.from && a.to === b.to;
+    if (!same_place && (a.to <= b.from || b.to <= a.from)) {
+        const [one, two] = a.to <= b.from ? [a, b] : [b, a];
+        return was.slice(0, one.from) + one.put + was.slice(one.to, two.from) + two.put + was.slice(two.to);
+    }
+    const [from, to] = [Math.min(a.from, b.from), Math.max(a.to, b.to)];
+    const [m, t] = [a, b].map(e => was.slice(from, e.from) + e.put + was.slice(e.to, to));
+    // The start of the other: typed on from there, and the mini had heard only that much
+    const put = m.startsWith(t) ? m : t.startsWith(m) ? t : `${t}\n${m}`;
+    return was.slice(0, from) + put + was.slice(to);
+}
+/** The same for its files: none that either added is lost, and one that either took out goes. */
+export function both_files(was, mine, theirs) {
+    const has = (files, f) => files.some(x => x.id === f.id);
+    const stay = theirs.filter(f => has(mine, f) || !has(was, f)).map(f => mine.find(x => x.id === f.id) ?? { ...f });
+    return [...stay, ...mine.filter(f => !f.id || (!has(was, f) && !has(theirs, f)))];
+}
+
 /** What to tell the mini, or null. `base`: the tabs as the mini has them. */
 export function changes(mine, base) {
     const put = mine.flatMap((t, i) => {
         const had = base.find(b => b.key === t.key);
         const changed = had ? differ(t, had) : FIELDS;
-        return changed.length ? [{ ...plain(t), after: mine[i - 1]?.key ?? null, changed }] : [];
+        return changed.length ? [{ ...plain(t), after: mine[i - 1]?.key ?? null, changed, ...(had ? { had: { text: had.text, files: had.files } } : {}) }] : [];
     });
     const close = base.filter(t => !mine.some(m => m.key === t.key)).map(t => t.key);
     return put.length || close.length ? { put, close } : null;
@@ -37,11 +69,11 @@ export function merge(mine, base, theirs) {
         // Closed here, and the mini hasn't been told
         if (!own && had.has(tab.key)) continue;
         if (own && had.has(tab.key)) {
-            const changed = differ(own, had.get(tab.key));
-            for (const field of differ(own, tab)) {
-                if (changed.includes(field)) continue;
-                own[field] = field === 'files' ? [...tab.files.map(f => own.files.find(x => x.id === f.id) ?? { ...f }), ...own.files.filter(f => f.sending)] : tab[field];
-            }
+            const was = had.get(tab.key);
+            const changed = differ(own, was);
+            own.text = both_texts(was.text, own.text, tab.text);
+            own.files = both_files(was.files, own.files, tab.files);
+            for (const field of ['id', 'projects']) if (!changed.includes(field)) own[field] = tab[field];
         }
         next.push(own ?? { ...tab, files: tab.files.map(f => ({ ...f })) });
     }
@@ -50,10 +82,10 @@ export function merge(mine, base, theirs) {
         // Closed elsewhere, and nothing was done in it here since, nor is on its way
         const busy = own.sending || own.files.some(f => f.sending);
         if (!busy && had.has(own.key) && look(had.get(own.key)) === look(own)) continue;
-        // Its chat has a tab there already: that one stays, with what wasn't sent here, unless this one is sending
+        // Its chat has a tab there already: that one stays, unless this one is sending, and has what wasn't sent in either
         const other = own.id ? next.findIndex(t => t.id === own.id) : -1;
         if (other >= 0) {
-            if (own.sending) next[other] = own;
+            if (own.sending) next[other] = Object.assign(own, both(own, next[other]));
             else Object.assign(next[other], both(next[other], own));
             continue;
         }

@@ -677,6 +677,36 @@ body.running #state {
 .with-pane main {
     max-width: 39rem;
 }
+/* Dragged to another width (pane.js): neither side gets too narrow to use */
+.with-pane.sized main {
+    flex: none;
+    width: clamp(20rem, var(--chat-width), 100% - 20rem);
+    max-width: none;
+}
+/* Over the line between the two, mostly on the pane's side, as the chat's scrollbar is on the other */
+#pane-edge {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    width: 10px;
+    margin: 0 -8px 0 -2px;
+    cursor: col-resize;
+    user-select: none;
+    touch-action: none;
+}
+#pane-edge::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 1px;
+    width: 3px;
+}
+#pane-edge:hover::after,
+#pane-edge:active::after {
+    background: var(--accent);
+}
+#pane-edge:focus-visible {
+    outline-offset: -2px;
+}
 /* A file to edit (edit.js) */
 #pane .edit {
     flex: 1;
@@ -753,9 +783,14 @@ body.running #state {
         inset: 0;
         border-left: 0;
     }
-    .with-pane main {
+    .with-pane main,
+    .with-pane.sized main {
+        flex: 1;
         max-width: none;
         visibility: hidden;
+    }
+    #pane-edge {
+        display: none;
     }
 }
 /* The projects ticked, over the chat */
