@@ -103,7 +103,7 @@ async function show() {
         subject = null;
         save();
         text.value = '';
-        for (const e of ['tabs', 'found', 'attached', 'projects-button', 'projects-menu', 'earlier']) $(e).replaceChildren();
+        for (const e of ['tabs', 'found', 'attached', 'projects-button', 'projects-menu', 'chat-title', 'earlier']) $(e).replaceChildren();
         suggest.hide();
         looks.clear();
         $('find').value = '';
@@ -118,6 +118,7 @@ async function show() {
         projects.close();
         projects.show([], []);
         $('projects-button').replaceChildren();
+        $('chat-title').title = '';
         shown_tabs = '';
         for (const url of pictures.values()) url.then(URL.revokeObjectURL, () => {});
         pictures.clear();
@@ -425,6 +426,8 @@ function show_tabs() {
     });
     // Only when something changed: a button must not move from under the pointer
     if (shown_tabs === (shown_tabs = JSON.stringify(rows))) return;
+    // In full, as its tab cuts it off
+    $('chat-title').textContent = $('chat-title').title = chat_of(now)?.title ?? '';
     const focused = $('tabs').contains(document.activeElement);
     // As it was last drawn: the running count may have just made the row narrower
     const [at, seen] = [tab_row.scrollLeft, in_sight];
