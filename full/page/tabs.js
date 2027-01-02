@@ -200,8 +200,8 @@ export function tab_sync({ send, listen, mine, show, dropped = () => {}, problem
         },
         changed: () => later(),
         flush,
-        /** What the mini hasn't got, for a page that's about to go. */
-        unsent: () => base && changes(mine(), sending ?? base),
+        /** What the mini hasn't said it got, for a page that's about to go, which ends what's on its way. Told twice, it counts once. */
+        unsent: () => base && changes(mine(), base),
         /** The page shows again: a phone that slept may hold a dead line. */
         wake() {
             if (!line || Date.now() - heard < QUIET_MS) return;
