@@ -237,7 +237,11 @@ export function create_runner({ query, history, load, save, find_file, folders, 
                     chat.tasks.set(m.task_id, { id: m.task_id, about: String(m.description ?? '').slice(0, 200), at: Date.now(), shown });
                 }
                 if (m.type === 'system' && m.subtype === 'task_updated' && m.patch?.is_backgrounded && chat.tasks.has(m.task_id)) chat.tasks.get(m.task_id).shown = true;
-                if (m.type === 'system' && m.subtype === 'task_notification' && chat.tasks.delete(m.task_id)) await_report(chat);
+                if (m.type === 'system' && m.subtype === 'task_notification') {
+                    // One Claude waited for is told of in the same turn
+                    if (chat.tasks.get(m.task_id)?.shown) await_report(chat);
+                    chat.tasks.delete(m.task_id);
+                }
                 if (m.type === 'assistant' || m.type === 'stream_event' || (m.type === 'system' && m.subtype === 'init')) {
                     // A new turn: this is the telling
                     if (!chat.working) chat.reporting = null;

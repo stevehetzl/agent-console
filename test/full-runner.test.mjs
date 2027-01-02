@@ -147,20 +147,28 @@ test('a chat closed at work ends once it is done, never before Claude told of it
     await s.emit(says('It passed.'), DONE);
     assert.equal(s.closed, true);
 
+    // One Claude waited for is part of the turn: nothing more comes
+    await runner.send(other, 'and a step');
+    const next = sessions.at(-1);
+    await next.emit(INIT, { ...task, is_backgrounded: false }, ended);
+    runner.end(other);
+    await next.emit(DONE);
+    assert.equal(next.closed, true);
+
     // Opened again before it was done: it stays
     await runner.send(id, 'again');
-    await sessions[2].emit(INIT);
+    await sessions[3].emit(INIT);
     runner.end(id);
     const { seen } = await look(runner, id);
-    await sessions[2].emit(DONE);
-    assert.equal(sessions[2].closed, false);
+    await sessions[3].emit(DONE);
+    assert.equal(sessions[3].closed, false);
     // Or written in
     await runner.send(id, 'more');
     runner.end(id);
     await runner.send(id, 'and this');
     const { id: command_uuid } = seen.find(i => i.kind === 'queued');
-    await sessions[2].emit({ type: 'command_lifecycle', command_uuid, state: 'started' }, DONE);
-    assert.deepEqual([runner.list().find(c => c.id === id).working, sessions[2].closed], [false, false]);
+    await sessions[3].emit({ type: 'command_lifecycle', command_uuid, state: 'started' }, DONE);
+    assert.deepEqual([runner.list().find(c => c.id === id).working, sessions[3].closed], [false, false]);
 });
 
 test('a chat: one session through many messages, then resumed after a restart', async () => {
