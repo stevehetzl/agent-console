@@ -26,7 +26,7 @@ The open tabs are kept on the mini (`tabs.mjs`, in `~/.console-full/tabs.json`),
 ticked, and what's written or attached and not sent yet. What's opened, closed or typed on one shows on the others in about a second. Which tab is in front is each window's own. A ticket's **Chats** keeps its tabs in
 the browser.
 
-- **What was done here and isn't on the mini yet stays** (`page/tabs.js`): news from another device never changes a tab that's being typed in, and a tab closed elsewhere comes back if something was written in it here
+- **What was done here and isn't on the mini yet stays** (`page/tabs.js`): news from another device never changes a tab that's being typed in, and a tab closed on one device stays if something was written in it on another
   meanwhile. Two devices that wrote in one tab before hearing of each other, at the same moment or after one was offline: the box gets what both did. A chat has one tab: opened on two at once, what each wrote is put together.
 - **A lock** clears the tabs from every page, and the mini keeps them for the next unlock. So unsent text is on the mini's disk, as the chats are, in a file for the owner's account alone. The log has nothing of it.
 

@@ -12,11 +12,16 @@ const look = tab => JSON.stringify(plain(tab));
 const EMPTY = { id: null, text: '', projects: null, files: [] };
 const FIELDS = ['id', 'text', 'projects', 'files'];
 const differ = (a, b) => FIELDS.filter(f => JSON.stringify(plain(a)[f]) !== JSON.stringify(plain(b)[f]));
+export const MAX_FILES = 20;
+export const MAX_TEXT = 512 * 1024;
 /** What two tabs of one chat hold that isn't sent yet, for the one that stays. Said twice, it's there once. */
 export const both = (stays, goes) => ({
     text: stays.text.includes(goes.text) ? stays.text : [stays.text, goes.text].filter(Boolean).join('\n'),
-    files: [...stays.files, ...goes.files.filter(f => !f.id || !stays.files.some(x => x.id === f.id))].slice(0, 20)
+    files: [...stays.files, ...goes.files.filter(f => !f.id || !stays.files.some(x => x.id === f.id))].slice(0, MAX_FILES)
 });
+/** Whether something was written, attached or sent in a tab since it was `was`: then closing it, by who didn't know, mustn't lose that. */
+export const gained = (was, now) =>
+    (!!now.text.trim() && now.text !== was.text) || (!!now.id && now.id !== was.id) || now.files.some(f => !was.files.some(x => x.id === f.id));
 
 /** What was changed in `was`: `put` took the place of what's between `from` and `to`. */
 function edit(was, is) {
@@ -41,30 +46,32 @@ export function both_texts(was, mine, theirs) {
     const same_place = a.from === b.from && a.to === b.to;
     if (!same_place && (a.to <= b.from || b.to <= a.from)) {
         const [one, two] = a.to <= b.from ? [a, b] : [b, a];
-        return was.slice(0, one.from) + one.put + was.slice(one.to, two.from) + two.put + was.slice(two.to);
+        return (was.slice(0, one.from) + one.put + was.slice(one.to, two.from) + two.put + was.slice(two.to)).slice(0, MAX_TEXT);
     }
     const [from, to] = [Math.min(a.from, b.from), Math.max(a.to, b.to)];
     const [m, t] = [a, b].map(e => was.slice(from, e.from) + e.put + was.slice(e.to, to));
     // The start of the other: typed on from there, and the mini had heard only that much
     const put = m.startsWith(t) ? m : t.startsWith(m) ? t : `${t}\n${m}`;
-    return was.slice(0, from) + put + was.slice(to);
+    return (was.slice(0, from) + put + was.slice(to)).slice(0, MAX_TEXT);
 }
 /** The same for its files: none that either added is lost, and one that either took out goes. */
 export function both_files(was, mine, theirs) {
     const has = (files, f) => files.some(x => x.id === f.id);
     const stay = theirs.filter(f => has(mine, f) || !has(was, f)).map(f => mine.find(x => x.id === f.id) ?? { ...f });
-    return [...stay, ...mine.filter(f => !f.id || (!has(was, f) && !has(theirs, f)))];
+    return [...stay, ...mine.filter(f => !f.id || (!has(was, f) && !has(theirs, f)))].slice(0, MAX_FILES);
 }
 
 /** What to tell the mini, or null. `base`: the tabs as the mini has them. */
 export function changes(mine, base) {
     const put = mine.flatMap((t, i) => {
         const had = base.find(b => b.key === t.key);
+        // Too long to keep, or to send: it mustn't hold up the other tabs
+        if (t.text.length > MAX_TEXT) return [];
         const { text, files } = had ?? EMPTY;
         const changed = differ(t, had ?? EMPTY);
         return !had || changed.length ? [{ ...plain(t), after: mine[i - 1]?.key ?? null, changed, had: { text, files } }] : [];
     });
-    const close = base.filter(t => !mine.some(m => m.key === t.key)).map(t => t.key);
+    const close = base.filter(t => !mine.some(m => m.key === t.key)).map(({ key, id, text, files }) => ({ key, had: { id, text, files } }));
     return put.length || close.length ? { put, close } : null;
 }
 
@@ -74,8 +81,8 @@ export function merge(mine, base, theirs) {
     const next = [];
     for (const tab of theirs) {
         const own = mine.find(t => t.key === tab.key);
-        // Closed here, and the mini hasn't been told
-        if (!own && had.has(tab.key)) continue;
+        // Closed here, and the mini hasn't been told. Unless more came in it since
+        if (!own && had.has(tab.key) && !gained(had.get(tab.key), tab)) continue;
         if (own) {
             // One the mini got from here without the page hearing so started empty
             const was = had.get(tab.key) ?? EMPTY;

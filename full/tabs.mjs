@@ -1,11 +1,9 @@
 // Full chat's open tabs, the same on every device (full/README.md): kept by the gate, in the order they show.
 // A change is told to every page that watches. Tested in test/full-tabs.test.mjs.
 
-import { MAX_FILES } from './files.mjs';
-import { both, both_files, both_texts } from './page/tabs.js';
+import { MAX_FILES, MAX_TEXT, both, both_files, both_texts, gained } from './page/tabs.js';
 
 export const MAX_TABS = 100;
-export const MAX_TEXT = 512 * 1024;
 const KEY = /^[\w-]{8,64}$/;
 const is_short = s => typeof s === 'string' && s.length > 0 && s.length <= 300;
 
@@ -41,12 +39,16 @@ export function tab_store({ kept, save, has_file = () => true }) {
         state,
         /**
          * `put`: tabs that are new or changed, each with the key it comes `after` if it's new (null: first) and the fields that `changed`, so that
-         * the rest stays as another device left it, and the text and files it `had` before that: where another device changed those since, both count. `close`: keys. All of it or none.
+         * the rest stays as another device left it, and the text and files it `had` before that: where another device changed those since, both count. `close`: each with its key and what it
+         * `had`, as one in which more was written since stays. All of it or none.
          */
         change({ put = [], close = [] }) {
             if (!Array.isArray(put) || !Array.isArray(close)) throw new Error('not a list');
             // First: a chat's tab may have been closed and opened again
-            const next = tabs.filter(t => !close.includes(t.key));
+            const next = tabs.filter(t => {
+                const closed = close.find(c => c?.key === t.key);
+                return !closed || gained(read_tab({ ...t, id: null, text: '', files: [], ...closed.had }), t);
+            });
             for (const given of put) {
                 let tab = read_tab(given);
                 const at = next.findIndex(t => t.key === tab.key);
