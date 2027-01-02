@@ -799,11 +799,18 @@ body.running #state {
     max-width: 100%;
     padding: 0.1rem 0.5rem;
     overflow: hidden;
-    border-color: color-mix(in srgb, var(--gold) 65%, transparent);
     font-size: 0.8rem;
-    color: var(--gold);
+    color: var(--ink-2);
 }
 #projects-button[aria-expanded='true'] {
+    border-color: var(--axis);
+}
+/* Gold once a project is ticked */
+#projects-button.some {
+    border-color: color-mix(in srgb, var(--gold) 65%, transparent);
+    color: var(--gold);
+}
+#projects-button.some[aria-expanded='true'] {
     border-color: var(--gold);
 }
 #projects-menu {

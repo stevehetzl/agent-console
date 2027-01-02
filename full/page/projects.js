@@ -39,6 +39,7 @@ export function projects_row(change) {
         const put = w => button.replaceChildren(w, ...(ticked.length ? [' ▾'] : []));
         put(words || '+ Add projects');
         if (button.scrollWidth > button.clientWidth) put(`${ticked.length} project${ticked.length === 1 ? '' : 's'}`);
+        button.classList.toggle('some', !!words);
         button.title = words;
         button.setAttribute('aria-label', words ? `Projects: ${words}` : 'Add projects');
     }
