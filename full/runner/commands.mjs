@@ -2,7 +2,9 @@
 // here but what this page does differently. Tested in test/full-find.test.mjs.
 
 /** The page does these itself (say() in page/chat.js), so they do something else than Claude Code says. */
-const OWN = { clear: 'Start a new chat', model: 'Pick the model and effort', effort: 'Pick the model and effort' };
+const OWN = { clear: 'Start a new chat', close: 'Close this tab. The chat stays.', model: 'Pick the model and effort', effort: 'Pick the model and effort' };
+/** The page's alone: Claude Code doesn't list one. */
+const CLOSE = { name: 'close', description: OWN.close };
 /** For a terminal's own looks, or never meant to be typed. */
 const HIDDEN = new Set(['color', 'focus', 'heapdump', 'workflow-launch-exec']);
 const GONE = /^(\(removed\)|Renamed to )/;
@@ -10,7 +12,7 @@ const MAX_ABOUT = 200;
 
 /** Claude Code's list as the page needs it, the page's own first. */
 export function read_commands(rows) {
-    const shown = rows
+    const shown = [...rows.filter(r => r.name !== CLOSE.name), CLOSE]
         .filter(r => !HIDDEN.has(r.name) && !r.name.startsWith('__') && !GONE.test(r.description))
         // `menuDescription`, a short one, isn't in the SDK's types, and not every command has it
         .map(r => ({ name: r.name, aliases: r.aliases ?? [], about: (OWN[r.name] ?? r.menuDescription ?? r.description).split('\n')[0].slice(0, MAX_ABOUT) }));

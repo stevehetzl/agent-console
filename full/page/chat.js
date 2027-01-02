@@ -863,6 +863,8 @@ async function say(at_once = false) {
         Object.assign(tab, { projects: null, id: null, text: '' });
         return show_tab(tab);
     }
+    // As its ✕
+    if (/^\/close\s*$/.test(words)) return close_tab(tab);
     // Typed into Claude Code it would change the session behind the menu's back
     if (/^\/(model|effort)(\s|$)/.test(words)) {
         tab.text = text.value = '';
