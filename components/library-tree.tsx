@@ -157,7 +157,7 @@ export function LibraryTree({ context, instructions }: { context: Side; instruct
                                         }))
                                     }
                                 >
-                                    {/* Chevrons pointing apart to expand, at each other to collapse */}
+                                    {/* A square with a plus to expand, a minus to collapse */}
                                     <svg
                                         viewBox="0 0 18 18"
                                         fill="none"
@@ -167,9 +167,8 @@ export function LibraryTree({ context, instructions }: { context: Side; instruct
                                         strokeLinejoin="round"
                                         aria-hidden="true"
                                     >
-                                        <path
-                                            d={all_open ? 'M5.5 3 9 6.5 12.5 3M5.5 15 9 11.5 12.5 15' : 'M5.5 6.5 9 3l3.5 3.5M5.5 11.5 9 15l3.5-3.5'}
-                                        />
+                                        <rect x="2.5" y="2.5" width="13" height="13" rx="2" />
+                                        <path d={all_open ? 'M6 9h6' : 'M6 9h6M9 6v6'} />
                                     </svg>
                                 </button>
                             )}
