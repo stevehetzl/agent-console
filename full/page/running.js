@@ -64,8 +64,9 @@ export function running_list(menu, { open_chat, stop_task, end, lost, lock }) {
             { className: 'line lock' },
             make('span', { className: 'title', textContent: sure ? 'What runs stops too.' : 'Every device' }),
             act('lock', sure ? 'Lock and stop all' : 'Lock', sure ? 'Lock every device and stop what runs' : 'Lock every device', async () => {
-                if (sure) await lock();
-                sure = !sure;
+                if (!sure) return void (sure = true);
+                sure = false;
+                await lock();
             })
         );
     function draw(chats, places, usual) {

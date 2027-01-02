@@ -9,6 +9,7 @@ const QUIET_MS = 20_000;
 /** What the mini keeps of a tab: a file still on its way isn't there yet. */
 export const plain = ({ key, id, text, projects, files }) => ({ key, id, text, projects, files: files.filter(f => !f.sending).map(({ id, name }) => ({ id, name })) });
 const look = tab => JSON.stringify(plain(tab));
+const EMPTY = { id: null, text: '', projects: null, files: [] };
 const FIELDS = ['id', 'text', 'projects', 'files'];
 const differ = (a, b) => FIELDS.filter(f => JSON.stringify(plain(a)[f]) !== JSON.stringify(plain(b)[f]));
 /** What two tabs of one chat hold that isn't sent yet, for the one that stays. Said twice, it's there once. */
@@ -19,11 +20,17 @@ export const both = (stays, goes) => ({
 
 /** What was changed in `was`: `put` took the place of what's between `from` and `to`. */
 function edit(was, is) {
+    // Written before or after it all: by letters alone it could seem to start inside a word
+    if (is.startsWith(was)) return { from: was.length, to: was.length, put: is.slice(was.length) };
+    if (is.endsWith(was)) return { from: 0, to: 0, put: is.slice(0, is.length - was.length) };
     const most = Math.min(was.length, is.length);
     let from = 0;
     while (from < most && was[from] === is[from]) from++;
+    // Never half an emoji
+    if (/[\uD800-\uDBFF]/.test(was[from - 1] ?? '')) from--;
     let end = 0;
     while (end < most - from && was.at(-1 - end) === is.at(-1 - end)) end++;
+    if (end && /[\uDC00-\uDFFF]/.test(was.at(-end))) end--;
     return { from, to: was.length - end, put: is.slice(from, is.length - end) };
 }
 /** A text that two devices changed since it was `was`, with what each did. In the same place: one after the other. */
@@ -53,8 +60,9 @@ export function both_files(was, mine, theirs) {
 export function changes(mine, base) {
     const put = mine.flatMap((t, i) => {
         const had = base.find(b => b.key === t.key);
-        const changed = had ? differ(t, had) : FIELDS;
-        return changed.length ? [{ ...plain(t), after: mine[i - 1]?.key ?? null, changed, ...(had ? { had: { text: had.text, files: had.files } } : {}) }] : [];
+        const { text, files } = had ?? EMPTY;
+        const changed = differ(t, had ?? EMPTY);
+        return !had || changed.length ? [{ ...plain(t), after: mine[i - 1]?.key ?? null, changed, had: { text, files } }] : [];
     });
     const close = base.filter(t => !mine.some(m => m.key === t.key)).map(t => t.key);
     return put.length || close.length ? { put, close } : null;
@@ -68,8 +76,9 @@ export function merge(mine, base, theirs) {
         const own = mine.find(t => t.key === tab.key);
         // Closed here, and the mini hasn't been told
         if (!own && had.has(tab.key)) continue;
-        if (own && had.has(tab.key)) {
-            const was = had.get(tab.key);
+        if (own) {
+            // One the mini got from here without the page hearing so started empty
+            const was = had.get(tab.key) ?? EMPTY;
             const changed = differ(own, was);
             own.text = both_texts(was.text, own.text, tab.text);
             own.files = both_files(was.files, own.files, tab.files);

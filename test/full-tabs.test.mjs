@@ -90,7 +90,9 @@ test('what two devices did to one text or its files: both count', () => {
         ['hello', 'hello', 'changed', 'changed'],
         ['hello', 'mine', 'hello', 'mine'],
         ['abc', 'aXc', 'aYc', 'aY\nXc'],
-        ['aaa', 'aaaa', 'aa', 'aaa']
+        ['aaa', 'aaaa', 'aa', 'aaa'],
+        ['<a>', '<b><a>', '<c><a>', '<c>\n<b><a>'],
+        ['x😀', 'x😁', 'x😂', 'x😂\n😁']
     ];
     for (const [was, mine, theirs, want] of cases) assert.equal(both_texts(was, mine, theirs), want, want);
     const f = id => ({ id, name: id });
@@ -98,8 +100,8 @@ test('what two devices did to one text or its files: both count', () => {
     assert.deepEqual(both_files([f('a'), f('b')], [f('b'), f('c'), going], [f('a'), f('b'), f('d')]), [f('b'), f('d'), f('c'), going]);
 });
 
-/** A page with its own tabs, on a line to the mini that takes `ms` each way and can be cut. */
-function page(s, { tabs = [], ms = 5, fail = () => false } = {}) {
+/** A page, stopped with its test also when that fails: its line would keep the run from ending. With its own tabs, on a line to the mini that takes `ms` each way and can be cut. */
+function page(t, s, { tabs = [], ms = 5, fail = () => false, lose = () => false } = {}) {
     const p = { tabs, shown: 0 };
     p.sync = tab_sync({
         wait_ms: 5,
@@ -111,6 +113,7 @@ function page(s, { tabs = [], ms = 5, fail = () => false } = {}) {
             await sleep(ms);
             if (fail()) throw new Error('down');
             const reply = structuredClone(s.change(sent));
+            if (lose()) throw new Error('no reply');
             await sleep(ms);
             return reply;
         },
@@ -128,36 +131,38 @@ function page(s, { tabs = [], ms = 5, fail = () => false } = {}) {
         }
     });
     p.sync.start();
+    t.after(() => p.sync.stop());
     return p;
 }
-const settle = () => sleep(150);
+/** Until nothing has changed on the mini for a while. */
+async function settle(s) {
+    for (let rev = -1, i = 0; i < 50 && rev !== (rev = s.state().rev); i++) await sleep(150);
+}
 
-test('two devices end up with the same tabs', async () => {
+test('two devices end up with the same tabs', async t => {
     const s = store(tab('a'));
-    const [one, two] = [page(s), page(s, { ms: 12 })];
-    await settle();
+    const [one, two] = [page(t, s), page(t, s, { ms: 12 })];
+    await settle(s);
     one.tabs.push(tab('b', { text: 'from one' }));
     two.tabs.push(tab('c', { text: 'from two' }));
     one.sync.changed();
     two.sync.changed();
-    await settle();
+    await settle(s);
     assert.equal(one.tabs.length, 3);
     assert.deepEqual(one.tabs, two.tabs);
     two.tabs = two.tabs.filter(t => t.text !== 'from one');
     two.sync.changed();
-    await settle();
+    await settle(s);
     assert.equal(names(one.tabs), 'a c');
     const shown = one.shown;
-    await settle();
+    await settle(s);
     assert.equal(one.shown, shown);
-    one.sync.stop();
-    two.sync.stop();
 });
 
-test('typing is never undone by its own echo, or by another tab’s news', async () => {
+test('typing is never undone by its own echo, or by another tab’s news', async t => {
     const s = store(tab('a'), tab('b'));
-    const [one, two] = [page(s, { ms: 9 }), page(s, { ms: 3 })];
-    await settle();
+    const [one, two] = [page(t, s, { ms: 9 }), page(t, s, { ms: 3 })];
+    await settle(s);
     const [box, other] = [one.tabs[0], two.tabs[1]];
     let said = '';
     for (let i = 0; i < 60; i++) {
@@ -170,26 +175,24 @@ test('typing is never undone by its own echo, or by another tab’s news', async
         await sleep(3);
         assert.equal(box.text, said);
     }
-    await settle();
+    await settle(s);
     assert.equal(two.tabs[0].text, said);
     assert.equal(one.tabs[1].text, 'z'.repeat(60));
-    one.sync.stop();
-    two.sync.stop();
 });
 
-test('offline for hours, or both typing at once: nothing written is lost', async () => {
+test('offline for hours, or both typing at once: nothing written is lost', async t => {
     const s = store(tab('a'));
     let down = true;
-    const [phone, mac] = [page(s, { fail: () => down }), page(s, { ms: 8 })];
-    await settle();
+    const [phone, mac] = [page(t, s, { fail: () => down }), page(t, s, { ms: 8 })];
+    await settle(s);
     phone.cut();
     phone.tabs[0].text = 'on the train';
     phone.sync.changed();
     mac.tabs[0].text = 'a long prompt';
     mac.sync.changed();
-    await settle();
+    await settle(s);
     down = false;
-    await settle();
+    await settle(s);
     assert.equal(s.state().tabs[0].text, 'a long prompt\non the train');
     for (let i = 0; i < 30; i++) {
         phone.tabs[0].text += 'p';
@@ -198,18 +201,70 @@ test('offline for hours, or both typing at once: nothing written is lost', async
         mac.sync.changed();
         await sleep(4);
     }
-    await settle();
+    await settle(s);
     assert.equal(s.state().tabs[0].text, `${'m'.repeat(30)}a long prompt\non the train${'p'.repeat(30)}`);
     assert.deepEqual(phone.tabs, mac.tabs);
-    phone.sync.stop();
-    mac.sync.stop();
 });
 
-test('a line that drops: what was done meanwhile gets there, and a lock leaves nothing on its way', async () => {
+test('a new tab whose reply got lost keeps what another device wrote in it', async t => {
+    const s = store(tab('a'));
+    let lost = false;
+    const phone = page(t, s, { lose: () => lost });
+    const mac = page(t, s);
+    await settle(s);
+    lost = true;
+    phone.tabs.push(tab('n'));
+    phone.sync.changed();
+    await sleep(8);
+    phone.cut();
+    await sleep(15);
+    Object.assign(mac.tabs.find(t => t.key === 'key-of-n'), { id: 'chat', text: 'a long prompt' });
+    mac.sync.changed();
+    await sleep(30);
+    lost = false;
+    await settle(s);
+    const { id, text } = s.state().tabs[1];
+    assert.deepEqual([id, text], ['chat', 'a long prompt']);
+    assert.deepEqual(phone.tabs, mac.tabs);
+});
+
+test('lines that drop and replies that get lost, at random: every word stays, and the devices agree', async t => {
+    await Promise.all(
+        Array.from({ length: 40 }, async (_, seed) => {
+            // The same each run, but for the timers
+            let n = seed + 1;
+            const random = () => (n = (n * 48271) % 2147483647) / 2147483647;
+            const s = store(tab('a'), tab('b'));
+            let rough = true;
+            const pages = ['p', 'q', 'r'].map((name, i) => Object.assign(page(t, s, { ms: 2 + i * 3, fail: () => rough && random() < 0.2, lose: () => rough && random() < 0.2 }), { name }));
+            await sleep(60);
+            const words = [];
+            for (let i = 0; i < 40; i++) {
+                const p = pages[Math.floor(random() * 3)];
+                if (random() < 0.1) p.cut();
+                if (random() < 0.05) p.tabs.push(tab(`${p.name}${i}`));
+                const its = p.tabs[Math.floor(random() * p.tabs.length)];
+                // One letter each, and no two alike: none can be cut by what's put beside it
+                const word = String.fromCodePoint(0x4e00 + i);
+                words.push(word);
+                its.text = random() < 0.5 ? its.text + word : word + its.text;
+                p.sync.changed();
+                await sleep(random() * 12);
+            }
+            rough = false;
+            await settle(s);
+            const all = s.state().tabs.map(x => x.text).join(' ');
+            assert.deepEqual(words.filter(w => !all.includes(w)), [], `seed ${seed}`);
+            for (const p of pages) assert.deepEqual(p.tabs, s.state().tabs, `seed ${seed}, ${p.name}`);
+        })
+    );
+});
+
+test('a line that drops: what was done meanwhile gets there, and a lock leaves nothing on its way', async t => {
     const s = store(tab('a'));
     let down = false;
-    const p = page(s, { fail: () => down });
-    await settle();
+    const p = page(t, s, { fail: () => down });
+    await settle(s);
     down = true;
     p.cut();
     p.tabs[0].text = 'while it was down';
@@ -218,7 +273,7 @@ test('a line that drops: what was done meanwhile gets there, and a lock leaves n
     assert.equal(s.state().tabs[0].text, '');
     assert.equal(p.sync.unsent().put.length, 1);
     down = false;
-    await settle();
+    await settle(s);
     assert.equal(s.state().tabs[0].text, 'while it was down');
     assert.equal(p.sync.unsent(), null);
 
@@ -226,7 +281,7 @@ test('a line that drops: what was done meanwhile gets there, and a lock leaves n
     p.sync.changed();
     p.sync.stop();
     p.tabs = [];
-    await settle();
+    await settle(s);
     assert.equal(s.state().tabs.length, 1);
     assert.deepEqual(p.tabs, []);
 });
