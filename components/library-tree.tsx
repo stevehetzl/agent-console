@@ -3,8 +3,8 @@
 // The Library's tabs and left side (#228, #273, app/library/layout.tsx): the shown tab's
 // documents as a folder tree with a filter by name (lib/library.mjs). Only the owner's page
 // renders them, with the names and times read on the server. Top-level folders and those
-// holding the open document start open; a filter opens them all. Up to 700px wide the tree
-// opens from a button.
+// holding the open document start open; a filter opens them all, and a button beside it opens
+// or closes them all (#540). Up to 700px wide the tree opens from a button.
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -13,6 +13,7 @@ import { zoned_time } from '@/lib/dates.mjs';
 import {
     doc_href,
     filter_tree,
+    folder_paths,
     folders_of,
     library_view,
     path_of_href,
@@ -62,18 +63,23 @@ export function LibraryTree({ context, instructions }: { context: Side; instruct
         setShown(href);
         setOpen(false);
         const holding = folders_of(current).map(toggle_key);
-        setToggled(t => Object.fromEntries(Object.entries(t).filter(([key]) => !holding.includes(key))));
+        // Only what was closed by hand: a folder opened by hand or by Expand all stays open after
+        setToggled(t => Object.fromEntries(Object.entries(t).filter(([key, on]) => on || !holding.includes(key))));
     }
 
     const filtering = query.trim() !== '';
     const holding = folders_of(current);
-    const is_open = (folder: TreeFolder, depth: number) =>
-        filtering || (toggled[toggle_key(folder.path)] ?? (depth === 0 || holding.includes(folder.path)));
+    const is_open = (path: string) =>
+        filtering || (toggled[toggle_key(path)] ?? (!path.includes('/') || holding.includes(path)));
+    const folders = root ? folder_paths(root) : [];
+    // One closed folder is enough for the button to open them all
+    const all_open = folders.every(is_open);
+    const all_label = all_open ? 'Collapse all' : 'Expand all';
 
-    const list = (node: TreeFolder, depth: number) => (
+    const list = (node: TreeFolder) => (
         <ul>
             {node.folders.map(f => {
-                const unfolded = is_open(f, depth);
+                const unfolded = is_open(f.path);
                 return (
                     <li key={`${f.path}/`}>
                         <button
@@ -89,7 +95,7 @@ export function LibraryTree({ context, instructions }: { context: Side; instruct
                                 {f.count}
                             </span>
                         </button>
-                        {unfolded && list(f, depth + 1)}
+                        {unfolded && list(f)}
                     </li>
                 );
             })}
@@ -137,15 +143,46 @@ export function LibraryTree({ context, instructions }: { context: Side; instruct
                         Documents ({root.count})
                     </button>
                     <div id="library-tree" className="library-tree">
-                        <input
-                            type="search"
-                            className="library-filter"
-                            placeholder="Filter by name"
-                            aria-label="Filter by name"
-                            value={query}
-                            onChange={e => setQuery(e.target.value)}
-                        />
-                        {tree.count ? list(tree, 0) : empty && <p className="muted library-note">{empty}</p>}
+                        <div className="library-tools">
+                            {folders.length > 0 && (
+                                <button
+                                    type="button"
+                                    className="library-all"
+                                    aria-label={all_label}
+                                    title={all_label}
+                                    disabled={filtering}
+                                    onClick={() =>
+                                        setToggled(t => ({
+                                            ...t,
+                                            ...Object.fromEntries(folders.map(path => [toggle_key(path), !all_open]))
+                                        }))
+                                    }
+                                >
+                                    {/* A square with a plus to expand, a minus to collapse */}
+                                    <svg
+                                        viewBox="0 0 18 18"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="1.6"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        aria-hidden="true"
+                                    >
+                                        <rect x="2.5" y="2.5" width="13" height="13" rx="2" />
+                                        <path d={all_open ? 'M6 9h6' : 'M6 9h6M9 6v6'} />
+                                    </svg>
+                                </button>
+                            )}
+                            <input
+                                type="search"
+                                className="library-filter"
+                                placeholder="Filter by name"
+                                aria-label="Filter by name"
+                                value={query}
+                                onChange={e => setQuery(e.target.value)}
+                            />
+                        </div>
+                        {tree.count ? list(tree) : empty && <p className="muted library-note">{empty}</p>}
                         {truncated && (
                             <p className="muted library-note">
                                 GitHub cut the list short, so some documents are missing.

@@ -146,7 +146,8 @@ read-only, in two tabs:
   says more than "import `AGENTS.md`".
 
 On the left, the files as a folder tree: folders collapse and say how many documents they hold,
-each document says how long ago it changed, and a box filters by name (on a phone the tree opens
+each document says how long ago it changed, a box filters by name, and a button beside it
+expands every folder, or collapses them all once they're open (on a phone the tree opens
 from a button). On the right, the chosen document, rendered, with its path, when it last changed
 and a link to it on GitHub. Code blocks that name a language are syntax-coloured, and so is the
 Markdown in the **Raw** view. The tab and the document are in the URL, so either can be

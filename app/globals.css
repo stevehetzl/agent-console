@@ -3213,9 +3213,34 @@ a.pager-link:hover {
     padding: var(--px5) var(--px8);
     font-size: var(--px12);
 }
-.library-filter {
-    width: 100%;
+.library-tools {
+    display: flex;
+    gap: var(--px6);
     margin-bottom: var(--px8);
+}
+/* Expand all / Collapse all (#540), as tall as the filter beside it */
+.library-all {
+    display: flex;
+    flex: none;
+    align-items: center;
+    padding: 0 var(--px8);
+    color: var(--ink-2);
+    cursor: pointer;
+}
+.library-all:hover:not(:disabled) {
+    color: var(--ink);
+}
+.library-all:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+.library-all svg {
+    width: var(--px14);
+    height: var(--px14);
+}
+.library-filter {
+    flex: 1;
+    min-width: 0;
     font: inherit;
     font-size: var(--px12);
 }
