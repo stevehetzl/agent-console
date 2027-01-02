@@ -77,7 +77,7 @@ owner takes the name out, the page puts it back in the first message, so the cha
 ## Commands
 
 `/` at the start of a message lists the commands and skills Claude Code has in the chat's folder (`runner/commands.mjs`, kept for a minute), found by any part of their
-name. Picking one puts it in the box, for what comes after it; one typed in full is sent with **Enter**. `/clear` (also `/new` and `/reset`), `/model` and `/effort` are the page's own.
+name. Picking one puts it in the box, for what comes after it; one typed in full is sent with **Enter**. `/clear` (also `/new` and `/reset`), `/close` (the tab, as its ✕), `/model` and `/effort` are the page's own.
 Left out: the few that only change a terminal's looks. Prompts of MCP servers aren't listed, as none is started for it, but can be typed.
 
 ## A message while Claude works
@@ -115,8 +115,8 @@ A ticket's **Chats** never opens one by itself, as nothing can be said in it; a 
 ## A chat's name
 
 A chat is called what its first message starts with until a second, short run of Claude (Haiku, no tools, `runner/title.mjs`) has named it
-from what was said. That is tried at each message and each reply until the chat's subject is clear, so one that starts with “test” gets its name later. A name
-stays once given.
+from what was said. That is tried at each message and each reply until the chat's subject is clear, so one that starts with “test” gets its name later. The same run
+writes the short description in its tab's tooltip. Both stay once given. A chat named before there were descriptions gets one when it's opened.
 
 ## Telegram
 
