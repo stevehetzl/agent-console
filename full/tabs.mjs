@@ -2,7 +2,7 @@
 // A change is told to every page that watches. Tested in test/full-tabs.test.mjs.
 
 import { MAX_FILES } from './files.mjs';
-import { both } from './page/tabs.js';
+import { both, both_files, both_texts } from './page/tabs.js';
 
 export const MAX_TABS = 100;
 export const MAX_TEXT = 512 * 1024;
@@ -41,7 +41,7 @@ export function tab_store({ kept, save, has_file = () => true }) {
         state,
         /**
          * `put`: tabs that are new or changed, each with the key it comes `after` if it's new (null: first) and the fields that `changed`, so that
-         * the rest stays as another device left it. `close`: keys. All of it or none.
+         * the rest stays as another device left it, and the text and files it `had` before that: where another device changed those since, both count. `close`: keys. All of it or none.
          */
         change({ put = [], close = [] }) {
             if (!Array.isArray(put) || !Array.isArray(close)) throw new Error('not a list');
@@ -50,7 +50,14 @@ export function tab_store({ kept, save, has_file = () => true }) {
             for (const given of put) {
                 let tab = read_tab(given);
                 const at = next.findIndex(t => t.key === tab.key);
-                if (at >= 0 && Array.isArray(given.changed)) tab = { ...next[at], ...Object.fromEntries(FIELDS.filter(f => given.changed.includes(f)).map(f => [f, tab[f]])) };
+                if (at >= 0 && Array.isArray(given.changed)) {
+                    const now = next[at];
+                    const had = read_tab({ ...now, ...given.had });
+                    tab = { ...now, ...Object.fromEntries(FIELDS.filter(f => given.changed.includes(f)).map(f => [f, tab[f]])) };
+                    if (given.changed.includes('text')) tab.text = both_texts(had.text, tab.text, now.text);
+                    if (given.changed.includes('files')) tab.files = both_files(had.files, tab.files, now.files);
+                    tab = read_tab(tab);
+                }
                 // One tab a chat: two devices may open it at the same moment
                 const other = tab.id ? next.findIndex(t => t.id === tab.id && t.key !== tab.key) : -1;
                 if (other >= 0) {

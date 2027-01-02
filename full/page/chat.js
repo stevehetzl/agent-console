@@ -12,7 +12,7 @@ import { counts, still_running } from '/runs.js';
 import { ago } from '/steps.js';
 import { suggestions } from '/suggest.js';
 import { tooltips } from '/dom.js';
-import { plain, tab_sync } from '/tabs.js';
+import { both_texts, plain, tab_sync } from '/tabs.js';
 import { chats_about, theirs_to_open, tickets_in, with_projects, with_ticket } from '/words.js';
 
 const KEY = 'full-token';
@@ -215,7 +215,11 @@ function take_tabs(next, first) {
         if (now.id !== shown_id) show_tab(now, false);
         else if (now.text !== text.value) {
             suggest.hide();
+            // The caret stays where it was, unless the change was before it
+            const caret = text.selectionStart;
+            const stays = now.text.startsWith(text.value.slice(0, caret));
             text.value = now.text;
+            if (stays) text.setSelectionRange(caret, caret);
             grow();
         }
     } else {
@@ -962,7 +966,7 @@ async function say(at_once = false) {
         const sent = await call('/api/send', { chat: tab.id, text: said, files: files.map(f => f.id), projects: ticks(tab), at_once });
         const is_new = tab.id !== sent.chat;
         // What another device wrote in it meanwhile wasn't sent
-        Object.assign(tab, { id: sent.chat, text: tab.text === words ? '' : tab.text, files: tab.files.filter(f => !files.includes(f)), sending: false });
+        Object.assign(tab, { id: sent.chat, text: both_texts(words, '', tab.text).trimStart(), files: tab.files.filter(f => !files.includes(f)), sending: false });
         save();
         if (tab === now) {
             text.value = tab.text;
