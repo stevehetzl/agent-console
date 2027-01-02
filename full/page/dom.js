@@ -60,15 +60,19 @@ const letters = s => s.replace(/[^\p{L}\p{N}]+/gu, '') || s.trim();
 /** Whether `words` can be read in full in `e`, whatever stands next to them or between them (a ▾, a colon). */
 const reads = (e, words) => [e, ...e.querySelectorAll('*')].some(x => letters(x.textContent).includes(letters(words)) && !cut_off(x) && ends_show(x));
 
-/** Shows each `title` at once, in the page's look, as the browser's own comes late (#519). The title is off its element while the mouse is on it, so that only one shows. */
+/** Shows each `title` in the page's look, and at once, as the browser's own comes late (#519). Only a tab's waits a moment, not to flash as the mouse passes over the row (#539). The title is off its element while the mouse is on it, so that only one shows. */
 export function tooltips() {
     const GAP = 6;
+    const TAB_WAIT_MS = 300;
     const tip = make('div', { id: 'tip', hidden: true });
     tip.setAttribute('aria-hidden', 'true');
     document.body.append(tip);
     let on = null;
     let words = '';
     let x = 0;
+    let timer = null;
+    /** The words last shown. */
+    let shown = '';
     /** The words clicked away: they stay away until the mouse is on something else, also when the click draws their element anew. */
     let done = null;
     /** Where the mouse last was. An element drawn anew under it is reported as if the mouse came to it. */
@@ -76,6 +80,8 @@ export function tooltips() {
     const spot_of = event => `${event.clientX} ${event.clientY}`;
 
     function hide() {
+        clearTimeout(timer);
+        timer = null;
         tip.hidden = true;
         tip.textContent = '';
     }
@@ -86,7 +92,7 @@ export function tooltips() {
         if (on && !on.hasAttribute('title')) on.title = words;
         on = null;
     }
-    function show() {
+    function show(wait_ms = 0) {
         words = on.title;
         on.removeAttribute('title');
         // What set the title is known by now: taking it off isn't a change to follow
@@ -94,6 +100,13 @@ export function tooltips() {
         if (words !== done) done = null;
         // Nothing to add to words that can be read in full
         if (!words || words === done || reads(on, words)) return hide();
+        if (wait_ms) timer = setTimeout(place, wait_ms);
+        // Already waiting: it shows these words then
+        else if (!timer) place();
+    }
+    function place() {
+        timer = null;
+        shown = words;
         tip.textContent = words;
         tip.hidden = false;
         const at = on.getBoundingClientRect();
@@ -124,7 +137,9 @@ export function tooltips() {
         on = e;
         x = event.clientX;
         watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['title', 'hidden'] });
-        show();
+        // A tab drawn anew under a mouse that stays put had its wait
+        const had_it = spot_of(event) === spot && e.title === shown;
+        show(e.closest('.tab') && !had_it ? TAB_WAIT_MS : 0);
     });
     document.addEventListener('pointermove', event => (spot = spot_of(event)), { passive: true });
     document.documentElement.addEventListener('pointerleave', () => {
