@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { both_files, both_texts, changes, merge, tab_sync } from '../full/page/tabs.js';
-import { MAX_TABS, MAX_TEXT, tab_store } from '../full/tabs.mjs';
+import { MAX_FILES, MAX_TEXT, both_files, both_texts, changes, merge, tab_sync } from '../full/page/tabs.js';
+import { MAX_TABS, tab_store } from '../full/tabs.mjs';
 
 const tab = (name, more) => ({ key: `key-of-${name}`, id: null, text: '', projects: null, files: [], ...more });
 const names = tabs => tabs.map(t => t.key.slice(7)).join(' ');
@@ -15,7 +15,7 @@ test('the mini keeps the tabs in their order, and nothing it wasn’t meant to',
     s.change({ put: [{ ...tab('c'), after: 'key-of-a', junk: 1 }, { ...tab('d'), after: null }] });
     assert.equal(names(s.state().tabs), 'd a c b');
     assert.ok(!JSON.stringify(s.state()).includes('junk'));
-    s.change({ put: [tab('a', { text: 'hi' })], close: ['key-of-d'] });
+    s.change({ put: [tab('a', { text: 'hi' })], close: [{ key: 'key-of-d' }] });
     assert.deepEqual(saved.at(-1), s.state());
     assert.equal(s.state().tabs[0].text, 'hi');
     const before = s.state().rev;
@@ -37,7 +37,7 @@ test('the mini: one tab a chat, and no file that’s gone', () => {
     s.sweep();
     assert.deepEqual(s.state().tabs[0].files.map(f => f.id), ['y']);
     // Closed and opened again before the mini heard of either
-    s.change({ put: [tab('c', { id: 'chat' })], close: ['key-of-a'] });
+    s.change({ put: [tab('c', { id: 'chat' })], close: [{ key: 'key-of-a', had: s.state().tabs[0] }] });
     assert.equal(names(s.state().tabs), 'c');
     // Typed in on a device that hasn't heard yet that it was sent
     s.change({ put: [tab('c', { id: null, text: 'more', changed: ['text'] })] });
@@ -47,11 +47,12 @@ test('the mini: one tab a chat, and no file that’s gone', () => {
 test('what to tell the mini', () => {
     const base = [tab('a'), tab('b')];
     assert.equal(changes([tab('a'), tab('b')], base), null);
+    assert.equal(names(changes([tab('a', { text: 'x'.repeat(MAX_TEXT + 1) }), tab('b', { text: 'x' })], base).put), 'b');
     const sending = { name: 'big.png', sending: Promise.resolve() };
     assert.equal(changes([tab('a', { files: [sending] }), tab('b')], base), null);
     const { put, close } = changes([tab('a'), tab('c'), tab('d')], base);
     assert.deepEqual(put.map(t => [names([t]), t.after]), [['c', 'key-of-a'], ['d', 'key-of-c']]);
-    assert.deepEqual(close, ['key-of-b']);
+    assert.deepEqual(close, [{ key: 'key-of-b', had: { id: null, text: '', files: [] } }]);
 });
 
 test('what changed elsewhere shows, and what was done here stays', () => {
@@ -96,6 +97,8 @@ test('what two devices did to one text or its files: both count', () => {
     ];
     for (const [was, mine, theirs, want] of cases) assert.equal(both_texts(was, mine, theirs), want, want);
     const f = id => ({ id, name: id });
+    const many = name => Array.from({ length: 12 }, (_, i) => f(name + i));
+    assert.equal(both_files([], many('a'), many('b')).length, MAX_FILES);
     const going = { name: 'x', sending: true };
     assert.deepEqual(both_files([f('a'), f('b')], [f('b'), f('c'), going], [f('a'), f('b'), f('d')]), [f('b'), f('d'), f('c'), going]);
 });
@@ -206,6 +209,29 @@ test('offline for hours, or both typing at once: nothing written is lost', async
     assert.deepEqual(phone.tabs, mac.tabs);
 });
 
+test('a tab closed by who hadn’t heard what was written in it stays', async t => {
+    const s = store(tab('a'), tab('b'), tab('c', { text: 'known' }));
+    let down = true;
+    const phone = page(t, s, { fail: () => down });
+    const mac = page(t, s);
+    await settle(s);
+    phone.cut();
+    phone.tabs = phone.tabs.slice(0, 1);
+    phone.sync.changed();
+    mac.tabs[1].text = 'a long prompt';
+    mac.sync.changed();
+    await settle(s);
+    down = false;
+    await settle(s);
+    assert.deepEqual([names(s.state().tabs), s.state().tabs[1].text], ['a b', 'a long prompt']);
+    assert.deepEqual(phone.tabs, mac.tabs);
+    // The close gets there first
+    s.change({ close: [{ key: 'key-of-b', had: { id: null, text: '', files: [] } }] });
+    assert.equal(names(s.state().tabs), 'a b');
+    s.change({ close: [{ key: 'key-of-b', had: { id: null, text: 'a long prompt', files: [] } }] });
+    assert.equal(names(s.state().tabs), 'a');
+});
+
 test('a new tab whose reply got lost keeps what another device wrote in it', async t => {
     const s = store(tab('a'));
     let lost = false;
@@ -238,11 +264,17 @@ test('lines that drop and replies that get lost, at random: every word stays, an
             let rough = true;
             const pages = ['p', 'q', 'r'].map((name, i) => Object.assign(page(t, s, { ms: 2 + i * 3, fail: () => rough && random() < 0.2, lose: () => rough && random() < 0.2 }), { name }));
             await sleep(60);
-            const words = [];
+            let words = [];
             for (let i = 0; i < 40; i++) {
                 const p = pages[Math.floor(random() * 3)];
                 if (random() < 0.1) p.cut();
                 if (random() < 0.05) p.tabs.push(tab(`${p.name}${i}`));
+                if (random() < 0.08 && p.tabs.length > 1) {
+                    // What it knew of goes with it, and nothing else
+                    const [closed] = p.tabs.splice(Math.floor(random() * p.tabs.length), 1);
+                    words = words.filter(w => !closed.text.includes(w));
+                    p.sync.changed();
+                }
                 const its = p.tabs[Math.floor(random() * p.tabs.length)];
                 // One letter each, and no two alike: none can be cut by what's put beside it
                 const word = String.fromCodePoint(0x4e00 + i);
