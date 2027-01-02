@@ -84,7 +84,7 @@ async function show() {
         subject = null;
         save();
         text.value = '';
-        for (const e of ['tabs', 'found', 'attached', 'projects-button', 'projects-menu', 'earlier']) $(e).replaceChildren();
+        for (const e of ['tabs', 'found', 'attached', 'projects-button', 'projects-menu', 'chat-about', 'earlier']) $(e).replaceChildren();
         suggest.hide();
         looks.clear();
         $('find').value = '';
@@ -718,7 +718,10 @@ function show_box() {
     // One of the chat before this one can only be read
     const old = !!chat_of(now)?.old;
     $('old').hidden = !old;
-    $('box').hidden = $('under').hidden = $('projects').hidden = old;
+    $('box').hidden = $('under').hidden = $('top').hidden = old;
+    const about = chat_of(now)?.about ?? '';
+    // Left alone while it's the same: the owner may be selecting it
+    if ($('chat-about').textContent !== about) $('chat-about').textContent = about;
     const something = !!text.value.trim() || files.length > 0;
     text.readOnly = !!sending;
     show_projects();

@@ -33,17 +33,14 @@ export function projects_row(change) {
         );
         if (at >= 0) menu.querySelectorAll('input')[at]?.focus();
     }
-    /** All the names, or how many when they don't fit. */
+    /** As many of the names as fit: the rest are in the tooltip and the menu. */
     function say() {
         const words = ticked.join(', ');
-        const put = w => button.replaceChildren(w, ...(ticked.length ? [' ▾'] : []));
-        put(words || '+ Add projects');
-        if (button.scrollWidth > button.clientWidth) put(`${ticked.length} project${ticked.length === 1 ? '' : 's'}`);
+        button.replaceChildren(...(words ? [make('span', { className: 'names', textContent: words }), ' ▾'] : ['+ Add projects']));
         button.title = words;
         button.setAttribute('aria-label', words ? `Projects: ${words}` : 'Add projects');
     }
     const { open } = popover($('projects'), button, menu, () => menu.querySelector('input:enabled')?.focus());
-    new ResizeObserver(say).observe($('projects'));
     return {
         show(all, chosen, always = null) {
             if (look === (look = JSON.stringify([all, chosen, always]))) return;

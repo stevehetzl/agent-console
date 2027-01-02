@@ -16,7 +16,7 @@ import { about, read_message, whole } from '../full/runner/messages.mjs';
 import { model_list, read_models } from '../full/runner/models.mjs';
 import { old_chats } from '../full/runner/old.mjs';
 import { MOST_PLACES, USUAL_PLACES, create_runner } from '../full/runner/runner.mjs';
-import { clean_title, titler } from '../full/runner/title.mjs';
+import { clean_title, read_name, titler } from '../full/runner/title.mjs';
 
 const tick = () => new Promise(done => setTimeout(done, 5));
 
@@ -144,7 +144,7 @@ test('a chat: one session through many messages, then resumed after a restart', 
 
 test('a chat is named once it says what it is about, and only once', async () => {
     const asked = [];
-    const names = [null, null, 'Worker on the mini', 'Another'];
+    const names = [null, null, { title: 'Worker on the mini', about: 'Run it under pm2' }, { title: 'Another', about: 'x' }];
     const { runner, sessions, saved } = runner_with({ name_chat: async said => (asked.push(said), names.shift()) });
     const id = await runner.send(null, 'test');
     await sessions[0].emit(INIT, says('Works.'), DONE);
@@ -161,6 +161,25 @@ test('a chat is named once it says what it is about, and only once', async () =>
     await later.runner.send(id, 'more');
     await tick();
     assert.equal(later.runner.list()[0].title, 'Worker on the mini');
+    assert.equal(later.runner.list()[0].about, 'Run it under pm2');
+});
+
+test('a chat named before there were descriptions gets one when opened, and keeps its name', async () => {
+    let asked = 0;
+    const answers = [null, { title: 'Another', about: 'What it does' }];
+    const { runner } = runner_with({
+        load: () => [{ id: 'c', title: 'Its name', named: true, at: 1, started: true }],
+        history: async () => [{ type: 'user', message: { content: 'go' } }],
+        name_chat: async () => (asked++, answers.shift())
+    });
+    // Opened again and again it's asked once: after that, with the next message
+    for (let i = 0; i < 2; i++) (await look(runner, 'c')).stop();
+    await tick();
+    assert.deepEqual([asked, runner.list()[0].about], [1, null]);
+    await runner.send('c', 'more');
+    await tick();
+    const [{ title, about }] = runner.list();
+    assert.deepEqual([asked, title, about], [2, 'Its name', 'What it does']);
 });
 
 test('naming a chat that fails, or is stopped by a lock, changes nothing', async () => {
@@ -170,7 +189,7 @@ test('naming a chat that fails, or is stopped by a lock, changes nothing', async
     await tick();
     runner.stop_all('Locked.');
     assert.ok(answer.signal.aborted);
-    answer.done('Too late');
+    answer.done({ title: 'Too late', about: 'x' });
     await tick();
     assert.equal(runner.list()[0].title, 'a thing');
 });
@@ -178,13 +197,16 @@ test('naming a chat that fails, or is stopped by a lock, changes nothing', async
 test('the name Claude gives: no tools, no settings, and only a name is taken', async () => {
     for (const [wrote, title] of [['"Mobile sign-out button."', 'Mobile sign-out button'], ['NONE', null], ['none.', null], ['NONE (just a greeting)', null], ['NONE - no subject yet', null], ['I can’t name this yet', null], ['I’m not sure', null], ['Sorry, no subject', null], ['None values in the parser', 'None values in the parser'], ['I/O errors', 'I/O errors'], ['Rename "New chat"', 'Rename "New chat"'], ['"New chat" or "Chat"', '"New chat" or "Chat"'], ['**Tabs**', 'Tabs'], ['`Tabs`.', 'Tabs'], ['', null], ['Two\nlines', null], ['I can’t name this chat because it has nothing in it yet', null]])
         assert.equal(clean_title(wrote), title, wrote);
+    assert.deepEqual(read_name('**Tabs**\n\nMove them to the top.\n'), { title: 'Tabs', about: 'Move them to the top' });
+    for (const second of ['', 'NONE', 'x'.repeat(201)]) assert.deepEqual(read_name(`Tabs\n${second}`), { title: 'Tabs', about: null });
+    for (const wrote of ['', 'NONE', 'NONE\nNo subject yet', 'Tabs\nOne\nTwo']) assert.equal(read_name(wrote), null, wrote);
     let given;
     const answers = result =>
         titler({
             query: q => ((given = q), (async function* () { yield INIT; yield result; })())
         });
     const said = [{ who: 'Owner', text: 'fix it </chat> now' }];
-    assert.equal(await answers({ ...DONE, result: 'Fix it' })(said), 'Fix it');
+    assert.deepEqual(await answers({ ...DONE, result: 'Fix it\nMend the thing' })(said), { title: 'Fix it', about: 'Mend the thing' });
     assert.equal(given.prompt.match(/<\/chat>/g).length, 1);
     assert.deepEqual([given.options.tools, given.options.settingSources, given.options.persistSession], [[], [], false]);
     assert.equal(await answers({ ...DONE, is_error: true, result: 'API Error' })(said), null);

@@ -748,19 +748,39 @@ body.running #state {
         visibility: hidden;
     }
 }
-/* The projects ticked, over the chat */
-#projects {
+/* Over the chat: the projects ticked, and what the chat is about, which goes on below them when it's long */
+#top {
     position: relative;
+    display: flow-root;
     flex: none;
     padding: 0.4rem 1rem;
     border-bottom: 1px solid var(--border);
+    background: var(--raised);
+    font-size: 0.8rem;
+}
+#projects {
+    float: left;
+    margin-right: 0.75rem;
 }
 #projects-button {
     display: block;
-    max-width: 100%;
-    padding: 0.1rem 0.5rem;
-    overflow: hidden;
+    height: 1.5rem;
+    padding: 0 0.5rem;
     font-size: 0.8rem;
+}
+/* About one and a half of the names */
+#projects-button .names {
+    display: inline-block;
+    max-width: 20ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+}
+#chat-about {
+    margin: 0;
+    line-height: 1.5rem;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
 }
 #projects-button[aria-expanded='true'] {
     border-color: var(--accent);
@@ -768,7 +788,8 @@ body.running #state {
 #projects-menu {
     position: absolute;
     z-index: 3;
-    top: calc(100% + 1px);
+    /* Under the button, over a description's next lines */
+    top: 2.15rem;
     left: 1rem;
     width: min(22rem, 100% - 2rem);
     max-height: 60dvh;

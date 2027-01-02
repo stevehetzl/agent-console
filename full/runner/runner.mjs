@@ -24,7 +24,7 @@ const NAMED_FROM = { first: 2, last: 6, characters: 1500 };
 
 /**
  * `find_file(id)`: where an attached file is. `folders()`: where a chat may run, a Map of names to paths, the usual one first. `query`: the Agent SDK's. `history(id)`: a session's past messages. `load`/`save`: the list of chats.
- * `name_chat(said, signal)`: a name for a chat where that was said, or null when it isn't clear yet.
+ * `name_chat(said, signal)`: `{ title, about }`, a name and a description for a chat where that was said, or null when it isn't clear yet.
  * `models()` and `effort_of(model)`: models.mjs's. `pick`: the last `{ model, effort }` picked, which a new chat starts with, kept with `save_pick`. Null in either is Claude Code's own setting.
  * `places`: how many sessions at once, as last set, kept with `save_places`.
  * `servers()`: MCP servers of our own for one session, made anew for each, as one serves a single session.
@@ -43,13 +43,13 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     const [usual] = folders().keys();
     const chats = new Map(load().map(c => [c.id, fresh(c)]));
 
-    function fresh({ id, title, named = false, at, started = false, context = null, model = null, effort = null, folder = usual, tickets = [], projects = folder === usual ? [] : [folder] }) {
-        return { projects, id, title, named, naming: null, at, started, context, model, effort, folder, tickets, items: null, live: null, working: false, since: null, tasks: new Map(), waiting: new Map(), queued: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false, reporting: null };
+    function fresh({ id, title, about = null, named = false, at, started = false, context = null, model = null, effort = null, folder = usual, tickets = [], projects = folder === usual ? [] : [folder] }) {
+        return { projects, id, title, about, named, naming: null, at, started, context, model, effort, folder, tickets, items: null, live: null, working: false, since: null, tasks: new Map(), waiting: new Map(), queued: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false, reporting: null };
     }
     const keep = () => {
         const newest = [...chats.values()].sort((a, b) => b.at - a.at);
         for (const c of newest.slice(MAX_CHATS)) if (!c.live && !c.watchers.size) chats.delete(c.id);
-        save(newest.slice(0, MAX_CHATS).map(({ id, title, named, at, started, context, model, effort, folder, tickets, projects }) => ({ id, title, named, at, started, context, model, effort, folder, tickets, projects })));
+        save(newest.slice(0, MAX_CHATS).map(({ id, title, about, named, at, started, context, model, effort, folder, tickets, projects }) => ({ id, title, about, named, at, started, context, model, effort, folder, tickets, projects })));
     };
     const find = id => {
         const chat = chats.get(id);
@@ -100,18 +100,18 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         keep();
         for (const watcher of chat.watchers) watcher({ kind: 'context', percent: chat.context });
     }
-    /** Until a chat has a name its title is how its first message starts. Tried at each message and each reply, one after the other. */
+    /** Until a chat has a name its title is how its first message starts. A name or description stays once given. Tried at each message and each reply, one after the other. */
     function name(chat) {
-        if (chat.named) return;
+        if (chat.named && chat.about) return;
         const { signal } = naming;
         const try_it = async () => {
-            if (chat.named || signal.aborted) return;
+            if ((chat.named && chat.about) || signal.aborted) return;
             const said = chat.items
                 .filter(i => i.kind === 'you' || i.kind === 'text')
                 .map(i => ({ who: i.kind === 'you' ? 'Owner' : 'Claude', text: (i.text.trim() || (i.files ?? []).map(f => f.name).join(', ')).slice(0, NAMED_FROM.characters) }));
-            const title = await name_chat(said.filter((_, i) => i < NAMED_FROM.first || i >= said.length - NAMED_FROM.last), signal);
-            if (!title || signal.aborted) return;
-            Object.assign(chat, { title, named: true });
+            const got = await name_chat(said.filter((_, i) => i < NAMED_FROM.first || i >= said.length - NAMED_FROM.last), signal);
+            if (!got || signal.aborted) return;
+            Object.assign(chat, { title: chat.named ? chat.title : got.title, about: got.about, named: true });
             keep();
         };
         chat.naming = Promise.resolve(chat.naming).then(try_it).catch(e => console.error(`title: ${e.message}`));
@@ -320,7 +320,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             if (chats.has(looking)) look(chats.get(looking));
             return [...chats.values()]
                 .sort((a, b) => b.at - a.at)
-                .map(c => ({ id: c.id, title: c.title, at: c.at, folder: c.folder, tickets: c.tickets, projects: c.projects, model: c.model, effort: c.effort, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0, live: c.live ? live_state(c) : null }));
+                .map(c => ({ id: c.id, title: c.title, about: c.about, at: c.at, folder: c.folder, tickets: c.tickets, projects: c.projects, model: c.model, effort: c.effort, working: c.working || c.tasks.size > 0, waiting: c.waiting.size > 0, live: c.live ? live_state(c) : null }));
         },
         folders,
         models,
@@ -448,6 +448,8 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             if (chat.context !== null) watcher({ kind: 'context', percent: chat.context });
             watcher({ kind: 'state', working: chat.working });
             chat.watchers.add(watcher);
+            // One named before there were descriptions gets its own when it's opened
+            if (chat.named && !chat.naming && chat.items.some(i => i.kind === 'you')) name(chat);
             return () => chat.watchers.delete(watcher);
         }
     };
