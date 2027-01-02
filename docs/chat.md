@@ -36,7 +36,7 @@ show the same frame; a ticket's Chats has one of its own (`?ticket=`), with only
 - In `full/`: every chat route goes in the gate's `chat_routes`, which needs the unlock. The Agent SDK is only in `full/runner/package.json`: Vercel
   installs the root's. An approval card shows all of what a tool would do: cut nothing. Claude is told attached files' paths, never sent their bytes.
   `full/page/` has no build step and its own copy of the colours: change them with `app/globals.css`.
-  A `title` there shows as the page's own tooltip (`tooltips` in `dom.js`), at once but for a tab's (300 ms), only when it says more than can be read: set a `title`, never build another.
+  A `title` there shows as the page's own tooltip (`tooltips` in `dom.js`), at once but for a tab's (600 ms), only when it says more than can be read: set a `title`, never build another.
 - **Images Claude shows (#502)** come from a tool of our own in the runner (`show.mjs`), made anew for each session: one MCP server serves one session. It's allowed by name, so the approval
   card never sees it: give it nothing more to do than copying an image. `page/pane.js` is the pane, `images.js` and `edit.js` what it shows; Esc closes it only from inside it or where it covers the chat, as elsewhere Esc stops Claude.
 - **A file the owner edits (#503)**: the runner's tool (`runner/edit.mjs`) only makes a card, so it's allowed by name too. Opening and saving are the gate's (`edits.mjs`), and no value may reach the runner, an
