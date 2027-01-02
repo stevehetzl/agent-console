@@ -254,6 +254,25 @@ test('a text too long to keep stays in its box while the other tabs go on', asyn
     assert.equal(s.state().tabs[0].text, 'from two\ncut');
 });
 
+test('a page that goes while a change is on its way: told again, in any order, it’s there once', async t => {
+    for (const again_first of [false, true]) {
+        const s = store(tab('a', { text: 'so' }));
+        const p = page(t, s, { ms: 30 });
+        await settle(s);
+        p.tabs[0].text = 'so far';
+        p.tabs.push(tab('n', { text: 'new' }));
+        const on_its_way = structuredClone(p.sync.unsent());
+        p.sync.flush();
+        p.tabs[0].text = 'so far, so good';
+        const again = structuredClone(p.sync.unsent());
+        assert.equal(again.put.length, 2);
+        p.sync.stop();
+        for (const change of again_first ? [again, on_its_way] : [on_its_way, again]) s.change(change);
+        await settle(s);
+        assert.deepEqual(s.state().tabs.map(x => x.text), ['so far, so good', 'new']);
+    }
+});
+
 test('a new tab whose reply got lost keeps what another device wrote in it', async t => {
     const s = store(tab('a'));
     let lost = false;
