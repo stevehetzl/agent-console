@@ -46,13 +46,13 @@ export function both_texts(was, mine, theirs) {
     const same_place = a.from === b.from && a.to === b.to;
     if (!same_place && (a.to <= b.from || b.to <= a.from)) {
         const [one, two] = a.to <= b.from ? [a, b] : [b, a];
-        return (was.slice(0, one.from) + one.put + was.slice(one.to, two.from) + two.put + was.slice(two.to)).slice(0, MAX_TEXT);
+        return was.slice(0, one.from) + one.put + was.slice(one.to, two.from) + two.put + was.slice(two.to);
     }
     const [from, to] = [Math.min(a.from, b.from), Math.max(a.to, b.to)];
     const [m, t] = [a, b].map(e => was.slice(from, e.from) + e.put + was.slice(e.to, to));
     // The start of the other: typed on from there, and the mini had heard only that much
     const put = m.startsWith(t) ? m : t.startsWith(m) ? t : `${t}\n${m}`;
-    return (was.slice(0, from) + put + was.slice(to)).slice(0, MAX_TEXT);
+    return was.slice(0, from) + put + was.slice(to);
 }
 /** The same for its files: none that either added is lost, and one that either took out goes. */
 export function both_files(was, mine, theirs) {
@@ -61,12 +61,13 @@ export function both_files(was, mine, theirs) {
     return [...stay, ...mine.filter(f => !f.id || (!has(was, f) && !has(theirs, f)))].slice(0, MAX_FILES);
 }
 
+const is_too_long = tab => tab.text.length > MAX_TEXT;
 /** What to tell the mini, or null. `base`: the tabs as the mini has them. */
 export function changes(mine, base) {
     const put = mine.flatMap((t, i) => {
         const had = base.find(b => b.key === t.key);
         // Too long to keep, or to send: it mustn't hold up the other tabs
-        if (t.text.length > MAX_TEXT) return [];
+        if (is_too_long(t)) return [];
         const { text, files } = had ?? EMPTY;
         const changed = differ(t, had ?? EMPTY);
         return !had || changed.length ? [{ ...plain(t), after: mine[i - 1]?.key ?? null, changed, had: { text, files } }] : [];
@@ -147,7 +148,8 @@ export function tab_sync({ send, listen, mine, show, dropped = () => {}, problem
         const change = base && !sending && changes(mine(), base);
         if (!change) return;
         const from = line;
-        const sent = (sending = mine().map(plain));
+        // One too long to be sent stays as the mini had it
+        const sent = (sending = mine().flatMap(t => (is_too_long(t) ? base.filter(b => b.key === t.key) : [plain(t)])));
         let failed = null;
         const reply = await send(change).catch(e => void (failed = e));
         // Locked meanwhile, and maybe unlocked again

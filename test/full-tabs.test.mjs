@@ -232,6 +232,28 @@ test('a tab closed by who hadn’t heard what was written in it stays', async t 
     assert.equal(names(s.state().tabs), 'a');
 });
 
+test('a text too long to keep stays in its box while the other tabs go on', async t => {
+    const s = store(tab('a'), tab('b'));
+    const [one, two] = [page(t, s), page(t, s)];
+    await settle(s);
+    const long = 'x'.repeat(MAX_TEXT + 1);
+    one.tabs[0].text = long;
+    one.tabs.push(tab('n', { text: long }));
+    one.tabs[1].text = 'short';
+    one.sync.changed();
+    await settle(s);
+    two.tabs[0].text = 'from two';
+    two.sync.changed();
+    await settle(s);
+    assert.deepEqual([names(one.tabs), one.tabs[1].text, s.state().tabs[1].text], ['a b n', 'short', 'short']);
+    assert.ok(one.tabs[0].text.includes(long) && one.tabs[2].text === long);
+    // Cut short, it goes, with what the other wrote
+    one.tabs[0].text = one.tabs[0].text.replace(long, 'cut');
+    one.sync.changed();
+    await settle(s);
+    assert.equal(s.state().tabs[0].text, 'from two\ncut');
+});
+
 test('a new tab whose reply got lost keeps what another device wrote in it', async t => {
     const s = store(tab('a'));
     let lost = false;

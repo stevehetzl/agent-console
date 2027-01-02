@@ -24,6 +24,11 @@ function read_tab({ key, id, text, projects, files } = {}) {
     return { key, id, text, projects, files: files.map(({ id, name }) => ({ id, name })) };
 }
 
+const kept_of = (stays, goes) => {
+    const { text, files } = both(stays, goes);
+    return { text: text.slice(0, MAX_TEXT), files };
+};
+
 /** `kept`: what `save` was last given, or null. `has_file`: whether an attached file is still there. */
 export function tab_store({ kept, save, has_file = () => true }) {
     let { rev, tabs } = kept ?? { rev: 0, tabs: [] };
@@ -56,7 +61,7 @@ export function tab_store({ kept, save, has_file = () => true }) {
                     const now = next[at];
                     const had = read_tab({ ...now, text: '', files: [], ...given.had });
                     tab = { ...now, ...Object.fromEntries(FIELDS.filter(f => given.changed.includes(f)).map(f => [f, tab[f]])) };
-                    if (given.changed.includes('text')) tab.text = both_texts(had.text, tab.text, now.text);
+                    if (given.changed.includes('text')) tab.text = both_texts(had.text, tab.text, now.text).slice(0, MAX_TEXT);
                     if (given.changed.includes('files')) tab.files = both_files(had.files, tab.files, now.files);
                     tab = read_tab(tab);
                 }
@@ -64,7 +69,7 @@ export function tab_store({ kept, save, has_file = () => true }) {
                 const other = tab.id ? next.findIndex(t => t.id === tab.id && t.key !== tab.key) : -1;
                 if (other >= 0) {
                     // What wasn't sent yet goes to the one that stays
-                    next[other] = read_tab({ ...next[other], ...both(next[other], tab) });
+                    next[other] = read_tab({ ...next[other], ...kept_of(next[other], tab) });
                     if (at >= 0) next.splice(at, 1);
                 } else if (at >= 0) next[at] = tab;
                 else {
