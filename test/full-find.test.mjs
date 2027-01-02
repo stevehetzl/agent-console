@@ -44,6 +44,8 @@ test('the commands a / finds', async () => {
     assert.deepEqual(all.map(c => [c.name, c.about]), [['clear', 'Start a new chat'], ['close', 'Close this tab. The chat stays.'], ['review', 'Short'], ['big-view', 'big-view it']]);
     const names = words => fitting(all, words).map(c => c.label);
     assert.deepEqual(names(''), ['/clear', '/close', '/review', '/big-view']);
+    // The page's own keep their order, whatever Claude Code's is
+    assert.deepEqual(read_commands([row('model'), row('clear')]).map(c => c.name), ['clear', 'close', 'model']);
     // A part's start goes before the middle of one
     assert.deepEqual(names('VIEW'), ['/big-view', '/review']);
     assert.deepEqual(names('nothing'), []);

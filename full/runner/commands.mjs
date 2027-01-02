@@ -10,14 +10,15 @@ const HIDDEN = new Set(['color', 'focus', 'heapdump', 'workflow-launch-exec']);
 const GONE = /^(\(removed\)|Renamed to )/;
 const MAX_ABOUT = 200;
 
-/** Claude Code's list as the page needs it, the page's own first. */
+/** Claude Code's list as the page needs it, the page's own first, in OWN's order. */
 export function read_commands(rows) {
     const shown = [...rows.filter(r => r.name !== CLOSE.name), CLOSE]
         .filter(r => !HIDDEN.has(r.name) && !r.name.startsWith('__') && !GONE.test(r.description))
         // `menuDescription`, a short one, isn't in the SDK's types, and not every command has it
         .map(r => ({ name: r.name, aliases: r.aliases ?? [], about: (OWN[r.name] ?? r.menuDescription ?? r.description).split('\n')[0].slice(0, MAX_ABOUT) }));
     const is_own = c => Object.hasOwn(OWN, c.name);
-    return [...shown.filter(is_own), ...shown.filter(c => !is_own(c))];
+    const order = Object.keys(OWN);
+    return [...shown.filter(is_own).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name)), ...shown.filter(c => !is_own(c))];
 }
 
 /** Those whose name, or another name they go by, has `words` in it. `whole`: it's typed in full, so Enter sends it. */
