@@ -813,6 +813,8 @@ body.running #state {
     border-bottom: 1px solid var(--border);
     background: var(--sunk);
     box-shadow: 0 3px 6px var(--shadow);
+    /* Over what is positioned in the chat, such as a code block */
+    z-index: 1;
 }
 #chat-title {
     min-width: 0;
