@@ -510,7 +510,7 @@ header :focus-visible {
 }
 /* A chat with an open tab */
 #running .in-tab .name .title {
-    color: color-mix(in srgb, var(--accent) 55%, var(--ink));
+    color: color-mix(in srgb, light-dark(#0090a6, #4fd0e0) 45%, var(--ink));
 }
 #running .where {
     /* Gives way before the title */

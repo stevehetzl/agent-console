@@ -96,7 +96,7 @@ models are those Claude Code lists (`runner/models.mjs`), without the ones that 
 
 **Running**, beside **All chats**, lists every chat with a session, with an open tab or not: those that wait for the owner first, then those at work, with
 their background tasks, then the idle ones. **Stop** ends one background task; **Close** ends an idle chat's session, which frees its place, and the
-chat goes on with its next message. The name of a chat with an open tab is a little purple. Closing a tab says what still runs without it. After the runner restarts the list is empty, as the restart ended it all.
+chat goes on with its next message. The name of a chat with an open tab is a little cyan. Closing a tab says what still runs without it. After the runner restarts the list is empty, as the restart ended it all.
 
 The console shows how many there are beside its Chat button, on every page, and a click shows this list under it: a small page of the gate's own (`/running`), in a frame. Picking a chat
 there opens the panel on it: the chat's frame learns which from the browser's storage the two share, never from the console. For the number it loads the chat's frame out of sight, in a browser where Full chat has been open before.
