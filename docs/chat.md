@@ -20,7 +20,7 @@ show the same frame; a ticket's Chats has one of its own (`?ticket=`), with only
 - **The gate doesn't trust the console's page.** All the console tells the frame is in its address: the theme, the size when it's Compact (only the message box goes by it), a ticket's Chats' ticket, and after `#` what "Chat about this" named. The Mac checks that and writes the words itself.
 - **All the frame tells the console is two numbers**, how many chats run and how many wait for the owner, null while locked (`read_counts`), **and whether its side pane is open**
   (`read_pane`), taken only from the frame's own window and origin. Never add a name to that, or what the pane shows.
-- **With the pane open the Chat page goes on to the window's right edge (#503):** `data-chat-pane` on the root lifts the column's `max-width`, with the left edge where it was. In the frame the chat's width
+- **With the pane open the Chat page takes the whole width, both ways (#503, #526):** `data-chat-pane` on the root lifts the column's `max-width`, so the chat moves to the left. In the frame the chat's width
   is capped (`.with-pane main`) at what it has in the column, so only the pane grows.
 - **The list of what runs, under the header's count, is a second, small frame** (the gate's `/running`, #496), as the console may not know a chat's name. It says
   its height, `open`, `close` or `left` (`read_running`). Which chat was picked goes to the chat's frame through the `sessionStorage` the two share (`full-picked`), taken once that frame is in sight.
