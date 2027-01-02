@@ -20,6 +20,16 @@ settings, skills, connectors and Chrome, as in the terminal (the owner's call, 2
 asks about shows as a card to allow or not. So the protection is at the door: past it, or with a page that
 tricks Claude, everything the owner can reach is within reach, the gate's own files and log too.
 
+## The same tabs on every device
+
+The open tabs are kept on the mini (`tabs.mjs`, in `~/.console-full/tabs.json`), so every unlocked device shows the same ones, and so does a new browser window (owner, 2027-01-02): each tab's chat, the projects
+ticked, and what's written or attached and not sent yet. What's opened, closed or typed on one shows on the others in about a second. Which tab is in front is each window's own. A ticket's **Chats** keeps its tabs in
+the browser.
+
+- **What was done here and isn't on the mini yet stays** (`page/tabs.js`): news from another device never changes a tab that's being typed in, and a tab closed elsewhere comes back if something was written in it here
+  meanwhile. Two devices typing in one tab at the same moment: the last one counts, for the whole box.
+- **A lock** clears the tabs from every page, and the mini keeps them for the next unlock. So unsent text is on the mini's disk, as the chats are, in a file for the owner's account alone. The log has nothing of it.
+
 ## Files
 
 Paste, drop or pick them: any kind, up to 50 MB each and 20 a message. The gate keeps each in
@@ -129,9 +139,9 @@ The gate also tells of a new passkey, and of a changed line in its log. An unloc
   the same Mac share its domain.
 - **Every chat request needs the unlock:** reading, sending, answering, stopping, and files either way. An open chat is cut off within five
   seconds of the unlock's end, and the page clears what it shows.
-- **An unlock** is for one device, one at a time. It ends after 12 hours, used or not, when another
-  listed device locks it (**Lock it there**), and when the gate restarts. The browser keeps it (`localStorage`), so closing the tab doesn't
-  lock: whoever has the unlocked device in that time has the chat. Locking it there also stops every session and its
+- **An unlock** is for one device, and each device needs its own, with the passkey (owner, 2027-01-02; before, one at a time). It ends after 12 hours, used or not, when it's unlocked again on
+  that device, when any listed device locks (**Lock it there**, which ends every device's), and when the gate restarts. The browser keeps it (`localStorage`), so closing the tab doesn't
+  lock: whoever has the unlocked device in that time has the chat. Locking also stops every session and its
   background work; an unlock that runs out lets work finish.
 - **Adding a passkey** takes a code made on the mini: 10 minutes, five tries, one passkey.
 - **Only the owner's Tailscale login on a listed device** reaches it at all. A program on the mini itself can
