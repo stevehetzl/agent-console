@@ -8,7 +8,7 @@ import { model_menu } from '/model.js';
 import { side_pane } from '/pane.js';
 import { projects_row } from '/projects.js';
 import { running_menu } from '/running.js';
-import { counts, leaving, still_running } from '/runs.js';
+import { counts, still_running } from '/runs.js';
 import { ago } from '/steps.js';
 import { suggestions } from '/suggest.js';
 import { tooltips } from '/dom.js';
@@ -113,7 +113,6 @@ async function show() {
         model.clear();
         new_pick = {};
         say_left(null);
-        closing.clear();
         chats = null;
         folders = [];
         projects.close();
@@ -404,23 +403,13 @@ function close_tab(tab) {
     }
     say_left(left);
 }
-/** Chats closed with /close that are still on the Running list: each leaves it once it's idle, never in the middle of work. */
-let closing = new Set();
+/** As /close: the chat leaves the Running list too, at once or when its work is done, which the mini sees to. */
 function close_chat(tab) {
-    const left = still_running(chat_of(tab));
-    if (tab.id) closing.add(tab.id);
+    const chat = chat_of(tab);
+    const left = still_running(chat);
     close_tab(tab);
     if (left) say_left(`${left} It leaves Running when that’s done.`);
-    list();
-}
-/** With a list just read. */
-function end_closed() {
-    const { idle, wait } = leaving(chats, closing, tabs.flatMap(t => t.id ?? []));
-    // Those being ended are out of it meanwhile, as lists may come close together
-    closing = new Set(wait);
-    for (const id of idle)
-        // Refused when it's at work again: the next list tells
-        call('/api/end', { chat: id }).then(list, () => unlocked && closing.add(id));
+    if (tab.id && !chat?.old) call('/api/end', { chat: tab.id }).then(list, e => problem(e.message));
 }
 let left_until = null;
 /** For a moment: what goes on without its tab. */
@@ -551,7 +540,6 @@ async function list() {
     // One the mini no longer has. Not one that was made since it was asked
     for (const tab of tabs) if (tab.id && asked.has(tab.id) && !chats.some(c => c.id === tab.id)) close_tab(tab);
     if (ticket) open_theirs(before);
-    end_closed();
     show_tabs();
     show_box();
     show_found();
