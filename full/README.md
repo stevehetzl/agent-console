@@ -39,6 +39,8 @@ dropped on a terminal. They're removed after 30 days, as Claude Code removes its
 
 ## Images Claude shows
 
+An image attached in the message box opens in the same pane, with the others attached to that message.
+
 Claude has one tool of our own, `show_images` (`runner/show.mjs`): up to 12 images from this Mac, each with a caption, as a card in the chat. A click opens one in a pane beside the chat, or
 over it on a narrow screen: larger, smaller, and on to every other image shown in that chat. It runs without asking, as all it does is copy an image into the folder above, where it's kept
 as long. What's shown is that copy, so a later change to the file doesn't change it. Only a PNG, JPEG, GIF or WebP up to 20 MB, by its bytes and not its name. The page is given the copy's id, never a path, and takes a card
@@ -78,7 +80,7 @@ owner takes the name out, the page puts it back in the first message, so the cha
 ## Commands
 
 `/` at the start of a message lists the commands and skills Claude Code has in the chat's folder (`runner/commands.mjs`, kept for a minute), found by any part of their
-name. Picking one puts it in the box, for what comes after it; one typed in full is sent with **Enter**. `/clear` (also `/new` and `/reset`), `/close` (the tab, as its ✕), `/model` and `/effort` are the page's own.
+name. Picking one puts it in the box, for what comes after it; one typed in full is sent with **Enter**. `/clear` (also `/new` and `/reset`), `/close` (the tab, and the chat leaves **Running**), `/model` and `/effort` are the page's own.
 Left out: the few that only change a terminal's looks. Prompts of MCP servers aren't listed, as none is started for it, but can be typed.
 
 ## A message while Claude works
@@ -97,7 +99,7 @@ models are those Claude Code lists (`runner/models.mjs`), without the ones that 
 
 **Running**, beside **All chats**, lists every chat with a session, with an open tab or not: those that wait for the owner first, then those at work, with
 their background tasks, then the idle ones. **Stop** ends one background task; **Close** ends an idle chat's session, which frees its place, and the
-chat goes on with its next message. A chat with an open tab has its name and circle in the tabs’ indigo, but the circle of one that waits for the owner stays amber. Closing a tab says what still runs without it. After the runner restarts the list is empty, as the restart ended it all.
+chat goes on with its next message. A chat with an open tab has its name and circle in the tabs’ indigo, but the circle of one that waits for the owner stays amber. Closing a tab with its ✕ leaves its chat on the list, and says what still runs without it. `/close` takes the chat off it too: at once if it's idle, or else when its work is done, unless it's opened again before that. After the runner restarts the list is empty, as the restart ended it all.
 
 The console shows how many there are beside its Chat button, on every page, and a click shows this list under it: a small page of the gate's own (`/running`), in a frame. Picking a chat
 there opens the panel on it: the chat's frame learns which from the browser's storage the two share, never from the console. For the number it loads the chat's frame out of sight, in a browser where Full chat has been open before.

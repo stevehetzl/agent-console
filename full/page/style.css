@@ -1655,6 +1655,13 @@ kbd {
     padding: 0.35rem;
     color: var(--ink-2);
 }
+.file .look {
+    flex: none;
+    padding: 0;
+}
+.file .look img {
+    display: block;
+}
 .files {
     margin: 0.4rem 0 0.2rem;
 }

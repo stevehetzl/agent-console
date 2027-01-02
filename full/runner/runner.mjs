@@ -44,7 +44,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     const chats = new Map(load().map(c => [c.id, fresh(c)]));
 
     function fresh({ id, title, about = null, named = false, at, started = false, context = null, model = null, effort = null, folder = usual, tickets = [], projects = folder === usual ? [] : [folder] }) {
-        return { projects, id, title, about, named, naming: null, at, started, context, model, effort, folder, tickets, items: null, live: null, working: false, since: null, tasks: new Map(), waiting: new Map(), queued: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false, reporting: null };
+        return { projects, id, title, about, named, naming: null, at, started, context, model, effort, folder, tickets, items: null, live: null, working: false, since: null, tasks: new Map(), waiting: new Map(), queued: new Map(), watchers: new Set(), looked: 0, told: new Set(), stopping: false, reporting: null, leaving: false };
     }
     const keep = () => {
         const newest = [...chats.values()].sort((a, b) => b.at - a.at);
@@ -154,11 +154,13 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         });
 
     const live_chats = () => [...chats.values()].filter(c => c.live);
-    /** Ends idle sessions, the oldest first, until at most `most` are left. False when more than that are at work. */
+    /** One with a message queued, or a background task that just ended, is about to work. */
+    const is_idle = c => !c.working && !c.tasks.size && !c.waiting.size && !c.queued.size && !c.reporting;
+    /** Ends idle sessions: those the owner closed, then the oldest first, until at most `most` are left. False when more than that are at work. */
     function make_room(most) {
+        for (const chat of live_chats()) if (chat.leaving && is_idle(chat)) close(chat);
         const live = live_chats();
-        // One with a message queued, or a background task that just ended, is about to work
-        const idle = live.filter(c => !c.working && !c.tasks.size && !c.waiting.size && !c.queued.size && !c.reporting).sort((a, b) => a.at - b.at);
+        const idle = live.filter(is_idle).sort((a, b) => a.at - b.at);
         const over = Math.max(0, live.length - most);
         for (const chat of idle.slice(0, over)) close(chat);
         return idle.length >= over;
@@ -168,7 +170,8 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     function await_report(chat) {
         const mine = (chat.reporting = {});
         setTimeout(() => {
-            if (chat.reporting !== mine) return;
+            // At work, Claude may only get to it once this turn is over
+            if (chat.reporting !== mine || chat.working) return;
             chat.reporting = null;
             make_room(places);
         }, report_ms).unref();
@@ -234,15 +237,24 @@ export function create_runner({ query, history, load, save, find_file, folders, 
                     chat.tasks.set(m.task_id, { id: m.task_id, about: String(m.description ?? '').slice(0, 200), at: Date.now(), shown });
                 }
                 if (m.type === 'system' && m.subtype === 'task_updated' && m.patch?.is_backgrounded && chat.tasks.has(m.task_id)) chat.tasks.get(m.task_id).shown = true;
-                if (m.type === 'system' && m.subtype === 'task_notification' && chat.tasks.delete(m.task_id)) await_report(chat);
-                if (m.type === 'assistant' || m.type === 'stream_event' || (m.type === 'system' && m.subtype === 'init')) set_working(chat, true);
+                if (m.type === 'system' && m.subtype === 'task_notification') {
+                    // One Claude waited for is told of in the same turn
+                    if (chat.tasks.get(m.task_id)?.shown) await_report(chat);
+                    chat.tasks.delete(m.task_id);
+                }
+                if (m.type === 'assistant' || m.type === 'stream_event' || (m.type === 'system' && m.subtype === 'init')) {
+                    // A new turn: this is the telling
+                    if (!chat.working) chat.reporting = null;
+                    set_working(chat, true);
+                }
                 if (m.type === 'command_lifecycle' && m.state === 'started' && unqueue(chat, m.command_uuid)) set_working(chat, true);
                 if (m.type === 'command_lifecycle' && m.state === 'cancelled') unqueue(chat, m.command_uuid, { unread: true });
                 // Claude Code calls a turn the owner ended an error, in words of its own
                 const ended = chat.stopping && m.type === 'result' && m.subtype !== 'success';
                 for (const item of ended ? [{ kind: 'note', text: 'Stopped.' }] : read_message(m)) tell(chat, item);
                 if (m.type === 'result') {
-                    chat.reporting = null;
+                    // A task that ended during the turn may be told of in one of its own
+                    if (chat.reporting) await_report(chat);
                     // Past its turn, whatever still counts as work can be seen and stopped
                     for (const task of chat.tasks.values()) task.shown = true;
                     set_working(chat, false);
@@ -269,6 +281,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         chat.tasks.clear();
         chat.stopping = false;
         chat.reporting = null;
+        chat.leaving = false;
         for (const id of [...chat.waiting.keys()]) settle(chat, id, { behavior: 'deny', message: 'Stopped' }, 'stopped');
         for (const id of [...chat.queued.keys()]) unqueue(chat, id, { unread: true });
         set_working(chat, false);
@@ -372,6 +385,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             if (stops !== before) throw new Error('Stopped before it was sent.');
             if (!chat.live) start(chat, own?.usual?.id);
             chats.set(chat.id, chat);
+            chat.leaving = false;
             chat.at = Date.now();
             // A command has to come first in its message: they're told with the next one
             const tells = projects && !text.startsWith('/') && JSON.stringify(projects) !== JSON.stringify(chat.projects);
@@ -419,11 +433,14 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             if (!chat.live || !chat.tasks.has(task)) throw new Error('That task has ended already.');
             await chat.live.session.stopTask(task);
         },
-        /** Ends an idle chat's session, which gives its place to another. The chat goes on with its next message. */
+        /**
+         * Ends a chat's session, which gives its place to another: now when it's idle, or else once its work is done, unless the owner
+         * opens it or writes in it before that. The chat goes on with its next message.
+         */
         end(id) {
             const chat = find(id);
-            if (chat.working || chat.tasks.size || chat.waiting.size) throw new Error('That chat is at work.');
-            if (chat.live) close(chat);
+            chat.leaving = !!chat.live;
+            make_room(places);
         },
         /** Ends every session and its background work, and whatever is about to start one. `why` is told in each chat. */
         stop_all(why) {
@@ -442,6 +459,8 @@ export function create_runner({ query, history, load, save, find_file, folders, 
         /** Tells `watcher` all of a chat so far, then what comes. Returns how to stop. */
         async watch(id, watcher) {
             const chat = find(id);
+            // Opened again after it was closed
+            chat.leaving = false;
             await fill(chat);
             for (const item of chat.items) watcher(item);
             for (const item of chat.queued.values()) watcher({ kind: 'queued', ...item });

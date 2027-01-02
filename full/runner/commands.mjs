@@ -2,7 +2,7 @@
 // here but what this page does differently. Tested in test/full-find.test.mjs.
 
 /** The page does these itself (say() in page/chat.js), so they do something else than Claude Code says. */
-const OWN = { clear: 'Start a new chat', close: 'Close this tab. The chat stays.', model: 'Pick the model and effort', effort: 'Pick the model and effort' };
+const OWN = { clear: 'Start a new chat', close: 'Close this tab and take the chat off Running. The chat stays.', model: 'Pick the model and effort', effort: 'Pick the model and effort' };
 /** The page's alone: Claude Code doesn't list one. */
 const CLOSE = { name: 'close', description: OWN.close };
 /** For a terminal's own looks, or never meant to be typed. */

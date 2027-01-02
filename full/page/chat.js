@@ -403,6 +403,14 @@ function close_tab(tab) {
     }
     say_left(left);
 }
+/** As /close: the chat leaves the Running list too, at once or when its work is done, which the mini sees to. */
+function close_chat(tab) {
+    const chat = chat_of(tab);
+    const left = still_running(chat);
+    close_tab(tab);
+    if (left) say_left(`${left} It leaves Running when that’s done.`);
+    if (tab.id && !chat?.old) call('/api/end', { chat: tab.id }).then(list, e => problem(e.message));
+}
 let left_until = null;
 /** For a moment: what goes on without its tab. */
 function say_left(words) {
@@ -798,6 +806,21 @@ function show_earlier() {
         ...rows.map(c => make('button', { type: 'button', title: c.title, textContent: c.title, onclick: () => open_chat(c.id) }))
     );
 }
+/** An attached image, small: a click opens it in the pane, with the others attached. */
+function attached_image(file) {
+    return button(
+        `Open ${file.name}`,
+        {
+            className: 'look',
+            title: 'Open',
+            onclick() {
+                edits.left();
+                images.open(file, () => now.files.filter(f => f.id && type_of(f.name)));
+            }
+        },
+        picture(file)
+    );
+}
 /** The shown tab's files and buttons. */
 function show_box() {
     const { files, sending } = now;
@@ -806,7 +829,7 @@ function show_box() {
         $('attached').hidden = !files.length;
         $('attached').replaceChildren(
             ...files.map(file => {
-                const seen = !file.sending && type_of(file.name) ? picture(file) : icon('file');
+                const seen = !file.sending && type_of(file.name) ? attached_image(file) : icon('file');
                 const remove = button(`Remove ${file.name}`, { title: 'Remove' }, icon('close'));
                 remove.addEventListener('click', () => {
                     drop_file(file);
@@ -815,6 +838,7 @@ function show_box() {
                 return make('span', { className: file.sending ? 'file sending' : 'file' }, seen, make('span', { textContent: file.name }), remove);
             })
         );
+        images.update();
     }
     // One of the chat before this one can only be read
     const old = !!chat_of(now)?.old;
@@ -964,8 +988,8 @@ async function say(at_once = false) {
         Object.assign(tab, { projects: null, id: null, text: '' });
         return show_tab(tab);
     }
-    // As its ✕
-    if (/^\/close\s*$/.test(words)) return close_tab(tab);
+    // More than its ✕: the chat leaves the Running list too
+    if (/^\/close\s*$/.test(words)) return close_chat(tab);
     // Typed into Claude Code it would change the session behind the menu's back
     if (/^\/(model|effort)(\s|$)/.test(words)) {
         tab.text = text.value = '';
