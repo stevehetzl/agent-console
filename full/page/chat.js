@@ -84,7 +84,7 @@ async function show() {
         subject = null;
         save();
         text.value = '';
-        for (const e of ['tabs', 'found', 'attached', 'projects-button', 'projects-menu', 'chat-about', 'earlier']) $(e).replaceChildren();
+        for (const e of ['tabs', 'found', 'attached', 'projects-button', 'projects-menu', 'earlier']) $(e).replaceChildren();
         suggest.hide();
         looks.clear();
         $('find').value = '';
@@ -327,7 +327,7 @@ function mark(state) {
 function show_tabs() {
     const rows = tabs.map(tab => {
         const chat = chats?.find(c => c.id === tab.id);
-        return { title: tab.id ? (chat?.title ?? '…') : 'New chat', state: state_of(chat), current: tab === now };
+        return { title: tab.id ? (chat?.title ?? '…') : 'New chat', about: chat?.about, state: state_of(chat), current: tab === now };
     });
     // Only when something changed: a button must not move from under the pointer
     if (shown_tabs === (shown_tabs = JSON.stringify(rows))) return;
@@ -335,9 +335,9 @@ function show_tabs() {
     // As it was last drawn: the running count may have just made the row narrower
     const [at, seen] = [tab_row.scrollLeft, in_sight];
     $('tabs').replaceChildren(
-        ...rows.map(({ title, state, current }, i) => {
+        ...rows.map(({ title, about, state, current }, i) => {
             const tab = tabs[i];
-            const name = make('button', { type: 'button', className: 'name', title, onclick: () => show_tab(tab) }, ...(state ? [mark(state)] : []), make('span', { textContent: title }));
+            const name = make('button', { type: 'button', className: 'name', title: about ? `${title} - ${about}` : title, onclick: () => show_tab(tab) }, ...(state ? [mark(state)] : []), make('span', { textContent: title }));
             if (current) name.setAttribute('aria-current', 'page');
             const close = button(`Close ${title}`, { className: 'close', title: 'Close the tab. The chat stays.', onclick: () => close_tab(tab) }, icon('close'));
             return make('div', { className: current ? 'tab current' : 'tab' }, name, close);
@@ -718,10 +718,7 @@ function show_box() {
     // One of the chat before this one can only be read
     const old = !!chat_of(now)?.old;
     $('old').hidden = !old;
-    $('box').hidden = $('under').hidden = $('top').hidden = old;
-    const about = chat_of(now)?.about ?? '';
-    // Left alone while it's the same: the owner may be selecting it
-    if ($('chat-about').textContent !== about) $('chat-about').textContent = about;
+    $('box').hidden = $('under').hidden = $('projects').hidden = old;
     const something = !!text.value.trim() || files.length > 0;
     text.readOnly = !!sending;
     show_projects();

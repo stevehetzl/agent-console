@@ -449,7 +449,7 @@ export function create_runner({ query, history, load, save, find_file, folders, 
             watcher({ kind: 'state', working: chat.working });
             chat.watchers.add(watcher);
             // One named before there were descriptions gets its own when it's opened
-            if (chat.named && !chat.naming && chat.items.some(i => i.kind === 'you')) name(chat);
+            if (chat.named && !chat.naming && chat.items.some(i => i.kind === 'you' || i.kind === 'text')) name(chat);
             return () => chat.watchers.delete(watcher);
         }
     };

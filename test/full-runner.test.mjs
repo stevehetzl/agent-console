@@ -169,7 +169,8 @@ test('a chat named before there were descriptions gets one when opened, and keep
     const answers = [null, { title: 'Another', about: 'What it does' }];
     const { runner } = runner_with({
         load: () => [{ id: 'c', title: 'Its name', named: true, at: 1, started: true }],
-        history: async () => [{ type: 'user', message: { content: 'go' } }],
+        // Begun with a command, which isn't read back as the owner's words
+        history: async () => [says('Done.')],
         name_chat: async () => (asked++, answers.shift())
     });
     // Opened again and again it's asked once: after that, with the next message

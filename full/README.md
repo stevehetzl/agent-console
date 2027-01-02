@@ -106,7 +106,7 @@ A ticket's **Chats** never opens one by itself, as nothing can be said in it; a 
 
 A chat is called what its first message starts with until a second, short run of Claude (Haiku, no tools, `runner/title.mjs`) has named it
 from what was said. That is tried at each message and each reply until the chat's subject is clear, so one that starts with “test” gets its name later. The same run
-writes the short description beside the projects. Both stay once given. A chat named before there were descriptions gets one when it's opened.
+writes the short description in its tab's tooltip. Both stay once given. A chat named before there were descriptions gets one when it's opened.
 
 ## Telegram
 

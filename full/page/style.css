@@ -12,6 +12,7 @@
     --hover: rgba(28, 28, 60, 0.05);
     --good: #0b6e19;
     --warn: #8a5800;
+    --gold: #80640f;
     --bad: #b42324;
     --meter-low: #2f9e44;
     --meter-mid: #e0b000;
@@ -37,6 +38,7 @@
     --hover: rgba(200, 200, 255, 0.05);
     --good: #5cc962;
     --warn: #e3ac36;
+    --gold: #d6b45c;
     --bad: #f07c7d;
     --meter-low: #5cc962;
     --meter-mid: #f2d43d;
@@ -63,6 +65,7 @@
         --hover: rgba(200, 200, 255, 0.05);
         --good: #5cc962;
         --warn: #e3ac36;
+        --gold: #d6b45c;
         --bad: #f07c7d;
         --meter-low: #5cc962;
         --meter-mid: #f2d43d;
@@ -748,48 +751,30 @@ body.running #state {
         visibility: hidden;
     }
 }
-/* Over the chat: the projects ticked, and what the chat is about, which goes on below them when it's long */
-#top {
+/* The projects ticked, over the chat */
+#projects {
     position: relative;
-    display: flow-root;
     flex: none;
     padding: 0.4rem 1rem;
     border-bottom: 1px solid var(--border);
     background: var(--raised);
-    font-size: 0.8rem;
-}
-#projects {
-    float: left;
-    margin-right: 0.75rem;
 }
 #projects-button {
     display: block;
-    height: 1.5rem;
-    padding: 0 0.5rem;
-    font-size: 0.8rem;
-}
-/* About one and a half of the names */
-#projects-button .names {
-    display: inline-block;
-    max-width: 20ch;
+    max-width: 100%;
+    padding: 0.1rem 0.5rem;
     overflow: hidden;
-    text-overflow: ellipsis;
-    vertical-align: bottom;
-}
-#chat-about {
-    margin: 0;
-    line-height: 1.5rem;
-    color: var(--ink-2);
-    overflow-wrap: anywhere;
+    border-color: color-mix(in srgb, var(--gold) 65%, transparent);
+    font-size: 0.8rem;
+    color: var(--gold);
 }
 #projects-button[aria-expanded='true'] {
-    border-color: var(--accent);
+    border-color: var(--gold);
 }
 #projects-menu {
     position: absolute;
     z-index: 3;
-    /* Under the button, over a description's next lines */
-    top: 2.15rem;
+    top: calc(100% + 1px);
     left: 1rem;
     width: min(22rem, 100% - 2rem);
     max-height: 60dvh;
@@ -1447,7 +1432,8 @@ body.dropping #box {
     white-space: nowrap;
     font-size: inherit;
     line-height: inherit;
-    color: inherit;
+    border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+    color: var(--accent);
 }
 #model-button[aria-expanded='true'] {
     border-color: var(--accent);
