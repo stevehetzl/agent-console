@@ -63,7 +63,8 @@ export function LibraryTree({ context, instructions }: { context: Side; instruct
         setShown(href);
         setOpen(false);
         const holding = folders_of(current).map(toggle_key);
-        setToggled(t => Object.fromEntries(Object.entries(t).filter(([key]) => !holding.includes(key))));
+        // Only what was closed by hand: a folder opened by hand or by Expand all stays open after
+        setToggled(t => Object.fromEntries(Object.entries(t).filter(([key, on]) => on || !holding.includes(key))));
     }
 
     const filtering = query.trim() !== '';
