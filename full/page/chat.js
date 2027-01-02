@@ -82,13 +82,16 @@ async function show() {
         pane.close();
         images.clear();
         edits.clear();
-        if (ticket) for (const tab of tabs) Object.assign(tab, { text: '', files: [], projects: null });
-        else {
+        if (ticket || kept) {
+            for (const tab of tabs) Object.assign(tab, { text: '', files: [], projects: null });
+            // The mini hasn't got these yet: their chats are all that stays
+            if (!ticket) sessionStorage.setItem(TABS, JSON.stringify({ tabs: tabs.map(plain), at: tabs.indexOf(now) }));
+            sync.stop();
+        } else {
             // The mini has them, for the next unlock
             sync.stop();
             synced = false;
             tabs = [(now = new_tab())];
-            sessionStorage.removeItem(TABS);
         }
         // Nor in what a ticket's Chats that was left had kept
         for (const key of Object.keys(sessionStorage)) if (key.startsWith('full-tabs:')) sessionStorage.removeItem(key);
@@ -127,12 +130,14 @@ $('unlock').addEventListener('click', () => {
     popup = window.open('/unlock', 'full-unlock', `popup,width=${width},height=${height},left=${left},top=${top}`);
     if (!popup) $('state').textContent = 'Your browser blocked the unlock window. Allow pop-ups for this page.';
 });
-$('lock-other').addEventListener('click', async () => {
+$('lock-other').addEventListener('click', lock_all);
+/** Every device's unlock ends, and what runs stops. */
+async function lock_all() {
     const done = await call('/api/lock', {}).catch(() => null);
     localStorage.removeItem(KEY);
     await show();
     if (done && done.stopped === null) $('state').textContent = 'Locked, but Claude’s runner didn’t answer: check the mini.';
-});
+}
 window.addEventListener('message', event => {
     // Only from the unlock window itself: the console's messages are never listened to
     if (event.origin !== location.origin || event.source !== popup || typeof event.data?.token !== 'string') return;
@@ -145,7 +150,8 @@ window.addEventListener('storage', event => (event.key === KEY || event.key === 
 // The tabs: each a chat, or a new one (no id yet), with what's in its box and the projects ticked for it (null: none yet)
 
 const new_tab = (id = null, projects = null) => ({ key: crypto.randomUUID(), id, text: '', files: [], projects });
-const kept = JSON.parse(sessionStorage.getItem(TABS) ?? 'null');
+/** Those of this browser. Null once the mini has them. */
+let kept = JSON.parse(sessionStorage.getItem(TABS) ?? 'null');
 let tabs = kept?.tabs.map(t => ({ ...new_tab(), ...t })) ?? [new_tab()];
 let now = tabs[kept?.at] ?? tabs[0];
 /** The mini's chats, newest first, once it has said. */
@@ -201,6 +207,7 @@ function take_tabs(next, first) {
     tabs = next.length ? next : [new_tab()];
     if (first) {
         synced = true;
+        kept = null;
         sessionStorage.removeItem(TABS);
     }
     if (tabs.includes(now)) {
@@ -535,7 +542,8 @@ const running = running_menu({
         list();
     },
     stop_task: (chat, task) => call('/api/stop-task', { chat, task }).then(list),
-    end: chat => call('/api/end', { chat }).then(list)
+    end: chat => call('/api/end', { chat }).then(list),
+    lock: lock_all
 });
 /** The console's button gets two numbers, or null while locked: never a name. Only the consoles may frame this page (its CSP), so nobody else hears it. */
 function tell_console(numbers) {
@@ -953,10 +961,11 @@ async function say(at_once = false) {
         const said = ticket && !tab.id && !tickets_in(words).includes(ticket) ? with_ticket(words, (await get_subject()).text) : words;
         const sent = await call('/api/send', { chat: tab.id, text: said, files: files.map(f => f.id), projects: ticks(tab), at_once });
         const is_new = tab.id !== sent.chat;
-        Object.assign(tab, { id: sent.chat, text: '', files: tab.files.filter(f => !files.includes(f)), sending: false });
+        // What another device wrote in it meanwhile wasn't sent
+        Object.assign(tab, { id: sent.chat, text: tab.text === words ? '' : tab.text, files: tab.files.filter(f => !files.includes(f)), sending: false });
         save();
         if (tab === now) {
-            text.value = '';
+            text.value = tab.text;
             grow();
             if (is_new) show_tab(tab);
             to_end();

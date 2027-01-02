@@ -9,34 +9,57 @@ const QUIET_MS = 20_000;
 /** What the mini keeps of a tab: a file still on its way isn't there yet. */
 export const plain = ({ key, id, text, projects, files }) => ({ key, id, text, projects, files: files.filter(f => !f.sending).map(({ id, name }) => ({ id, name })) });
 const look = tab => JSON.stringify(plain(tab));
+const FIELDS = ['id', 'text', 'projects', 'files'];
+const differ = (a, b) => FIELDS.filter(f => JSON.stringify(plain(a)[f]) !== JSON.stringify(plain(b)[f]));
+/** What two tabs of one chat hold that isn't sent yet, for the one that stays. Said twice, it's there once. */
+export const both = (stays, goes) => ({
+    text: stays.text.includes(goes.text) ? stays.text : [stays.text, goes.text].filter(Boolean).join('\n'),
+    files: [...stays.files, ...goes.files.filter(f => !f.id || !stays.files.some(x => x.id === f.id))].slice(0, 20)
+});
 
 /** What to tell the mini, or null. `base`: the tabs as the mini has them. */
 export function changes(mine, base) {
-    const had = new Map(base.map(t => [t.key, look(t)]));
-    const put = mine.flatMap((t, i) => (had.get(t.key) === look(t) ? [] : [{ ...plain(t), after: mine[i - 1]?.key ?? null }]));
+    const put = mine.flatMap((t, i) => {
+        const had = base.find(b => b.key === t.key);
+        const changed = had ? differ(t, had) : FIELDS;
+        return changed.length ? [{ ...plain(t), after: mine[i - 1]?.key ?? null, changed }] : [];
+    });
     const close = base.filter(t => !mine.some(m => m.key === t.key)).map(t => t.key);
     return put.length || close.length ? { put, close } : null;
 }
 
 /** The tabs to show. `base`: what the mini had when last heard, `theirs`: what it has now. A tab that stays is the same object. */
 export function merge(mine, base, theirs) {
-    const had = new Map(base.map(t => [t.key, look(t)]));
+    const had = new Map(base.map(t => [t.key, t]));
     const next = [];
     for (const tab of theirs) {
         const own = mine.find(t => t.key === tab.key);
         // Closed here, and the mini hasn't been told
         if (!own && had.has(tab.key)) continue;
-        if (own && look(own) === had.get(tab.key) && look(own) !== look(tab)) {
-            const files = tab.files.map(f => own.files.find(x => x.id === f.id) ?? { ...f });
-            Object.assign(own, { id: tab.id, text: tab.text, projects: tab.projects, files: [...files, ...own.files.filter(f => f.sending)] });
+        if (own && had.has(tab.key)) {
+            const changed = differ(own, had.get(tab.key));
+            for (const field of differ(own, tab)) {
+                if (changed.includes(field)) continue;
+                own[field] = field === 'files' ? [...tab.files.map(f => own.files.find(x => x.id === f.id) ?? { ...f }), ...own.files.filter(f => f.sending)] : tab[field];
+            }
         }
         next.push(own ?? { ...tab, files: tab.files.map(f => ({ ...f })) });
     }
     for (const [i, own] of mine.entries()) {
         if (next.includes(own)) continue;
-        // Closed elsewhere, and nothing was done in it here since. Or its chat has a tab there already
-        if (had.get(own.key) === look(own) || (own.id && next.some(t => t.id === own.id))) continue;
-        next.splice(next.indexOf(mine[i - 1]) + 1, 0, own);
+        // Closed elsewhere, and nothing was done in it here since, nor is on its way
+        const busy = own.sending || own.files.some(f => f.sending);
+        if (!busy && had.has(own.key) && look(had.get(own.key)) === look(own)) continue;
+        // Its chat has a tab there already: that one stays, with what wasn't sent here, unless this one is sending
+        const other = own.id ? next.findIndex(t => t.id === own.id) : -1;
+        if (other >= 0) {
+            if (own.sending) next[other] = own;
+            else Object.assign(next[other], both(next[other], own));
+            continue;
+        }
+        // Beside its neighbour. One from before the mini was heard goes last
+        const left = next.indexOf(mine[i - 1]);
+        next.splice(left < 0 && !base.length ? next.length : left + 1, 0, own);
     }
     return next;
 }

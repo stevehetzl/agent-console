@@ -2,12 +2,14 @@
 // A change is told to every page that watches. Tested in test/full-tabs.test.mjs.
 
 import { MAX_FILES } from './files.mjs';
+import { both } from './page/tabs.js';
 
 export const MAX_TABS = 100;
 export const MAX_TEXT = 512 * 1024;
 const KEY = /^[\w-]{8,64}$/;
 const is_short = s => typeof s === 'string' && s.length > 0 && s.length <= 300;
 
+const FIELDS = ['id', 'text', 'projects', 'files'];
 /** A tab as it's kept, and nothing else of what came. */
 function read_tab({ key, id, text, projects, files } = {}) {
     const good =
@@ -37,15 +39,23 @@ export function tab_store({ kept, save, has_file = () => true }) {
     }
     return {
         state,
-        /** `put`: tabs that are new or changed, each new one with the key it comes `after` (null: first). `close`: keys. All of it or none. */
+        /**
+         * `put`: tabs that are new or changed, each with the key it comes `after` if it's new (null: first) and the fields that `changed`, so that
+         * the rest stays as another device left it. `close`: keys. All of it or none.
+         */
         change({ put = [], close = [] }) {
             if (!Array.isArray(put) || !Array.isArray(close)) throw new Error('not a list');
-            const next = [...tabs];
+            // First: a chat's tab may have been closed and opened again
+            const next = tabs.filter(t => !close.includes(t.key));
             for (const given of put) {
-                const tab = read_tab(given);
+                let tab = read_tab(given);
                 const at = next.findIndex(t => t.key === tab.key);
+                if (at >= 0 && Array.isArray(given.changed)) tab = { ...next[at], ...Object.fromEntries(FIELDS.filter(f => given.changed.includes(f)).map(f => [f, tab[f]])) };
                 // One tab a chat: two devices may open it at the same moment
-                if (tab.id && next.some(t => t.id === tab.id && t.key !== tab.key)) {
+                const other = tab.id ? next.findIndex(t => t.id === tab.id && t.key !== tab.key) : -1;
+                if (other >= 0) {
+                    // What wasn't sent yet goes to the one that stays
+                    next[other] = read_tab({ ...next[other], ...both(next[other], tab) });
                     if (at >= 0) next.splice(at, 1);
                 } else if (at >= 0) next[at] = tab;
                 else {
@@ -53,9 +63,8 @@ export function tab_store({ kept, save, has_file = () => true }) {
                     next.splice(given.after === null ? 0 : before < 0 ? next.length : before + 1, 0, tab);
                 }
             }
-            const left = next.filter(t => !close.includes(t.key));
-            if (left.length > MAX_TABS) throw new Error(`At most ${MAX_TABS} tabs. Close some first.`);
-            set(left);
+            if (next.length > MAX_TABS) throw new Error(`At most ${MAX_TABS} tabs. Close some first.`);
+            set(next);
             return state();
         },
         /** Files are removed after a while: a tab mustn't name one that's gone. */

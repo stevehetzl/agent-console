@@ -272,7 +272,7 @@ page, apart from work items and judges.
   drafted issues, with its own service on the Mac mini, was removed in #481.
 - **Full chat** (#426, `full/`, `full/README.md`): a chat as able as Claude Code in a terminal, running as the
   owner (their call: no separate macOS account). A page served by the Mac mini, which the console shows in a frame and doesn't control;
-  unlocked with a passkey, for one device at a time. On the Chat page once `FULL_CHAT_URL` is set.
+  unlocked with a passkey, on each device by itself. On the Chat page once `FULL_CHAT_URL` is set.
 - **Library** (`/library`, #228, owner only, read-only; `app/library/`, rules in
   `lib/library.mjs`, reads in `lib/library-read.ts`), in two tabs (#273): **Context**, the
   Markdown of the private `stevehetzl/workspace` repo but its instructions, and

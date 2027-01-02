@@ -27,7 +27,7 @@ ticked, and what's written or attached and not sent yet. What's opened, closed o
 the browser.
 
 - **What was done here and isn't on the mini yet stays** (`page/tabs.js`): news from another device never changes a tab that's being typed in, and a tab closed elsewhere comes back if something was written in it here
-  meanwhile. Two devices typing in one tab at the same moment: the last one counts, for the whole box.
+  meanwhile. Two devices typing in one tab at the same moment: the last one counts, for the whole box. A chat has one tab: opened on two at once, what each wrote is put together.
 - **A lock** clears the tabs from every page, and the mini keeps them for the next unlock. So unsent text is on the mini's disk, as the chats are, in a file for the owner's account alone. The log has nothing of it.
 
 ## Files
@@ -140,7 +140,7 @@ The gate also tells of a new passkey, and of a changed line in its log. An unloc
 - **Every chat request needs the unlock:** reading, sending, answering, stopping, and files either way. An open chat is cut off within five
   seconds of the unlock's end, and the page clears what it shows.
 - **An unlock** is for one device, and each device needs its own, with the passkey (owner, 2027-01-02; before, one at a time). It ends after 12 hours, used or not, when it's unlocked again on
-  that device, when any listed device locks (**Lock it there**, which ends every device's), and when the gate restarts. The browser keeps it (`localStorage`), so closing the tab doesn't
+  that device, when any listed device locks (**Lock it there** on a locked one, **Lock** under **Running** on an unlocked one: either ends every device's), and when the gate restarts. The browser keeps it (`localStorage`), so closing the tab doesn't
   lock: whoever has the unlocked device in that time has the chat. Locking also stops every session and its
   background work; an unlock that runs out lets work finish.
 - **Adding a passkey** takes a code made on the mini: 10 minutes, five tries, one passkey.

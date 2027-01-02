@@ -31,8 +31,17 @@ test('the mini: one tab a chat, and no file that’s gone', () => {
     const s = tab_store({ kept: { rev: 1, tabs: [tab('a', { id: 'chat', files: [{ id: 'x', name: 'x.png' }, { id: 'y', name: 'y.png' }] })] }, save() {}, has_file: id => id === 'y' });
     s.change({ put: [tab('b', { id: 'chat' })] });
     assert.equal(names(s.state().tabs), 'a');
+    s.change({ put: [tab('b', { id: 'chat', text: 'unsent' })] });
+    s.change({ put: [tab('b', { id: 'chat', text: 'unsent' })] });
+    assert.deepEqual([names(s.state().tabs), s.state().tabs[0].text], ['a', 'unsent']);
     s.sweep();
     assert.deepEqual(s.state().tabs[0].files.map(f => f.id), ['y']);
+    // Closed and opened again before the mini heard of either
+    s.change({ put: [tab('c', { id: 'chat' })], close: ['key-of-a'] });
+    assert.equal(names(s.state().tabs), 'c');
+    // Typed in on a device that hasn't heard yet that it was sent
+    s.change({ put: [tab('c', { id: null, text: 'more', changed: ['text'] })] });
+    assert.deepEqual([s.state().tabs[0].id, s.state().tabs[0].text], ['chat', 'more']);
 });
 
 test('what to tell the mini', () => {
@@ -59,8 +68,14 @@ test('what changed elsewhere shows, and what was done here stays', () => {
     assert.equal(next[1].text, 'here');
     // Closed there but typed in here: it stays
     assert.equal(names(merge([tab('b', { text: 'here' })], [tab('b')], [])), 'b');
-    // Opened on both: the mini's one
-    assert.equal(names(merge([tab('x', { id: 'chat' })], [], [tab('y', { id: 'chat' })])), 'y');
+    // Opened on both: the mini's one, with what was written in the other
+    const [y] = merge([tab('x', { id: 'chat', text: 'mine', files: [{ id: 'f', name: 'f' }, sending] })], [], [tab('y', { id: 'chat', text: 'theirs' })]);
+    assert.deepEqual([names([y]), y.text, y.files.length], ['y', 'theirs\nmine', 2]);
+    // Closed there while a file or a message was on its way from here
+    for (const more of [{ files: [sending] }, { sending: true }]) assert.equal(names(merge([tab('b', more)], [tab('b')], [])), 'b');
+    // The part changed here stays, the part changed there comes
+    const [half] = merge([tab('b', { text: 'here' })], [tab('b')], [tab('b', { id: 'chat', text: 'there' })]);
+    assert.deepEqual([half.id, half.text], ['chat', 'here']);
 });
 
 /** A page with its own tabs, on a line to the mini that takes `ms` each way and can be cut. */
