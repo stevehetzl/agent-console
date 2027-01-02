@@ -317,6 +317,12 @@ test('the gate: add a passkey with a code, unlock, look, lock', async t => {
     assert.deepEqual(lines[1].tabs, [tab]);
     assert.deepEqual(JSON.parse(readFileSync(path.join(data, 'tabs.json'), 'utf8')).tabs, [tab]);
     assert.equal(statSync(path.join(data, 'tabs.json')).mode & 0o777, 0o600);
+    // The Running list is told which chats have an open tab
+    const runner = http.createServer((req, res) => res.setHeader('content-type', 'application/json').end('{"chats":[]}'));
+    await new Promise(done => runner.listen(path.join(data, 'runner.sock'), done));
+    await call('POST', '/api/tabs', { headers: on_laptop, body: { put: [{ ...tab, key: 'key-of-another', id: 'a-chat' }] } });
+    assert.deepEqual((await call('GET', '/api/chats', { headers: on_laptop })).body, { chats: [], in_tabs: ['a-chat'] });
+    await new Promise(done => (runner.close(done), runner.closeAllConnections()));
     // From another device too
     await call('POST', '/api/lock', { headers: { 'x-forwarded-for': '100.1.1.2' } });
     assert.equal((await look('100.1.1.1')).body.unlocked, false);

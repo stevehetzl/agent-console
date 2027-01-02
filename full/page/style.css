@@ -511,6 +511,13 @@ header :focus-visible {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+/* A chat with an open tab: the colour of the line under the current tab. A circle at work has it already */
+#running .in-tab .name .title {
+    color: var(--accent);
+}
+#running .in-tab .mark.idle {
+    border-color: var(--accent);
+}
 #running .where {
     /* Gives way before the title */
     flex: 0 100 auto;

@@ -524,7 +524,7 @@ async function list() {
     folders = got.folders;
     new_pick = got.pick ?? {};
     // What runs is about every chat: the panel has it
-    if (!ticket) running.show(chats, got.places, folders[0]);
+    if (!ticket) running.show(chats, got.places, folders[0], tabs.flatMap(t => t.id ?? []));
     tell_console(counts(chats));
     // One the mini no longer has. Not one that was made since it was asked
     for (const tab of tabs) if (tab.id && asked.has(tab.id) && !chats.some(c => c.id === tab.id)) close_tab(tab);

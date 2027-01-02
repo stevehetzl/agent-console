@@ -36,8 +36,8 @@ const list = running_list($('running'), {
 });
 async function show() {
     try {
-        const { chats, places, folders } = await call('/api/chats');
-        list.show(chats, places, folders[0]);
+        const { chats, places, folders, in_tabs } = await call('/api/chats');
+        list.show(chats, places, folders[0], in_tabs);
         state();
     } catch (e) {
         // Locked, or not known: no name stays behind

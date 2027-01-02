@@ -92,7 +92,11 @@ export function create_gate(s, { notify = () => {} } = {}) {
     const passing = new Set();
     /** What needs the unlock: passed on to the runner. */
     const chat_routes = {
-        'GET /api/chats': ({ query }) => runner('GET', `/chats?looking=${encodeURIComponent(query.get('looking') ?? '')}`),
+        'GET /api/chats': async ({ query }) => ({
+            ...(await runner('GET', `/chats?looking=${encodeURIComponent(query.get('looking') ?? '')}`)),
+            // For the Running list's own page, which has no tabs
+            in_tabs: tabs.state().tabs.flatMap(t => t.id ?? [])
+        }),
         // The open tabs, for every device. Not in the log: it would have a line for every few words typed
         'POST /api/tabs': async ({ body }) => tabs.change(body),
         'GET /api/find': ({ query }) => runner('GET', `/find?${query}`),
