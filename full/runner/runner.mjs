@@ -170,7 +170,8 @@ export function create_runner({ query, history, load, save, find_file, folders, 
     function await_report(chat) {
         const mine = (chat.reporting = {});
         setTimeout(() => {
-            if (chat.reporting !== mine) return;
+            // At work, Claude may only get to it once this turn is over
+            if (chat.reporting !== mine || chat.working) return;
             chat.reporting = null;
             make_room(places);
         }, report_ms).unref();
@@ -237,14 +238,19 @@ export function create_runner({ query, history, load, save, find_file, folders, 
                 }
                 if (m.type === 'system' && m.subtype === 'task_updated' && m.patch?.is_backgrounded && chat.tasks.has(m.task_id)) chat.tasks.get(m.task_id).shown = true;
                 if (m.type === 'system' && m.subtype === 'task_notification' && chat.tasks.delete(m.task_id)) await_report(chat);
-                if (m.type === 'assistant' || m.type === 'stream_event' || (m.type === 'system' && m.subtype === 'init')) set_working(chat, true);
+                if (m.type === 'assistant' || m.type === 'stream_event' || (m.type === 'system' && m.subtype === 'init')) {
+                    // A new turn: this is the telling
+                    if (!chat.working) chat.reporting = null;
+                    set_working(chat, true);
+                }
                 if (m.type === 'command_lifecycle' && m.state === 'started' && unqueue(chat, m.command_uuid)) set_working(chat, true);
                 if (m.type === 'command_lifecycle' && m.state === 'cancelled') unqueue(chat, m.command_uuid, { unread: true });
                 // Claude Code calls a turn the owner ended an error, in words of its own
                 const ended = chat.stopping && m.type === 'result' && m.subtype !== 'success';
                 for (const item of ended ? [{ kind: 'note', text: 'Stopped.' }] : read_message(m)) tell(chat, item);
                 if (m.type === 'result') {
-                    chat.reporting = null;
+                    // A task that ended during the turn may be told of in one of its own
+                    if (chat.reporting) await_report(chat);
                     // Past its turn, whatever still counts as work can be seen and stopped
                     for (const task of chat.tasks.values()) task.shown = true;
                     set_working(chat, false);

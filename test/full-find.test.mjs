@@ -41,7 +41,7 @@ test('the commands a / finds', async () => {
     const row = (name, more = {}) => ({ name, description: `${name} it\nmore`, argumentHint: '', ...more });
     const rows = [row('review', { aliases: ['check'], menuDescription: 'Short' }), row('color'), row('__inner'), row('old', { description: '(removed) Ask' }), row('big-view'), row('clear', { aliases: ['new'] })];
     const all = read_commands(rows);
-    assert.deepEqual(all.map(c => [c.name, c.about]), [['clear', 'Start a new chat'], ['close', 'Close this tab. The chat stays.'], ['review', 'Short'], ['big-view', 'big-view it']]);
+    assert.deepEqual(all.map(c => [c.name, c.about]), [['clear', 'Start a new chat'], ['close', 'Close this tab and take the chat off Running. The chat stays.'], ['review', 'Short'], ['big-view', 'big-view it']]);
     const names = words => fitting(all, words).map(c => c.label);
     assert.deepEqual(names(''), ['/clear', '/close', '/review', '/big-view']);
     // The page's own keep their order, whatever Claude Code's is

@@ -135,20 +135,32 @@ test('a chat closed at work ends once it is done, never before Claude told of it
     await sessions[0].emit(DONE);
     assert.equal(sessions[0].closed, true);
 
+    // A task that ends during a turn is told of in the next one
+    const other = await runner.send(null, 'build that');
+    const s = sessions.at(-1);
+    await s.emit(INIT, task);
+    runner.end(other);
+    await s.emit(ended);
+    await new Promise(done => setTimeout(done, 80));
+    await s.emit(DONE);
+    assert.equal(s.closed, false);
+    await s.emit(says('It passed.'), DONE);
+    assert.equal(s.closed, true);
+
     // Opened again before it was done: it stays
     await runner.send(id, 'again');
-    await sessions[1].emit(INIT);
+    await sessions[2].emit(INIT);
     runner.end(id);
     const { seen } = await look(runner, id);
-    await sessions[1].emit(DONE);
-    assert.equal(sessions[1].closed, false);
+    await sessions[2].emit(DONE);
+    assert.equal(sessions[2].closed, false);
     // Or written in
     await runner.send(id, 'more');
     runner.end(id);
     await runner.send(id, 'and this');
     const { id: command_uuid } = seen.find(i => i.kind === 'queued');
-    await sessions[1].emit({ type: 'command_lifecycle', command_uuid, state: 'started' }, DONE);
-    assert.deepEqual([runner.list()[0].working, sessions[1].closed], [false, false]);
+    await sessions[2].emit({ type: 'command_lifecycle', command_uuid, state: 'started' }, DONE);
+    assert.deepEqual([runner.list().find(c => c.id === id).working, sessions[2].closed], [false, false]);
 });
 
 test('a chat: one session through many messages, then resumed after a restart', async () => {
