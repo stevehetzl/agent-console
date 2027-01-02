@@ -52,7 +52,7 @@ export function tab_store({ kept, save, has_file = () => true }) {
                 const at = next.findIndex(t => t.key === tab.key);
                 if (at >= 0 && Array.isArray(given.changed)) {
                     const now = next[at];
-                    const had = read_tab({ ...now, ...given.had });
+                    const had = read_tab({ ...now, text: '', files: [], ...given.had });
                     tab = { ...now, ...Object.fromEntries(FIELDS.filter(f => given.changed.includes(f)).map(f => [f, tab[f]])) };
                     if (given.changed.includes('text')) tab.text = both_texts(had.text, tab.text, now.text);
                     if (given.changed.includes('files')) tab.files = both_files(had.files, tab.files, now.files);
