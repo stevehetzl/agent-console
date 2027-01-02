@@ -14,6 +14,7 @@ import {
     docs_of_tree,
     filter_tree,
     find_doc,
+    folder_paths,
     folder_tree,
     folders_of,
     github_failure,
@@ -288,6 +289,11 @@ test('folders_of: a document’s folders, outermost first', () => {
     assert.deepEqual(folders_of('projects/pear/notes/first idea.md'), ['projects', 'projects/pear', 'projects/pear/notes']);
     assert.deepEqual(folders_of('README.md'), []);
     assert.deepEqual(folders_of(null), []);
+});
+
+test('folder_paths: every folder at any depth, and none of a flat tree', () => {
+    assert.deepEqual(folder_paths(folder_tree(DOCS)), ['projects', 'projects/apple', 'projects/pear', 'projects/pear/notes']);
+    assert.deepEqual(folder_paths(folder_tree([{ path: 'README.md' }])), []);
 });
 
 test('is_instruction_path: the root AGENTS.md and CLAUDE.md, and the skills’ Markdown', () => {
