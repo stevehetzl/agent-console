@@ -29,7 +29,7 @@ export function running_list(menu, { open_chat, stop_task, end, lost, lock }) {
         });
         return b;
     }
-    function row(c, usual) {
+    function row(c, usual, in_tab) {
         const mark = make('span', { className: `mark ${c.state}` });
         mark.setAttribute('aria-hidden', 'true');
         const where = c.projects.join(', ') || (c.folder === usual ? '' : c.folder);
@@ -45,7 +45,7 @@ export function running_list(menu, { open_chat, stop_task, end, lost, lock }) {
         const close = c.state === 'idle' ? [act(`close ${c.id}`, 'Close', `Close ${c.title}: the chat stays, its place is free`, () => end(c.id))] : [];
         return make(
             'div',
-            { className: 'run' },
+            { className: in_tab ? 'run in-tab' : 'run' },
             make('div', { className: 'line' }, open, ...close),
             ...c.live.tasks.map(t =>
                 make(
@@ -68,17 +68,18 @@ export function running_list(menu, { open_chat, stop_task, end, lost, lock }) {
                 sure = !sure;
             })
         );
-    function draw(chats, places, usual) {
+    /** `in_tabs`: the ids of the chats with an open tab. */
+    function draw(chats, places, usual, in_tabs = []) {
         const rows = running_rows(chats);
         // Only what changed: a button must not move from under the pointer
-        const now = JSON.stringify([trouble, sure, places, rows.map(r => [r.id, r.title, r.state, r.projects, ago(r.live.since), r.live.tasks.map(t => [t.id, ago(t.at)])])]);
+        const now = JSON.stringify([trouble, sure, places, rows.map(r => [r.id, r.title, r.state, in_tabs.includes(r.id), r.projects, ago(r.live.since), r.live.tasks.map(t => [t.id, ago(t.at)])])]);
         if (look === (look = now)) return;
         // By what it acts on, never by its place: Enter mustn't end another one
         const focused = menu.contains(document.activeElement) && document.activeElement.dataset.key;
         menu.replaceChildren(
             make('p', { className: 'head' }, make('span', { textContent: 'Running' }), make('span', { textContent: `${rows.length} of ${places} places` })),
             ...(trouble ? [make('p', { className: 'problem', textContent: trouble })] : []),
-            ...(rows.length ? rows.map(r => row(r, usual)) : [make('p', { className: 'note', textContent: 'Nothing is running.' })]),
+            ...(rows.length ? rows.map(r => row(r, usual, in_tabs.includes(r.id))) : [make('p', { className: 'note', textContent: 'Nothing is running.' })]),
             ...(lock ? [lock_row()] : [])
         );
         if (!focused) return;
@@ -87,8 +88,8 @@ export function running_list(menu, { open_chat, stop_task, end, lost, lock }) {
         else lost();
     }
     return {
-        show(chats, places, usual) {
-            last = [chats, places, usual];
+        show(...given) {
+            last = given;
             draw(...last);
         },
         /** What went wrong is said until the list is closed. */
@@ -132,13 +133,13 @@ export function running_menu({ open_chat, opened, stop_task, end, lock }) {
         true
     );
     return {
-        show(chats, places, usual) {
+        show(chats, places, usual, in_tabs) {
             const { running, waiting } = counts(chats);
             $('running-count').textContent = running || '';
             toggle.classList.toggle('waiting', waiting > 0);
             toggle.classList.toggle('busy', running > 0);
             toggle.setAttribute('aria-label', `Running: ${running}${waiting ? `, ${waiting} waiting for you` : ''}`);
-            list.show(chats, places, usual);
+            list.show(chats, places, usual, in_tabs);
         },
         open: toggle_menu,
         /** Locked: no name stays behind. */

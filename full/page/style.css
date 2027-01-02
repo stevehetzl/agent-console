@@ -508,6 +508,10 @@ header :focus-visible {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+/* A chat with an open tab */
+#running .in-tab .name .title {
+    color: color-mix(in srgb, var(--accent) 55%, var(--ink));
+}
 #running .where {
     /* Gives way before the title */
     flex: 0 100 auto;
